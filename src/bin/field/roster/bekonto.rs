@@ -1,0 +1,1084 @@
+//! Bekonto's Repeater, Impaler, Sun Hounds, net, trap network and Sky Volley.
+use super::*;
+mod web;
+use web::Net;
+const INTERVAL: f32 = 0.31 / 0.70;
+const BOLT_RANGE: f32 = tempo::court(12000.);
+const ROLL_RANGE: f32 = tempo::court(850.);
+const NET_RANGE: f32 = tempo::court(3600.);
+const NET_RADIUS: f32 = tempo::court(380.);
+const TRAP_SPREAD: f32 = tempo::area(632.);
+const PLATE_RADIUS: f32 = tempo::area(154.);
+const WIRE: f32 = tempo::area(69.);
+// Integrate the four keys of USwordHunterRollProfile. Sampling the
+// difference of this integral keeps the final step inside the 8.5 m roll.
+fn roll_distance(time: f32) -> f32 {
+    let t = sat(time / 0.62);
+    let load = t.min(0.28);
+    let plant = (t - 0.64).max(0.);
+    let area = load * (0.35 + 0.5 * 0.95 * load / 0.28) + 1.3 * (t - 0.28).max(0.)
+        - 0.5 * 0.75 * plant * plant / 0.36;
+    ROLL_RANGE * area / 1.032
+}
+const SHOTS: [&str; 5] = [
+    "hunt-sky1",
+    "hunt-sky2",
+    "hunt-sky3",
+    "hunt-sky4",
+    "hunt-sky5",
+];
+#[derive(Copy, Clone, Default, PartialEq)]
+enum Tip {
+    Poison,
+    Frost,
+    #[default]
+    Blast,
+}
+impl Tip {
+    fn color(self) -> Tint {
+        match self {
+            Self::Poison => GREEN,
+            Self::Frost => ICE,
+            Self::Blast => AMBER,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Poison => "VENOM",
+            Self::Frost => "FROST",
+            Self::Blast => "BLAST",
+        }
+    }
+}
+#[derive(Clone)]
+struct Arrow {
+    pos: Point,
+    start: Point,
+    to: Point,
+    t: f32,
+    duration: f32,
+    tip: Tip,
+    draw: f32,
+    sky: Option<usize>,
+    bend: V,
+}
+#[derive(Clone, Default)]
+struct Status {
+    bolts: usize,
+    frost: usize,
+    immune: f32,
+    poison: usize,
+    venom: f32,
+    next: f32,
+    wall: f32,
+}
+#[derive(Clone)]
+struct Dog {
+    p: V,
+    target: usize,
+    last_seen: V,
+    age: f32,
+    bite: f32,
+    next: f32,
+    slot: usize,
+    axis: f32,
+    bearing: f32,
+    takeoff: V,
+    strike: V,
+    style: usize,
+    pace: f32,
+    heading: V,
+    next_scan: f32,
+    detour: bool,
+    stride: f32,
+    wake: std::collections::VecDeque<(f32, [Point; 2])>,
+}
+impl Dog {
+    // Each harness leaves its own short wake in world coordinates. Pin
+    // both ribbons to the sampled neck instead of the simulated root.
+    fn harness(&mut self, fx: &mut Effects, id: &str, phase: f32, lift: f32, alpha: f32) {
+        let neck = fx.socket(id, phase, pt(self.p, lift), self.axis, 1., 0);
+        let chest = fx.socket(id, phase, pt(self.p, lift), self.axis, 1., 1);
+        let normal = side(towards(xy(chest), xy(neck)));
+        let pins = [-1., 1.].map(|sign| pt(offset(xy(neck), normal, sign * 8.3), neck[2] + 2.));
+        let chase = if id == "hound-run" {
+            sat(self.pace / tempo::body(620.))
+        } else if self.bite > 0. {
+            let t = 0.60 - self.bite;
+            smooth((t - 0.045) / 0.145) * (1. - smooth((t - 0.29) / 0.21))
+        } else {
+            0.
+        };
+        if chase < 0.025 {
+            self.wake.clear()
+        }
+        while self
+            .wake
+            .front()
+            .is_some_and(|(stamp, _)| self.age - stamp > 0.16)
+        {
+            self.wake.pop_front();
+        }
+        for (i, pin) in pins.into_iter().enumerate() {
+            fx.orb(
+                pin,
+                1.9 + chase,
+                if i == 0 { GOLD } else { SUN },
+                alpha * (0.8 + 0.2 * chase),
+            );
+            let mut last = pin;
+            for (stamp, pair) in self.wake.iter().rev() {
+                let u = (self.age - stamp) / 0.16;
+                let next = raise(pair[i], u * u * 4.);
+                if dist(xy(next), xy(last)) > 30. {
+                    break;
+                }
+                fx.streak(
+                    last,
+                    next,
+                    2.4 - u,
+                    if u < 0.35 { GOLD } else { AMBER },
+                    alpha * chase * (1. - u * u) * 0.86,
+                );
+                last = next;
+            }
+        }
+        if chase > 0.025
+            && self
+                .wake
+                .back()
+                .is_none_or(|(stamp, _)| self.age - stamp > 0.030)
+        {
+            self.wake.push_back((self.age, pins));
+            fx.glow(neck, AMBER, 0.29 * chase);
+        }
+    }
+    // Prefer the pack member's own side of an obstacle. A ray through
+    // the centre alone isn't enough for paws to clear a masonry edge.
+    fn approach(&mut self, a: &Arena, place: V, target: V) {
+        let direct = towards(self.p, place);
+        let remaining = dist(self.p, place);
+        let gap = dist(self.p, target);
+        if self.age >= self.next_scan {
+            self.next_scan = self.age + 0.105;
+            let probe = remaining.clamp(15., 77.);
+            let free = |d: V| dist(self.p, a.reach(self.p, d, probe, 10.));
+            self.detour = free(direct) < probe - 0.02;
+            if self.detour {
+                let flank = if self.slot == 0 { -1. } else { 1. };
+                let mut best = f32::NEG_INFINITY;
+                self.heading = O;
+                for degrees in [25.0_f32, 52., 84., 116., 149., 178.] {
+                    for sign in [flank, -flank] {
+                        let test = polar(facing(direct) + sign * degrees.to_radians());
+                        let room = free(test);
+                        if room < 9. {
+                            continue;
+                        }
+                        let score = room / probe
+                            + dot(test, direct) * 0.56
+                            + dot(test, polar(self.axis)) * 0.19
+                            + if sign == flank { 0.24 } else { 0. };
+                        if score > best {
+                            best = score;
+                            self.heading = test;
+                        }
+                    }
+                    if best > 1.3 {
+                        break;
+                    }
+                }
+            }
+        }
+        if !self.detour {
+            self.heading = direct;
+        }
+        let goal = if self.heading == O {
+            towards(self.p, target)
+        } else {
+            self.heading
+        };
+        let aim = if !self.detour && gap < 72. {
+            mix(goal, towards(self.p, target), 0.65)
+        } else {
+            goal
+        };
+        let delta = (facing(aim) - self.axis + PI).rem_euclid(TAU) - PI;
+        self.axis += delta.clamp(-11. * STEP, 11. * STEP);
+        let cruise = tempo::body(815. + self.slot as f32 * 24.);
+        let near = tempo::body(410.);
+        let speed = if self.detour {
+            cruise
+        } else {
+            near + (cruise - near) * smooth((gap - 55.) / 45.)
+        };
+        let accel = tempo::body(7900.) * STEP;
+        self.pace += (speed - self.pace).clamp(-accel, accel);
+        let step = mul(self.heading, (STEP * self.pace).min(remaining));
+        let p = a.walls.move_circle(self.p, step, 10., HEIGHT).pos;
+        self.stride = (self.stride + dist(p, self.p) / 71.).fract();
+        self.p = p;
+    }
+}
+#[derive(Clone)]
+struct Trap {
+    at: V,
+    t: f32,
+    slot: usize,
+    snap: Option<Snap>,
+}
+#[derive(Clone)]
+struct Snap {
+    victim: usize,
+    strike: V,
+    t: f32,
+}
+impl Trap {
+    fn armed(&self) -> bool {
+        self.snap.is_none() && (0.37..10.).contains(&self.t)
+    }
+    // Six spokes plus the perimeter, even when a wall removed a plate.
+    fn wired(&self, other: &Self) -> bool {
+        self.slot != other.slot
+            && self.armed()
+            && other.armed()
+            && (self.slot == 0
+                || other.slot == 0
+                || matches!(self.slot.abs_diff(other.slot), 1 | 5))
+    }
+    fn senses(&self, p: V, plates: &[Self], a: &Arena) -> bool {
+        if !self.armed() || dist(self.at, p) > TRAP_SPREAD * 0.5 + WIRE || !a.clear(self.at, p) {
+            return false;
+        }
+        if dist(self.at, p) < PLATE_RADIUS {
+            return true;
+        }
+        plates.iter().any(|other| {
+            if !self.wired(other) {
+                return false;
+            }
+            let edge = sub(other.at, self.at);
+            let u = dot(sub(p, self.at), edge) / dot(edge, edge).max(0.001);
+            (0.0..=0.5).contains(&u)
+                && near_segment(self.at, other.at, p) < WIRE
+                && a.clear(self.at, other.at)
+        })
+    }
+}
+#[derive(Clone)]
+struct Roll {
+    clip: &'static str,
+    age: f32,
+    d: V,
+}
+#[derive(Clone, Default)]
+struct Sky {
+    age: f32,
+    spent: usize,
+    delay: f32,
+    bank: Option<(f32, V, V)>,
+    dropping: bool,
+}
+#[derive(Clone)]
+pub(super) struct Hunter {
+    tip: Tip,
+    swap: f32,
+    ammo: usize,
+    rolls: usize,
+    refill: f32,
+    haste: f32,
+    roll: Option<Roll>,
+    draw: Option<f32>,
+    release: bool,
+    kick: f32,
+    queued: bool,
+    raised: f32,
+    reload: f32,
+    sky: Option<Sky>,
+    bolts: Vec<Arrow>,
+    status: [Status; 2],
+    pack: Vec<Dog>,
+    nets: Vec<Net>,
+    traps: Vec<Trap>,
+    trapped: u8,
+    pub(super) shots: usize,
+    pub(super) salvos: usize,
+    pub(super) bites: usize,
+}
+impl Default for Hunter {
+    fn default() -> Self {
+        Self {
+            tip: Tip::Blast,
+            swap: 0.,
+            ammo: 9,
+            rolls: 3,
+            refill: 0.,
+            haste: 0.,
+            roll: None,
+            draw: None,
+            release: false,
+            kick: 0.,
+            queued: false,
+            raised: 0.,
+            reload: 0.,
+            sky: None,
+            bolts: vec![],
+            status: Default::default(),
+            pack: vec![],
+            nets: Vec::new(),
+            traps: vec![],
+            trapped: 0,
+            shots: 0,
+            salvos: 0,
+            bites: 0,
+        }
+    }
+}
+impl Hunter {
+    pub(super) fn sky_trail(&self) -> Option<(Point, Point)> {
+        self.bolts.iter().rev().find(|b| b.sky.is_some()).map(|b| {
+            let f = sat(b.t / b.duration);
+            let u = sat(f - 0.24);
+            let mut p = mix3(b.start, b.to, u);
+            let arc = (PI * u).sin();
+            p[0] += b.bend[0] * arc;
+            p[1] += b.bend[1] * arc;
+            p[2] += 58. * arc;
+            (p, b.pos)
+        })
+    }
+    fn shoot(&mut self, a: &mut Arena, draw: f32, sky: Option<usize>, sign: f32) {
+        let aim = sky.or_else(|| a.first(a.p, a.aim, BOLT_RANGE, 3.));
+        let to = aim
+            .map(|i| a.foes[i].body(41.))
+            .unwrap_or_else(|| pt(a.reach(a.p, a.aim, BOLT_RANGE, 2.), 36.));
+        let muzzle = a.socket(6);
+        // Keep the near point of a shot in front of the hand even when a
+        // close practice target stands inside the stylised weapon length.
+        let start = if dist(xy(to), a.p) < dist(xy(muzzle), a.p) + 20. || !a.clear(a.p, xy(muzzle))
+        {
+            a.chest()
+        } else {
+            muzzle
+        };
+        let speed = if sky.is_some() {
+            tempo::court(5900.)
+        } else if draw >= 0. {
+            tempo::court(9500. + draw * 4000.)
+        } else {
+            tempo::court(8200.)
+        };
+        let duration = dist(xy(start), xy(to)).hypot(start[2] - to[2]).max(12.) / speed;
+        let bend = mul(side(towards(xy(start), xy(to))), sign * 110.);
+        self.bolts.push(Arrow {
+            pos: start,
+            start,
+            to,
+            t: 0.,
+            duration,
+            tip: self.tip,
+            draw,
+            sky,
+            bend,
+        });
+        self.shots += 1;
+        a.fx.flash(start, 23. + draw.max(0.) * 19., self.tip.color());
+        a.fx.burst(start, 6, self.tip.color(), 82.);
+    }
+    fn flights(&mut self, a: &mut Arena) {
+        self.bolts.retain_mut(|b| {
+            let last = b.pos;
+            b.t += STEP;
+            let u = sat(b.t / b.duration);
+            if let Some(i) = b.sky {
+                b.to = a.foes[i].body(37.)
+            }
+            let mut p = mix3(b.start, b.to, u);
+            let bend = mul(b.bend, (PI * u).sin());
+            p[0] += bend[0];
+            p[1] += bend[1];
+            if b.sky.is_some() {
+                p[2] += 58. * (PI * u).sin()
+            }
+            let (p, hit, blocked) = a.trace_shot(last, p, 3.);
+            let d = sub(xy(p), xy(last));
+            b.pos = p;
+            let color = b.tip.color();
+            // The bolt grows as it clears the weapon. Its collision stays on the tip.
+            let growth = smooth(dist(xy(b.start), xy(p)) / tempo::court(300.));
+            let scale = (0.62 + 0.38 * growth)
+                * if b.sky.is_some() {
+                    1.28
+                } else if b.draw >= 0. {
+                    1.06 + 0.42 * b.draw
+                } else {
+                    0.88
+                };
+            let mut o =
+                a.fx.obj("bolt", raise(p, -6. * scale), scale, facing(d), color, 1.);
+            o.pitch = -(p[2] - last[2]).atan2(len(d));
+            o.tilt_at = 4.;
+            o.roll = 0.0001;
+            a.fx.still.push(o);
+            let tail = mix3(last, p, -((b.t / STEP - 1.).clamp(0., 4.)));
+            a.fx.streak(tail, p, 6.8 * scale, color, 0.84);
+            a.fx.streak(raise(tail, 2.), raise(p, 2.), 2.2 * scale, WHITE, 0.78);
+            a.fx.glow(p, color, 0.65);
+            if b.sky.is_some() || b.draw >= 0. {
+                a.fx.star(p, 12. * scale, color, 0.86);
+                a.fx.burst(last, 2, color, 77.);
+            }
+            if let Some(i) = hit {
+                let st = &mut self.status[i];
+                let sky = b.sky.is_some();
+                let base = if sky {
+                    38.
+                } else if b.draw >= 0. {
+                    42. + 38. * b.draw
+                } else {
+                    32.
+                };
+                let scaled = match b.tip {
+                    Tip::Poison => (base * 0.8).round(),
+                    Tip::Frost => (base * 0.85).round(),
+                    Tip::Blast => base,
+                };
+                let amount = scaled * if sky { 0.65 } else { 0.52 };
+                let tangent = sub(xy(p), xy(last));
+                let strike = if b.draw >= 0. {
+                    Strike::blow(tangent, 3, 145., 700. + 1400. * b.draw)
+                } else {
+                    Strike::touch(tangent)
+                };
+                a.strike(i, amount, color, strike);
+                st.bolts += 1;
+                if st.bolts % 2 == 0 {
+                    a.foes[i].flinch = 0.19;
+                    a.foes[i].tag("FLINCH", 0.43)
+                }
+                if b.draw >= 0. {
+                    a.push(i, towards(xy(b.start), xy(p)), 70. + 140. * b.draw);
+                    st.wall = 0.76;
+                }
+                match b.tip {
+                    Tip::Frost if st.immune <= 0. => {
+                        let f = &mut a.foes[i];
+                        st.frost = if f.chill > 0. { st.frost + 1 } else { 1 };
+                        if st.frost >= 4 {
+                            st.immune = 5.;
+                            f.freeze = 1.;
+                            f.chill = 0.;
+                            f.slow = 0.;
+                            st.frost = 0;
+                            f.tag("FROZEN", 1.);
+                            a.fx.debris("shard", pt(f.p, 13.), 15, WHITE, 101.);
+                        } else {
+                            f.tag("FROST", 1.8);
+                            f.chill = 1.8;
+                            f.slow = 0.15 * st.frost as f32;
+                            a.fx.shock(f.p, 35., ICE, 0.32)
+                        }
+                    }
+                    Tip::Poison => {
+                        if st.poison == 0 {
+                            st.next = 0.5
+                        }
+                        st.poison = 6;
+                        st.venom = 3. * if sky { 0.65 } else { 0.52 };
+                        a.foes[i].tag("POISON", 3.);
+                    }
+                    Tip::Blast => {
+                        a.fx.shock(a.foes[i].p, 49. + 34. * b.draw.max(0.), AMBER, 0.17);
+                        a.fx.burst(p, 16, GOLD, 148.);
+                    }
+                    _ => {}
+                }
+                a.fx.flash(p, 24. + scale * 9., color);
+                return false;
+            }
+            if u >= 1. || blocked {
+                a.fx.burst(p, 9, color, 65.);
+                return false;
+            }
+            true
+        });
+        for (i, s) in self.status.iter_mut().enumerate() {
+            dec(&mut s.immune);
+            dec(&mut s.next);
+            dec(&mut s.wall);
+            if s.poison > 0 {
+                if s.next <= 0. {
+                    s.next = 0.5;
+                    s.poison -= 1;
+                    a.hit(i, s.venom, GREEN)
+                }
+                if pulse(a.time, 0.1) {
+                    a.fx.burst(a.foes[i].body(30.), 2, GREEN, 61.)
+                }
+            }
+            let f = a.foes[i];
+            if s.wall > 0. && len(f.vel) > 4. && !a.free(f.p, 16.) {
+                a.hit(i, 9.36, AMBER);
+                s.wall = 0.
+            }
+        }
+    }
+    fn hunt(&mut self, a: &mut Arena) {
+        let target = a
+            .target
+            .filter(|&i| dist(a.p, a.foes[i].p) <= tempo::court(4000.))
+            .or_else(|| a.first(a.p, a.aim, tempo::court(4000.), 62.));
+        let Some(i) = target else {
+            a.reject_cast("MARK A TARGET");
+            return;
+        };
+        if !a.clear(a.p, a.foes[i].p) {
+            a.casts.clear();
+            return;
+        }
+        let d = towards(a.p, a.foes[i].p);
+        a.start(C, 16., "SUN HOUNDS");
+        for j in 0..3 {
+            let p = offset(
+                offset(a.p, d, if j == 1 { 32. } else { 7. }),
+                side(d),
+                (j as f32 - 1.) * 33.,
+            );
+            let p = a.walls.push_out(p, 12., HEIGHT);
+            self.pack.push(Dog {
+                p,
+                age: 0.,
+                target: i,
+                last_seen: a.foes[i].p,
+                slot: j,
+                bite: 0.,
+                next: 0.86 + 0.59 * (j + 1) as f32,
+                axis: facing(d),
+                bearing: facing(d),
+                takeoff: p,
+                strike: p,
+                style: j,
+                pace: 0.,
+                heading: d,
+                next_scan: 0.,
+                detour: false,
+                stride: j as f32 * 0.27,
+                wake: std::collections::VecDeque::with_capacity(6),
+            });
+            a.fx.shock(p, 23., GOLD, 0.2);
+            a.fx.burst(pt(p, 5.), 9, GOLD, 59.)
+        }
+    }
+    fn hounds(&mut self, a: &mut Arena) {
+        self.pack.retain_mut(|dog| {
+            dog.age += STEP;
+            let visible = !a.foes[dog.target].hidden;
+            if visible {
+                dog.last_seen = a.foes[dog.target].p;
+            }
+            let target = dog.last_seen;
+            let d = towards(dog.p, target);
+            let sign = dog.slot as f32 - 1.;
+            // A stable bearing keeps a pack around the sides of a target.
+            // Recomputing it from the dog's yaw caused the flanks to orbit.
+            let place = a.walls.push_out(
+                offset(target, polar(dog.bearing + sign * 1.22), -49.),
+                10.,
+                HEIGHT,
+            );
+            let gap = dist(dog.p, target);
+            while dog.age > dog.next + 0.25 {
+                dog.next += 1.77
+            }
+            if visible
+                && gap < 62.
+                && dog.age >= dog.next
+                && dog.bite == 0.
+                && a.clear(dog.p, target)
+            {
+                // The jump commits to the target's position on takeoff.
+                // A sidestep or a wall raised during the leap can stop it.
+                dog.takeoff = dog.p;
+                dog.strike = offset(target, d, -gap.min(22.));
+                dog.axis = facing(d);
+                dog.pace = 0.;
+                dog.bite = 0.60;
+                dog.next += 1.77;
+                dog.next_scan = 0.;
+            }
+            let (id, phase, lift) = if dog.bite > 0. {
+                let t = 0.60 - dog.bite + STEP;
+                let reach = smooth((t - 0.04) / 0.27) * (1. - 0.76 * smooth((t - 0.34) / 0.26));
+                let at = mix(dog.takeoff, dog.strike, reach);
+                let last = dog.p;
+                dog.p = a.walls.move_circle(last, sub(at, last), 8., HEIGHT).pos;
+                let lift = 13. * (PI * t / 0.6).sin().max(0.);
+                if visible
+                    && cross_at(t, 0.30)
+                    && dist(dog.p, target) < 34.
+                    && dot(polar(dog.axis), towards(dog.p, target)) > 0.29
+                    && a.clear(dog.p, target)
+                {
+                    a.strike(
+                        dog.target,
+                        7.,
+                        GOLD,
+                        Strike::touch(sub(a.foes[dog.target].p, dog.p)),
+                    );
+                    self.bites += 1;
+                    a.fx.piece("sweep", pt(target, 19.), 0.66, dog.axis, AMBER, 0.9);
+                    a.fx.burst(pt(target, 22.), 11, AMBER, 91.);
+                }
+                let style = dog.style;
+                dec(&mut dog.bite);
+                if dog.bite <= 0. {
+                    dog.style = (style + 1) % 3;
+                }
+                let bias = [-0.039, 0., 0.043][style];
+                (
+                    ["hound-bite", "hound-low", "hound-hook"][style],
+                    (t + bias * (TAU * t / 0.60).sin()) / 0.60,
+                    lift,
+                )
+            } else if gap > 55. || dist(place, dog.p) > 4. {
+                dog.approach(a, place, target);
+                if pulse(dog.age, 0.058) {
+                    a.fx.burst(pt(dog.p, 3.), 2, AMBER, 41.)
+                }
+                ("hound-run", dog.stride, 0.)
+            } else {
+                dog.pace = 0.;
+                let delta = (facing(d) - dog.axis + PI).rem_euclid(TAU) - PI;
+                dog.axis += delta.clamp(-9.3 * STEP, 9.3 * STEP);
+                ("hound-idle", (dog.age / 3.2).fract(), 0.)
+            };
+            let mut o = a.fx.pose(id, phase, pt(dog.p, lift), dog.axis, 1.);
+            o.opacity = sat((9.25 - dog.age) * 3.);
+            dog.harness(&mut a.fx, id, phase, lift, o.opacity);
+            a.fx.still.push(o);
+            a.fx.ring(dog.p, 14., GOLD, 0.63);
+            dog.age < 9.25
+        })
+    }
+    fn throws(&mut self, a: &mut Arena) {
+        self.nets.retain_mut(|net| net.tick(a));
+        self.steel(a);
+    }
+    fn steel(&mut self, a: &mut Arena) {
+        const CLOSE: f32 = 0.144;
+        for plate in &mut self.traps {
+            plate.t += STEP;
+        }
+        for i in 0..a.foes.len() {
+            let strike = a.foes[i].p;
+            if self.trapped & (1 << i) != 0 {
+                continue;
+            }
+            if let Some(n) = self
+                .traps
+                .iter()
+                .position(|t| t.senses(strike, &self.traps, a))
+            {
+                let plate = &mut self.traps[n];
+                plate.snap = Some(Snap {
+                    victim: i,
+                    strike,
+                    t: 0.,
+                });
+                self.trapped |= 1 << i;
+                a.fx.burst(pt(plate.at, 3.), 8, GOLD, 48.);
+            }
+        }
+        // Break both ends of a live wire immediately, then reel the
+        // sprung jaw towards the point of contact. The victim can evade.
+        for (i, t) in self.traps.iter().enumerate() {
+            for other in &self.traps[..i] {
+                if t.wired(other) && a.clear(t.at, other.at) {
+                    a.fx.streak(pt(t.at, 2.), pt(other.at, 2.), 1.82, GOLD, 0.78);
+                }
+            }
+        }
+        self.traps.retain_mut(|plate| {
+            if let Some(snap) = &mut plate.snap {
+                snap.t += STEP;
+                let u = sat(snap.t / CLOSE);
+                let at = mix(plate.at, snap.strike, smooth(snap.t / 0.115));
+                let lift = 5. * (u * PI).sin();
+                let mut jaw = a.fx.obj(
+                    "trap",
+                    pt(at, lift),
+                    1.02 + 0.23 * (u * PI).sin(),
+                    0.,
+                    WHITE,
+                    sat((CLOSE + 1. - snap.t) * 7.),
+                );
+                jaw.pitch = smooth((snap.t - 0.065) / (CLOSE - 0.065)) * 0.8;
+                jaw.tilt_at = 3.;
+                a.fx.still.push(jaw);
+                if cross_at(snap.t, CLOSE) {
+                    let i = snap.victim;
+                    let p = a.foes[i].p;
+                    a.fx.burst(pt(at, 6.), 13, AMBER, 135.);
+                    a.fx.flash(pt(at, 6.), 21., GOLD);
+                    if dist(snap.strike, p) <= 11.3 && a.clear(snap.strike, p) {
+                        a.hit(i, 29., AMBER);
+                        a.foes[i].stun = 0.91;
+                        a.foes[i].tag("SNARED", 0.91);
+                    }
+                }
+                return snap.t < CLOSE + 1.;
+            }
+            a.fx.piece(
+                "trap",
+                pt(plate.at, 0.),
+                1.02 * smooth(plate.t / 0.37),
+                0.,
+                WHITE,
+                1.,
+            );
+            a.fx.ring(
+                plate.at,
+                PLATE_RADIUS,
+                if plate.armed() { AMBER } else { GOLD },
+                0.76,
+            );
+            plate.t < 10.
+        });
+    }
+
+    fn aerial(&mut self, a: &mut Arena) {
+        let mut sky = self.sky.take().unwrap();
+        sky.age += STEP;
+        dec(&mut sky.delay);
+        if sky.dropping {
+            a.set("hunt-drop", sat((250. - a.z) / 250.));
+            a.fall(G * 1.35);
+            if a.z <= 0. {
+                a.fx.burst(a.feet(), 31, GOLD, 139.);
+                a.fx.shock(a.p, 89., GOLD, 0.35);
+                return;
+            }
+        } else if sky.age < 0.6 {
+            let u = sky.age / 0.60;
+            a.set("hunt-rise", u);
+            a.z = 250. * smooth(u);
+            a.fx.ring(a.p, 62. * u, SUN, 1. - u);
+            if pulse(sky.age, 0.042) {
+                a.trail(GOLD, 0.47, 0.23)
+            }
+        } else {
+            a.aimed();
+            a.set("hunt-hover", (sky.age / 1.33).fract());
+            let mut selected = vec![];
+            for i in 0..2 {
+                let p = a.foes[i].p;
+                if !a.foes[i].hidden && a.clear(a.p, p) {
+                    selected.push(i);
+                    a.fx.sight(p, 31., GOLD, -a.time * 2.);
+                    a.fx.rim(pt(p, 47.), 24., a.time, 1., SUN, 0.77);
+                }
+            }
+            if sky.spent < 5 && sky.delay <= 0. && a.buttons.tap[L] && !selected.is_empty() {
+                a.set(SHOTS[sky.spent], 0.22);
+                for i in selected {
+                    self.shoot(
+                        a,
+                        -1.,
+                        Some(i),
+                        if (sky.spent + i) % 2 == 0 { 1. } else { -1. },
+                    );
+                }
+                sky.spent += 1;
+                sky.delay = 0.32;
+                self.salvos += 1;
+                if sky.spent == 3 {
+                    // Lock both components on the third release. Changing
+                    // aim during shots four and five cannot steer the bank.
+                    let across = side(a.aim);
+                    let sign = if dot(across, a.mv) < -0.35 { -1. } else { 1. };
+                    let delta = offset(
+                        mul(a.aim, tempo::court(400.)),
+                        across,
+                        sign * tempo::court(480.),
+                    );
+                    let end = a.reach(a.p, dir(delta), len(delta), RADIUS);
+                    sky.bank = Some((0., a.p, end));
+                }
+            }
+            if let Some((t, start, end)) = sky.bank {
+                let u = smooth((t / 0.56 - 0.13) / 0.87);
+                a.z = 250. - 85. * smooth((t / 0.56 - 0.06) / 0.81);
+                a.p = mix(start, end, u);
+                if t < 0.56 {
+                    a.set("hunt-dive", u);
+                    a.trail(GOLD, 0.23, 0.087)
+                }
+                sky.bank = Some((t + STEP, start, end));
+            }
+            if sky.delay > 0. && sky.spent > 0 {
+                a.set(SHOTS[sky.spent - 1], 1. - sky.delay / 0.32)
+            }
+            a.meter("SKY VOLLEY", (6.6 - sky.age) / 6.);
+            if sky.age >= 6.6 || (sky.spent == 5 && sky.delay < 0.067) {
+                sky.dropping = true;
+                a.vz = -tempo::area(1250.)
+            }
+        }
+        self.sky = Some(sky);
+    }
+    fn dodge(&mut self, a: &mut Arena) {
+        let r = self.roll.as_mut().unwrap();
+        r.age += STEP;
+        let u = sat(r.age / 0.62);
+        let speed = roll_distance(r.age) - roll_distance(r.age - STEP);
+        a.move_by(mul(r.d, speed));
+        a.set(r.clip, u);
+        a.immune = (0.09..0.36).contains(&r.age);
+        if pulse(r.age, 0.049) {
+            a.trail(GOLD, 0.43, 0.155);
+            a.fx.burst(a.feet(), 4, GOLD, 67.)
+        }
+        if r.age >= 0.62 {
+            self.roll = None;
+            self.haste = 2.
+        }
+    }
+    pub(super) fn interrupt(&mut self) {
+        self.roll = None;
+        self.sky = None;
+        self.draw = None;
+        self.release = false;
+        self.queued = false;
+        self.raised = 0.;
+        self.kick = 0.;
+    }
+    pub(super) fn step(&mut self, a: &mut Arena) {
+        self.act(a);
+        for net in &self.nets {
+            net.leads(a);
+        }
+    }
+
+    fn act(&mut self, a: &mut Arena) {
+        self.flights(a);
+        self.hounds(a);
+        self.throws(a);
+        for t in [&mut self.swap, &mut self.haste, &mut self.kick] {
+            dec(t)
+        }
+        if self.rolls < 3 {
+            dec(&mut self.refill);
+            if self.refill <= 0. {
+                self.rolls += 1;
+                self.refill = 5.
+            }
+            if self.rolls == 0 {
+                a.cd[SHIFT] = self.refill;
+                a.total[SHIFT] = 5.
+            }
+        }
+        a.charges[SHIFT] = Some(self.rolls);
+        if a.tumbling() {
+            return;
+        }
+        if self.swap <= 0. && a.buttons.number > 0 && a.buttons.number <= 3 {
+            let tip = [Tip::Poison, Tip::Frost, Tip::Blast][a.buttons.number as usize - 1];
+            if self.tip != tip {
+                self.tip = tip;
+                self.swap = 1.5;
+                a.say(tip.name())
+            }
+        }
+        if self.roll.is_none() && self.sky.is_none() {
+            if a.want(SHIFT) && self.rolls > 0 && a.z <= 0. {
+                let d = a.steer();
+                let forward = dot(d, a.aim);
+                let clip = if forward > 0.56 {
+                    "hunt-roll"
+                } else if forward < -0.56 {
+                    "hunt-back"
+                } else if dot(d, side(a.aim)) > 0. {
+                    "hunt-right"
+                } else {
+                    "hunt-left"
+                };
+                if self.rolls == 3 {
+                    self.refill = 5.
+                }
+                self.rolls -= 1;
+                self.draw = None;
+                a.vel = O;
+                a.aimed();
+                self.roll = Some(Roll { clip, d, age: 0. });
+                a.start(SHIFT, 0.75, "DODGE ROLL");
+                a.charges[SHIFT] = Some(self.rolls);
+            } else if a.want(R) {
+                a.start(R, 45., "SKY VOLLEY");
+                self.sky = Some(Sky::default());
+                self.draw = None;
+                a.vz = 0.;
+                a.vel = O;
+                a.fx.burst(a.feet(), 29, GOLD, 160.);
+            }
+        }
+        if self.roll.is_some()
+            || self.sky.is_some()
+            || self.ammo == 0
+            || self.draw.is_some()
+            || a.want(B)
+        {
+            self.queued = false;
+            self.raised = 0.;
+        }
+        if self.roll.is_some() {
+            self.dodge(a);
+            return;
+        }
+        if self.sky.is_some() {
+            self.aerial(a);
+            return;
+        }
+        if a.buttons.tap[JUMP] && (a.z <= 0. || !a.jump_used) {
+            a.jump_used = a.z > 0.;
+            a.jump(289.);
+            a.uses[JUMP] += 1;
+        }
+        if self.draw.is_none() && a.want(B) {
+            self.draw = Some(0.);
+            self.release = false;
+        }
+        // Only a new tap can buffer a bolt. Releasing a held trigger, rolling,
+        // starting a different attack or running dry must not fire a stray shot.
+        if self.ammo > 0
+            && self.draw.is_none()
+            && a.buttons.tap[L]
+            && a.cd[L] <= 0.09
+            && self.kick <= 0.
+        {
+            self.queued = true;
+        }
+        let trigger = a.buttons.fire || self.queued;
+        if trigger {
+            self.raised = (self.raised + STEP).min(0.11);
+        } else if a.cd[L] <= INTERVAL - 0.09 {
+            self.raised = 0.;
+        }
+        let aiming =
+            self.draw.is_some() || self.kick > 0. || trigger || a.want(C) || a.want(Q) || a.want(E);
+        a.walk(if self.haste > 0. { 1.3 } else { 1. }, !aiming);
+        a.fall(G);
+        if aiming {
+            a.aimed()
+        }
+        if self.draw.is_some() {
+            let t = self.draw.unwrap() + STEP;
+            self.draw = Some(t);
+            self.release |= !a.buttons.guard;
+            let u = sat(t / 0.8);
+            if t < 0.11 {
+                a.set("hunt-raise", t / 0.11)
+            } else {
+                a.set("hunt-aim", (t * 0.3).fract())
+            }
+            let p = a.socket(6);
+            let c = self.tip.color();
+            a.meter("IMPALER", u);
+            a.fx.star(p, 8. + 13. * u, c, 0.99);
+            a.fx.rim(p, 21. - 11. * u, a.yaw, PI * 0.5, c, 0.95);
+            if self.release && t >= 0.12 {
+                self.draw = None;
+                self.kick = 0.26;
+                a.start(B, 5., "IMPALER");
+                self.shoot(a, u, None, 0.)
+            }
+            return;
+        }
+        if a.want(E) || a.want(Q) {
+            self.queued = false;
+        }
+        if a.want(C) {
+            self.hunt(a)
+        }
+        if a.want(Q) {
+            a.set("hunt-fire", 0.21);
+            let at = a.reach(
+                a.p,
+                towards(a.p, a.goal),
+                dist(a.goal, a.p).min(NET_RANGE),
+                2.,
+            );
+            // A late floor catch can overlap the next cast. Replacing a
+            // still-open trap must not erase a captive's visible strands.
+            self.nets.retain(Net::holding);
+            self.nets
+                .push(Net::new(a.socket(6), at, a.aim, dist(a.p, at)));
+            self.kick = 0.23;
+            a.start(Q, 9., "HUNTER NET")
+        } else if a.want(E) {
+            let center = limited(a.p, a.goal, tempo::court(950.));
+            if a.free(center, 5.) && a.clear(a.p, center) {
+                self.traps.clear();
+                self.trapped = 0;
+                for i in 0..7 {
+                    let at = if i == 0 {
+                        center
+                    } else {
+                        offset(
+                            center,
+                            polar(a.yaw + PI / 6. + PI * (i - 1) as f32 / 3.),
+                            TRAP_SPREAD,
+                        )
+                    };
+                    if a.free(at, 5.) && a.clear(center, at) {
+                        self.traps.push(Trap {
+                            at,
+                            t: 0.,
+                            slot: i,
+                            snap: None,
+                        })
+                    }
+                }
+                self.kick = 0.24;
+                a.start(E, 12., "STEEL TRAPS")
+            }
+        }
+        if self.kick > 0. {
+            a.set("hunt-fire", sat(1. - self.kick / 0.29));
+        } else if self.ammo == 0 {
+            self.reload += STEP;
+            a.set("hunt-reload", self.reload / 1.15);
+            a.meter("RELOAD", self.reload / 1.15);
+            if self.reload >= 1.15 {
+                self.ammo = 9;
+                self.reload = 0.
+            }
+        } else if trigger && self.raised < 0.11 {
+            a.set("hunt-raise", self.raised / 0.11);
+        } else if trigger && a.ready(L) {
+            self.queued = false;
+            a.set("hunt-fire", 0.14);
+            self.shoot(a, -1., None, 0.);
+            self.ammo -= 1;
+            self.kick = 0.28;
+            a.start(L, INTERVAL, "REPEATER")
+        } else if trigger {
+            a.set("hunt-aim", (a.time * 0.3).fract())
+        } else if a.land > 0. && self.salvos > 0 && a.mv == O {
+            a.set("hunt-kneel", 1. - a.land / 0.25)
+        }
+        if self.haste > 0. && a.mv != O && pulse(a.time, 0.1) {
+            a.fx.burst(a.feet(), 3, GOLD, 48.)
+        }
+    }
+    pub(super) fn info(&self) -> String {
+        if let Some(s) = &self.sky {
+            return format!("VOLLEY  {} / 5", 5 - s.spent);
+        }
+        let cooldown = if self.swap > 0. {
+            format!("  {:0.1}", self.swap)
+        } else {
+            String::new()
+        };
+        format!("{} / 9   {}{}", self.ammo, self.tip.name(), cooldown)
+    }
+}

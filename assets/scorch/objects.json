@@ -1,0 +1,110 @@
+{
+  "refs": [
+    {
+      "turn": 35,
+      "t": 1.3
+    },
+    {
+      "turn": 200,
+      "t": 2.7
+    },
+    {
+      "turn": 0,
+      "t": 0
+    }
+  ],
+  "background": [
+    26,
+    31,
+    39
+  ],
+  "objects": [
+    {
+      "id": "scorch-idle",
+      "w": 232,
+      "h": 156,
+      "count": 110,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 2,
+      "fps": 12,
+      "rate": 120,
+      "solid": 16,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/scorch-00.png",
+            "sheets/scorch-01.png",
+            "sheets/scorch-02.png",
+            "sheets/scorch-03.png",
+            "sheets/scorch-04.png",
+            "sheets/scorch-05.png",
+            "sheets/scorch-06.png",
+            "sheets/scorch-07.png",
+            "sheets/scorch-08.png",
+            "sheets/scorch-09.png",
+            "sheets/scorch-10.png",
+            "sheets/scorch-11.png",
+            "sheets/scorch-12.png",
+            "sheets/scorch-13.png",
+            "sheets/scorch-14.png",
+            "sheets/scorch-15.png",
+            "sheets/scorch-16.png",
+            "sheets/scorch-17.png",
+            "sheets/scorch-18.png",
+            "sheets/scorch-19.png",
+            "sheets/scorch-20.png",
+            "sheets/scorch-21.png",
+            "sheets/scorch-22.png",
+            "sheets/scorch-23.png"
+          ],
+          "parts": []
+        }
+      ]
+    }
+  ]
+}

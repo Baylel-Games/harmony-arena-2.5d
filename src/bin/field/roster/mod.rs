@@ -1,0 +1,1277 @@
+//! Hero selection, the fixed-clock practice simulation and shared targeting.
+use super::{fire::Point, meadow::TARGETS, *};
+use susuki::ui::{Ui, UiInput};
+pub(super) mod duel;
+mod effects;
+use effects::*;
+mod abaraku;
+mod bekonto;
+mod camera;
+mod colossus;
+mod cover;
+mod demo;
+pub(super) use demo::{FLOW_HEROES, FLOW_TAKE};
+mod hud;
+mod impact;
+mod star_boy;
+mod stride;
+pub(crate) use camera::MotionLevel;
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub(super) enum Hero {
+    Kumbaba,
+    #[default]
+    Scorch,
+    Abaraku,
+    Colossus,
+    Bekonto,
+    StarBoy,
+}
+use Hero::*;
+const HEROES: [Hero; 6] = [Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy];
+impl Hero {
+    pub fn from_scene(scene: &str) -> Self {
+        match scene {
+            "kumbaba" | "kumbaba-moving" => Kumbaba,
+            "starboy" | "star-boy" | "radiant" | "starcaster" => StarBoy,
+            "colossus" | "breach" => Colossus,
+            "abaraku" => Abaraku,
+            "bekonto" | "strafe" => Bekonto,
+            _ => Scorch,
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Kumbaba => "KUMBABA",
+            Scorch => "SCORCH",
+            Abaraku => "ABAR'AKU",
+            Colossus => "COLOSSUS",
+            Bekonto => "BEKONTO",
+            StarBoy => "STAR BOY",
+        }
+    }
+    fn hp(self) -> f32 {
+        match self {
+            Kumbaba => 250.,
+            Colossus => 300.,
+            Bekonto => 220.,
+            _ => 200.,
+        }
+    }
+    fn color(self) -> Tint {
+        match self {
+            Kumbaba => [108, 222, 193],
+            Scorch => [255, 123, 54],
+            Abaraku => LILAC,
+            Colossus => ICE,
+            Bekonto => [184, 219, 83],
+            StarBoy => [255, 207, 95],
+        }
+    }
+    pub fn new_kit(self) -> bool {
+        matches!(self, Abaraku | Colossus | Bekonto | StarBoy)
+    }
+}
+type Tint = [u8; 3];
+const O: V = [0.; 2];
+const L: usize = 0;
+const B: usize = 1;
+const C: usize = 2;
+const Q: usize = 3;
+const E: usize = 4;
+const R: usize = 5;
+const SHIFT: usize = 6;
+const JUMP: usize = 7;
+const G: f32 = 670.;
+fn add(a: V, b: V) -> V {
+    [a[0] + b[0], a[1] + b[1]]
+}
+fn sub(a: V, b: V) -> V {
+    [a[0] - b[0], a[1] - b[1]]
+}
+fn mul(a: V, s: f32) -> V {
+    [a[0] * s, a[1] * s]
+}
+fn dot(a: V, b: V) -> f32 {
+    a[0] * b[0] + a[1] * b[1]
+}
+fn len(a: V) -> f32 {
+    a[0].hypot(a[1])
+}
+fn dist(a: V, b: V) -> f32 {
+    len(sub(a, b))
+}
+fn dir(a: V) -> V {
+    let l = len(a);
+    if l < 0.0001 {
+        O
+    } else {
+        mul(a, 1. / l)
+    }
+}
+fn offset(a: V, d: V, n: f32) -> V {
+    add(a, mul(d, n))
+}
+fn side(a: V) -> V {
+    [a[1], -a[0]]
+}
+fn polar(yaw: f32) -> V {
+    [-yaw.sin(), yaw.cos()]
+}
+fn towards(a: V, b: V) -> V {
+    dir(sub(b, a))
+}
+fn sat(t: f32) -> f32 {
+    t.clamp(0., 1.)
+}
+fn smooth(t: f32) -> f32 {
+    let u = sat(t);
+    u * u * (3. - 2. * u)
+}
+fn mix(a: V, b: V, u: f32) -> V {
+    offset(a, sub(b, a), u)
+}
+fn xy(p: Point) -> V {
+    [p[0], p[1]]
+}
+fn pt(p: V, h: f32) -> Point {
+    [p[0], p[1], h]
+}
+fn raise(p: Point, h: f32) -> Point {
+    [p[0], p[1], p[2] + h]
+}
+fn mix3(a: Point, b: Point, u: f32) -> Point {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * u)
+}
+fn limited(from: V, to: V, max: f32) -> V {
+    offset(from, towards(from, to), max.min(dist(from, to)))
+}
+fn dec(t: &mut f32) {
+    *t = (*t - STEP).max(0.);
+    if *t < 0.00005 {
+        *t = 0.
+    }
+}
+fn cross_at(t: f32, at: f32) -> bool {
+    t + 1e-5 >= at && t - STEP + 1e-5 < at
+}
+fn pulse(t: f32, interval: f32) -> bool {
+    ((t + 1e-5) / interval).floor() > ((t - STEP + 1e-5) / interval).floor()
+}
+fn near_segment(a: V, b: V, p: V) -> f32 {
+    let ab = sub(b, a);
+    let t = sat(dot(sub(p, a), ab) / dot(ab, ab).max(0.001));
+    dist(mix(a, b, t), p)
+}
+#[derive(Clone, Copy, Default)]
+struct Buttons {
+    tap: [bool; 8],
+    dash_axis: V,
+    fire: bool,
+    guard: bool,
+    space: bool,
+    number: u8,
+}
+impl Buttons {
+    fn merge(&mut self, k: &Keys, held: bool, angle: f32) {
+        // A whole press and release can fit between 120 Hz physics ticks.
+        // Capture the direction in world space before the camera can turn.
+        if k.hero.dash {
+            self.dash_axis = dir(screen_to_world(k.mv, angle));
+        }
+        for (i, key) in [
+            k.primary,
+            k.skills[2],
+            k.hero.giant,
+            k.skills[0],
+            k.skills[1],
+            k.secondary,
+            k.hero.dash,
+            k.hero.jump,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            self.tap[i] |= key
+        }
+        self.fire = held || k.hero.attack_held;
+        self.guard = k.hero.guard_held;
+        self.space = k.hero.space_held;
+        if k.hero.number > 0 {
+            self.number = k.hero.number;
+        }
+    }
+    fn clear(&mut self) {
+        self.tap.fill(false);
+        self.dash_axis = O;
+        self.number = 0;
+    }
+}
+#[derive(Default, Clone, Copy)]
+struct Dummy {
+    p: V,
+    // Mirage breaks automatic lock-on. A manually aimed area can still hit.
+    hidden: bool,
+    // Feet and body size on the presentation-independent height axis.
+    z: f32,
+    scale: f32,
+    vel: V,
+    stun: f32,
+    slow: f32,
+    chill: f32,
+    flinch: f32,
+    flash: f32,
+    hit_count: u32,
+    damage: f32,
+    combo: f32,
+    latest: f32,
+    pop: f32,
+    net: f32,
+    form: Option<Hero>,
+    snare_blocked: bool,
+    hips: V,
+    chest: V,
+    freeze: f32,
+    tag: &'static str,
+    tag_left: f32,
+    armor: f32,
+}
+impl Dummy {
+    fn body(&self, h: f32) -> Point {
+        pt(self.p, self.z + h * self.scale.max(1.))
+    }
+    fn tag(&mut self, s: &'static str, t: f32) {
+        self.tag = s;
+        self.tag_left = t
+    }
+    fn held(&self) -> bool {
+        self.stun > 0. || self.net > 0. || self.freeze > 0.
+    }
+    fn tick(&mut self) {
+        for v in [
+            &mut self.stun,
+            &mut self.flinch,
+            &mut self.flash,
+            &mut self.pop,
+            &mut self.chill,
+            &mut self.net,
+            &mut self.freeze,
+            &mut self.tag_left,
+            &mut self.armor,
+            &mut self.combo,
+        ] {
+            dec(v)
+        }
+        if self.chill <= 0. {
+            self.slow = 0.
+        }
+    }
+}
+#[derive(Clone, Copy)]
+struct Hostile {
+    p: V,
+    d: V,
+    remaining: f32,
+}
+#[derive(Clone, Copy, Default)]
+struct Meter {
+    title: &'static str,
+    value: f32,
+}
+#[derive(Clone, Copy)]
+struct Pose {
+    id: &'static str,
+    u: f32,
+}
+#[derive(Clone)]
+struct Arena {
+    dueling: bool,
+    dealt: Contact,
+    response: impact::Response,
+    hero: Hero,
+    fx: Effects,
+    walls: World,
+    masonry: u8,
+    pan: V,
+    crossing: bool,
+    p: V,
+    yaw: f32,
+    z: f32,
+    vz: f32,
+    vel: V,
+    mv: V,
+    speed: f32,
+    time: f32,
+    cycle: f32,
+    lens: camera::BattleView,
+    last_hit: V,
+    knock: Option<impact::Knock>,
+    aim: V,
+    goal: V,
+    target: Option<usize>,
+    buttons: Buttons,
+    casts: tempo::InputBuffer<(usize, V)>,
+    dash_direction: V,
+    foes: [Dummy; 2],
+    spar: bool,
+    hostile: Vec<Hostile>,
+    timer: f32,
+    shooter: usize,
+    hp: f32,
+    shield: f32,
+    hurt: f32,
+    immune: bool,
+    armored: bool,
+    reduction: f32,
+    block: Option<(V, f32)>,
+    block_hit: f32,
+    cd: [f32; 8],
+    total: [f32; 8],
+    uses: [u32; 8],
+    last: &'static str,
+    notice: f32,
+    pose: Option<Pose>,
+    scale: f32,
+    alpha: f32,
+    tint: Tint,
+    meter: Meter,
+    charges: [Option<usize>; 8],
+    jump_used: bool,
+    air_time: f32,
+    land: f32,
+    odometer: f32,
+}
+impl Arena {
+    fn new(assets: &Assets, world: &World, hero: Hero) -> Result<Self, String> {
+        let walls = World::new(
+            world
+                .colliders
+                .iter()
+                .filter(|c| !(c.tag == usize::MAX && TARGETS.contains(&c.pos)))
+                .copied()
+                .collect(),
+        );
+        let fx = Effects::new(assets)?;
+        Ok(Self {
+            hero,
+            dueling: false,
+            dealt: Contact::default(),
+            response: impact::Response::default(),
+            fx,
+            walls,
+            masonry: 0,
+            lens: Default::default(),
+            last_hit: O,
+            knock: None,
+            pan: O,
+            crossing: false,
+            p: HOME,
+            yaw: 0.24,
+            z: 0.,
+            vz: 0.,
+            vel: O,
+            mv: O,
+            speed: RUN,
+            time: 0.,
+            cycle: 0.,
+            aim: [0., 1.],
+            goal: HOME,
+            target: None,
+            buttons: Buttons::default(),
+            casts: Default::default(),
+            dash_direction: O,
+            foes: TARGETS.map(|p| Dummy {
+                p,
+                ..Default::default()
+            }),
+            spar: false,
+            hostile: vec![],
+            timer: 0.85,
+            shooter: 0,
+            hp: hero.hp(),
+            shield: 0.,
+            hurt: 0.,
+            immune: false,
+            armored: false,
+            reduction: 1.,
+            block: None,
+            block_hit: 0.,
+            cd: [0.; 8],
+            total: [0.; 8],
+            uses: [0; 8],
+            last: "",
+            notice: 0.,
+            pose: None,
+            scale: 1.,
+            alpha: 1.,
+            tint: WHITE,
+            meter: Meter::default(),
+            charges: [None; 8],
+            jump_used: false,
+            air_time: 0.,
+            land: 0.,
+            odometer: 0.,
+        })
+    }
+    fn ready(&self, i: usize) -> bool {
+        self.cd[i] <= 0.
+    }
+    fn want(&self, i: usize) -> bool {
+        self.buttons.tap[i] && self.ready(i)
+    }
+    fn say(&mut self, text: &'static str) {
+        self.last = text;
+        self.notice = 1.1
+    }
+    fn reject_cast(&mut self, text: &'static str) {
+        self.casts.clear();
+        self.say(text)
+    }
+    fn recovery_input(&mut self) {
+        // Holds and basic attacks have their own hero-specific clocks.
+        // A release must never turn into a delayed shot or a second jump.
+        self.dash_direction = O;
+        if let Some(slot) = [SHIFT, C, Q, E, R]
+            .into_iter()
+            .find(|&i| self.buttons.tap[i])
+        {
+            self.casts.clear();
+            if self.cd[slot] <= tempo::BUFFER_TIME {
+                self.casts.press((slot, self.buttons.dash_axis));
+            }
+        } else if self.buttons.tap[JUMP] {
+            self.casts.clear();
+            if self.z <= 0. {
+                self.casts.press_for((JUMP, O), tempo::JUMP_BUFFER);
+            }
+        } else if self.buttons.tap[L] || self.buttons.tap[B] {
+            self.casts.clear();
+        }
+        if let Some((slot, movement)) = self.casts.tick() {
+            if slot == JUMP && self.z > 0. {
+                self.casts.clear();
+                return;
+            }
+            self.buttons.tap[slot] = true;
+            if slot == SHIFT {
+                self.dash_direction = movement;
+            }
+        }
+    }
+    fn start(&mut self, i: usize, seconds: f32, text: &'static str) {
+        if i != L {
+            self.casts.clear();
+        }
+        self.cd[i] = seconds;
+        self.total[i] = seconds;
+        self.uses[i] += 1;
+        self.say(text)
+    }
+    fn meter(&mut self, title: &'static str, value: f32) {
+        self.meter = Meter {
+            title,
+            value: sat(value),
+        }
+    }
+    fn face(&mut self, d: V) {
+        if len(d) > 0.01 {
+            self.yaw = facing(d)
+        }
+    }
+    fn aimed(&mut self) {
+        self.face(self.aim)
+    }
+    fn steer(&self) -> V {
+        if self.mv != O {
+            self.mv
+        } else if self.dash_direction != O && self.want(SHIFT) {
+            self.dash_direction
+        } else {
+            self.aim
+        }
+    }
+    fn feet(&self) -> Point {
+        pt(self.p, self.z)
+    }
+    fn chest(&self) -> Point {
+        pt(self.p, self.z + 47. * self.scale)
+    }
+    fn set(&mut self, id: &'static str, u: f32) {
+        self.pose = Some(Pose { id, u });
+    }
+    fn current(&self) -> Pose {
+        if let Some(p) = self.pose {
+            return p;
+        }
+        let moving = self.mv != O;
+        let walk = self.speed < 100.;
+        let u = if moving {
+            self.cycle
+        } else {
+            (self.time / 2.5).fract()
+        };
+        let id = match self.hero {
+            StarBoy => {
+                if self.z > 0. {
+                    return Pose {
+                        id: "star-jump",
+                        u: sat(self.air_time / 0.86),
+                    };
+                } else if moving {
+                    "star-run"
+                } else {
+                    "star-idle"
+                }
+            }
+            Colossus => {
+                if self.z > 0. && self.vz < 0. {
+                    "ice-fall"
+                } else if self.z > 0. {
+                    return Pose {
+                        id: if self.jump_used {
+                            "ice-twice"
+                        } else {
+                            "ice-jump"
+                        },
+                        u: sat(self.air_time / 0.76),
+                    };
+                } else if self.land > 0. && !moving {
+                    return Pose {
+                        id: "ice-land",
+                        u: 1. - self.land / 0.25,
+                    };
+                } else if !moving {
+                    "ice-idle"
+                } else if walk {
+                    "ice-walk"
+                } else {
+                    "ice-run"
+                }
+            }
+            Abaraku => {
+                if self.z > 0. {
+                    if self.vz > 0. {
+                        "shadow-jump"
+                    } else {
+                        "shadow-glide"
+                    }
+                } else if !moving {
+                    "shadow-idle"
+                } else if walk {
+                    "shadow-walk"
+                } else {
+                    "shadow-run"
+                }
+            }
+            _ => {
+                if self.z > 0. && self.vz < 0. {
+                    "hunt-fall"
+                } else if self.z > 0. {
+                    return Pose {
+                        id: "hunt-jump",
+                        u: sat(self.air_time / 0.55),
+                    };
+                } else if self.land > 0. && !moving {
+                    return Pose {
+                        id: "hunt-land",
+                        u: 1. - self.land / 0.25,
+                    };
+                } else if !moving {
+                    "hunt-idle"
+                } else if walk {
+                    "hunt-walk"
+                } else {
+                    "hunt-run"
+                }
+            }
+        };
+        Pose { id, u }
+    }
+    fn model(&self) -> Object {
+        let pose = self.current();
+        let mut o = self
+            .fx
+            .pose(pose.id, pose.u, self.feet(), self.yaw, self.scale);
+        if let Some(pair) = self.aimed_stride(pose) {
+            o.pos = xy(pair.pivot);
+            o.alt = pair.pivot[2];
+            o.layer_range[0] = pair.waist;
+        }
+        o.opacity = self.alpha;
+        o.flash = self.hurt * 2.7;
+        o.tint = self.tint;
+        o
+    }
+    fn socket(&self, slot: usize) -> Point {
+        let pose = self.current();
+        let pivot = self
+            .aimed_stride(pose)
+            .map_or_else(|| self.feet(), |s| s.pivot);
+        self.fx
+            .socket(pose.id, pose.u, pivot, self.yaw, self.scale, slot)
+    }
+    fn trail(&mut self, tint: Tint, opacity: f32, life: f32) {
+        let o = self.model();
+        self.fx.ghost(o, tint, opacity, life)
+    }
+    fn free(&self, p: V, r: f32) -> bool {
+        self.walls.depth(p, r, HEIGHT) < 0.01
+    }
+    fn reach(&self, from: V, d: V, range: f32, r: f32) -> V {
+        let steps = (range / 6.).ceil() as usize;
+        let mut last = from;
+        for i in 1..=steps {
+            let at = offset(from, d, (i as f32 * 6.).min(range));
+            if !self.free(at, r) {
+                break;
+            }
+            last = at;
+        }
+        last
+    }
+    fn clear(&self, from: V, to: V) -> bool {
+        let d = dist(from, to);
+        dist(self.reach(from, towards(from, to), d, 1.), to) < 1.
+    }
+    fn move_by(&mut self, delta: V) {
+        self.p = self.walls.move_circle(self.p, delta, RADIUS, HEIGHT).pos;
+    }
+    fn walk(&mut self, rate: f32, turn: bool) {
+        if turn && self.mv != O {
+            let delta = (facing(self.mv) - self.yaw + PI).rem_euclid(TAU) - PI;
+            self.yaw += delta.clamp(-23. * STEP, 23. * STEP)
+        }
+        let desired = mul(self.mv, self.speed * rate);
+        let accel = if self.z > 0. {
+            1050.
+        } else if dot(desired, self.vel) < 0. {
+            // A deliberate reversal should not require two full starts.
+            tempo::BRAKE * 1.75
+        } else if len(desired) < len(self.vel) {
+            tempo::BRAKE
+        } else {
+            tempo::GROUND_ACCEL
+        };
+        self.vel = limited(self.vel, desired, STEP * accel);
+        self.move_by(mul(self.vel, STEP))
+    }
+    fn jump(&mut self, v: f32) {
+        self.casts.clear();
+        self.vz = v;
+        self.z = self.z.max(0.1);
+        self.air_time = 0.;
+        self.land = 0.;
+        self.fx.shock(self.p, 26., self.hero.color(), 0.22)
+    }
+    fn fall(&mut self, gravity: f32) {
+        if self.z <= 0. && self.vz <= 0. {
+            return;
+        }
+        self.air_time += STEP;
+        self.z += STEP * (self.vz - 0.5 * gravity * STEP);
+        self.vz -= STEP * gravity;
+        if self.z <= 0. {
+            self.land_now()
+        }
+    }
+    fn land_now(&mut self) {
+        self.z = 0.;
+        self.vz = 0.;
+        self.jump_used = false;
+        self.air_time = 0.;
+        self.land = 0.25;
+        self.fx.shock(self.p, 25., self.hero.color(), 0.2)
+    }
+    fn resolve(&mut self) {
+        if self.z < 30. && !self.crossing {
+            for t in self.foes {
+                let d = dist(self.p, t.p);
+                let clearance = if self.hero == Colossus {
+                    25. + colossus::ARM_OFFSET
+                } else {
+                    25. + (self.scale - 1.) * 32.
+                };
+                if d < clearance && t.z < self.z + HEIGHT[1] && self.clear(self.p, t.p) {
+                    self.move_by(mul(
+                        if d > 0.01 {
+                            towards(t.p, self.p)
+                        } else {
+                            polar(self.yaw)
+                        },
+                        clearance - d,
+                    ))
+                }
+            }
+        }
+        self.p = self.walls.push_out(self.p, RADIUS, HEIGHT)
+    }
+    fn first(&self, a: V, d: V, r: f32, width: f32) -> Option<usize> {
+        let b = offset(a, d, r);
+        (0..2)
+            .filter(|&i| {
+                if self.foes[i].hidden {
+                    return false;
+                }
+                let p = self.foes[i].p;
+                near_segment(a, b, p) <= width + 15. && dot(sub(p, a), d) >= 0. && self.clear(a, p)
+            })
+            .min_by(|&i, &j| dist(a, self.foes[i].p).total_cmp(&dist(a, self.foes[j].p)))
+    }
+    /// Resolve a projectile in travel order. Cover can be raised between
+    /// launch and impact, even on a shot aimed at a locked target.
+    fn trace_shot(&self, from: Point, to: Point, radius: f32) -> (Point, Option<usize>, bool) {
+        let steps = (dist(xy(from), xy(to)).hypot(from[2] - to[2]) / 2.)
+            .ceil()
+            .max(1.) as usize;
+        let mut last = from;
+        for i in 1..=steps {
+            let p = mix3(from, to, i as f32 / steps as f32);
+            if !self.free(xy(p), radius) {
+                return (last, None, true);
+            }
+            if let Some(id) = self.contact(xy(last), xy(p), radius) {
+                let body = &self.foes[id];
+                if p[2] + radius >= body.z
+                    && p[2] <= body.body(66.)[2] + radius
+                    && self.clear(xy(last), body.p)
+                {
+                    return (p, Some(id), false);
+                }
+            }
+            last = p;
+        }
+        (to, None, false)
+    }
+
+    fn contact(&self, from: V, to: V, width: f32) -> Option<usize> {
+        (0..2)
+            .filter(|&i| near_segment(from, to, self.foes[i].p) <= 15. + width)
+            .min_by(|&i, &j| dist(from, self.foes[i].p).total_cmp(&dist(from, self.foes[j].p)))
+    }
+    fn hit(&mut self, i: usize, damage: f32, c: Tint) {
+        self.strike(i, damage, c, Strike::touch(sub(self.foes[i].p, self.p)));
+    }
+    fn strike(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
+        if self.dueling && i == 0 {
+            self.dealt.add(damage, strike);
+        }
+        let target = &mut self.foes[i];
+        target.flash = 0.19;
+        target.hit_count += 1;
+        if target.combo <= 0. {
+            target.damage = 0.
+        }
+        target.combo = 4.;
+        target.damage += damage;
+        target.latest = damage;
+        target.pop = 0.56;
+        self.lens.impact(damage, dist(self.p, target.p) < 100.);
+        let p = target.body(38.);
+        self.fx.burst(p, 6, c, 97.);
+        self.fx.glow(p, c, 0.71)
+    }
+    fn push(&mut self, i: usize, d: V, range: f32) {
+        // Practice targets record hits in place. Y enables live displacements.
+        if self.spar {
+            self.foes[i].vel = mul(d, range * 6.2);
+        }
+        self.foes[i].flinch = 0.23;
+    }
+    fn splash(&mut self, p: V, r: f32, damage: f32, launch: f32, c: Tint) {
+        for i in 0..2 {
+            let q = self.foes[i].p;
+            if dist(p, q) < r + 15. && self.clear(p, q) {
+                let d = towards(p, q);
+                if launch > 0. {
+                    self.strike(i, damage, c, Strike::blow(d, 2, 120., launch));
+                    self.push(i, d, launch * 0.1);
+                } else {
+                    self.strike(i, damage, c, Strike::touch(d));
+                }
+            }
+        }
+    }
+    fn prepare(&mut self, k: &Keys, angle: f32, combat: &combat::Combat) {
+        self.time += STEP;
+        self.pose = None;
+        self.alpha = 1.;
+        self.scale = 1.;
+        self.tint = WHITE;
+        self.immune = false;
+        self.armored = false;
+        self.crossing = false;
+        self.reduction = 1.;
+        self.block = None;
+        self.meter = Meter::default();
+        self.mv = dir(screen_to_world(k.mv, angle));
+        self.speed = ground_speed(k) * if self.hero == Colossus { 0.9 } else { 1. };
+        self.target = combat.target;
+        let lock = self.target.map(|i| self.foes[i].p);
+        let d = lock
+            .map(|p| sub(p, self.p))
+            .or(combat.aim)
+            .unwrap_or(polar(self.yaw));
+        self.aim = if len(d) > 0.1 {
+            dir(d)
+        } else {
+            polar(self.yaw)
+        };
+        self.goal = lock
+            .or(combat.skills.ground)
+            .unwrap_or_else(|| offset(self.p, self.aim, 180.));
+        for cd in &mut self.cd {
+            dec(cd)
+        }
+        for t in [&mut self.notice, &mut self.hurt, &mut self.land] {
+            dec(t)
+        }
+        self.fx.tick();
+        for t in &mut self.foes {
+            t.tick();
+            if self.spar && self.hero.new_kit() && !t.held() {
+                let d = mul(t.vel, STEP);
+                t.p = self.walls.move_circle(t.p, d, 15., HEIGHT).pos;
+                t.vel = mul(t.vel, 1. - 6.2 * STEP);
+            }
+        }
+    }
+    fn incoming(&mut self) {
+        if !self.spar || self.hero == Kumbaba {
+            return;
+        }
+        self.timer -= STEP;
+        if self.timer <= 0. {
+            let t = self.foes[self.shooter];
+            self.shooter ^= 1;
+            self.timer = 1.28 + t.slow * 0.85;
+            if !t.held() && t.flinch <= 0. {
+                self.hostile.push(Hostile {
+                    p: t.p,
+                    d: towards(t.p, self.p),
+                    remaining: 780.,
+                });
+            }
+        }
+        let mut n = 0;
+        while n < self.hostile.len() {
+            let bolt = &mut self.hostile[n];
+            bolt.p = offset(bolt.p, bolt.d, 198. * STEP);
+            bolt.remaining -= 198. * STEP;
+            let p = bolt.p;
+            let d = bolt.d;
+            let gap = dist(p, self.p);
+            let along = dot(sub(p, self.p), d);
+            if along >= 0. && along < 198. * STEP && gap > 16. && gap < 48. && self.z < 50. {
+                self.lens.close_call(false);
+            }
+            let at = pt(p, 39.);
+            let mut end = bolt.remaining < 0. || self.walls.depth(p, 2., HEIGHT) > 0.;
+            if self.block.is_some_and(|(b, r)| dist(b, p) < r) {
+                self.block_hit += 12.;
+                self.fx.burst(at, 16, ICE, 93.);
+                end = true;
+            } else if dist(p, self.p) < if self.shield > 0. { 44. } else { 16. } && self.z < 50. {
+                if !self.immune {
+                    let amount = 12. * self.reduction;
+                    let absorb = self.shield.min(amount);
+                    self.shield -= absorb;
+                    self.hp -= amount - absorb;
+                    self.lens.hurt(absorb > 0.);
+                    self.hurt = if absorb == 0. { 0.18 } else { 0.03 };
+                    self.react(amount - absorb, Strike::blow(d, 1, 25., 860.), d);
+                    self.fx
+                        .burst(at, 12, if absorb > 0. { LILAC } else { PINK }, 84.);
+                } else {
+                    self.lens.close_call(true);
+                }
+                end = true;
+            }
+            if end {
+                self.hostile.swap_remove(n);
+            } else {
+                self.fx
+                    .piece("dart", raise(at, -4.), 0.64, facing(d), PINK, 1.);
+                self.fx.orb(at, 4., WHITE, 1.);
+                n += 1
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct Roster {
+    a: Arena,
+    ice: colossus::Ice,
+    light: star_boy::Light,
+    voids: abaraku::Shadow,
+    hunter: bekonto::Hunter,
+    pub picking: bool,
+    pub hover: Option<V>,
+    cursor: Hero,
+    queued: Option<Hero>,
+    pub(super) wait_click: bool,
+}
+impl Roster {
+    pub fn new(assets: &Assets, world: &World, hero: Hero) -> Result<Self, String> {
+        Ok(Self {
+            a: Arena::new(assets, world, hero)?,
+            ice: Default::default(),
+            light: Default::default(),
+            voids: Default::default(),
+            hunter: Default::default(),
+            picking: false,
+            cursor: hero,
+            hover: None,
+            queued: None,
+            wait_click: false,
+        })
+    }
+    pub(crate) fn dueling(&self) -> bool {
+        self.a.dueling
+    }
+    pub fn hero(&self) -> Hero {
+        self.a.hero
+    }
+    pub fn height(&self) -> f32 {
+        self.a.z
+    }
+    pub fn follow_motion(&mut self) {
+        self.a.lens.step(self.a.hero, self.a.p, self.a.z);
+    }
+    pub fn glow(&self) -> ([f32; 4], Tint) {
+        (self.a.fx.hot, self.a.fx.hue)
+    }
+    pub fn camera_lift(&self) -> f32 {
+        self.a.z * 0.49 + (self.a.scale - 1.) * 45.
+    }
+    pub fn look_offset(&self) -> V {
+        self.a.pan
+    }
+    pub fn terrain(&self) -> &World {
+        &self.a.walls
+    }
+    pub fn tracking_shot(&self) -> bool {
+        (self.hero() == StarBoy && self.light.tracks_aim())
+            || (self.hero() == Bekonto && self.a.buttons.guard)
+    }
+    pub fn positions(&self) -> [V; 2] {
+        self.a.foes.map(|f| f.p)
+    }
+    pub fn draw(&self, o: &mut Object, tilt: f32) {
+        *o = self.a.model();
+        o.alt *= tilt.to_radians().cos();
+    }
+    fn choose(&mut self, k: &Keys) -> Option<Hero> {
+        if k.hero.selector {
+            self.picking = !self.picking;
+            self.cursor = self.hero();
+        }
+        let idx = if self.picking && k.hero.number != 0 {
+            k.hero.number
+        } else {
+            k.hero.choose
+        };
+        if let Some(h) = HEROES.get(idx.wrapping_sub(1) as usize) {
+            return Some(*h);
+        }
+        if k.hero.change {
+            return Some(HEROES[(self.hero() as usize + 1) % 6]);
+        }
+        if k.hero.reset {
+            return Some(self.hero());
+        }
+        self.queued.take()
+    }
+    fn step(&mut self, combat: &mut combat::Combat, k: &Keys, angle: f32) {
+        let a = &mut self.a;
+        combat.fire.tick();
+        let before = a.p;
+        a.prepare(k, angle, combat);
+        if !a.tumbling() {
+            a.recovery_input();
+        }
+        match a.hero {
+            StarBoy => self.light.step(a),
+            Abaraku => self.voids.step(a),
+            Bekonto => self.hunter.step(a),
+            Colossus => {
+                self.ice.step(a);
+                a.armored = self.ice.armored();
+            }
+            _ => unreachable!(),
+        }
+        if !a.tumbling() {
+            a.resolve();
+        }
+        let middle = if a.dueling {
+            a.foes[0].p
+        } else {
+            mix(a.foes[0].p, a.foes[1].p, 0.5)
+        };
+        let focus = if a.hero == StarBoy && self.light.tracks_aim() {
+            a.target.map(|i| a.foes[i].p).unwrap_or(middle)
+        } else {
+            middle
+        };
+        let wanted = limited(O, mul(sub(focus, a.p), 0.38 * smooth(a.z / 99.)), 136.);
+        a.pan = mix(a.pan, wanted, STEP * 10.);
+        let travelled = dist(a.p, before);
+        a.cycle = (a.cycle + travelled / if a.speed < 100. { 55. } else { 98. }).fract();
+        a.odometer += travelled;
+        if a.z > 10. && a.alpha > 0.1 && !a.tumbling() {
+            a.fx.ring(a.p, 13. + a.scale * 5., a.hero.color(), 0.77);
+            for k in 1..(a.z / 14.) as i32 {
+                a.fx.piece(
+                    "mote",
+                    pt(a.p, k as f32 * 14.),
+                    0.75,
+                    0.,
+                    a.hero.color(),
+                    0.79,
+                );
+            }
+        }
+        for f in a.foes {
+            if f.hidden {
+                continue;
+            }
+            if f.freeze > 0. {
+                a.fx.piece("icicle", pt(f.p, 0.), 0.79, a.time, WHITE, 0.76)
+            }
+            if f.stun > 0. {
+                let p = pt(f.p, 73.);
+                for i in 0..3 {
+                    a.fx.star(
+                        pt(
+                            offset(f.p, polar(a.time * 6. + i as f32 * TAU / 3.), 13.),
+                            p[2],
+                        ),
+                        5.,
+                        SUN,
+                        1.,
+                    )
+                }
+            }
+        }
+        a.incoming();
+        a.buttons.clear();
+        combat.hits = a.foes.map(|f| f.hit_count);
+    }
+    fn animate_dummies(&self, scene: &mut Scene, hero: usize) {
+        for (i, f) in self.a.foes.iter().enumerate() {
+            let o = &mut scene.objects[hero + 1 + POOL + i];
+            o.pos = f.p;
+            o.scale = 1.;
+            if self.a.hero.new_kit() {
+                o.flash = f.flash * 3.65;
+                o.pitch = (f.flash * 33.).sin() * f.flash;
+                o.turn = facing(towards(f.p, self.a.p));
+                o.tint = if f.freeze > 0. || f.chill > 0. {
+                    [148, 210, 255]
+                } else if f.stun > 0. {
+                    LILAC
+                } else {
+                    WHITE
+                };
+            }
+        }
+    }
+}
+
+impl Field {
+    pub(super) fn select(&mut self, scene: &mut Scene, assets: &Assets, hero: Hero, reset: bool) {
+        self.remove_cover();
+        if reset {
+            self.position = HOME;
+            self.yaw = 0.24;
+        }
+        self.position = self.world.push_out(self.position, RADIUS, HEIGHT);
+        self.gait = Gait::Idle;
+        self.phase = 0.;
+        self.pace = 0.;
+        scene.objects.truncate(self.hero + 1 + POOL);
+        for particle in &mut scene.objects[self.hero + 1..] {
+            particle.opacity = 0.
+        }
+        self.flecks.fill(Fleck::default());
+        self.combat = combat::Combat::new(scene, assets).expect("preloaded field");
+        self.ward = kumbaba::Ward::new(assets, &self.world).expect("preloaded Kumbaba");
+        self.roster = Roster::new(assets, &self.world, hero).expect("preloaded roster");
+        self.roster.a.p = self.position;
+        self.roster.a.yaw = self.yaw;
+        self.accumulator = 0.;
+    }
+    pub(super) fn route(&mut self, scene: &mut Scene, assets: &Assets, keys: &mut Keys) -> bool {
+        if let Some(hero) = self.roster.choose(keys) {
+            let click = self.roster.picking;
+            self.select(scene, assets, hero, keys.hero.reset);
+            self.roster.wait_click = click && keys.hero.attack_held;
+            if click {
+                keys.primary = false;
+            }
+        }
+        if self.roster.picking {
+            return true;
+        }
+        if self.roster.wait_click {
+            self.roster.wait_click = keys.hero.attack_held;
+            keys.primary = false;
+            keys.hero.attack_held = false;
+            self.combat.held = false;
+        }
+        // Suppress a menu click without freezing the newly selected hero.
+        // Mouse and J both reach the simulation before the next UI redraw.
+        if keys.hero.attack_held || self.input.hero.attack_held {
+            self.combat.held = keys.hero.attack_held;
+        }
+        if keys.hero.camera_preset {
+            self.camera_motion = self.camera_motion.next();
+            self.roster.a.lens.notice = 1.6;
+        }
+        if keys.hero.practice_cover {
+            self.toggle_cover()
+        }
+        if keys.hero.spar {
+            let a = &mut self.roster.a;
+            a.spar = !a.spar;
+            if !a.spar {
+                a.hostile.clear();
+                for (i, t) in a.foes.iter_mut().enumerate() {
+                    t.p = TARGETS[i];
+                    t.vel = O
+                }
+            }
+        }
+        if self.roster.tumbling() || self.roster.knocked_out() {
+            self.combat.held = false;
+            *keys = Keys::default();
+        }
+        if self.roster.hero().new_kit() {
+            self.roster
+                .a
+                .buttons
+                .merge(keys, self.combat.held, self.angle);
+        }
+        false
+    }
+    pub(super) fn extra_step(&mut self, k: &Keys) {
+        self.roster.a.p = self.position;
+        self.roster.a.yaw = self.yaw;
+        self.roster.step(&mut self.combat, k, self.angle);
+        self.position = self.roster.a.p;
+        self.yaw = self.roster.a.yaw;
+        self.distance = self.roster.a.odometer;
+        self.gait = if k.mv == O {
+            Gait::Idle
+        } else if k.sprint {
+            Gait::Walk
+        } else {
+            Gait::Run
+        };
+        self.seen[self.gait as usize] = true;
+    }
+    pub(super) fn legacy_step(&mut self, k: &Keys) {
+        let a = &mut self.roster.a;
+        a.p = self.position;
+        a.yaw = self.yaw;
+        if !a.tumbling() {
+            a.z = if a.hero == Kumbaba {
+                self.ward.height
+            } else {
+                self.combat.skills.height
+            };
+        }
+        a.prepare(k, self.angle, &self.combat);
+        for i in 0..2 {
+            let contact = std::mem::take(&mut self.combat.fire.contacts[i]);
+            if contact.damage > 0. {
+                a.strike(i, contact.damage, a.hero.color(), contact.strike);
+            }
+        }
+        if a.hero == Kumbaba {
+            let hit = std::mem::take(&mut self.ward.received);
+            if hit > 0. {
+                a.hp -= hit;
+                a.hurt = 0.18;
+                a.lens.hurt(false);
+                let d = self.ward.last_hit;
+                a.react(hit, Strike::blow(d, 1, 25., 860.), d);
+            }
+            for (i, t) in self.ward.stunned.iter().enumerate() {
+                a.foes[i].stun = *t
+            }
+        }
+        if let Some((at, d)) = self.combat.fire.cover_hit.take() {
+            a.breach(at, d, 2., 42.)
+        }
+        a.incoming();
+    }
+    // The bare court has no static scenery. Project the freshly generated
+    // stack instances around the same rounded centre that Susuki renders.
+    // Physics, target selection and attack ranges always stay in world units.
+    pub(super) fn frame_court(&mut self, scene: &mut Scene) {
+        self.court_zoom = 1.;
+        self.framing_shift = O;
+        let a = &self.roster.a;
+        if self.hero != 0 {
+            return;
+        }
+        let rise = self.tilt.to_radians().cos();
+        let spare = if self.display_keys {
+            if self.picture_height < 295. {
+                81.
+            } else {
+                104.
+            }
+        } else {
+            31.
+        };
+        let room = (self.picture_height - spare).max(145.);
+        let span = (a.z + 105. * a.scale) * rise + 14.;
+        let framing = (room / span).clamp(0.35, 1.035);
+        let base = framing.min(a.lens.zoom(self.camera_motion));
+        self.framing_shift = self.edge_pan();
+        let (zoom, shift) = self.aerial_frame(base);
+        let (zoom, shift) = self.attack_frame(zoom, shift);
+        self.framing_shift = add(self.framing_shift, shift);
+        if (zoom - 1.).abs() < 0.0002 {
+            return;
+        }
+        self.court_zoom = zoom;
+        let center = app::whole(self.focus());
+        let project = |p: V| mix(center, p, zoom);
+        // All visible stack instances were written from simulation state above.
+        for o in &mut scene.objects {
+            if o.opacity <= 0. {
+                continue;
+            }
+            o.pos = project(o.pos);
+            o.scale *= zoom;
+            o.alt *= zoom;
+        }
+        scene.lights.last_mut().unwrap().pos = project(self.position);
+    }
+    pub(super) fn draw_targets(&self, scene: &mut Scene) {
+        self.roster.animate_dummies(scene, self.hero);
+        self.reveal_fighters(scene, self.angle);
+        if self.cover_mask() != 0 {
+            let (s, c) = self.angle.sin_cos();
+            let tangent = self.tilt.to_radians().tan();
+            let panel = self.roster.a.fx.def_for("masonry");
+            for o in &mut scene.objects[self.hero + 1 + POOL + 2..] {
+                if o.def != panel || o.opacity <= 0. {
+                    continue;
+                }
+                let dp = sub(o.pos, self.position);
+                let lateral = dot(dp, [c, -s]).abs();
+                let depth = dot(dp, [s, c]);
+                let mask = smooth((45. - lateral) / 27.)
+                    * smooth((depth + 6.) / 18.)
+                    * smooth((80. - self.roster.height() - depth * tangent) / 35.);
+                o.opacity = 1. - 0.78 * mask;
+            }
+        }
+    }
+}

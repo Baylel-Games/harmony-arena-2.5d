@@ -1,0 +1,275 @@
+{
+  "refs": [
+    {
+      "turn": 35,
+      "t": 1.3
+    },
+    {
+      "turn": 200,
+      "t": 2.7
+    },
+    {
+      "turn": 0,
+      "t": 0
+    }
+  ],
+  "background": [
+    26,
+    31,
+    39
+  ],
+  "objects": [
+    {
+      "id": "scorch-idle",
+      "w": 168,
+      "h": 168,
+      "count": 62,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 2,
+      "fps": 12,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/idle-00.png",
+            "sheets/idle-01.png",
+            "sheets/idle-02.png",
+            "sheets/idle-03.png",
+            "sheets/idle-04.png",
+            "sheets/idle-05.png",
+            "sheets/idle-06.png",
+            "sheets/idle-07.png",
+            "sheets/idle-08.png",
+            "sheets/idle-09.png",
+            "sheets/idle-10.png",
+            "sheets/idle-11.png",
+            "sheets/idle-12.png",
+            "sheets/idle-13.png",
+            "sheets/idle-14.png",
+            "sheets/idle-15.png",
+            "sheets/idle-16.png",
+            "sheets/idle-17.png",
+            "sheets/idle-18.png",
+            "sheets/idle-19.png",
+            "sheets/idle-20.png",
+            "sheets/idle-21.png",
+            "sheets/idle-22.png",
+            "sheets/idle-23.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-walk",
+      "w": 168,
+      "h": 168,
+      "count": 62,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.7692307692307693,
+      "fps": 26,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/walk-00.png",
+            "sheets/walk-01.png",
+            "sheets/walk-02.png",
+            "sheets/walk-03.png",
+            "sheets/walk-04.png",
+            "sheets/walk-05.png",
+            "sheets/walk-06.png",
+            "sheets/walk-07.png",
+            "sheets/walk-08.png",
+            "sheets/walk-09.png",
+            "sheets/walk-10.png",
+            "sheets/walk-11.png",
+            "sheets/walk-12.png",
+            "sheets/walk-13.png",
+            "sheets/walk-14.png",
+            "sheets/walk-15.png",
+            "sheets/walk-16.png",
+            "sheets/walk-17.png",
+            "sheets/walk-18.png",
+            "sheets/walk-19.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-run",
+      "w": 168,
+      "h": 168,
+      "count": 62,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5925925925925926,
+      "fps": 27,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/run-00.png",
+            "sheets/run-01.png",
+            "sheets/run-02.png",
+            "sheets/run-03.png",
+            "sheets/run-04.png",
+            "sheets/run-05.png",
+            "sheets/run-06.png",
+            "sheets/run-07.png",
+            "sheets/run-08.png",
+            "sheets/run-09.png",
+            "sheets/run-10.png",
+            "sheets/run-11.png",
+            "sheets/run-12.png",
+            "sheets/run-13.png",
+            "sheets/run-14.png",
+            "sheets/run-15.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    }
+  ]
+}

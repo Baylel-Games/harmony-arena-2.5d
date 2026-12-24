@@ -1,0 +1,924 @@
+//! Lightpath, both hands, Cannon, Barrage and Flicker have independent clocks.
+//! A held RMB can cross a transfer. The shot level freezes on release.
+use super::*;
+// Lightpath climbs after a floor hit. Use its projected distance for
+// the two legs and the full horizontal range for straight lock-on skills.
+const PATH_RANGE: f32 = tempo::air(4680.);
+const PATH_SPEED: f32 = tempo::air(13050.);
+const LOCK_RANGE: f32 = tempo::court(4680.);
+const SHOT_RANGE: f32 = tempo::court(7000.);
+const SHOT_SPEED: f32 = tempo::court(14500.);
+const FLICKER: f32 = tempo::court(900.);
+fn splash_radius(level: usize) -> f32 {
+    tempo::area(450.) * CHARGE[level] / CHARGE[0]
+}
+const TRANSFER: f32 = 0.1;
+const TWIN: f32 = 7. / 30. / 0.9;
+const CHARGE: [f32; 5] = [35., 41., 47., 53., 60.];
+
+#[derive(Clone)]
+struct Pulse {
+    from: Point,
+    to: Point,
+    t: f32,
+    duration: f32,
+    pair: bool,
+}
+#[derive(Clone)]
+struct Beam {
+    from: Point,
+    to: Point,
+    life: f32,
+    width: f32,
+}
+#[derive(Clone)]
+struct Warp {
+    age: f32,
+    from: Point,
+    to: Point,
+    up: bool,
+}
+#[derive(Clone, Default)]
+struct Cannon {
+    time: f32,
+    released: Option<f32>,
+    fired: bool,
+    level: usize,
+}
+#[derive(Clone, Default)]
+struct Path {
+    age: f32,
+    origin: Point,
+    knee: Point,
+    end: Point,
+    first: f32,
+    second: f32,
+    hit: u8,
+    arrived: bool,
+}
+#[derive(Clone, Default)]
+struct Assault {
+    age: f32,
+    target: Option<usize>,
+    axis: V,
+    hit: bool,
+}
+#[derive(Clone, Default)]
+pub(super) struct Light {
+    shots: Vec<Pulse>,
+    beams: Vec<Beam>,
+    chain: [u32; 2],
+    hand: usize,
+    twin: f32,
+    cannon: Option<Cannon>,
+    barrage: Option<(f32, usize)>,
+    path: Option<Path>,
+    warp: Option<Warp>,
+    volley: Option<Assault>,
+    divine: Option<Assault>,
+    spent: usize,
+    refill: f32,
+    buffer: bool,
+    wait_release: bool,
+    framing: f32,
+    pub(super) pulses: usize,
+    pub(super) orbs: usize,
+    pub(super) cannon_level: usize,
+    pub(super) aim_path: Option<(Point, Point, usize)>,
+}
+impl Light {
+    pub(super) fn bright_beam(&self) -> Option<(Point, Point, f32)> {
+        self.beams
+            .iter()
+            .filter(|b| b.width >= 7.)
+            .max_by(|a, b| a.width.total_cmp(&b.width))
+            .map(|b| (b.from, b.to, (b.width * sat(b.life / 0.18)).min(15.)))
+    }
+    pub(super) fn frame_weight(&self) -> f32 {
+        smooth(self.framing / 0.31)
+    }
+
+    pub(super) fn tracks_aim(&self) -> bool {
+        self.path.is_some() || self.buffer || self.cannon.as_ref().is_some_and(|c| !c.fired)
+    }
+    fn lance(&mut self, from: Point, to: Point, width: f32) {
+        self.beams.push(Beam {
+            from,
+            to,
+            life: 0.21,
+            width,
+        })
+    }
+    fn trails(&mut self, a: &mut Arena) {
+        self.beams.retain_mut(|b| {
+            let u = b.life / 0.21;
+            let size = b.width * (1. + 0.23 * (1. - u));
+            a.fx.streak(b.from, b.to, size, GOLD, u * 0.79);
+            a.fx.streak(
+                raise(b.from, size * 0.27),
+                raise(b.to, size * 0.27),
+                size * 0.47,
+                WHITE,
+                u,
+            );
+            if size > 9. {
+                for j in 0..5 {
+                    let t = (1. - u + j as f32 * 0.11).min(1.);
+                    let q = mix3(b.from, b.to, t);
+                    a.fx.star(q, (9. + size * 0.38) * u, SUN, u * 0.82)
+                }
+            }
+            b.life -= STEP;
+            b.life > 0.
+        });
+        self.shots.retain_mut(|s| {
+            let old = s.t;
+            s.t += STEP;
+            let b = mix3(s.from, s.to, sat(old / s.duration));
+            let p = mix3(s.from, s.to, sat(s.t / s.duration));
+            let (p, hit, blocked) = a.trace_shot(b, p, 3.);
+            let tail = mix3(s.from, s.to, sat((s.t - 0.041) / s.duration));
+            let hue = if s.pair { GOLD } else { SUN };
+            a.fx.streak(tail, p, 6.7, hue, 0.82);
+            a.fx.streak(raise(tail, 3.), raise(p, 3.), 2.4, WHITE, 0.84);
+            a.fx.orb(p, 6.8, hue, 1.);
+            a.fx.star(p, 12., WHITE, 1.);
+            if let Some(i) = hit {
+                a.strike(
+                    i,
+                    if s.pair { 8. } else { 5. },
+                    hue,
+                    Strike::touch(sub(xy(p), xy(b))),
+                );
+                if s.pair {
+                    self.chain[i] += 1;
+                    if self.chain[i] % 3 == 0 {
+                        a.foes[i].flinch = 0.24;
+                        a.foes[i].tag("FLINCH", 0.44);
+                    }
+                }
+                a.fx.flash(p, 26., SUN);
+                return false;
+            }
+            if blocked || s.t >= s.duration {
+                a.fx.burst(p, 5, hue, 58.);
+                return false;
+            }
+            true
+        });
+    }
+    fn shoot(&mut self, a: &mut Arena, start: Point, pair: bool) {
+        let start = if a.clear(a.p, xy(start)) {
+            start
+        } else {
+            a.chest()
+        };
+        let max = SHOT_RANGE;
+        let to = if let Some(i) = a.first(a.p, a.aim, max, 6.) {
+            a.foes[i].body(36.)
+        } else {
+            pt(a.reach(a.p, a.aim, max, 2.), 34.)
+        };
+        let duration = dist(xy(to), xy(start)).hypot(to[2] - start[2]).max(12.) / SHOT_SPEED;
+        self.shots.push(Pulse {
+            from: start,
+            to,
+            t: 0.,
+            duration,
+            pair,
+        });
+        a.fx.flash(start, 15., SUN);
+        if pair {
+            self.pulses += 1;
+        } else {
+            self.orbs += 1;
+        }
+    }
+    fn orbit(&self, a: &Arena, i: usize) -> Point {
+        let d = polar(a.yaw);
+        let sign = if i % 2 == 0 { 1. } else { -1. };
+        let angle = i as f32 * 0.30;
+        let base = offset(a.p, d, -14. - angle * 7.);
+        pt(
+            offset(base, side(d), sign * (28. + angle * 8.)),
+            a.z + 88. - angle * 20. + 3. * (a.time * 7. + angle).sin(),
+        )
+    }
+    fn tick_orbs(&mut self, a: &mut Arena, frozen: bool) {
+        let Some((mut age, mut emitted)) = self.barrage else {
+            return;
+        };
+        if !frozen {
+            age += STEP
+        }
+        if age < 0.30 {
+            if a.pose.is_none() {
+                a.set("star-snap", age / 1.2)
+            }
+            let p = a.socket(0);
+            a.fx.star(p, age * 48., SUN, 0.96)
+        }
+        for i in emitted..8 {
+            let p = self.orbit(a, i);
+            let u = smooth((age - 0.005 * i as f32) / 0.27);
+            a.fx.orb(p, 6. * u, GOLD, 0.96);
+            a.fx.star(p, 8.5 * u, WHITE, 0.98);
+            a.fx.rim(p, 8. * u, a.time * 4. + i as f32, 0.94, SUN, 0.82);
+        }
+        if age + 1e-5 >= 0.3 + 0.15 * (emitted + 1) as f32 {
+            self.shoot(a, self.orbit(a, emitted), false);
+            emitted += 1;
+        }
+        self.barrage = (emitted < 8).then_some((age, emitted))
+    }
+    fn warp(&mut self, a: &mut Arena, up: bool) {
+        if self.spent == 3 || !a.ready(SHIFT) || self.warp.is_some() {
+            return;
+        }
+        let from = a.feet();
+        let d = a.steer();
+        let to = if up {
+            a.jump_used = true;
+            pt(a.p, (a.z + tempo::air(900.)).min(240.))
+        } else {
+            // The transfer sweeps the capsule. Stop on the near side
+            // of a body instead of snapping out of it after the blink.
+            let mut travel = FLICKER;
+            if a.z < 30. {
+                for f in &a.foes {
+                    let offset = sub(f.p, a.p);
+                    let inside = 25_f32.powi(2) - dot(offset, side(d)).powi(2);
+                    if inside >= 0. && dot(offset, d) > 0. {
+                        travel = travel.min((dot(offset, d) - inside.sqrt()).max(0.));
+                    }
+                }
+            }
+            pt(a.reach(a.p, d, travel, RADIUS), a.z)
+        };
+        self.warp = Some(Warp {
+            age: 0.,
+            from,
+            to,
+            up,
+        });
+        if self.spent == 0 {
+            self.refill = 3.5
+        }
+        self.spent += 1;
+        a.start(SHIFT, 0.18, if up { "VERTICAL FLICKER" } else { "FLICKER" });
+        if up {
+            a.uses[JUMP] += 1
+        }
+        a.fx.burst(a.chest(), 15, GOLD, 112.);
+    }
+    fn transit(&mut self, a: &mut Arena) -> bool {
+        let Some(w) = &mut self.warp else {
+            return false;
+        };
+        w.age += STEP;
+        a.set(
+            if w.up {
+                "star-up"
+            } else if a.z > 0. {
+                "star-warp"
+            } else {
+                "star-flicker"
+            },
+            w.age / 0.3,
+        );
+        a.immune = !w.up && w.age < TRANSFER;
+        if cross_at(w.age, TRANSFER) {
+            a.trail(SUN, 0.61, 0.23);
+            a.p = xy(w.to);
+            a.z = w.to[2];
+            if w.up {
+                a.vz = a.vz.max(28.)
+            }
+            a.fx.flash(a.chest(), 54., SUN);
+            for j in 1..=4 {
+                let t = j as f32 / 5.;
+                let mut o = a.model();
+                let at = mix3(w.from, w.to, t);
+                o.pos = xy(at);
+                o.alt = at[2];
+                a.fx.ghost(o, GOLD, 0.18 + 0.2 * t, 0.12 + 0.05 * t);
+            }
+        }
+        a.alpha = sat((w.age - TRANSFER).abs() / 0.08);
+        for j in -1..=1 {
+            let h = j as f32 * 11. + 41.;
+            a.fx.streak(
+                raise(w.from, h),
+                raise(w.to, h),
+                if j == 0 { 5.3 } else { 2.7 },
+                if j == 0 { WHITE } else { GOLD },
+                0.76,
+            )
+        }
+        if w.age >= 0.18 {
+            self.warp = None
+        }
+        true
+    }
+    fn charge(&mut self, a: &mut Arena, paused: bool) {
+        let Some(mut c) = self.cannon.take() else {
+            return;
+        };
+        c.time += STEP;
+        if c.released.is_none() {
+            if !a.buttons.guard {
+                c.released = Some(c.time);
+            }
+            c.level = (((c.time + 0.00001) / 0.6) as usize).min(4);
+        }
+        let held = c.released.unwrap_or(c.time);
+        let release = if held <= 0.1 {
+            0.30
+        } else if held < 0.4 {
+            let f = smooth((held - 0.1) / 0.30);
+            0.30 + (0.4 + 7. / 30. - 0.30) * f
+        } else {
+            held + 7. / 30.
+        };
+        if paused {
+            self.cannon = Some(c);
+            return;
+        }
+        let air = a.z > 0.;
+        let t = c.time;
+        a.aimed();
+        if c.released.is_some() && t > release - 7. / 30. {
+            a.set(
+                if air { "star-airfire" } else { "star-fire" },
+                sat((t - release + 7. / 30.) / 0.867),
+            );
+        } else if t < 0.4 {
+            a.set(if air { "star-airlift" } else { "star-lift" }, t / 0.4)
+        } else {
+            a.set(
+                if air { "star-airhold" } else { "star-hold" },
+                ((t - 0.4) / 1.2).fract(),
+            )
+        }
+        let foot = a.socket(2);
+        let power = c.level as f32;
+        if !c.fired {
+            a.meter("STAR CANNON", held / 2.4);
+            // Show the actual 3D line from the raised foot. It remains legible
+            // during a high Lightpath rebound and follows WASD while hovering.
+            if t > 0.22 && air {
+                let target = a.first(a.p, a.aim, SHOT_RANGE, 6.);
+                let end = target.map(|i| a.foes[i].body(38.)).unwrap_or_else(|| {
+                    pt(
+                        a.reach(a.p, a.aim, dist(a.p, a.goal).clamp(20., SHOT_RANGE), 1.),
+                        3.,
+                    )
+                });
+                self.aim_path = Some((foot, end, c.level));
+                if target.is_none() {
+                    a.fx.sight(xy(end), splash_radius(c.level), GOLD, a.time);
+                }
+            }
+            let size = 8. + power * 3.8;
+            a.fx.orb(foot, size, GOLD, 0.97);
+            a.fx.star(foot, size * 1.35, WHITE, 0.94);
+            for j in 0..=c.level {
+                a.fx.rim(
+                    foot,
+                    size + 3. + j as f32 * 2.,
+                    t * 3. + j as f32 * 1.25,
+                    1.2,
+                    SUN,
+                    0.72,
+                );
+            }
+            a.fx.glow(foot, GOLD, 0.7 + 0.18 * power);
+            if c.released.is_some() && t + 0.00001 >= release {
+                c.fired = true;
+                self.cannon_level = c.level;
+                let dmg = CHARGE[c.level];
+                let end = if let Some(i) = a.first(a.p, a.aim, SHOT_RANGE, 6.) {
+                    a.strike(i, dmg, SUN, Strike::blow(a.aim, 3, 0., 1200.));
+                    a.push(i, a.aim, 120.);
+                    a.foes[i].body(38.)
+                } else {
+                    let p = a.reach(a.p, a.aim, dist(a.p, a.goal).clamp(20., SHOT_RANGE), 1.);
+                    let r = splash_radius(c.level);
+                    a.splash(p, r, dmg * 15. / 35., 0., GOLD);
+                    for f in &mut a.foes {
+                        if dist(f.p, p) < r + 15. {
+                            f.flinch = 0.2
+                        }
+                    }
+                    a.fx.shock(p, r, GOLD, 0.27);
+                    pt(p, 3.)
+                };
+                self.lance(foot, end, 13. + power * 4.5);
+                a.fx.flash(end, 51. + power * 10., SUN);
+                a.fx.burst(end, 26, GOLD, 216. + power * 22.);
+                a.start(B, 0.33, "STAR CANNON");
+            }
+        }
+        if c.fired && t >= release + 0.32 {
+            self.cannon = None
+        } else {
+            self.cannon = Some(c)
+        }
+    }
+    // A ground click selects the bounce point. On the reflected leg the
+    // missing pitch input becomes height. A wall consumes the bounce instead.
+    fn path(&mut self, a: &mut Arena) {
+        let p = self.path.as_mut().unwrap();
+        p.age += STEP;
+        let t = p.age;
+        a.set(
+            if a.z > 0. {
+                "star-airpath"
+            } else {
+                "star-path"
+            },
+            sat(t / 0.8),
+        );
+        // Project the pointer onto the court for the bounce (rather than
+        // the raised aiming plane used by ordinary projectiles).
+        if p.first <= 0. && dist(a.p, a.goal) > 0.1 {
+            a.aim = towards(a.p, a.goal)
+        }
+        if t < 0.18 - 1e-5 {
+            a.aimed();
+            let b = limited(a.p, a.goal, PATH_RANGE);
+            a.fx.sight(b, 19., SUN, t * 6.);
+            a.fx.star(a.socket(0), 11. + t * 55., GOLD, 1.);
+            return;
+        }
+        if p.first <= 0. {
+            p.origin = a.chest();
+            let d = dist(a.p, a.goal).clamp(27., PATH_RANGE);
+            let at = a.reach(a.p, a.aim, d, 11.);
+            let wall = dist(a.p, at) + 1. < d;
+            let mut bend = pt(at, if wall { p.origin[2] } else { 5. });
+            p.first = dist(a.p, at).hypot(bend[2] - p.origin[2]).max(0.01);
+            if p.first > PATH_RANGE {
+                bend = mix3(p.origin, bend, PATH_RANGE / p.first);
+                p.first = PATH_RANGE
+            }
+            p.knee = bend;
+            let n = if wall {
+                let next = offset(at, a.aim, 6.);
+                dir(sub(a.walls.push_out(next, 11., HEIGHT), next))
+            } else {
+                O
+            };
+            let bounce = if wall && n != O {
+                dir(offset(a.aim, n, -2. * dot(a.aim, n)))
+            } else {
+                a.aim
+            };
+            let rest = (PATH_RANGE - p.first).max(0.);
+            let h = if wall { 0. } else { (rest * 0.64).min(162.) };
+            let run = (rest * rest - h * h).max(0.).sqrt();
+            let end = a.reach(xy(bend), bounce, run, 11.);
+            p.second = if run > 0.01 {
+                rest * dist(end, xy(bend)) / run
+            } else {
+                0.
+            };
+            p.end = pt(end, (bend[2] + h * p.second / rest.max(0.01)).max(43.));
+            if wall {
+                p.end[2] = bend[2];
+            }
+            a.fx.flash(p.origin, 42., WHITE);
+            a.trail(SUN, 0.6, 0.23);
+        }
+        let travel = ((t - 0.18) * PATH_SPEED).max(0.);
+        let prev = (travel - STEP * PATH_SPEED).max(0.);
+        let first = mix3(p.origin, p.knee, sat(travel / p.first));
+        let next = mix3(p.knee, p.end, sat((travel - p.first) / p.second.max(0.01)));
+        let head = if travel <= p.first { first } else { next };
+        let fade = 1. - sat((travel - p.first - p.second) / (PATH_SPEED * 0.17));
+        for (u, v, previous) in [
+            (p.origin, first, mix3(p.origin, p.knee, sat(prev / p.first))),
+            (
+                p.knee,
+                next,
+                mix3(p.knee, p.end, sat((prev - p.first) / p.second.max(0.01))),
+            ),
+        ] {
+            if dist(xy(u), xy(v)) < 0.2 {
+                continue;
+            }
+            a.fx.streak(u, v, 14., GOLD, 0.74 * fade);
+            a.fx.streak(raise(u, 5.), raise(v, 5.), 5.7, WHITE, fade);
+            if dist(xy(previous), xy(v)) < 0.01 {
+                continue;
+            }
+            for i in 0..2 {
+                let q = a.foes[i].p;
+                if p.hit & (1 << i) == 0
+                    && near_segment(xy(previous), xy(v), q) < 21.
+                    && a.clear(xy(previous), q)
+                {
+                    p.hit |= 1 << i;
+                    a.strike(i, 25., SUN, Strike::touch(sub(xy(v), xy(previous))));
+                    a.foes[i].flinch = 0.27;
+                }
+            }
+        }
+        a.alpha = 0.;
+        if !p.arrived {
+            a.crossing = true;
+            a.immune = true;
+            a.p = xy(head);
+            a.z = (head[2] - 43.).max(0.);
+        }
+        a.fx.star(head, 43., WHITE, fade);
+        if !p.arrived {
+            a.fx.burst(head, 2, SUN, 88.);
+        }
+        a.fx.glow(head, SUN, 1.35 * fade);
+        if travel >= p.first {
+            a.fx.ring(xy(p.knee), 36., GOLD, 0.8 * fade)
+        }
+        if travel >= p.first + p.second {
+            if !p.arrived {
+                p.arrived = true;
+                a.p = xy(p.end);
+                a.z = (p.end[2] - 43.).max(0.);
+                a.vel = O;
+                a.vz = 0.;
+                a.air_time = 0.;
+                a.fx.burst(p.end, 26, SUN, 131.);
+            }
+            let elapsed = (travel - p.first - p.second) / PATH_SPEED;
+            a.alpha = sat(elapsed / 0.095);
+            if elapsed > 0.12 {
+                self.path = None
+            }
+        }
+    }
+
+    fn kick(&mut self, a: &mut Arena) {
+        let s = self.volley.as_mut().unwrap();
+        s.age += STEP;
+        let t = s.age;
+        let release = 5. / 30.;
+        let transfer = release + 1. / 12.;
+        let hit = transfer + 7. / 30.;
+        a.set(
+            if a.z > 0. {
+                "star-airvolley"
+            } else {
+                "star-volley"
+            },
+            t / 0.867,
+        );
+        if t < release {
+            a.aimed();
+            a.fx.star(a.socket(1), 15., SUN, 1.);
+        }
+        if cross_at(t, release) {
+            s.axis = a.aim;
+            s.target = a.first(a.p, s.axis, LOCK_RANGE, 5.);
+            let end = s
+                .target
+                .map(|i| a.foes[i].p)
+                .unwrap_or_else(|| a.reach(a.p, s.axis, LOCK_RANGE, 1.));
+            self.beams.push(Beam {
+                from: a.socket(1),
+                to: pt(end, 36.),
+                width: 9.,
+                life: 0.21,
+            });
+        }
+        s.target = s.target.filter(|&i| !a.foes[i].hidden);
+        if let Some(i) = s.target {
+            let goal = a.foes[i].p;
+            a.immune = t <= hit;
+            if cross_at(t, transfer) {
+                let destination = offset(goal, s.axis, -36.);
+                if !a.free(destination, 10.) || !a.clear(a.p, destination) {
+                    self.volley = None;
+                    return;
+                }
+                a.trail(SUN, 0.7, 0.25);
+                a.p = destination;
+                a.vel = O;
+                a.z = 0.;
+                a.vz = 0.;
+                a.fx.flash(a.chest(), 37., SUN)
+            }
+            if t >= transfer {
+                let u = t - transfer;
+                a.set("star-kick", u / 0.867);
+                a.z = 27. * (sat(u / 0.59) * PI).sin().max(0.);
+                let foot = a.socket(2);
+                a.fx.star(foot, 18., SUN, 0.98);
+                a.fx.piece("sweep", raise(foot, -5.), 0.81, a.yaw + u * 7., GOLD, 0.86);
+            }
+            if !s.hit && t >= hit {
+                s.hit = true;
+                if dist(goal, a.p) <= 68. && a.clear(a.p, goal) {
+                    a.strike(i, 35., SUN, Strike::blow(s.axis, 3, 0., 1000.));
+                    a.push(i, s.axis, 125.);
+                    a.fx.flash(pt(goal, 42.), 55., WHITE);
+                }
+            }
+            if t >= transfer + 0.70 {
+                a.land_now();
+                self.volley = None
+            }
+        } else if t >= 0.36 {
+            self.volley = None
+        }
+    }
+    fn ultimate(&mut self, a: &mut Arena) {
+        let s = self.divine.as_mut().unwrap();
+        s.age += STEP;
+        let t = s.age;
+        a.set("star-divine", t / 2.5);
+        if t < 11. / 60. {
+            a.aimed();
+            a.fx.star(a.socket(0), 16., WHITE, 1.)
+        }
+        if cross_at(t, 11. / 60.) {
+            s.axis = a.aim;
+            s.target = a.first(a.p, s.axis, LOCK_RANGE, 5.);
+            let goal = s
+                .target
+                .map(|i| a.foes[i].p)
+                .unwrap_or_else(|| a.reach(a.p, s.axis, LOCK_RANGE, 1.));
+            self.beams.push(Beam {
+                from: a.socket(0),
+                to: s
+                    .target
+                    .map(|i| a.foes[i].body(39.))
+                    .unwrap_or_else(|| pt(goal, 39.)),
+                width: 7.,
+                life: 0.21,
+            });
+        }
+        s.target = s.target.filter(|&i| !a.foes[i].hidden);
+        if let Some(i) = s.target {
+            let at = a.foes[i].p;
+            let charge = smooth((t * 60. - 92.) / 28.);
+            let fade = 1. - smooth((t - 2.) / 0.36);
+            a.fx.piece(
+                "seal",
+                pt(at, 2.),
+                1.34 + 0.59 * charge,
+                -t * 2.4,
+                SUN,
+                0.84 * fade,
+            );
+            a.fx.rim(
+                pt(at, 47.),
+                58. + 25. * charge,
+                t * 4.,
+                1.16,
+                GOLD,
+                0.74 * fade,
+            );
+            let d = s.axis;
+            for (j, (depart, contact, damage, dir, z)) in [
+                (17., 30., 20., d, 31.),
+                (42., 54., 25., side(d), 35.),
+                (66., 81., 25., mul(side(d), -1.), 79.),
+                (92., 120., 40., mul(d, -1.), 132.),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if cross_at(t, depart / 60.) {
+                    let from = a.chest();
+                    let goal = a.reach(at, dir, if j == 3 { 156. } else { 59. }, 11.);
+                    a.trail(SUN, 0.65, 0.27);
+                    a.p = goal;
+                    a.z = z;
+                    a.vz = 0.;
+                    a.vel = O;
+                    a.face(towards(goal, at));
+                    self.beams.push(Beam {
+                        from,
+                        to: a.chest(),
+                        width: 9.,
+                        life: 0.21,
+                    });
+                    a.fx.burst(a.chest(), 16, SUN, 147.);
+                }
+                let u = (t * 60. - depart) / (contact - depart);
+                if (0. ..=1.).contains(&u) {
+                    a.z = if j == 3 {
+                        z - 17. * u
+                    } else {
+                        z * (1. - smooth(u))
+                    };
+                    a.alpha = 0.42 + 0.58 * smooth(u * 3.);
+                    let q = a.socket(2 + j % 2);
+                    if j != 3 {
+                        let mut arc =
+                            a.fx.obj("sweep", pt(at, 38.), 1.34, a.yaw + u * 3., GOLD, 1.);
+                        arc.pitch = [1.24, 0.15, -1.34][j];
+                        a.fx.still.push(arc);
+                        a.fx.star(q, 21., WHITE, 1.);
+                    } else {
+                        a.fx.orb(q, 6. + 22. * u, SUN, 1.);
+                        a.fx.star(q, 15. + 31. * u, WHITE, 0.98);
+                        for k in 0..8 {
+                            let angle = k as f32 * TAU / 8. + t * 4.;
+                            let r = 76. - 48. * smooth(u);
+                            let origin = pt(offset(xy(q), polar(angle), r), q[2] + angle.cos() * r);
+                            a.fx.streak(origin, mix3(origin, q, 0.43), 3., GOLD, u);
+                        }
+                    }
+                }
+                if cross_at(t, contact / 60.) && a.clear(a.p, at) {
+                    if j == 3 {
+                        self.beams.push(Beam {
+                            from: a.socket(2),
+                            to: pt(at, 40.),
+                            width: 37.,
+                            life: 0.21,
+                        });
+                        a.push(i, d, 145.);
+                        a.fx.shock(at, 169., SUN, 0.27);
+                        a.fx.shock(at, 103., GOLD, 0.17);
+                        for k in 0..9 {
+                            let v = polar(k as f32 * TAU / 9.);
+                            let p = offset(at, v, 14.);
+                            let star = a.fx.obj("nova", pt(p, 14.), 0.74, facing(v), SUN, 1.);
+                            a.fx.fade(
+                                star,
+                                0.04,
+                                pt(mul(v, 370.), 104. + 12. * k as f32),
+                                650.,
+                                3.,
+                                0.35,
+                            );
+                        }
+                    } else {
+                        a.fx.shock(at, 51. + 12. * j as f32, GOLD, 0.15);
+                        a.fx.streak(a.socket(2 + j % 2), pt(at, 38.), 13., GOLD, 1.);
+                    }
+                    let strike = if j == 3 {
+                        Strike::blow(d, 3, 0., 1500.)
+                    } else {
+                        Strike::touch(d)
+                    };
+                    a.strike(i, damage, SUN, strike);
+                    a.fx.flash(pt(at, 41.), if j == 3 { 69. } else { 36. }, WHITE);
+                    a.fx.burst(pt(at, 39.), 17, GOLD, 162.);
+                }
+            }
+            if t > 2. {
+                a.z = 115. * (1. - smooth((t - 2.) / 0.43))
+            }
+            if t > 2.49 {
+                self.divine = None;
+                a.land_now()
+            }
+        } else if t > 0.47 {
+            self.divine = None
+        }
+    }
+    pub(super) fn interrupt(&mut self) {
+        self.warp = None;
+        self.volley = None;
+        self.divine = None;
+        self.path = None;
+        self.barrage = None;
+        self.cannon = None;
+        self.aim_path = None;
+        self.twin = 0.;
+        self.framing = 0.;
+        self.buffer = false;
+    }
+    pub(super) fn step(&mut self, a: &mut Arena) {
+        // Keep the receiver of an airborne shot framed until its beam has
+        // gone, including a release during the last few frames of a fall.
+        if self.path.is_some() || (a.z > 8. && self.cannon.is_some()) {
+            self.framing = (self.framing + STEP * 2.8).min(0.52);
+        } else {
+            dec(&mut self.framing);
+        }
+        self.aim_path = None;
+        self.trails(a);
+        dec(&mut self.twin);
+        if !a.buttons.guard {
+            self.wait_release = false;
+        }
+        if self.spent > 0 {
+            dec(&mut self.refill);
+            if self.refill <= 0. {
+                self.spent -= 1;
+                self.refill = 3.5
+            }
+        }
+        a.charges[SHIFT] = Some(3 - self.spent);
+        if self.spent == 3 {
+            a.cd[SHIFT] = self.refill;
+            a.total[SHIFT] = 3.5
+        }
+        if a.tumbling() {
+            return;
+        }
+        if self.path.is_some() && (a.buttons.tap[B] || a.buttons.guard) {
+            self.buffer = true
+        }
+        if self.path.is_none()
+            && self.volley.is_none()
+            && self.divine.is_none()
+            && self.warp.is_none()
+        {
+            if a.want(R) {
+                self.divine = Some(Assault::default());
+                self.cannon = None;
+                a.start(R, 25., "DIVINE PUNISHMENT");
+            } else if a.want(C) {
+                self.volley = Some(Assault::default());
+                self.cannon = None;
+                self.wait_release = a.buttons.guard;
+                self.buffer = false;
+                a.start(C, 10., "LIGHT VOLLEY")
+            } else if a.want(Q) {
+                self.path = Some(Path::default());
+                self.cannon = None;
+                self.buffer = a.buttons.guard || a.buttons.tap[B];
+                a.start(Q, 8., "LIGHTPATH");
+            } else if a.want(SHIFT) {
+                self.warp(a, false)
+            } else if a.buttons.tap[JUMP] {
+                if a.z <= 0. {
+                    a.jump(294.);
+                    a.uses[JUMP] += 1
+                } else if !a.jump_used {
+                    self.warp(a, true)
+                }
+            }
+        }
+        let busy = self.path.is_some() || self.volley.is_some() || self.divine.is_some();
+        if a.want(E) && !busy {
+            self.barrage = Some((0., 0));
+            a.start(E, 10., "PHOTON BARRAGE")
+        }
+        if !busy
+            && !self.wait_release
+            && self.cannon.is_none()
+            && (a.buttons.tap[B] || self.buffer || a.buttons.guard)
+            && a.ready(B)
+        {
+            self.cannon = Some(Cannon::default());
+            self.buffer = false;
+        }
+        if self.path.is_some() {
+            self.path(a)
+        } else if self.divine.is_some() {
+            self.ultimate(a)
+        } else if self.volley.is_some() {
+            self.kick(a)
+        } else {
+            let active = self.transit(a);
+            let charging = self.cannon.is_some();
+            let fire = (a.buttons.tap[L] || a.buttons.fire) && !charging && !active;
+            if !active {
+                a.walk(if charging { 0.72 } else { 1. }, !fire && !charging);
+                if charging && a.buttons.guard && a.z > 0. {
+                    // Slow descent is only applied while charging. A previous
+                    // jump or vertical Flicker can still carry us upwards.
+                    if a.vz <= 0. {
+                        a.vz = a.vz.max(-12.5);
+                        a.fall(if a.vz <= -12.5 { 0. } else { G });
+                    } else {
+                        a.fall(G)
+                    }
+                } else {
+                    a.fall(G)
+                }
+            }
+            self.charge(a, active);
+            if fire && a.ready(L) {
+                self.hand ^= 1;
+                a.aimed();
+                a.start(L, TWIN, "TWIN PULSE");
+                self.twin = TWIN;
+                a.set("star-twins", 0.14 + self.hand as f32 * 0.50);
+                self.shoot(a, a.socket(self.hand), true)
+            }
+            if self.twin > 0. && !charging && !active {
+                a.aimed();
+                a.set(
+                    "star-twins",
+                    self.hand as f32 * 0.5 + 0.5 * (1. - self.twin / TWIN),
+                );
+            }
+        }
+        self.tick_orbs(a, self.warp.is_some());
+        a.charges[SHIFT] = Some(3 - self.spent);
+        if a.pose.is_none() && a.mv == O && a.z == 0. {
+            let t = a.time;
+            let p = raise(a.socket(1), 11. + 2.5 * (t * 3.).sin());
+            a.fx.star(p, 7., SUN, 1.);
+            a.fx.rim(p, 7., t, 0.9, GOLD, 0.95);
+            a.fx.rim(p, 8., -t * 1.3, -1.1, SUN, 0.93)
+        }
+    }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "harmony-arena-25d"
+description = "Harmony Arena 2.5D by Baylel Games"
+edition = "2021"
+version = "0.2.0"
+publish = false
+default-run = "field"
+
+[[bin]]
+name = "scorch"
+path = "src/main.rs"
+
+[dependencies]
+susuki = { path = "vendor/susuki" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+iroh = { version = "1.7", default-features = false, features = ["tls-ring"] }
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+base64 = "0.22"
+getrandom = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+clipboard-win = "5.5"

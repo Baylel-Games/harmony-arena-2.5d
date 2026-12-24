@@ -1,0 +1,342 @@
+//! Susuki uses an authored knockdown stack sampled from AS_Knock_Launch_F.
+//! The actor's velocity continues independently until a ground or wall hit.
+//! No skeletal-physics solver is needed in the runtime.
+use super::*;
+mod motion;
+mod recoil;
+use motion::{Flight, DOWN};
+use recoil::Recoil;
+const RETURN: f32 = 3.;
+#[derive(Clone)]
+pub(super) struct Knock {
+    age: f32,
+    velocity: V,
+    vertical: f32,
+    landing: Option<f32>,
+    yaw: f32,
+    scale: f32,
+}
+impl Arena {
+    pub(super) fn down_age(&self) -> Option<f32> {
+        self.knock.as_ref().map(|k| k.age)
+    }
+}
+impl Roster {
+    pub(crate) fn knocked_out(&self) -> bool {
+        self.a.knock.is_some()
+    }
+    pub(crate) fn was_sparring(&self) -> bool {
+        self.a.spar
+    }
+    pub(crate) fn spar_on(&mut self) {
+        self.a.spar = true
+    }
+    pub(crate) fn return_due(&self) -> bool {
+        self.a.down_age().is_some_and(|t| t + 0.00005 >= RETURN)
+    }
+    pub(crate) fn check_impact(&mut self, old: V, old_z: f32) {
+        let a = &mut self.a;
+        if a.hp > 0. || a.knock.is_some() {
+            return;
+        }
+        let delta = sub(a.p, old);
+        // Ignore a teleport delta and preserve actual dash, run and jump speed.
+        let carried = if len(delta) > 35. {
+            O
+        } else {
+            limited(O, mul(delta, 1. / STEP), 440.)
+        };
+        let force = if a.hero == Colossus { 70. } else { 104. };
+        let flight = a.response.flight.take();
+        let launch = if let Some(f) = flight {
+            limited(O, f.velocity, 1150.)
+        } else {
+            add(carried, mul(a.last_hit, force))
+        };
+        let vz = ((a.z - old_z) / STEP).clamp(-450., 550.);
+        let yaw = if a.last_hit == O {
+            a.yaw
+        } else {
+            facing(mul(a.last_hit, -1.))
+        };
+        a.knock = Some(Knock {
+            age: 0.,
+            velocity: launch,
+            vertical: if let Some(f) = flight {
+                if f.age <= f.hold {
+                    205. + 80. * f.weight
+                } else {
+                    a.vz.clamp(-450., 395.)
+                }
+            } else if old_z <= 0. {
+                96.
+            } else {
+                vz + 30.
+            },
+            landing: None,
+            yaw,
+            scale: a.scale,
+        });
+        a.hp = 0.;
+        a.shield = 0.;
+        a.hostile.clear();
+        a.vel = O;
+        a.immune = true;
+        a.alpha = 1.;
+        a.fx.burst(a.chest(), 18, a.hero.color(), 123.);
+    }
+    pub(crate) fn draw_impact(&self, o: &mut Object, tilt: f32) -> Option<Object> {
+        let a = &self.a;
+        let Some(k) = &a.knock else {
+            if let Some(f) = a.response.flight {
+                *o = f.draw(a, tilt);
+                return None;
+            }
+            o.flash = o.flash.max(a.hurt * 2.7);
+            return a.response.recoil.and_then(|r| r.draw(a, o, tilt));
+        };
+        let key = DOWN[a.hero as usize];
+        let t = if let Some(touch) = k.landing {
+            let contact = (touch / 1.274).min(0.39);
+            sat(contact + (k.age - touch) / 1.21)
+        } else {
+            (k.age / 1.274).min(0.39)
+        };
+        *o = a.fx.pose(key, t, a.feet(), k.yaw, a.scale);
+        o.alt *= tilt.to_radians().cos();
+        o.flash = 0.84 * (1. - sat(k.age / 0.18));
+        o.opacity = sat((RETURN - k.age) / 0.37);
+        None
+    }
+}
+impl Field {
+    pub(crate) fn stay_down(&mut self) {
+        let a = &mut self.roster.a;
+        let mut k = a.knock.take().unwrap();
+        k.age += STEP;
+        a.time += STEP;
+        a.fx.tick();
+        self.combat.fire.tick();
+        for foe in &mut a.foes {
+            foe.tick()
+        }
+        dec(&mut a.hurt);
+        a.pan = mix(a.pan, O, STEP * 6.5);
+        a.scale = 1. + (k.scale - 1.) * (1. - smooth(k.age / 0.8));
+        let contact = self
+            .world
+            .move_circle(a.p, mul(k.velocity, STEP), RADIUS, HEIGHT);
+        let covered = sub(contact.pos, a.p);
+        if len(covered) < len(k.velocity) * STEP * 0.8 {
+            k.velocity = mul(covered, 0.72 / STEP)
+        }
+        a.p = contact.pos;
+        if k.landing.is_none() {
+            a.z += STEP * (k.vertical - 0.5 * G * STEP);
+            k.vertical -= G * STEP;
+            if a.z <= 0. {
+                a.z = 0.;
+                k.landing = Some(k.age);
+                let force = sat(k.vertical.abs() / 290.);
+                a.fx.shock(a.p, 29. + 41. * force, a.hero.color(), 0.25);
+                a.fx.burst(a.feet(), 22, a.hero.color(), 72. + 60. * force);
+                k.velocity = mul(k.velocity, 0.55);
+            }
+        } else {
+            k.velocity = mul(k.velocity, (-7. * STEP).exp());
+        }
+        a.lens.step(a.hero, a.p, a.z);
+        a.flush(&mut self.combat.fire);
+        self.position = a.p;
+        self.yaw = k.yaw;
+        a.knock = Some(k);
+    }
+}
+
+/// Gameplay state is part of every predicted / confirmed Duel checkpoint.
+/// No wall clock, draw call or additional network packet is involved.
+#[derive(Clone, Default)]
+pub(super) struct Response {
+    points: u8,
+    window: f32,
+    group: Group,
+    group_time: f32,
+    immunity: f32,
+    slide: V,
+    recoil: Option<Recoil>,
+    flight: Option<Flight>,
+}
+
+impl Response {
+    fn qualifies(&mut self, hit: Strike) -> bool {
+        if hit.points == 0 {
+            return false;
+        }
+        if self.window <= 0. {
+            self.points = 0;
+        }
+        if hit.group == Group::Single || hit.group != self.group || self.group_time <= 0. {
+            self.points = (self.points + hit.points).min(3);
+        }
+        self.group = hit.group;
+        self.group_time = 1.;
+        self.window = 3.;
+        if self.points == 3 && hit.launch > 0. {
+            self.points = 0;
+            self.window = 0.;
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
+        add(self.points as u32);
+        add(self.group as u32);
+        for x in [
+            self.window,
+            self.group_time,
+            self.immunity,
+            self.slide[0],
+            self.slide[1],
+        ] {
+            add((x * 120.).round() as i32 as u32);
+        }
+        if let Some(f) = self.flight {
+            add(1 + f.wall as u32);
+            for v in [
+                f.age,
+                f.duration,
+                f.hold,
+                f.velocity[0],
+                f.velocity[1],
+                f.height,
+                f.apex,
+            ] {
+                add((v * 120.).round() as i32 as u32)
+            }
+        } else {
+            add(0);
+        }
+    }
+}
+
+impl Arena {
+    pub(super) fn tumbling(&self) -> bool {
+        self.response.flight.is_some()
+    }
+
+    /// Must be called with the part that reached health, after all defenses.
+    pub(super) fn react(&mut self, damage: f32, hit: Strike, fallback: V) {
+        if damage <= 0. {
+            return;
+        }
+        let mut d = dir(hit.along);
+        if d == O {
+            d = dir(fallback)
+        }
+        if d == O {
+            d = mul(polar(self.yaw), -1.)
+        }
+        self.last_hit = d;
+        self.hurt = 0.18;
+        if self.armored || self.response.immunity > 0. || self.tumbling() {
+            return;
+        }
+        if self.response.qualifies(hit) {
+            self.response.slide = O;
+            self.response.recoil = None;
+            self.response.flight = Some(Flight::new(self, d, hit.launch));
+            self.fx.burst(self.chest(), 14, SUN, 169.);
+            self.fx.shock(self.p, 34., self.hero.color(), 0.16);
+            return;
+        }
+        if hit.push > 0. {
+            self.response.slide = mul(d, tempo::court(hit.push) * 13.);
+        }
+        let next = Recoil::from_hit(self.yaw, d, damage, hit.heavy || damage >= 14.);
+        // Group nearly simultaneous contacts. A beam or poison tick should
+        // never pin the fighter to the first frame of a flinch.
+        if self.response.recoil.is_none_or(|r| {
+            next.strength > r.strength || r.age > if damage <= 4. { 0.17 } else { 0.073 }
+        }) {
+            self.response.recoil = Some(next);
+        }
+    }
+
+    fn advance_response(&mut self) {
+        let r = &mut self.response;
+        dec(&mut r.window);
+        dec(&mut r.group_time);
+        dec(&mut r.immunity);
+        if let Some(flinch) = &mut r.recoil {
+            flinch.age += STEP;
+            if flinch.age >= flinch.span {
+                r.recoil = None;
+            }
+        }
+        let slide = r.slide;
+        if slide != O {
+            r.slide = if len(slide) < 1. {
+                O
+            } else {
+                mul(slide, 1. - STEP * 13.)
+            };
+            self.move_by(mul(slide, STEP));
+        }
+        if let Some(mut flight) = self.response.flight.take() {
+            if flight.tick(self) {
+                self.z = 0.;
+                self.vz = 0.;
+                self.jump_used = false;
+                self.air_time = 0.;
+                self.land = 0.;
+                self.response.immunity = 0.65;
+            } else {
+                self.response.flight = Some(flight);
+            }
+        }
+    }
+}
+impl Roster {
+    pub(crate) fn tumbling(&self) -> bool {
+        self.a.tumbling()
+    }
+}
+impl Field {
+    pub(crate) fn interrupt_launch(&mut self) {
+        match self.roster.hero() {
+            Scorch => self.combat.interrupt(),
+            Kumbaba => self.ward.interrupt(),
+            Colossus => self.roster.ice.interrupt(),
+            Bekonto => self.roster.hunter.interrupt(),
+            Abaraku => self.roster.voids.interrupt(),
+            StarBoy => self.roster.light.interrupt(),
+        }
+        let a = &mut self.roster.a;
+        a.casts.clear();
+        a.buttons = Buttons::default();
+        a.meter = Meter::default();
+        a.pose = None;
+        a.vel = O;
+        a.vz = 0.;
+        a.mv = O;
+        a.alpha = 1.;
+        a.crossing = false;
+        self.input = Keys::default();
+        self.combat.held = false;
+        self.pace = 0.;
+        self.phase = 0.;
+        self.gait = Gait::Idle;
+    }
+
+    pub(crate) fn finish_response(&mut self, was_flying: bool) {
+        if self.roster.tumbling() && !was_flying {
+            self.interrupt_launch();
+        }
+        let a = &mut self.roster.a;
+        a.advance_response();
+        a.flush(&mut self.combat.fire);
+        self.position = a.p;
+        self.yaw = a.yaw;
+    }
+}

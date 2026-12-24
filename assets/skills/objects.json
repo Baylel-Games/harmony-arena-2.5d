@@ -1,0 +1,1394 @@
+{
+  "refs": [
+    {
+      "turn": 35,
+      "t": 1.3
+    },
+    {
+      "turn": 200,
+      "t": 2.7
+    },
+    {
+      "turn": 0,
+      "t": 0
+    }
+  ],
+  "background": [
+    26,
+    31,
+    39
+  ],
+  "objects": [
+    {
+      "id": "scorch-shower",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.25,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/shower-00.png",
+            "sheets/shower-01.png",
+            "sheets/shower-02.png",
+            "sheets/shower-03.png",
+            "sheets/shower-04.png",
+            "sheets/shower-05.png",
+            "sheets/shower-06.png",
+            "sheets/shower-07.png",
+            "sheets/shower-08.png",
+            "sheets/shower-09.png",
+            "sheets/shower-10.png",
+            "sheets/shower-11.png",
+            "sheets/shower-12.png",
+            "sheets/shower-13.png",
+            "sheets/shower-14.png",
+            "sheets/shower-15.png",
+            "sheets/shower-16.png",
+            "sheets/shower-17.png",
+            "sheets/shower-18.png",
+            "sheets/shower-19.png",
+            "sheets/shower-20.png",
+            "sheets/shower-21.png",
+            "sheets/shower-22.png",
+            "sheets/shower-23.png",
+            "sheets/shower-24.png",
+            "sheets/shower-25.png",
+            "sheets/shower-26.png",
+            "sheets/shower-27.png",
+            "sheets/shower-28.png",
+            "sheets/shower-29.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-lava",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.4583333333333333,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/lava-00.png",
+            "sheets/lava-01.png",
+            "sheets/lava-02.png",
+            "sheets/lava-03.png",
+            "sheets/lava-04.png",
+            "sheets/lava-05.png",
+            "sheets/lava-06.png",
+            "sheets/lava-07.png",
+            "sheets/lava-08.png",
+            "sheets/lava-09.png",
+            "sheets/lava-10.png",
+            "sheets/lava-11.png",
+            "sheets/lava-12.png",
+            "sheets/lava-13.png",
+            "sheets/lava-14.png",
+            "sheets/lava-15.png",
+            "sheets/lava-16.png",
+            "sheets/lava-17.png",
+            "sheets/lava-18.png",
+            "sheets/lava-19.png",
+            "sheets/lava-20.png",
+            "sheets/lava-21.png",
+            "sheets/lava-22.png",
+            "sheets/lava-23.png",
+            "sheets/lava-24.png",
+            "sheets/lava-25.png",
+            "sheets/lava-26.png",
+            "sheets/lava-27.png",
+            "sheets/lava-28.png",
+            "sheets/lava-29.png",
+            "sheets/lava-30.png",
+            "sheets/lava-31.png",
+            "sheets/lava-32.png",
+            "sheets/lava-33.png",
+            "sheets/lava-34.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-inferno",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.5416666666666667,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/inferno-00.png",
+            "sheets/inferno-01.png",
+            "sheets/inferno-02.png",
+            "sheets/inferno-03.png",
+            "sheets/inferno-04.png",
+            "sheets/inferno-05.png",
+            "sheets/inferno-06.png",
+            "sheets/inferno-07.png",
+            "sheets/inferno-08.png",
+            "sheets/inferno-09.png",
+            "sheets/inferno-10.png",
+            "sheets/inferno-11.png",
+            "sheets/inferno-12.png",
+            "sheets/inferno-13.png",
+            "sheets/inferno-14.png",
+            "sheets/inferno-15.png",
+            "sheets/inferno-16.png",
+            "sheets/inferno-17.png",
+            "sheets/inferno-18.png",
+            "sheets/inferno-19.png",
+            "sheets/inferno-20.png",
+            "sheets/inferno-21.png",
+            "sheets/inferno-22.png",
+            "sheets/inferno-23.png",
+            "sheets/inferno-24.png",
+            "sheets/inferno-25.png",
+            "sheets/inferno-26.png",
+            "sheets/inferno-27.png",
+            "sheets/inferno-28.png",
+            "sheets/inferno-29.png",
+            "sheets/inferno-30.png",
+            "sheets/inferno-31.png",
+            "sheets/inferno-32.png",
+            "sheets/inferno-33.png",
+            "sheets/inferno-34.png",
+            "sheets/inferno-35.png",
+            "sheets/inferno-36.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-dash",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4166666666666667,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/dash-00.png",
+            "sheets/dash-01.png",
+            "sheets/dash-02.png",
+            "sheets/dash-03.png",
+            "sheets/dash-04.png",
+            "sheets/dash-05.png",
+            "sheets/dash-06.png",
+            "sheets/dash-07.png",
+            "sheets/dash-08.png",
+            "sheets/dash-09.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-dash-l",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4166666666666667,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/dash-l-00.png",
+            "sheets/dash-l-01.png",
+            "sheets/dash-l-02.png",
+            "sheets/dash-l-03.png",
+            "sheets/dash-l-04.png",
+            "sheets/dash-l-05.png",
+            "sheets/dash-l-06.png",
+            "sheets/dash-l-07.png",
+            "sheets/dash-l-08.png",
+            "sheets/dash-l-09.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-dash-r",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4166666666666667,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/dash-r-00.png",
+            "sheets/dash-r-01.png",
+            "sheets/dash-r-02.png",
+            "sheets/dash-r-03.png",
+            "sheets/dash-r-04.png",
+            "sheets/dash-r-05.png",
+            "sheets/dash-r-06.png",
+            "sheets/dash-r-07.png",
+            "sheets/dash-r-08.png",
+            "sheets/dash-r-09.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-jump",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.875,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/jump-00.png",
+            "sheets/jump-01.png",
+            "sheets/jump-02.png",
+            "sheets/jump-03.png",
+            "sheets/jump-04.png",
+            "sheets/jump-05.png",
+            "sheets/jump-06.png",
+            "sheets/jump-07.png",
+            "sheets/jump-08.png",
+            "sheets/jump-09.png",
+            "sheets/jump-10.png",
+            "sheets/jump-11.png",
+            "sheets/jump-12.png",
+            "sheets/jump-13.png",
+            "sheets/jump-14.png",
+            "sheets/jump-15.png",
+            "sheets/jump-16.png",
+            "sheets/jump-17.png",
+            "sheets/jump-18.png",
+            "sheets/jump-19.png",
+            "sheets/jump-20.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-jet-up",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.20833333333333334,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/jet-up-00.png",
+            "sheets/jet-up-01.png",
+            "sheets/jet-up-02.png",
+            "sheets/jet-up-03.png",
+            "sheets/jet-up-04.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-jet-front",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.20833333333333334,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/jet-front-00.png",
+            "sheets/jet-front-01.png",
+            "sheets/jet-front-02.png",
+            "sheets/jet-front-03.png",
+            "sheets/jet-front-04.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-jet-left",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.20833333333333334,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/jet-left-00.png",
+            "sheets/jet-left-01.png",
+            "sheets/jet-left-02.png",
+            "sheets/jet-left-03.png",
+            "sheets/jet-left-04.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-jet-right",
+      "w": 160,
+      "h": 160,
+      "count": 78,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.20833333333333334,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/jet-right-00.png",
+            "sheets/jet-right-01.png",
+            "sheets/jet-right-02.png",
+            "sheets/jet-right-03.png",
+            "sheets/jet-right-04.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "sun",
+      "w": 76,
+      "h": 84,
+      "count": 48,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.5,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 47,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/sun-0.png",
+            "sheets/sun-1.png",
+            "sheets/sun-2.png",
+            "sheets/sun-3.png",
+            "sheets/sun-4.png",
+            "sheets/sun-5.png",
+            "sheets/sun-6.png",
+            "sheets/sun-7.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "comet",
+      "w": 42,
+      "h": 42,
+      "count": 62,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.375,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 61,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/comet-0.png",
+            "sheets/comet-1.png",
+            "sheets/comet-2.png",
+            "sheets/comet-3.png",
+            "sheets/comet-4.png",
+            "sheets/comet-5.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "basalt",
+      "w": 42,
+      "h": 48,
+      "count": 52,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.0625,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 51,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/basalt-0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "magma",
+      "w": 70,
+      "h": 40,
+      "count": 9,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.3125,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 8,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/magma-0.png",
+            "sheets/magma-1.png",
+            "sheets/magma-2.png",
+            "sheets/magma-3.png",
+            "sheets/magma-4.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "sight",
+      "w": 98,
+      "h": 98,
+      "count": 2,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.0625,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 1,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/sight-0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ],
+            [
+              170,
+              255,
+              239
+            ],
+            [
+              56,
+              210,
+              210
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "rune",
+      "w": 98,
+      "h": 98,
+      "count": 2,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.0625,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 1,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/rune-0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ],
+            [
+              170,
+              255,
+              239
+            ],
+            [
+              56,
+              210,
+              210
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "ash",
+      "w": 98,
+      "h": 98,
+      "count": 2,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.0625,
+      "fps": 16,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 1,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/ash-0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              158,
+              24,
+              33
+            ],
+            [
+              224,
+              45,
+              14
+            ],
+            [
+              255,
+              84,
+              17
+            ],
+            [
+              255,
+              145,
+              33
+            ],
+            [
+              255,
+              210,
+              61
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              240
+            ],
+            [
+              170,
+              255,
+              239
+            ],
+            [
+              56,
+              210,
+              210
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    }
+  ]
+}

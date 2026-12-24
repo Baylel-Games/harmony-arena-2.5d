@@ -1,0 +1,4333 @@
+{
+ "refs": [
+  {
+   "turn": 35,
+   "t": 1.3
+  },
+  {
+   "turn": 200,
+   "t": 2.7
+  },
+  {
+   "turn": 0,
+   "t": 0
+  }
+ ],
+ "background": [
+  26,
+  31,
+  39
+ ],
+ "objects": [
+  {
+   "id": "shadow-idle",
+   "w": 60,
+   "h": 50,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.9166666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-idle-0.png",
+      "sheets/shadow-idle-1.png",
+      "sheets/shadow-idle-2.png",
+      "sheets/shadow-idle-3.png",
+      "sheets/shadow-idle-4.png",
+      "sheets/shadow-idle-5.png",
+      "sheets/shadow-idle-6.png",
+      "sheets/shadow-idle-7.png",
+      "sheets/shadow-idle-8.png",
+      "sheets/shadow-idle-9.png",
+      "sheets/shadow-idle-10.png",
+      "sheets/shadow-idle-11.png",
+      "sheets/shadow-idle-12.png",
+      "sheets/shadow-idle-13.png",
+      "sheets/shadow-idle-14.png",
+      "sheets/shadow-idle-15.png",
+      "sheets/shadow-idle-16.png",
+      "sheets/shadow-idle-17.png",
+      "sheets/shadow-idle-18.png",
+      "sheets/shadow-idle-19.png",
+      "sheets/shadow-idle-20.png",
+      "sheets/shadow-idle-21.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-walk",
+   "w": 72,
+   "h": 70,
+   "count": 62,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-walk-0.png",
+      "sheets/shadow-walk-1.png",
+      "sheets/shadow-walk-2.png",
+      "sheets/shadow-walk-3.png",
+      "sheets/shadow-walk-4.png",
+      "sheets/shadow-walk-5.png",
+      "sheets/shadow-walk-6.png",
+      "sheets/shadow-walk-7.png",
+      "sheets/shadow-walk-8.png",
+      "sheets/shadow-walk-9.png",
+      "sheets/shadow-walk-10.png",
+      "sheets/shadow-walk-11.png",
+      "sheets/shadow-walk-12.png",
+      "sheets/shadow-walk-13.png",
+      "sheets/shadow-walk-14.png",
+      "sheets/shadow-walk-15.png",
+      "sheets/shadow-walk-16.png",
+      "sheets/shadow-walk-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-run",
+   "w": 64,
+   "h": 96,
+   "count": 45,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-run-0.png",
+      "sheets/shadow-run-1.png",
+      "sheets/shadow-run-2.png",
+      "sheets/shadow-run-3.png",
+      "sheets/shadow-run-4.png",
+      "sheets/shadow-run-5.png",
+      "sheets/shadow-run-6.png",
+      "sheets/shadow-run-7.png",
+      "sheets/shadow-run-8.png",
+      "sheets/shadow-run-9.png",
+      "sheets/shadow-run-10.png",
+      "sheets/shadow-run-11.png",
+      "sheets/shadow-run-12.png",
+      "sheets/shadow-run-13.png",
+      "sheets/shadow-run-14.png",
+      "sheets/shadow-run-15.png",
+      "sheets/shadow-run-16.png",
+      "sheets/shadow-run-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-phase",
+   "w": 54,
+   "h": 110,
+   "count": 18,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-phase-0.png",
+      "sheets/shadow-phase-1.png",
+      "sheets/shadow-phase-2.png",
+      "sheets/shadow-phase-3.png",
+      "sheets/shadow-phase-4.png",
+      "sheets/shadow-phase-5.png",
+      "sheets/shadow-phase-6.png",
+      "sheets/shadow-phase-7.png",
+      "sheets/shadow-phase-8.png",
+      "sheets/shadow-phase-9.png",
+      "sheets/shadow-phase-10.png",
+      "sheets/shadow-phase-11.png",
+      "sheets/shadow-phase-12.png",
+      "sheets/shadow-phase-13.png",
+      "sheets/shadow-phase-14.png",
+      "sheets/shadow-phase-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-jump",
+   "w": 64,
+   "h": 48,
+   "count": 68,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-jump-0.png",
+      "sheets/shadow-jump-1.png",
+      "sheets/shadow-jump-2.png",
+      "sheets/shadow-jump-3.png",
+      "sheets/shadow-jump-4.png",
+      "sheets/shadow-jump-5.png",
+      "sheets/shadow-jump-6.png",
+      "sheets/shadow-jump-7.png",
+      "sheets/shadow-jump-8.png",
+      "sheets/shadow-jump-9.png",
+      "sheets/shadow-jump-10.png",
+      "sheets/shadow-jump-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-glide",
+   "w": 32,
+   "h": 38,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-glide-0.png",
+      "sheets/shadow-glide-1.png",
+      "sheets/shadow-glide-2.png",
+      "sheets/shadow-glide-3.png",
+      "sheets/shadow-glide-4.png",
+      "sheets/shadow-glide-5.png",
+      "sheets/shadow-glide-6.png",
+      "sheets/shadow-glide-7.png",
+      "sheets/shadow-glide-8.png",
+      "sheets/shadow-glide-9.png",
+      "sheets/shadow-glide-10.png",
+      "sheets/shadow-glide-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-beam",
+   "w": 66,
+   "h": 108,
+   "count": 68,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-beam-0.png",
+      "sheets/shadow-beam-1.png",
+      "sheets/shadow-beam-2.png",
+      "sheets/shadow-beam-3.png",
+      "sheets/shadow-beam-4.png",
+      "sheets/shadow-beam-5.png",
+      "sheets/shadow-beam-6.png",
+      "sheets/shadow-beam-7.png",
+      "sheets/shadow-beam-8.png",
+      "sheets/shadow-beam-9.png",
+      "sheets/shadow-beam-10.png",
+      "sheets/shadow-beam-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-blast",
+   "w": 74,
+   "h": 104,
+   "count": 75,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-blast-0.png",
+      "sheets/shadow-blast-1.png",
+      "sheets/shadow-blast-2.png",
+      "sheets/shadow-blast-3.png",
+      "sheets/shadow-blast-4.png",
+      "sheets/shadow-blast-5.png",
+      "sheets/shadow-blast-6.png",
+      "sheets/shadow-blast-7.png",
+      "sheets/shadow-blast-8.png",
+      "sheets/shadow-blast-9.png",
+      "sheets/shadow-blast-10.png",
+      "sheets/shadow-blast-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-pull",
+   "w": 38,
+   "h": 96,
+   "count": 66,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.875,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-pull-0.png",
+      "sheets/shadow-pull-1.png",
+      "sheets/shadow-pull-2.png",
+      "sheets/shadow-pull-3.png",
+      "sheets/shadow-pull-4.png",
+      "sheets/shadow-pull-5.png",
+      "sheets/shadow-pull-6.png",
+      "sheets/shadow-pull-7.png",
+      "sheets/shadow-pull-8.png",
+      "sheets/shadow-pull-9.png",
+      "sheets/shadow-pull-10.png",
+      "sheets/shadow-pull-11.png",
+      "sheets/shadow-pull-12.png",
+      "sheets/shadow-pull-13.png",
+      "sheets/shadow-pull-14.png",
+      "sheets/shadow-pull-15.png",
+      "sheets/shadow-pull-16.png",
+      "sheets/shadow-pull-17.png",
+      "sheets/shadow-pull-18.png",
+      "sheets/shadow-pull-19.png",
+      "sheets/shadow-pull-20.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-ward",
+   "w": 110,
+   "h": 104,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-ward-0.png",
+      "sheets/shadow-ward-1.png",
+      "sheets/shadow-ward-2.png",
+      "sheets/shadow-ward-3.png",
+      "sheets/shadow-ward-4.png",
+      "sheets/shadow-ward-5.png",
+      "sheets/shadow-ward-6.png",
+      "sheets/shadow-ward-7.png",
+      "sheets/shadow-ward-8.png",
+      "sheets/shadow-ward-9.png",
+      "sheets/shadow-ward-10.png",
+      "sheets/shadow-ward-11.png",
+      "sheets/shadow-ward-12.png",
+      "sheets/shadow-ward-13.png",
+      "sheets/shadow-ward-14.png",
+      "sheets/shadow-ward-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-echo",
+   "w": 56,
+   "h": 54,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4583333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-echo-0.png",
+      "sheets/shadow-echo-1.png",
+      "sheets/shadow-echo-2.png",
+      "sheets/shadow-echo-3.png",
+      "sheets/shadow-echo-4.png",
+      "sheets/shadow-echo-5.png",
+      "sheets/shadow-echo-6.png",
+      "sheets/shadow-echo-7.png",
+      "sheets/shadow-echo-8.png",
+      "sheets/shadow-echo-9.png",
+      "sheets/shadow-echo-10.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-rise",
+   "w": 70,
+   "h": 78,
+   "count": 78,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 2.0416666666666665,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-rise-0.png",
+      "sheets/shadow-rise-1.png",
+      "sheets/shadow-rise-2.png",
+      "sheets/shadow-rise-3.png",
+      "sheets/shadow-rise-4.png",
+      "sheets/shadow-rise-5.png",
+      "sheets/shadow-rise-6.png",
+      "sheets/shadow-rise-7.png",
+      "sheets/shadow-rise-8.png",
+      "sheets/shadow-rise-9.png",
+      "sheets/shadow-rise-10.png",
+      "sheets/shadow-rise-11.png",
+      "sheets/shadow-rise-12.png",
+      "sheets/shadow-rise-13.png",
+      "sheets/shadow-rise-14.png",
+      "sheets/shadow-rise-15.png",
+      "sheets/shadow-rise-16.png",
+      "sheets/shadow-rise-17.png",
+      "sheets/shadow-rise-18.png",
+      "sheets/shadow-rise-19.png",
+      "sheets/shadow-rise-20.png",
+      "sheets/shadow-rise-21.png",
+      "sheets/shadow-rise-22.png",
+      "sheets/shadow-rise-23.png",
+      "sheets/shadow-rise-24.png",
+      "sheets/shadow-rise-25.png",
+      "sheets/shadow-rise-26.png",
+      "sheets/shadow-rise-27.png",
+      "sheets/shadow-rise-28.png",
+      "sheets/shadow-rise-29.png",
+      "sheets/shadow-rise-30.png",
+      "sheets/shadow-rise-31.png",
+      "sheets/shadow-rise-32.png",
+      "sheets/shadow-rise-33.png",
+      "sheets/shadow-rise-34.png",
+      "sheets/shadow-rise-35.png",
+      "sheets/shadow-rise-36.png",
+      "sheets/shadow-rise-37.png",
+      "sheets/shadow-rise-38.png",
+      "sheets/shadow-rise-39.png",
+      "sheets/shadow-rise-40.png",
+      "sheets/shadow-rise-41.png",
+      "sheets/shadow-rise-42.png",
+      "sheets/shadow-rise-43.png",
+      "sheets/shadow-rise-44.png",
+      "sheets/shadow-rise-45.png",
+      "sheets/shadow-rise-46.png",
+      "sheets/shadow-rise-47.png",
+      "sheets/shadow-rise-48.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-laser",
+   "w": 48,
+   "h": 100,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-laser-0.png",
+      "sheets/shadow-laser-1.png",
+      "sheets/shadow-laser-2.png",
+      "sheets/shadow-laser-3.png",
+      "sheets/shadow-laser-4.png",
+      "sheets/shadow-laser-5.png",
+      "sheets/shadow-laser-6.png",
+      "sheets/shadow-laser-7.png",
+      "sheets/shadow-laser-8.png",
+      "sheets/shadow-laser-9.png",
+      "sheets/shadow-laser-10.png",
+      "sheets/shadow-laser-11.png",
+      "sheets/shadow-laser-12.png",
+      "sheets/shadow-laser-13.png",
+      "sheets/shadow-laser-14.png",
+      "sheets/shadow-laser-15.png",
+      "sheets/shadow-laser-16.png",
+      "sheets/shadow-laser-17.png",
+      "sheets/shadow-laser-18.png",
+      "sheets/shadow-laser-19.png",
+      "sheets/shadow-laser-20.png",
+      "sheets/shadow-laser-21.png",
+      "sheets/shadow-laser-22.png",
+      "sheets/shadow-laser-23.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-idle",
+   "w": 80,
+   "h": 86,
+   "count": 68,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-idle-0.png",
+      "sheets/ice-idle-1.png",
+      "sheets/ice-idle-2.png",
+      "sheets/ice-idle-3.png",
+      "sheets/ice-idle-4.png",
+      "sheets/ice-idle-5.png",
+      "sheets/ice-idle-6.png",
+      "sheets/ice-idle-7.png",
+      "sheets/ice-idle-8.png",
+      "sheets/ice-idle-9.png",
+      "sheets/ice-idle-10.png",
+      "sheets/ice-idle-11.png",
+      "sheets/ice-idle-12.png",
+      "sheets/ice-idle-13.png",
+      "sheets/ice-idle-14.png",
+      "sheets/ice-idle-15.png",
+      "sheets/ice-idle-16.png",
+      "sheets/ice-idle-17.png",
+      "sheets/ice-idle-18.png",
+      "sheets/ice-idle-19.png",
+      "sheets/ice-idle-20.png",
+      "sheets/ice-idle-21.png",
+      "sheets/ice-idle-22.png",
+      "sheets/ice-idle-23.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-walk",
+   "w": 86,
+   "h": 100,
+   "count": 69,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-walk-0.png",
+      "sheets/ice-walk-1.png",
+      "sheets/ice-walk-2.png",
+      "sheets/ice-walk-3.png",
+      "sheets/ice-walk-4.png",
+      "sheets/ice-walk-5.png",
+      "sheets/ice-walk-6.png",
+      "sheets/ice-walk-7.png",
+      "sheets/ice-walk-8.png",
+      "sheets/ice-walk-9.png",
+      "sheets/ice-walk-10.png",
+      "sheets/ice-walk-11.png",
+      "sheets/ice-walk-12.png",
+      "sheets/ice-walk-13.png",
+      "sheets/ice-walk-14.png",
+      "sheets/ice-walk-15.png",
+      "sheets/ice-walk-16.png",
+      "sheets/ice-walk-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-run",
+   "w": 88,
+   "h": 120,
+   "count": 64,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-run-0.png",
+      "sheets/ice-run-1.png",
+      "sheets/ice-run-2.png",
+      "sheets/ice-run-3.png",
+      "sheets/ice-run-4.png",
+      "sheets/ice-run-5.png",
+      "sheets/ice-run-6.png",
+      "sheets/ice-run-7.png",
+      "sheets/ice-run-8.png",
+      "sheets/ice-run-9.png",
+      "sheets/ice-run-10.png",
+      "sheets/ice-run-11.png",
+      "sheets/ice-run-12.png",
+      "sheets/ice-run-13.png",
+      "sheets/ice-run-14.png",
+      "sheets/ice-run-15.png",
+      "sheets/ice-run-16.png",
+      "sheets/ice-run-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-jab",
+   "w": 110,
+   "h": 154,
+   "count": 69,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-jab-0.png",
+      "sheets/ice-jab-1.png",
+      "sheets/ice-jab-2.png",
+      "sheets/ice-jab-3.png",
+      "sheets/ice-jab-4.png",
+      "sheets/ice-jab-5.png",
+      "sheets/ice-jab-6.png",
+      "sheets/ice-jab-7.png",
+      "sheets/ice-jab-8.png",
+      "sheets/ice-jab-9.png",
+      "sheets/ice-jab-10.png",
+      "sheets/ice-jab-11.png",
+      "sheets/ice-jab-12.png",
+      "sheets/ice-jab-13.png",
+      "sheets/ice-jab-14.png",
+      "sheets/ice-jab-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-hook",
+   "w": 124,
+   "h": 138,
+   "count": 69,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-hook-0.png",
+      "sheets/ice-hook-1.png",
+      "sheets/ice-hook-2.png",
+      "sheets/ice-hook-3.png",
+      "sheets/ice-hook-4.png",
+      "sheets/ice-hook-5.png",
+      "sheets/ice-hook-6.png",
+      "sheets/ice-hook-7.png",
+      "sheets/ice-hook-8.png",
+      "sheets/ice-hook-9.png",
+      "sheets/ice-hook-10.png",
+      "sheets/ice-hook-11.png",
+      "sheets/ice-hook-12.png",
+      "sheets/ice-hook-13.png",
+      "sheets/ice-hook-14.png",
+      "sheets/ice-hook-15.png",
+      "sheets/ice-hook-16.png",
+      "sheets/ice-hook-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-finish",
+   "w": 110,
+   "h": 128,
+   "count": 83,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0416666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-finish-0.png",
+      "sheets/ice-finish-1.png",
+      "sheets/ice-finish-2.png",
+      "sheets/ice-finish-3.png",
+      "sheets/ice-finish-4.png",
+      "sheets/ice-finish-5.png",
+      "sheets/ice-finish-6.png",
+      "sheets/ice-finish-7.png",
+      "sheets/ice-finish-8.png",
+      "sheets/ice-finish-9.png",
+      "sheets/ice-finish-10.png",
+      "sheets/ice-finish-11.png",
+      "sheets/ice-finish-12.png",
+      "sheets/ice-finish-13.png",
+      "sheets/ice-finish-14.png",
+      "sheets/ice-finish-15.png",
+      "sheets/ice-finish-16.png",
+      "sheets/ice-finish-17.png",
+      "sheets/ice-finish-18.png",
+      "sheets/ice-finish-19.png",
+      "sheets/ice-finish-20.png",
+      "sheets/ice-finish-21.png",
+      "sheets/ice-finish-22.png",
+      "sheets/ice-finish-23.png",
+      "sheets/ice-finish-24.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-charge",
+   "w": 102,
+   "h": 118,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-charge-0.png",
+      "sheets/ice-charge-1.png",
+      "sheets/ice-charge-2.png",
+      "sheets/ice-charge-3.png",
+      "sheets/ice-charge-4.png",
+      "sheets/ice-charge-5.png",
+      "sheets/ice-charge-6.png",
+      "sheets/ice-charge-7.png",
+      "sheets/ice-charge-8.png",
+      "sheets/ice-charge-9.png",
+      "sheets/ice-charge-10.png",
+      "sheets/ice-charge-11.png",
+      "sheets/ice-charge-12.png",
+      "sheets/ice-charge-13.png",
+      "sheets/ice-charge-14.png",
+      "sheets/ice-charge-15.png",
+      "sheets/ice-charge-16.png",
+      "sheets/ice-charge-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-load",
+   "w": 102,
+   "h": 118,
+   "count": 76,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.8333333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-load-0.png",
+      "sheets/ice-load-1.png",
+      "sheets/ice-load-2.png",
+      "sheets/ice-load-3.png",
+      "sheets/ice-load-4.png",
+      "sheets/ice-load-5.png",
+      "sheets/ice-load-6.png",
+      "sheets/ice-load-7.png",
+      "sheets/ice-load-8.png",
+      "sheets/ice-load-9.png",
+      "sheets/ice-load-10.png",
+      "sheets/ice-load-11.png",
+      "sheets/ice-load-12.png",
+      "sheets/ice-load-13.png",
+      "sheets/ice-load-14.png",
+      "sheets/ice-load-15.png",
+      "sheets/ice-load-16.png",
+      "sheets/ice-load-17.png",
+      "sheets/ice-load-18.png",
+      "sheets/ice-load-19.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-jump",
+   "w": 120,
+   "h": 138,
+   "count": 72,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-jump-0.png",
+      "sheets/ice-jump-1.png",
+      "sheets/ice-jump-2.png",
+      "sheets/ice-jump-3.png",
+      "sheets/ice-jump-4.png",
+      "sheets/ice-jump-5.png",
+      "sheets/ice-jump-6.png",
+      "sheets/ice-jump-7.png",
+      "sheets/ice-jump-8.png",
+      "sheets/ice-jump-9.png",
+      "sheets/ice-jump-10.png",
+      "sheets/ice-jump-11.png",
+      "sheets/ice-jump-12.png",
+      "sheets/ice-jump-13.png",
+      "sheets/ice-jump-14.png",
+      "sheets/ice-jump-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-twice",
+   "w": 120,
+   "h": 138,
+   "count": 71,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-twice-0.png",
+      "sheets/ice-twice-1.png",
+      "sheets/ice-twice-2.png",
+      "sheets/ice-twice-3.png",
+      "sheets/ice-twice-4.png",
+      "sheets/ice-twice-5.png",
+      "sheets/ice-twice-6.png",
+      "sheets/ice-twice-7.png",
+      "sheets/ice-twice-8.png",
+      "sheets/ice-twice-9.png",
+      "sheets/ice-twice-10.png",
+      "sheets/ice-twice-11.png",
+      "sheets/ice-twice-12.png",
+      "sheets/ice-twice-13.png",
+      "sheets/ice-twice-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-fall",
+   "w": 116,
+   "h": 86,
+   "count": 69,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-fall-0.png",
+      "sheets/ice-fall-1.png",
+      "sheets/ice-fall-2.png",
+      "sheets/ice-fall-3.png",
+      "sheets/ice-fall-4.png",
+      "sheets/ice-fall-5.png",
+      "sheets/ice-fall-6.png",
+      "sheets/ice-fall-7.png",
+      "sheets/ice-fall-8.png",
+      "sheets/ice-fall-9.png",
+      "sheets/ice-fall-10.png",
+      "sheets/ice-fall-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-land",
+   "w": 110,
+   "h": 112,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-land-0.png",
+      "sheets/ice-land-1.png",
+      "sheets/ice-land-2.png",
+      "sheets/ice-land-3.png",
+      "sheets/ice-land-4.png",
+      "sheets/ice-land-5.png",
+      "sheets/ice-land-6.png",
+      "sheets/ice-land-7.png",
+      "sheets/ice-land-8.png",
+      "sheets/ice-land-9.png",
+      "sheets/ice-land-10.png",
+      "sheets/ice-land-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-launch",
+   "w": 98,
+   "h": 120,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-launch-0.png",
+      "sheets/ice-launch-1.png",
+      "sheets/ice-launch-2.png",
+      "sheets/ice-launch-3.png",
+      "sheets/ice-launch-4.png",
+      "sheets/ice-launch-5.png",
+      "sheets/ice-launch-6.png",
+      "sheets/ice-launch-7.png",
+      "sheets/ice-launch-8.png",
+      "sheets/ice-launch-9.png",
+      "sheets/ice-launch-10.png",
+      "sheets/ice-launch-11.png",
+      "sheets/ice-launch-12.png",
+      "sheets/ice-launch-13.png",
+      "sheets/ice-launch-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-dive",
+   "w": 112,
+   "h": 138,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0416666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-dive-0.png",
+      "sheets/ice-dive-1.png",
+      "sheets/ice-dive-2.png",
+      "sheets/ice-dive-3.png",
+      "sheets/ice-dive-4.png",
+      "sheets/ice-dive-5.png",
+      "sheets/ice-dive-6.png",
+      "sheets/ice-dive-7.png",
+      "sheets/ice-dive-8.png",
+      "sheets/ice-dive-9.png",
+      "sheets/ice-dive-10.png",
+      "sheets/ice-dive-11.png",
+      "sheets/ice-dive-12.png",
+      "sheets/ice-dive-13.png",
+      "sheets/ice-dive-14.png",
+      "sheets/ice-dive-15.png",
+      "sheets/ice-dive-16.png",
+      "sheets/ice-dive-17.png",
+      "sheets/ice-dive-18.png",
+      "sheets/ice-dive-19.png",
+      "sheets/ice-dive-20.png",
+      "sheets/ice-dive-21.png",
+      "sheets/ice-dive-22.png",
+      "sheets/ice-dive-23.png",
+      "sheets/ice-dive-24.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-wall",
+   "w": 114,
+   "h": 116,
+   "count": 81,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0833333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-wall-0.png",
+      "sheets/ice-wall-1.png",
+      "sheets/ice-wall-2.png",
+      "sheets/ice-wall-3.png",
+      "sheets/ice-wall-4.png",
+      "sheets/ice-wall-5.png",
+      "sheets/ice-wall-6.png",
+      "sheets/ice-wall-7.png",
+      "sheets/ice-wall-8.png",
+      "sheets/ice-wall-9.png",
+      "sheets/ice-wall-10.png",
+      "sheets/ice-wall-11.png",
+      "sheets/ice-wall-12.png",
+      "sheets/ice-wall-13.png",
+      "sheets/ice-wall-14.png",
+      "sheets/ice-wall-15.png",
+      "sheets/ice-wall-16.png",
+      "sheets/ice-wall-17.png",
+      "sheets/ice-wall-18.png",
+      "sheets/ice-wall-19.png",
+      "sheets/ice-wall-20.png",
+      "sheets/ice-wall-21.png",
+      "sheets/ice-wall-22.png",
+      "sheets/ice-wall-23.png",
+      "sheets/ice-wall-24.png",
+      "sheets/ice-wall-25.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-storm",
+   "w": 132,
+   "h": 128,
+   "count": 98,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-storm-0.png",
+      "sheets/ice-storm-1.png",
+      "sheets/ice-storm-2.png",
+      "sheets/ice-storm-3.png",
+      "sheets/ice-storm-4.png",
+      "sheets/ice-storm-5.png",
+      "sheets/ice-storm-6.png",
+      "sheets/ice-storm-7.png",
+      "sheets/ice-storm-8.png",
+      "sheets/ice-storm-9.png",
+      "sheets/ice-storm-10.png",
+      "sheets/ice-storm-11.png",
+      "sheets/ice-storm-12.png",
+      "sheets/ice-storm-13.png",
+      "sheets/ice-storm-14.png",
+      "sheets/ice-storm-15.png",
+      "sheets/ice-storm-16.png",
+      "sheets/ice-storm-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-bomb",
+   "w": 106,
+   "h": 148,
+   "count": 66,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-bomb-0.png",
+      "sheets/ice-bomb-1.png",
+      "sheets/ice-bomb-2.png",
+      "sheets/ice-bomb-3.png",
+      "sheets/ice-bomb-4.png",
+      "sheets/ice-bomb-5.png",
+      "sheets/ice-bomb-6.png",
+      "sheets/ice-bomb-7.png",
+      "sheets/ice-bomb-8.png",
+      "sheets/ice-bomb-9.png",
+      "sheets/ice-bomb-10.png",
+      "sheets/ice-bomb-11.png",
+      "sheets/ice-bomb-12.png",
+      "sheets/ice-bomb-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-fault",
+   "w": 144,
+   "h": 144,
+   "count": 100,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-fault-0.png",
+      "sheets/ice-fault-1.png",
+      "sheets/ice-fault-2.png",
+      "sheets/ice-fault-3.png",
+      "sheets/ice-fault-4.png",
+      "sheets/ice-fault-5.png",
+      "sheets/ice-fault-6.png",
+      "sheets/ice-fault-7.png",
+      "sheets/ice-fault-8.png",
+      "sheets/ice-fault-9.png",
+      "sheets/ice-fault-10.png",
+      "sheets/ice-fault-11.png",
+      "sheets/ice-fault-12.png",
+      "sheets/ice-fault-13.png",
+      "sheets/ice-fault-14.png",
+      "sheets/ice-fault-15.png",
+      "sheets/ice-fault-16.png",
+      "sheets/ice-fault-17.png",
+      "sheets/ice-fault-18.png",
+      "sheets/ice-fault-19.png",
+      "sheets/ice-fault-20.png",
+      "sheets/ice-fault-21.png",
+      "sheets/ice-fault-22.png",
+      "sheets/ice-fault-23.png",
+      "sheets/ice-fault-24.png",
+      "sheets/ice-fault-25.png",
+      "sheets/ice-fault-26.png",
+      "sheets/ice-fault-27.png",
+      "sheets/ice-fault-28.png",
+      "sheets/ice-fault-29.png",
+      "sheets/ice-fault-30.png",
+      "sheets/ice-fault-31.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-idle",
+   "w": 64,
+   "h": 42,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 2,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-idle-0.png",
+      "sheets/star-idle-1.png",
+      "sheets/star-idle-2.png",
+      "sheets/star-idle-3.png",
+      "sheets/star-idle-4.png",
+      "sheets/star-idle-5.png",
+      "sheets/star-idle-6.png",
+      "sheets/star-idle-7.png",
+      "sheets/star-idle-8.png",
+      "sheets/star-idle-9.png",
+      "sheets/star-idle-10.png",
+      "sheets/star-idle-11.png",
+      "sheets/star-idle-12.png",
+      "sheets/star-idle-13.png",
+      "sheets/star-idle-14.png",
+      "sheets/star-idle-15.png",
+      "sheets/star-idle-16.png",
+      "sheets/star-idle-17.png",
+      "sheets/star-idle-18.png",
+      "sheets/star-idle-19.png",
+      "sheets/star-idle-20.png",
+      "sheets/star-idle-21.png",
+      "sheets/star-idle-22.png",
+      "sheets/star-idle-23.png",
+      "sheets/star-idle-24.png",
+      "sheets/star-idle-25.png",
+      "sheets/star-idle-26.png",
+      "sheets/star-idle-27.png",
+      "sheets/star-idle-28.png",
+      "sheets/star-idle-29.png",
+      "sheets/star-idle-30.png",
+      "sheets/star-idle-31.png",
+      "sheets/star-idle-32.png",
+      "sheets/star-idle-33.png",
+      "sheets/star-idle-34.png",
+      "sheets/star-idle-35.png",
+      "sheets/star-idle-36.png",
+      "sheets/star-idle-37.png",
+      "sheets/star-idle-38.png",
+      "sheets/star-idle-39.png",
+      "sheets/star-idle-40.png",
+      "sheets/star-idle-41.png",
+      "sheets/star-idle-42.png",
+      "sheets/star-idle-43.png",
+      "sheets/star-idle-44.png",
+      "sheets/star-idle-45.png",
+      "sheets/star-idle-46.png",
+      "sheets/star-idle-47.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-run",
+   "w": 44,
+   "h": 74,
+   "count": 59,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-run-0.png",
+      "sheets/star-run-1.png",
+      "sheets/star-run-2.png",
+      "sheets/star-run-3.png",
+      "sheets/star-run-4.png",
+      "sheets/star-run-5.png",
+      "sheets/star-run-6.png",
+      "sheets/star-run-7.png",
+      "sheets/star-run-8.png",
+      "sheets/star-run-9.png",
+      "sheets/star-run-10.png",
+      "sheets/star-run-11.png",
+      "sheets/star-run-12.png",
+      "sheets/star-run-13.png",
+      "sheets/star-run-14.png",
+      "sheets/star-run-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-jump",
+   "w": 56,
+   "h": 58,
+   "count": 65,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-jump-0.png",
+      "sheets/star-jump-1.png",
+      "sheets/star-jump-2.png",
+      "sheets/star-jump-3.png",
+      "sheets/star-jump-4.png",
+      "sheets/star-jump-5.png",
+      "sheets/star-jump-6.png",
+      "sheets/star-jump-7.png",
+      "sheets/star-jump-8.png",
+      "sheets/star-jump-9.png",
+      "sheets/star-jump-10.png",
+      "sheets/star-jump-11.png",
+      "sheets/star-jump-12.png",
+      "sheets/star-jump-13.png",
+      "sheets/star-jump-14.png",
+      "sheets/star-jump-15.png",
+      "sheets/star-jump-16.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-snap",
+   "w": 78,
+   "h": 46,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-snap-0.png",
+      "sheets/star-snap-1.png",
+      "sheets/star-snap-2.png",
+      "sheets/star-snap-3.png",
+      "sheets/star-snap-4.png",
+      "sheets/star-snap-5.png",
+      "sheets/star-snap-6.png",
+      "sheets/star-snap-7.png",
+      "sheets/star-snap-8.png",
+      "sheets/star-snap-9.png",
+      "sheets/star-snap-10.png",
+      "sheets/star-snap-11.png",
+      "sheets/star-snap-12.png",
+      "sheets/star-snap-13.png",
+      "sheets/star-snap-14.png",
+      "sheets/star-snap-15.png",
+      "sheets/star-snap-16.png",
+      "sheets/star-snap-17.png",
+      "sheets/star-snap-18.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-fire",
+   "w": 80,
+   "h": 170,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-fire-0.png",
+      "sheets/star-fire-1.png",
+      "sheets/star-fire-2.png",
+      "sheets/star-fire-3.png",
+      "sheets/star-fire-4.png",
+      "sheets/star-fire-5.png",
+      "sheets/star-fire-6.png",
+      "sheets/star-fire-7.png",
+      "sheets/star-fire-8.png",
+      "sheets/star-fire-9.png",
+      "sheets/star-fire-10.png",
+      "sheets/star-fire-11.png",
+      "sheets/star-fire-12.png",
+      "sheets/star-fire-13.png",
+      "sheets/star-fire-14.png",
+      "sheets/star-fire-15.png",
+      "sheets/star-fire-16.png",
+      "sheets/star-fire-17.png",
+      "sheets/star-fire-18.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-airfire",
+   "w": 82,
+   "h": 140,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-airfire-0.png",
+      "sheets/star-airfire-1.png",
+      "sheets/star-airfire-2.png",
+      "sheets/star-airfire-3.png",
+      "sheets/star-airfire-4.png",
+      "sheets/star-airfire-5.png",
+      "sheets/star-airfire-6.png",
+      "sheets/star-airfire-7.png",
+      "sheets/star-airfire-8.png",
+      "sheets/star-airfire-9.png",
+      "sheets/star-airfire-10.png",
+      "sheets/star-airfire-11.png",
+      "sheets/star-airfire-12.png",
+      "sheets/star-airfire-13.png",
+      "sheets/star-airfire-14.png",
+      "sheets/star-airfire-15.png",
+      "sheets/star-airfire-16.png",
+      "sheets/star-airfire-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-hold",
+   "w": 64,
+   "h": 60,
+   "count": 55,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-hold-0.png",
+      "sheets/star-hold-1.png",
+      "sheets/star-hold-2.png",
+      "sheets/star-hold-3.png",
+      "sheets/star-hold-4.png",
+      "sheets/star-hold-5.png",
+      "sheets/star-hold-6.png",
+      "sheets/star-hold-7.png",
+      "sheets/star-hold-8.png",
+      "sheets/star-hold-9.png",
+      "sheets/star-hold-10.png",
+      "sheets/star-hold-11.png",
+      "sheets/star-hold-12.png",
+      "sheets/star-hold-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-airhold",
+   "w": 72,
+   "h": 60,
+   "count": 54,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-airhold-0.png",
+      "sheets/star-airhold-1.png",
+      "sheets/star-airhold-2.png",
+      "sheets/star-airhold-3.png",
+      "sheets/star-airhold-4.png",
+      "sheets/star-airhold-5.png",
+      "sheets/star-airhold-6.png",
+      "sheets/star-airhold-7.png",
+      "sheets/star-airhold-8.png",
+      "sheets/star-airhold-9.png",
+      "sheets/star-airhold-10.png",
+      "sheets/star-airhold-11.png",
+      "sheets/star-airhold-12.png",
+      "sheets/star-airhold-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-lift",
+   "w": 64,
+   "h": 72,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4583333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-lift-0.png",
+      "sheets/star-lift-1.png",
+      "sheets/star-lift-2.png",
+      "sheets/star-lift-3.png",
+      "sheets/star-lift-4.png",
+      "sheets/star-lift-5.png",
+      "sheets/star-lift-6.png",
+      "sheets/star-lift-7.png",
+      "sheets/star-lift-8.png",
+      "sheets/star-lift-9.png",
+      "sheets/star-lift-10.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-airlift",
+   "w": 72,
+   "h": 72,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4583333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-airlift-0.png",
+      "sheets/star-airlift-1.png",
+      "sheets/star-airlift-2.png",
+      "sheets/star-airlift-3.png",
+      "sheets/star-airlift-4.png",
+      "sheets/star-airlift-5.png",
+      "sheets/star-airlift-6.png",
+      "sheets/star-airlift-7.png",
+      "sheets/star-airlift-8.png",
+      "sheets/star-airlift-9.png",
+      "sheets/star-airlift-10.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-divine",
+   "w": 102,
+   "h": 138,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 2.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-divine-0.png",
+      "sheets/star-divine-1.png",
+      "sheets/star-divine-2.png",
+      "sheets/star-divine-3.png",
+      "sheets/star-divine-4.png",
+      "sheets/star-divine-5.png",
+      "sheets/star-divine-6.png",
+      "sheets/star-divine-7.png",
+      "sheets/star-divine-8.png",
+      "sheets/star-divine-9.png",
+      "sheets/star-divine-10.png",
+      "sheets/star-divine-11.png",
+      "sheets/star-divine-12.png",
+      "sheets/star-divine-13.png",
+      "sheets/star-divine-14.png",
+      "sheets/star-divine-15.png",
+      "sheets/star-divine-16.png",
+      "sheets/star-divine-17.png",
+      "sheets/star-divine-18.png",
+      "sheets/star-divine-19.png",
+      "sheets/star-divine-20.png",
+      "sheets/star-divine-21.png",
+      "sheets/star-divine-22.png",
+      "sheets/star-divine-23.png",
+      "sheets/star-divine-24.png",
+      "sheets/star-divine-25.png",
+      "sheets/star-divine-26.png",
+      "sheets/star-divine-27.png",
+      "sheets/star-divine-28.png",
+      "sheets/star-divine-29.png",
+      "sheets/star-divine-30.png",
+      "sheets/star-divine-31.png",
+      "sheets/star-divine-32.png",
+      "sheets/star-divine-33.png",
+      "sheets/star-divine-34.png",
+      "sheets/star-divine-35.png",
+      "sheets/star-divine-36.png",
+      "sheets/star-divine-37.png",
+      "sheets/star-divine-38.png",
+      "sheets/star-divine-39.png",
+      "sheets/star-divine-40.png",
+      "sheets/star-divine-41.png",
+      "sheets/star-divine-42.png",
+      "sheets/star-divine-43.png",
+      "sheets/star-divine-44.png",
+      "sheets/star-divine-45.png",
+      "sheets/star-divine-46.png",
+      "sheets/star-divine-47.png",
+      "sheets/star-divine-48.png",
+      "sheets/star-divine-49.png",
+      "sheets/star-divine-50.png",
+      "sheets/star-divine-51.png",
+      "sheets/star-divine-52.png",
+      "sheets/star-divine-53.png",
+      "sheets/star-divine-54.png",
+      "sheets/star-divine-55.png",
+      "sheets/star-divine-56.png",
+      "sheets/star-divine-57.png",
+      "sheets/star-divine-58.png",
+      "sheets/star-divine-59.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-flicker",
+   "w": 76,
+   "h": 88,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-flicker-0.png",
+      "sheets/star-flicker-1.png",
+      "sheets/star-flicker-2.png",
+      "sheets/star-flicker-3.png",
+      "sheets/star-flicker-4.png",
+      "sheets/star-flicker-5.png",
+      "sheets/star-flicker-6.png",
+      "sheets/star-flicker-7.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-warp",
+   "w": 102,
+   "h": 100,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-warp-0.png",
+      "sheets/star-warp-1.png",
+      "sheets/star-warp-2.png",
+      "sheets/star-warp-3.png",
+      "sheets/star-warp-4.png",
+      "sheets/star-warp-5.png",
+      "sheets/star-warp-6.png",
+      "sheets/star-warp-7.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-path",
+   "w": 78,
+   "h": 68,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-path-0.png",
+      "sheets/star-path-1.png",
+      "sheets/star-path-2.png",
+      "sheets/star-path-3.png",
+      "sheets/star-path-4.png",
+      "sheets/star-path-5.png",
+      "sheets/star-path-6.png",
+      "sheets/star-path-7.png",
+      "sheets/star-path-8.png",
+      "sheets/star-path-9.png",
+      "sheets/star-path-10.png",
+      "sheets/star-path-11.png",
+      "sheets/star-path-12.png",
+      "sheets/star-path-13.png",
+      "sheets/star-path-14.png",
+      "sheets/star-path-15.png",
+      "sheets/star-path-16.png",
+      "sheets/star-path-17.png",
+      "sheets/star-path-18.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-airpath",
+   "w": 76,
+   "h": 58,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-airpath-0.png",
+      "sheets/star-airpath-1.png",
+      "sheets/star-airpath-2.png",
+      "sheets/star-airpath-3.png",
+      "sheets/star-airpath-4.png",
+      "sheets/star-airpath-5.png",
+      "sheets/star-airpath-6.png",
+      "sheets/star-airpath-7.png",
+      "sheets/star-airpath-8.png",
+      "sheets/star-airpath-9.png",
+      "sheets/star-airpath-10.png",
+      "sheets/star-airpath-11.png",
+      "sheets/star-airpath-12.png",
+      "sheets/star-airpath-13.png",
+      "sheets/star-airpath-14.png",
+      "sheets/star-airpath-15.png",
+      "sheets/star-airpath-16.png",
+      "sheets/star-airpath-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-twins",
+   "w": 52,
+   "h": 80,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-twins-0.png",
+      "sheets/star-twins-1.png",
+      "sheets/star-twins-2.png",
+      "sheets/star-twins-3.png",
+      "sheets/star-twins-4.png",
+      "sheets/star-twins-5.png",
+      "sheets/star-twins-6.png",
+      "sheets/star-twins-7.png",
+      "sheets/star-twins-8.png",
+      "sheets/star-twins-9.png",
+      "sheets/star-twins-10.png",
+      "sheets/star-twins-11.png",
+      "sheets/star-twins-12.png",
+      "sheets/star-twins-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-volley",
+   "w": 60,
+   "h": 90,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-volley-0.png",
+      "sheets/star-volley-1.png",
+      "sheets/star-volley-2.png",
+      "sheets/star-volley-3.png",
+      "sheets/star-volley-4.png",
+      "sheets/star-volley-5.png",
+      "sheets/star-volley-6.png",
+      "sheets/star-volley-7.png",
+      "sheets/star-volley-8.png",
+      "sheets/star-volley-9.png",
+      "sheets/star-volley-10.png",
+      "sheets/star-volley-11.png",
+      "sheets/star-volley-12.png",
+      "sheets/star-volley-13.png",
+      "sheets/star-volley-14.png",
+      "sheets/star-volley-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-airvolley",
+   "w": 60,
+   "h": 82,
+   "count": 56,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-airvolley-0.png",
+      "sheets/star-airvolley-1.png",
+      "sheets/star-airvolley-2.png",
+      "sheets/star-airvolley-3.png",
+      "sheets/star-airvolley-4.png",
+      "sheets/star-airvolley-5.png",
+      "sheets/star-airvolley-6.png",
+      "sheets/star-airvolley-7.png",
+      "sheets/star-airvolley-8.png",
+      "sheets/star-airvolley-9.png",
+      "sheets/star-airvolley-10.png",
+      "sheets/star-airvolley-11.png",
+      "sheets/star-airvolley-12.png",
+      "sheets/star-airvolley-13.png",
+      "sheets/star-airvolley-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-kick",
+   "w": 84,
+   "h": 142,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.8333333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-kick-0.png",
+      "sheets/star-kick-1.png",
+      "sheets/star-kick-2.png",
+      "sheets/star-kick-3.png",
+      "sheets/star-kick-4.png",
+      "sheets/star-kick-5.png",
+      "sheets/star-kick-6.png",
+      "sheets/star-kick-7.png",
+      "sheets/star-kick-8.png",
+      "sheets/star-kick-9.png",
+      "sheets/star-kick-10.png",
+      "sheets/star-kick-11.png",
+      "sheets/star-kick-12.png",
+      "sheets/star-kick-13.png",
+      "sheets/star-kick-14.png",
+      "sheets/star-kick-15.png",
+      "sheets/star-kick-16.png",
+      "sheets/star-kick-17.png",
+      "sheets/star-kick-18.png",
+      "sheets/star-kick-19.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-up",
+   "w": 80,
+   "h": 52,
+   "count": 66,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-up-0.png",
+      "sheets/star-up-1.png",
+      "sheets/star-up-2.png",
+      "sheets/star-up-3.png",
+      "sheets/star-up-4.png",
+      "sheets/star-up-5.png",
+      "sheets/star-up-6.png",
+      "sheets/star-up-7.png",
+      "sheets/star-up-8.png",
+      "sheets/star-up-9.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-idle",
+   "w": 46,
+   "h": 68,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-idle-0.png",
+      "sheets/hunt-idle-1.png",
+      "sheets/hunt-idle-2.png",
+      "sheets/hunt-idle-3.png",
+      "sheets/hunt-idle-4.png",
+      "sheets/hunt-idle-5.png",
+      "sheets/hunt-idle-6.png",
+      "sheets/hunt-idle-7.png",
+      "sheets/hunt-idle-8.png",
+      "sheets/hunt-idle-9.png",
+      "sheets/hunt-idle-10.png",
+      "sheets/hunt-idle-11.png",
+      "sheets/hunt-idle-12.png",
+      "sheets/hunt-idle-13.png",
+      "sheets/hunt-idle-14.png",
+      "sheets/hunt-idle-15.png",
+      "sheets/hunt-idle-16.png",
+      "sheets/hunt-idle-17.png",
+      "sheets/hunt-idle-18.png",
+      "sheets/hunt-idle-19.png",
+      "sheets/hunt-idle-20.png",
+      "sheets/hunt-idle-21.png",
+      "sheets/hunt-idle-22.png",
+      "sheets/hunt-idle-23.png",
+      "sheets/hunt-idle-24.png",
+      "sheets/hunt-idle-25.png",
+      "sheets/hunt-idle-26.png",
+      "sheets/hunt-idle-27.png",
+      "sheets/hunt-idle-28.png",
+      "sheets/hunt-idle-29.png",
+      "sheets/hunt-idle-30.png",
+      "sheets/hunt-idle-31.png",
+      "sheets/hunt-idle-32.png",
+      "sheets/hunt-idle-33.png",
+      "sheets/hunt-idle-34.png",
+      "sheets/hunt-idle-35.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-aim",
+   "w": 50,
+   "h": 86,
+   "count": 59,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-aim-0.png",
+      "sheets/hunt-aim-1.png",
+      "sheets/hunt-aim-2.png",
+      "sheets/hunt-aim-3.png",
+      "sheets/hunt-aim-4.png",
+      "sheets/hunt-aim-5.png",
+      "sheets/hunt-aim-6.png",
+      "sheets/hunt-aim-7.png",
+      "sheets/hunt-aim-8.png",
+      "sheets/hunt-aim-9.png",
+      "sheets/hunt-aim-10.png",
+      "sheets/hunt-aim-11.png",
+      "sheets/hunt-aim-12.png",
+      "sheets/hunt-aim-13.png",
+      "sheets/hunt-aim-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-raise",
+   "w": 50,
+   "h": 84,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-raise-0.png",
+      "sheets/hunt-raise-1.png",
+      "sheets/hunt-raise-2.png",
+      "sheets/hunt-raise-3.png",
+      "sheets/hunt-raise-4.png",
+      "sheets/hunt-raise-5.png",
+      "sheets/hunt-raise-6.png",
+      "sheets/hunt-raise-7.png",
+      "sheets/hunt-raise-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-fire",
+   "w": 50,
+   "h": 84,
+   "count": 59,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-fire-0.png",
+      "sheets/hunt-fire-1.png",
+      "sheets/hunt-fire-2.png",
+      "sheets/hunt-fire-3.png",
+      "sheets/hunt-fire-4.png",
+      "sheets/hunt-fire-5.png",
+      "sheets/hunt-fire-6.png",
+      "sheets/hunt-fire-7.png",
+      "sheets/hunt-fire-8.png",
+      "sheets/hunt-fire-9.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-reload",
+   "w": 62,
+   "h": 102,
+   "count": 60,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.125,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-reload-0.png",
+      "sheets/hunt-reload-1.png",
+      "sheets/hunt-reload-2.png",
+      "sheets/hunt-reload-3.png",
+      "sheets/hunt-reload-4.png",
+      "sheets/hunt-reload-5.png",
+      "sheets/hunt-reload-6.png",
+      "sheets/hunt-reload-7.png",
+      "sheets/hunt-reload-8.png",
+      "sheets/hunt-reload-9.png",
+      "sheets/hunt-reload-10.png",
+      "sheets/hunt-reload-11.png",
+      "sheets/hunt-reload-12.png",
+      "sheets/hunt-reload-13.png",
+      "sheets/hunt-reload-14.png",
+      "sheets/hunt-reload-15.png",
+      "sheets/hunt-reload-16.png",
+      "sheets/hunt-reload-17.png",
+      "sheets/hunt-reload-18.png",
+      "sheets/hunt-reload-19.png",
+      "sheets/hunt-reload-20.png",
+      "sheets/hunt-reload-21.png",
+      "sheets/hunt-reload-22.png",
+      "sheets/hunt-reload-23.png",
+      "sheets/hunt-reload-24.png",
+      "sheets/hunt-reload-25.png",
+      "sheets/hunt-reload-26.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-walk",
+   "w": 58,
+   "h": 92,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-walk-0.png",
+      "sheets/hunt-walk-1.png",
+      "sheets/hunt-walk-2.png",
+      "sheets/hunt-walk-3.png",
+      "sheets/hunt-walk-4.png",
+      "sheets/hunt-walk-5.png",
+      "sheets/hunt-walk-6.png",
+      "sheets/hunt-walk-7.png",
+      "sheets/hunt-walk-8.png",
+      "sheets/hunt-walk-9.png",
+      "sheets/hunt-walk-10.png",
+      "sheets/hunt-walk-11.png",
+      "sheets/hunt-walk-12.png",
+      "sheets/hunt-walk-13.png",
+      "sheets/hunt-walk-14.png",
+      "sheets/hunt-walk-15.png",
+      "sheets/hunt-walk-16.png",
+      "sheets/hunt-walk-17.png",
+      "sheets/hunt-walk-18.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-run",
+   "w": 64,
+   "h": 72,
+   "count": 62,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-run-0.png",
+      "sheets/hunt-run-1.png",
+      "sheets/hunt-run-2.png",
+      "sheets/hunt-run-3.png",
+      "sheets/hunt-run-4.png",
+      "sheets/hunt-run-5.png",
+      "sheets/hunt-run-6.png",
+      "sheets/hunt-run-7.png",
+      "sheets/hunt-run-8.png",
+      "sheets/hunt-run-9.png",
+      "sheets/hunt-run-10.png",
+      "sheets/hunt-run-11.png",
+      "sheets/hunt-run-12.png",
+      "sheets/hunt-run-13.png",
+      "sheets/hunt-run-14.png",
+      "sheets/hunt-run-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-jump",
+   "w": 92,
+   "h": 68,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-jump-0.png",
+      "sheets/hunt-jump-1.png",
+      "sheets/hunt-jump-2.png",
+      "sheets/hunt-jump-3.png",
+      "sheets/hunt-jump-4.png",
+      "sheets/hunt-jump-5.png",
+      "sheets/hunt-jump-6.png",
+      "sheets/hunt-jump-7.png",
+      "sheets/hunt-jump-8.png",
+      "sheets/hunt-jump-9.png",
+      "sheets/hunt-jump-10.png",
+      "sheets/hunt-jump-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-fall",
+   "w": 70,
+   "h": 70,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5416666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-fall-0.png",
+      "sheets/hunt-fall-1.png",
+      "sheets/hunt-fall-2.png",
+      "sheets/hunt-fall-3.png",
+      "sheets/hunt-fall-4.png",
+      "sheets/hunt-fall-5.png",
+      "sheets/hunt-fall-6.png",
+      "sheets/hunt-fall-7.png",
+      "sheets/hunt-fall-8.png",
+      "sheets/hunt-fall-9.png",
+      "sheets/hunt-fall-10.png",
+      "sheets/hunt-fall-11.png",
+      "sheets/hunt-fall-12.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-land",
+   "w": 86,
+   "h": 68,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-land-0.png",
+      "sheets/hunt-land-1.png",
+      "sheets/hunt-land-2.png",
+      "sheets/hunt-land-3.png",
+      "sheets/hunt-land-4.png",
+      "sheets/hunt-land-5.png",
+      "sheets/hunt-land-6.png",
+      "sheets/hunt-land-7.png",
+      "sheets/hunt-land-8.png",
+      "sheets/hunt-land-9.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-roll",
+   "w": 68,
+   "h": 122,
+   "count": 56,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-roll-0.png",
+      "sheets/hunt-roll-1.png",
+      "sheets/hunt-roll-2.png",
+      "sheets/hunt-roll-3.png",
+      "sheets/hunt-roll-4.png",
+      "sheets/hunt-roll-5.png",
+      "sheets/hunt-roll-6.png",
+      "sheets/hunt-roll-7.png",
+      "sheets/hunt-roll-8.png",
+      "sheets/hunt-roll-9.png",
+      "sheets/hunt-roll-10.png",
+      "sheets/hunt-roll-11.png",
+      "sheets/hunt-roll-12.png",
+      "sheets/hunt-roll-13.png",
+      "sheets/hunt-roll-14.png",
+      "sheets/hunt-roll-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-back",
+   "w": 44,
+   "h": 98,
+   "count": 71,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-back-0.png",
+      "sheets/hunt-back-1.png",
+      "sheets/hunt-back-2.png",
+      "sheets/hunt-back-3.png",
+      "sheets/hunt-back-4.png",
+      "sheets/hunt-back-5.png",
+      "sheets/hunt-back-6.png",
+      "sheets/hunt-back-7.png",
+      "sheets/hunt-back-8.png",
+      "sheets/hunt-back-9.png",
+      "sheets/hunt-back-10.png",
+      "sheets/hunt-back-11.png",
+      "sheets/hunt-back-12.png",
+      "sheets/hunt-back-13.png",
+      "sheets/hunt-back-14.png",
+      "sheets/hunt-back-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-left",
+   "w": 108,
+   "h": 46,
+   "count": 72,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-left-0.png",
+      "sheets/hunt-left-1.png",
+      "sheets/hunt-left-2.png",
+      "sheets/hunt-left-3.png",
+      "sheets/hunt-left-4.png",
+      "sheets/hunt-left-5.png",
+      "sheets/hunt-left-6.png",
+      "sheets/hunt-left-7.png",
+      "sheets/hunt-left-8.png",
+      "sheets/hunt-left-9.png",
+      "sheets/hunt-left-10.png",
+      "sheets/hunt-left-11.png",
+      "sheets/hunt-left-12.png",
+      "sheets/hunt-left-13.png",
+      "sheets/hunt-left-14.png",
+      "sheets/hunt-left-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-right",
+   "w": 108,
+   "h": 48,
+   "count": 72,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-right-0.png",
+      "sheets/hunt-right-1.png",
+      "sheets/hunt-right-2.png",
+      "sheets/hunt-right-3.png",
+      "sheets/hunt-right-4.png",
+      "sheets/hunt-right-5.png",
+      "sheets/hunt-right-6.png",
+      "sheets/hunt-right-7.png",
+      "sheets/hunt-right-8.png",
+      "sheets/hunt-right-9.png",
+      "sheets/hunt-right-10.png",
+      "sheets/hunt-right-11.png",
+      "sheets/hunt-right-12.png",
+      "sheets/hunt-right-13.png",
+      "sheets/hunt-right-14.png",
+      "sheets/hunt-right-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-hover",
+   "w": 46,
+   "h": 100,
+   "count": 53,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.8333333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-hover-0.png",
+      "sheets/hunt-hover-1.png",
+      "sheets/hunt-hover-2.png",
+      "sheets/hunt-hover-3.png",
+      "sheets/hunt-hover-4.png",
+      "sheets/hunt-hover-5.png",
+      "sheets/hunt-hover-6.png",
+      "sheets/hunt-hover-7.png",
+      "sheets/hunt-hover-8.png",
+      "sheets/hunt-hover-9.png",
+      "sheets/hunt-hover-10.png",
+      "sheets/hunt-hover-11.png",
+      "sheets/hunt-hover-12.png",
+      "sheets/hunt-hover-13.png",
+      "sheets/hunt-hover-14.png",
+      "sheets/hunt-hover-15.png",
+      "sheets/hunt-hover-16.png",
+      "sheets/hunt-hover-17.png",
+      "sheets/hunt-hover-18.png",
+      "sheets/hunt-hover-19.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-dive",
+   "w": 46,
+   "h": 92,
+   "count": 37,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-dive-0.png",
+      "sheets/hunt-dive-1.png",
+      "sheets/hunt-dive-2.png",
+      "sheets/hunt-dive-3.png",
+      "sheets/hunt-dive-4.png",
+      "sheets/hunt-dive-5.png",
+      "sheets/hunt-dive-6.png",
+      "sheets/hunt-dive-7.png",
+      "sheets/hunt-dive-8.png",
+      "sheets/hunt-dive-9.png",
+      "sheets/hunt-dive-10.png",
+      "sheets/hunt-dive-11.png",
+      "sheets/hunt-dive-12.png",
+      "sheets/hunt-dive-13.png",
+      "sheets/hunt-dive-14.png",
+      "sheets/hunt-dive-15.png",
+      "sheets/hunt-dive-16.png",
+      "sheets/hunt-dive-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-drop",
+   "w": 78,
+   "h": 90,
+   "count": 55,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5416666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-drop-0.png",
+      "sheets/hunt-drop-1.png",
+      "sheets/hunt-drop-2.png",
+      "sheets/hunt-drop-3.png",
+      "sheets/hunt-drop-4.png",
+      "sheets/hunt-drop-5.png",
+      "sheets/hunt-drop-6.png",
+      "sheets/hunt-drop-7.png",
+      "sheets/hunt-drop-8.png",
+      "sheets/hunt-drop-9.png",
+      "sheets/hunt-drop-10.png",
+      "sheets/hunt-drop-11.png",
+      "sheets/hunt-drop-12.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-kneel",
+   "w": 68,
+   "h": 92,
+   "count": 59,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-kneel-0.png",
+      "sheets/hunt-kneel-1.png",
+      "sheets/hunt-kneel-2.png",
+      "sheets/hunt-kneel-3.png",
+      "sheets/hunt-kneel-4.png",
+      "sheets/hunt-kneel-5.png",
+      "sheets/hunt-kneel-6.png",
+      "sheets/hunt-kneel-7.png",
+      "sheets/hunt-kneel-8.png",
+      "sheets/hunt-kneel-9.png",
+      "sheets/hunt-kneel-10.png",
+      "sheets/hunt-kneel-11.png",
+      "sheets/hunt-kneel-12.png",
+      "sheets/hunt-kneel-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-rise",
+   "w": 54,
+   "h": 84,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-rise-0.png",
+      "sheets/hunt-rise-1.png",
+      "sheets/hunt-rise-2.png",
+      "sheets/hunt-rise-3.png",
+      "sheets/hunt-rise-4.png",
+      "sheets/hunt-rise-5.png",
+      "sheets/hunt-rise-6.png",
+      "sheets/hunt-rise-7.png",
+      "sheets/hunt-rise-8.png",
+      "sheets/hunt-rise-9.png",
+      "sheets/hunt-rise-10.png",
+      "sheets/hunt-rise-11.png",
+      "sheets/hunt-rise-12.png",
+      "sheets/hunt-rise-13.png",
+      "sheets/hunt-rise-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-sky1",
+   "w": 50,
+   "h": 98,
+   "count": 55,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-sky1-0.png",
+      "sheets/hunt-sky1-1.png",
+      "sheets/hunt-sky1-2.png",
+      "sheets/hunt-sky1-3.png",
+      "sheets/hunt-sky1-4.png",
+      "sheets/hunt-sky1-5.png",
+      "sheets/hunt-sky1-6.png",
+      "sheets/hunt-sky1-7.png",
+      "sheets/hunt-sky1-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-sky2",
+   "w": 54,
+   "h": 98,
+   "count": 52,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-sky2-0.png",
+      "sheets/hunt-sky2-1.png",
+      "sheets/hunt-sky2-2.png",
+      "sheets/hunt-sky2-3.png",
+      "sheets/hunt-sky2-4.png",
+      "sheets/hunt-sky2-5.png",
+      "sheets/hunt-sky2-6.png",
+      "sheets/hunt-sky2-7.png",
+      "sheets/hunt-sky2-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-sky3",
+   "w": 48,
+   "h": 120,
+   "count": 51,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-sky3-0.png",
+      "sheets/hunt-sky3-1.png",
+      "sheets/hunt-sky3-2.png",
+      "sheets/hunt-sky3-3.png",
+      "sheets/hunt-sky3-4.png",
+      "sheets/hunt-sky3-5.png",
+      "sheets/hunt-sky3-6.png",
+      "sheets/hunt-sky3-7.png",
+      "sheets/hunt-sky3-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-sky4",
+   "w": 44,
+   "h": 120,
+   "count": 39,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-sky4-0.png",
+      "sheets/hunt-sky4-1.png",
+      "sheets/hunt-sky4-2.png",
+      "sheets/hunt-sky4-3.png",
+      "sheets/hunt-sky4-4.png",
+      "sheets/hunt-sky4-5.png",
+      "sheets/hunt-sky4-6.png",
+      "sheets/hunt-sky4-7.png",
+      "sheets/hunt-sky4-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-sky5",
+   "w": 52,
+   "h": 122,
+   "count": 43,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.375,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-sky5-0.png",
+      "sheets/hunt-sky5-1.png",
+      "sheets/hunt-sky5-2.png",
+      "sheets/hunt-sky5-3.png",
+      "sheets/hunt-sky5-4.png",
+      "sheets/hunt-sky5-5.png",
+      "sheets/hunt-sky5-6.png",
+      "sheets/hunt-sky5-7.png",
+      "sheets/hunt-sky5-8.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hound-idle",
+   "w": 28,
+   "h": 60,
+   "count": 31,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hound-idle-0.png",
+      "sheets/hound-idle-1.png",
+      "sheets/hound-idle-2.png",
+      "sheets/hound-idle-3.png",
+      "sheets/hound-idle-4.png",
+      "sheets/hound-idle-5.png",
+      "sheets/hound-idle-6.png",
+      "sheets/hound-idle-7.png",
+      "sheets/hound-idle-8.png",
+      "sheets/hound-idle-9.png",
+      "sheets/hound-idle-10.png",
+      "sheets/hound-idle-11.png",
+      "sheets/hound-idle-12.png",
+      "sheets/hound-idle-13.png",
+      "sheets/hound-idle-14.png",
+      "sheets/hound-idle-15.png",
+      "sheets/hound-idle-16.png",
+      "sheets/hound-idle-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hound-run",
+   "w": 20,
+   "h": 76,
+   "count": 30,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hound-run-0.png",
+      "sheets/hound-run-1.png",
+      "sheets/hound-run-2.png",
+      "sheets/hound-run-3.png",
+      "sheets/hound-run-4.png",
+      "sheets/hound-run-5.png",
+      "sheets/hound-run-6.png",
+      "sheets/hound-run-7.png",
+      "sheets/hound-run-8.png",
+      "sheets/hound-run-9.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hound-bite",
+   "w": 22,
+   "h": 74,
+   "count": 31,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hound-bite-0.png",
+      "sheets/hound-bite-1.png",
+      "sheets/hound-bite-2.png",
+      "sheets/hound-bite-3.png",
+      "sheets/hound-bite-4.png",
+      "sheets/hound-bite-5.png",
+      "sheets/hound-bite-6.png",
+      "sheets/hound-bite-7.png",
+      "sheets/hound-bite-8.png",
+      "sheets/hound-bite-9.png",
+      "sheets/hound-bite-10.png",
+      "sheets/hound-bite-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hound-low",
+   "w": 22,
+   "h": 78,
+   "count": 31,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hound-low-0.png",
+      "sheets/hound-low-1.png",
+      "sheets/hound-low-2.png",
+      "sheets/hound-low-3.png",
+      "sheets/hound-low-4.png",
+      "sheets/hound-low-5.png",
+      "sheets/hound-low-6.png",
+      "sheets/hound-low-7.png",
+      "sheets/hound-low-8.png",
+      "sheets/hound-low-9.png",
+      "sheets/hound-low-10.png",
+      "sheets/hound-low-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hound-hook",
+   "w": 22,
+   "h": 74,
+   "count": 31,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hound-hook-0.png",
+      "sheets/hound-hook-1.png",
+      "sheets/hound-hook-2.png",
+      "sheets/hound-hook-3.png",
+      "sheets/hound-hook-4.png",
+      "sheets/hound-hook-5.png",
+      "sheets/hound-hook-6.png",
+      "sheets/hound-hook-7.png",
+      "sheets/hound-hook-8.png",
+      "sheets/hound-hook-9.png",
+      "sheets/hound-hook-10.png",
+      "sheets/hound-hook-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "sand-knock",
+   "w": 78,
+   "h": 96,
+   "count": 58,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/sand-knock-0.png",
+      "sheets/sand-knock-1.png",
+      "sheets/sand-knock-2.png",
+      "sheets/sand-knock-3.png",
+      "sheets/sand-knock-4.png",
+      "sheets/sand-knock-5.png",
+      "sheets/sand-knock-6.png",
+      "sheets/sand-knock-7.png",
+      "sheets/sand-knock-8.png",
+      "sheets/sand-knock-9.png",
+      "sheets/sand-knock-10.png",
+      "sheets/sand-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "fire-knock",
+   "w": 76,
+   "h": 94,
+   "count": 57,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/fire-knock-0.png",
+      "sheets/fire-knock-1.png",
+      "sheets/fire-knock-2.png",
+      "sheets/fire-knock-3.png",
+      "sheets/fire-knock-4.png",
+      "sheets/fire-knock-5.png",
+      "sheets/fire-knock-6.png",
+      "sheets/fire-knock-7.png",
+      "sheets/fire-knock-8.png",
+      "sheets/fire-knock-9.png",
+      "sheets/fire-knock-10.png",
+      "sheets/fire-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-knock",
+   "w": 88,
+   "h": 108,
+   "count": 65,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-knock-0.png",
+      "sheets/shadow-knock-1.png",
+      "sheets/shadow-knock-2.png",
+      "sheets/shadow-knock-3.png",
+      "sheets/shadow-knock-4.png",
+      "sheets/shadow-knock-5.png",
+      "sheets/shadow-knock-6.png",
+      "sheets/shadow-knock-7.png",
+      "sheets/shadow-knock-8.png",
+      "sheets/shadow-knock-9.png",
+      "sheets/shadow-knock-10.png",
+      "sheets/shadow-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-knock",
+   "w": 174,
+   "h": 130,
+   "count": 82,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-knock-0.png",
+      "sheets/ice-knock-1.png",
+      "sheets/ice-knock-2.png",
+      "sheets/ice-knock-3.png",
+      "sheets/ice-knock-4.png",
+      "sheets/ice-knock-5.png",
+      "sheets/ice-knock-6.png",
+      "sheets/ice-knock-7.png",
+      "sheets/ice-knock-8.png",
+      "sheets/ice-knock-9.png",
+      "sheets/ice-knock-10.png",
+      "sheets/ice-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-knock",
+   "w": 78,
+   "h": 98,
+   "count": 62,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-knock-0.png",
+      "sheets/hunt-knock-1.png",
+      "sheets/hunt-knock-2.png",
+      "sheets/hunt-knock-3.png",
+      "sheets/hunt-knock-4.png",
+      "sheets/hunt-knock-5.png",
+      "sheets/hunt-knock-6.png",
+      "sheets/hunt-knock-7.png",
+      "sheets/hunt-knock-8.png",
+      "sheets/hunt-knock-9.png",
+      "sheets/hunt-knock-10.png",
+      "sheets/hunt-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-knock",
+   "w": 78,
+   "h": 98,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-knock-0.png",
+      "sheets/star-knock-1.png",
+      "sheets/star-knock-2.png",
+      "sheets/star-knock-3.png",
+      "sheets/star-knock-4.png",
+      "sheets/star-knock-5.png",
+      "sheets/star-knock-6.png",
+      "sheets/star-knock-7.png",
+      "sheets/star-knock-8.png",
+      "sheets/star-knock-9.png",
+      "sheets/star-knock-10.png",
+      "sheets/star-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "sand-getup",
+   "w": 66,
+   "h": 90,
+   "count": 52,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/sand-getup-0.png",
+      "sheets/sand-getup-1.png",
+      "sheets/sand-getup-2.png",
+      "sheets/sand-getup-3.png",
+      "sheets/sand-getup-4.png",
+      "sheets/sand-getup-5.png",
+      "sheets/sand-getup-6.png",
+      "sheets/sand-getup-7.png",
+      "sheets/sand-getup-8.png",
+      "sheets/sand-getup-9.png",
+      "sheets/sand-getup-10.png",
+      "sheets/sand-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "fire-getup",
+   "w": 68,
+   "h": 90,
+   "count": 57,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/fire-getup-0.png",
+      "sheets/fire-getup-1.png",
+      "sheets/fire-getup-2.png",
+      "sheets/fire-getup-3.png",
+      "sheets/fire-getup-4.png",
+      "sheets/fire-getup-5.png",
+      "sheets/fire-getup-6.png",
+      "sheets/fire-getup-7.png",
+      "sheets/fire-getup-8.png",
+      "sheets/fire-getup-9.png",
+      "sheets/fire-getup-10.png",
+      "sheets/fire-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "shadow-getup",
+   "w": 74,
+   "h": 102,
+   "count": 59,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       229,
+       202,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/shadow-getup-0.png",
+      "sheets/shadow-getup-1.png",
+      "sheets/shadow-getup-2.png",
+      "sheets/shadow-getup-3.png",
+      "sheets/shadow-getup-4.png",
+      "sheets/shadow-getup-5.png",
+      "sheets/shadow-getup-6.png",
+      "sheets/shadow-getup-7.png",
+      "sheets/shadow-getup-8.png",
+      "sheets/shadow-getup-9.png",
+      "sheets/shadow-getup-10.png",
+      "sheets/shadow-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "ice-getup",
+   "w": 152,
+   "h": 140,
+   "count": 76,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       57,
+       220,
+       255
+      ]
+     ],
+     "blink": [],
+     "frames": [
+      "sheets/ice-getup-0.png",
+      "sheets/ice-getup-1.png",
+      "sheets/ice-getup-2.png",
+      "sheets/ice-getup-3.png",
+      "sheets/ice-getup-4.png",
+      "sheets/ice-getup-5.png",
+      "sheets/ice-getup-6.png",
+      "sheets/ice-getup-7.png",
+      "sheets/ice-getup-8.png",
+      "sheets/ice-getup-9.png",
+      "sheets/ice-getup-10.png",
+      "sheets/ice-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "hunt-getup",
+   "w": 74,
+   "h": 94,
+   "count": 56,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/hunt-getup-0.png",
+      "sheets/hunt-getup-1.png",
+      "sheets/hunt-getup-2.png",
+      "sheets/hunt-getup-3.png",
+      "sheets/hunt-getup-4.png",
+      "sheets/hunt-getup-5.png",
+      "sheets/hunt-getup-6.png",
+      "sheets/hunt-getup-7.png",
+      "sheets/hunt-getup-8.png",
+      "sheets/hunt-getup-9.png",
+      "sheets/hunt-getup-10.png",
+      "sheets/hunt-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "star-getup",
+   "w": 74,
+   "h": 92,
+   "count": 54,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/star-getup-0.png",
+      "sheets/star-getup-1.png",
+      "sheets/star-getup-2.png",
+      "sheets/star-getup-3.png",
+      "sheets/star-getup-4.png",
+      "sheets/star-getup-5.png",
+      "sheets/star-getup-6.png",
+      "sheets/star-getup-7.png",
+      "sheets/star-getup-8.png",
+      "sheets/star-getup-9.png",
+      "sheets/star-getup-10.png",
+      "sheets/star-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  }
+ ]
+}

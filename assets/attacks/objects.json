@@ -1,0 +1,761 @@
+{
+  "refs": [
+    {
+      "turn": 35,
+      "t": 1.3
+    },
+    {
+      "turn": 200,
+      "t": 2.7
+    },
+    {
+      "turn": 0,
+      "t": 0
+    }
+  ],
+  "background": [
+    26,
+    31,
+    39
+  ],
+  "objects": [
+    {
+      "id": "scorch-punch",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.4,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/punch-00.png",
+            "sheets/punch-01.png",
+            "sheets/punch-02.png",
+            "sheets/punch-03.png",
+            "sheets/punch-04.png",
+            "sheets/punch-05.png",
+            "sheets/punch-06.png",
+            "sheets/punch-07.png",
+            "sheets/punch-08.png",
+            "sheets/punch-09.png",
+            "sheets/punch-10.png",
+            "sheets/punch-11.png",
+            "sheets/punch-12.png",
+            "sheets/punch-13.png",
+            "sheets/punch-14.png",
+            "sheets/punch-15.png",
+            "sheets/punch-16.png",
+            "sheets/punch-17.png",
+            "sheets/punch-18.png",
+            "sheets/punch-19.png",
+            "sheets/punch-20.png",
+            "sheets/punch-21.png",
+            "sheets/punch-22.png",
+            "sheets/punch-23.png",
+            "sheets/punch-24.png",
+            "sheets/punch-25.png",
+            "sheets/punch-26.png",
+            "sheets/punch-27.png",
+            "sheets/punch-28.png",
+            "sheets/punch-29.png",
+            "sheets/punch-30.png",
+            "sheets/punch-31.png",
+            "sheets/punch-32.png",
+            "sheets/punch-33.png",
+            "sheets/punch-34.png",
+            "sheets/punch-35.png",
+            "sheets/punch-36.png",
+            "sheets/punch-37.png",
+            "sheets/punch-38.png",
+            "sheets/punch-39.png",
+            "sheets/punch-40.png",
+            "sheets/punch-41.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-kick",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.7,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/kick-00.png",
+            "sheets/kick-01.png",
+            "sheets/kick-02.png",
+            "sheets/kick-03.png",
+            "sheets/kick-04.png",
+            "sheets/kick-05.png",
+            "sheets/kick-06.png",
+            "sheets/kick-07.png",
+            "sheets/kick-08.png",
+            "sheets/kick-09.png",
+            "sheets/kick-10.png",
+            "sheets/kick-11.png",
+            "sheets/kick-12.png",
+            "sheets/kick-13.png",
+            "sheets/kick-14.png",
+            "sheets/kick-15.png",
+            "sheets/kick-16.png",
+            "sheets/kick-17.png",
+            "sheets/kick-18.png",
+            "sheets/kick-19.png",
+            "sheets/kick-20.png",
+            "sheets/kick-21.png",
+            "sheets/kick-22.png",
+            "sheets/kick-23.png",
+            "sheets/kick-24.png",
+            "sheets/kick-25.png",
+            "sheets/kick-26.png",
+            "sheets/kick-27.png",
+            "sheets/kick-28.png",
+            "sheets/kick-29.png",
+            "sheets/kick-30.png",
+            "sheets/kick-31.png",
+            "sheets/kick-32.png",
+            "sheets/kick-33.png",
+            "sheets/kick-34.png",
+            "sheets/kick-35.png",
+            "sheets/kick-36.png",
+            "sheets/kick-37.png",
+            "sheets/kick-38.png",
+            "sheets/kick-39.png",
+            "sheets/kick-40.png",
+            "sheets/kick-41.png",
+            "sheets/kick-42.png",
+            "sheets/kick-43.png",
+            "sheets/kick-44.png",
+            "sheets/kick-45.png",
+            "sheets/kick-46.png",
+            "sheets/kick-47.png",
+            "sheets/kick-48.png",
+            "sheets/kick-49.png",
+            "sheets/kick-50.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-leap",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.9,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/leap-00.png",
+            "sheets/leap-01.png",
+            "sheets/leap-02.png",
+            "sheets/leap-03.png",
+            "sheets/leap-04.png",
+            "sheets/leap-05.png",
+            "sheets/leap-06.png",
+            "sheets/leap-07.png",
+            "sheets/leap-08.png",
+            "sheets/leap-09.png",
+            "sheets/leap-10.png",
+            "sheets/leap-11.png",
+            "sheets/leap-12.png",
+            "sheets/leap-13.png",
+            "sheets/leap-14.png",
+            "sheets/leap-15.png",
+            "sheets/leap-16.png",
+            "sheets/leap-17.png",
+            "sheets/leap-18.png",
+            "sheets/leap-19.png",
+            "sheets/leap-20.png",
+            "sheets/leap-21.png",
+            "sheets/leap-22.png",
+            "sheets/leap-23.png",
+            "sheets/leap-24.png",
+            "sheets/leap-25.png",
+            "sheets/leap-26.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "daruma",
+      "w": 52,
+      "h": 48,
+      "count": 50,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.041666666666666664,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 1,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/daruma0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "fireball",
+      "w": 36,
+      "h": 72,
+      "count": 22,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.25,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 21,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/fireball0.png",
+            "sheets/fireball1.png",
+            "sheets/fireball2.png",
+            "sheets/fireball3.png",
+            "sheets/fireball4.png",
+            "sheets/fireball5.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "lick",
+      "w": 24,
+      "h": 20,
+      "count": 20,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.25,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 19,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/lick0.png",
+            "sheets/lick1.png",
+            "sheets/lick2.png",
+            "sheets/lick3.png",
+            "sheets/lick4.png",
+            "sheets/lick5.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "coal",
+      "w": 14,
+      "h": 14,
+      "count": 10,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.041666666666666664,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 9,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/coal0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "streak",
+      "w": 8,
+      "h": 26,
+      "count": 5,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.041666666666666664,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 4,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/streak0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "shock",
+      "w": 76,
+      "h": 76,
+      "count": 3,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.041666666666666664,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 2,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/shock0.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "burst",
+      "w": 72,
+      "h": 72,
+      "count": 44,
+      "view": 64,
+      "pos": [
+        32,
+        44
+      ],
+      "loop": 0.20833333333333334,
+      "fps": 24,
+      "rate": 24,
+      "lightScale": 1,
+      "shadowSlice": 43,
+      "parts": [],
+      "paints": [
+        {
+          "frames": [
+            "sheets/burst0.png",
+            "sheets/burst1.png",
+            "sheets/burst2.png",
+            "sheets/burst3.png",
+            "sheets/burst4.png"
+          ],
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              198,
+              29,
+              22
+            ],
+            [
+              240,
+              55,
+              11
+            ],
+            [
+              255,
+              92,
+              12
+            ],
+            [
+              255,
+              148,
+              21
+            ],
+            [
+              255,
+              205,
+              41
+            ],
+            [
+              255,
+              245,
+              138
+            ],
+            [
+              255,
+              255,
+              242
+            ]
+          ]
+        }
+      ],
+      "indexed": true
+    }
+  ]
+}

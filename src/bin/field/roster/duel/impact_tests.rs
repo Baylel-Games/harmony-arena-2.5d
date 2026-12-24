@@ -1,0 +1,402 @@
+//! Gameplay tests include both isolated receiver rules and actual abilities.
+//! Contacts below pass through the same simultaneous substep as live input.
+use super::*;
+
+fn contact(d: &mut Duel, boards: &mut Boards, amount: f32, hit: Strike) {
+    d.players[0].roster.a.dealt.add(amount, hit);
+    d.step(boards, art(), [IDLE; 2]);
+}
+
+fn frames(d: &mut Duel, boards: &mut Boards, count: usize) {
+    for _ in 0..count {
+        d.step(boards, art(), [IDLE; 2])
+    }
+}
+const RIGHT: V = [1., 0.];
+
+#[test]
+fn directional_flinch_preserves_the_gait_and_releases_without_a_lock() {
+    for h in HEROES {
+        for along in [RIGHT, [-1., 0.], [0., 1.], [0., -1.]] {
+            let (mut d, mut b) = fight([Bekonto, h], 260.);
+            contact(&mut d, &mut b, 11., Strike::touch(along));
+            let original = d.players[1].position;
+            for _ in 0..3 {
+                d.step(
+                    &mut b,
+                    art(),
+                    [
+                        IDLE,
+                        Command {
+                            mv: [0, 127],
+                            ..IDLE
+                        },
+                    ],
+                );
+            }
+            let f = &mut d.players[1];
+            assert_eq!(f.roster.a.hp, h.hp() - 11.);
+            assert!(dist(original, f.position) > 0., "{h:?}");
+            let scene = &mut b.boards[1];
+            f.paint(scene, art());
+            let upper = &scene.objects[f.hero];
+            let lower = &scene.objects[f.hero + POOL];
+            assert!(upper.layer_range[0] > 0 && upper.flash > 0.);
+            let axis = polar(f.yaw);
+            let bend = add(mul(axis, upper.pitch), mul(side(axis), upper.roll));
+            assert!(dot(bend, along) > 0.12, "{h:?} {bend:?} {along:?}");
+            assert!(lower.layer_range[1] > upper.layer_range[0]);
+            assert!(lower.layer_range[1] < u16::MAX && lower.opacity > 0.);
+            assert_eq!(lower.pos, upper.pos);
+            frames(&mut d, &mut b, 22);
+            let f = &mut d.players[1];
+            f.paint(&mut b.boards[1], art());
+            let actor = &b.boards[1].objects[f.hero];
+            assert_eq!(actor.layer_range, [0, u16::MAX]);
+            assert!(actor.pitch.abs() < 0.001 && actor.roll.abs() < 0.001);
+            assert!(!f.roster.tumbling() && !f.roster.knocked_out());
+        }
+    }
+}
+
+#[test]
+fn an_entire_salvo_counts_once_and_expired_hits_do_not_launch() {
+    let (mut d, mut b) = fight([Scorch, Bekonto], 240.);
+    for _ in 0..3 {
+        contact(
+            &mut d,
+            &mut b,
+            7.,
+            Strike::blow(RIGHT, 1, 74., 1020.).once(Group::ChargedShot),
+        );
+    }
+    assert!(!d.players[1].roster.tumbling());
+    frames(&mut d, &mut b, 181);
+    contact(&mut d, &mut b, 25., Strike::blow(RIGHT, 2, 115., 1540.));
+    assert!(!d.players[1].roster.tumbling());
+    contact(&mut d, &mut b, 6., Strike::blow(RIGHT, 1, 10., 0.));
+    assert!(
+        !d.players[1].roster.tumbling(),
+        "a non-launching hit only builds the count"
+    );
+    contact(&mut d, &mut b, 6., Strike::blow(RIGHT, 1, 0., 950.));
+    assert!(d.players[1].roster.tumbling());
+}
+
+#[test]
+fn all_six_fly_land_rise_and_resume_control_without_resetting_hp() {
+    for h in HEROES {
+        let (mut d, mut b) = fight([Scorch, h], 180.);
+        let start = d.players[1].position;
+        contact(&mut d, &mut b, 80., Strike::blow([0., 12.], 3, 165., 1840.));
+        let signature = d.signature();
+        assert!(d.players[1].roster.tumbling());
+        let mut peak = 0f32;
+        let mut saw_down = false;
+        let mut saw_getup = false;
+        let mut locked = 0;
+        for _ in 0..92 {
+            let victim = &mut d.players[1];
+            if !victim.roster.tumbling() {
+                break;
+            }
+            locked += 1;
+            let mut k = attack(R);
+            k.mv = [-127, 0];
+            d.step(&mut b, art(), [IDLE, k]);
+            let f = &mut d.players[1];
+            assert_eq!(sfx::counts(f)[R], 0, "accepted buffered R for {h:?}");
+            assert!((f.position[0] - start[0]).abs() < 0.1);
+            let z = f.roster.height();
+            peak = peak.max(z);
+            assert!(z >= 0. && z.is_finite());
+            let scene = &mut b.boards[1];
+            f.paint(scene, art());
+            let actor = &scene.objects[f.hero];
+            let clip = &art().defs[actor.def].id;
+            saw_down |= clip.ends_with("-knock") && z > 50.;
+            saw_getup |= clip.ends_with("-getup") && z <= 0.;
+        }
+        let f = &d.players[1];
+        assert!((60..=80).contains(&locked), "invalid wakeup {h:?} {locked}");
+        assert!(saw_down && saw_getup && peak > 73.);
+        let reach = f.position[1] - start[1];
+        assert!(
+            (tempo::court(1840.)..tempo::court(2040.)).contains(&reach),
+            "{h:?} {reach}"
+        );
+        assert!(!f.roster.knocked_out());
+        assert_eq!(f.roster.a.hp, h.hp() - 80.);
+        let landed = f.position;
+        // A follow-up still damages, but cannot take control away again.
+        contact(&mut d, &mut b, 7., Strike::blow(RIGHT, 3, 150., 1400.));
+        assert_eq!(d.players[1].roster.a.hp, h.hp() - 87.);
+        assert!(!d.players[1].roster.tumbling());
+        for _ in 0..4 {
+            d.step(
+                &mut b,
+                art(),
+                [
+                    IDLE,
+                    Command {
+                        mv: [-127, 0],
+                        ..IDLE
+                    },
+                ],
+            );
+        }
+        assert!(d.players[1].position[0] < landed[0]);
+        assert_ne!(signature, d.signature());
+        frames(&mut d, &mut b, 43);
+        contact(&mut d, &mut b, 8., Strike::blow(RIGHT, 3, 150., 1400.));
+        assert!(d.players[1].roster.tumbling());
+    }
+}
+
+#[test]
+fn full_shield_parry_and_the_armor_window_prevent_knockdown() {
+    let (mut d, mut b) = fight([Scorch, Abaraku], 230.);
+    d.step(&mut b, art(), [IDLE, attack(Q)]);
+    let heavy = Strike::blow(RIGHT, 3, 165., 1840.);
+    contact(&mut d, &mut b, 54., heavy);
+    assert_eq!(d.players[1].roster.a.shield, 6.);
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
+    assert!(!d.players[1].roster.tumbling());
+    contact(&mut d, &mut b, 10., heavy);
+    assert!(d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 4.);
+
+    let (mut d, mut b) = fight([Scorch, Kumbaba], 200.);
+    d.players[0].roster.a.dealt.add(50., heavy);
+    d.step(
+        &mut b,
+        art(),
+        [
+            IDLE,
+            Command {
+                buttons: LOCK | (1 << B) | (1 << 9),
+                ..IDLE
+            },
+        ],
+    );
+    assert!(!d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
+    assert!(d.players[0].roster.a.hp < Scorch.hp());
+
+    let (mut d, mut b) = fight([Scorch, Colossus], 390.);
+    d.step(&mut b, art(), [IDLE, attack(B)]);
+    frames(&mut d, &mut b, 17);
+    assert!(d.players[1].roster.a.armored);
+    contact(&mut d, &mut b, 30., heavy);
+    assert_eq!(d.players[1].roster.a.hp, 270.);
+    assert!(!d.players[1].roster.tumbling());
+}
+
+#[test]
+fn simultaneous_ultimates_launch_both_and_fault_line_cannot_tunnel_out() {
+    let (mut d, mut b) = fight([Scorch, Colossus], 337.);
+    let mut both = false;
+    let mut furthest = 0.;
+    let mut reversed = false;
+    for n in 0..180 {
+        let keys = [
+            if n == 7 { attack(R) } else { IDLE },
+            if n == 4 { attack(R) } else { IDLE },
+        ];
+        d.step(&mut b, art(), keys);
+        both |= d.players.iter().all(|p| p.roster.tumbling());
+        let at = HOME[0] - d.players[0].position[0];
+        if at > furthest {
+            furthest = at
+        }
+        if furthest > 762. && at < furthest - 3. {
+            reversed = true
+        }
+        for f in &d.players {
+            assert!(f
+                .position
+                .iter()
+                .zip(HOME)
+                .all(|(p, c)| (p - c).abs() <= meadow::LIMIT - RADIUS + 0.02));
+        }
+    }
+    assert!(
+        both && reversed,
+        "contact {both}, wall {furthest}, bounce {reversed}"
+    );
+    assert_eq!(d.players[0].roster.a.hp, 132.);
+    assert_eq!(d.players[1].roster.a.hp, 220.);
+}
+
+#[test]
+fn the_weighted_net_fits_each_body_then_returns_control() {
+    for h in HEROES {
+        let (mut d, mut boards) = fight([Bekonto, h], 230.);
+        let mut start = None;
+        let mut end = None;
+        let home = d.players[1].position;
+        for n in 0..180 {
+            let hunter = if n == 0 { attack(Q) } else { IDLE };
+            let run = if n > 46 {
+                Command {
+                    mv: [127, 0],
+                    ..IDLE
+                }
+            } else {
+                IDLE
+            };
+            d.step(&mut boards, art(), [hunter, run]);
+            let a = &d.players[0].roster.a;
+            let fx = &a.fx;
+            let net = a.foes[0].net;
+            let pins = fx.def_for("net-weight");
+            let cords = ["net", "net-long", "net-lead"].map(|s| fx.def_for(s));
+            assert!(fx.still.len() < 300);
+            if net > 0. {
+                start.get_or_insert(n);
+                assert!(dist(home, d.players[1].position) < 0.1);
+                if (0.3..1.35).contains(&net) {
+                    let anchor: Vec<_> = fx.still.iter().filter(|o| o.def == pins).collect();
+                    assert_eq!(anchor.len(), 4);
+                    for i in 0..2 {
+                        assert!(anchor.iter().any(|o| o.pos[i] > home[i] + 5.));
+                        assert!(anchor.iter().any(|o| o.pos[i] < home[i] - 5.));
+                    }
+                    // 128 diagonals, 16 hems, 8 seam segments, 4 ground ties.
+                    // A larger body uses longer lengths for the same weave.
+                    assert_eq!(
+                        fx.still.iter().filter(|o| cords.contains(&o.def)).count(),
+                        156,
+                        "{h:?}, frame {n}"
+                    );
+                    assert!(fx
+                        .still
+                        .iter()
+                        .all(|o| o.pitch.is_finite() && o.scale.is_finite() && o.alt.is_finite()));
+                }
+            } else if start.is_some() {
+                end.get_or_insert(n);
+                assert!(!fx
+                    .still
+                    .iter()
+                    .any(|o| o.def == pins || cords.contains(&o.def)));
+            }
+        }
+        let duration = end.unwrap() - start.unwrap();
+        assert!((107..=109).contains(&duration), "{h:?} {duration}");
+        assert_eq!(d.players[1].roster.a.hp, h.hp() - 9.);
+        assert!(d.players[1].position[0] > home[0] + 45.);
+    }
+}
+
+#[test]
+fn fully_absorbed_catch_and_launch_clear_both_root_and_mesh() {
+    for shield in [true, false] {
+        let (mut d, mut b) = fight([Bekonto, Abaraku], 230.);
+        d.step(
+            &mut b,
+            art(),
+            [attack(Q), if shield { attack(Q) } else { IDLE }],
+        );
+        frames(&mut d, &mut b, 39);
+        if shield {
+            assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
+            assert_eq!(d.players[1].roster.a.shield, 51.);
+        } else {
+            assert!(d.players[0].roster.a.foes[0].net > 0.);
+            contact(&mut d, &mut b, 60., Strike::blow(RIGHT, 3, 155., 1800.));
+            assert!(d.players[1].roster.tumbling());
+        }
+        frames(&mut d, &mut b, 3);
+        let a = &d.players[0].roster.a;
+        assert_eq!(a.foes[0].net, 0.);
+        assert!(!a
+            .fx
+            .still
+            .iter()
+            .any(|o| art().defs[o.def].id.starts_with("fx-net")));
+    }
+}
+
+#[test]
+fn delayed_net_and_impaler_match_the_confirmed_catch_throw_and_wakeup() {
+    let pair = [Bekonto, Abaraku];
+    let mut m = Match::new(art(), pair, 1).unwrap();
+    let (mut oracle, mut boards) = Duel::new(art(), pair).unwrap();
+    let mut sent = std::collections::VecDeque::new();
+    let mut expected = std::collections::VecDeque::new();
+    let mut caught = false;
+    let mut launched = false;
+    let mut recovered = false;
+    for n in 0..READY as u32 + snare::FRAMES {
+        let keys = if n < READY as u32 {
+            [IDLE; 2]
+        } else {
+            snare::controls(n - READY as u32)
+        };
+        let proof = (m.confirmed.frame, m.confirmed.signature());
+        oracle.step(&mut boards, art(), keys);
+        expected.push_back(oracle.signature());
+        sent.push_back(keys[0].encode(n, proof.0, proof.1));
+        m.submit(keys[1]).unwrap();
+        if n % 4 == 0 {
+            while sent.len() > 7 {
+                m.ingest(sent.pop_front().unwrap()).unwrap();
+            }
+        }
+        let before = m.confirmed.frame;
+        m.reconcile(art()).unwrap();
+        let d = &m.confirmed;
+        if d.frame > before {
+            assert_eq!(d.signature(), expected[(d.frame - 1) as usize]);
+        }
+        let f = &d.players[1].roster;
+        caught |= d.players[0].roster.a.foes[0].net > 0.;
+        launched |= caught && f.tumbling() && f.height() > 50.;
+        recovered |= launched && !f.tumbling() && !f.knocked_out();
+    }
+    for p in sent {
+        m.ingest(p).unwrap();
+    }
+    m.reconcile(art()).unwrap();
+    assert!(caught && launched && recovered);
+    assert_eq!(m.view.signature(), oracle.signature());
+    assert_eq!(m.confirmed.signature(), oracle.signature());
+}
+
+#[test]
+fn replacing_a_floor_trap_does_not_remove_the_mesh_of_a_late_capture() {
+    let (mut duel, mut boards) = fight([Bekonto, Scorch], 200.);
+    let at = duel.players[1].position;
+    duel.step(&mut boards, art(), [attack(Q), IDLE]);
+    duel.stage([duel.players[0].position, add(at, [0., 200.])]);
+    frames(&mut duel, &mut boards, 560);
+    assert_eq!(duel.players[0].roster.a.foes[0].net, 0.);
+    duel.stage([duel.players[0].position, at]);
+    frames(&mut duel, &mut boards, 25);
+    duel.step(&mut boards, art(), [attack(Q), IDLE]);
+    frames(&mut duel, &mut boards, 3);
+    let hunter = &duel.players[0].roster.a;
+    assert_eq!(hunter.uses[Q], 2);
+    assert!(hunter.foes[0].net > 1.);
+    assert_eq!(
+        hunter
+            .fx
+            .still
+            .iter()
+            .filter(|o| o.def == hunter.fx.def_for("net-weight"))
+            .count(),
+        8
+    );
+    assert!(hunter.fx.still.len() < 512);
+    assert_eq!(hunter.foes[0].hit_count, 1);
+}
+
+#[test]
+fn star_boy_keeps_the_sixth_slot_including_legacy_capture_scripts() {
+    for s in ["starboy", "star-boy", "radiant", "starcaster"] {
+        let h = Hero::from_scene(s);
+        assert_eq!(h as usize, 5);
+        assert_eq!(h.name(), "STAR BOY");
+    }
+}

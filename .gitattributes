@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.pcm binary
+*.rgba binary
+*.gif binary
+*.mp4 binary
+*.zip binary
+*.exe binary

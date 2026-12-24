@@ -1,0 +1,727 @@
+use super::*;
+use std::path::Path;
+use std::sync::OnceLock;
+
+pub(super) fn art() -> &'static Assets {
+    static ART: OnceLock<Assets> = OnceLock::new();
+    ART.get_or_init(|| {
+        files::mount(PACK).unwrap();
+        susuki::assets::load_packs(&DIRS.iter().map(Path::new).collect::<Vec<_>>(), None).unwrap()
+    })
+}
+
+pub(super) fn start() -> (Scene, Field) {
+    let args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+    setup(art(), &args).unwrap()
+}
+
+fn in_meadow() -> (Scene, Field) {
+    let args = app::parse_with(
+        DIRS,
+        ["--scene".to_string(), "tour".to_string()].into_iter(),
+        HELP,
+    )
+    .unwrap();
+    setup(art(), &args).unwrap()
+}
+
+fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, hz: f32) {
+    let keys = Keys {
+        mv,
+        sprint: !run && mv != [0.; 2],
+        ..Default::default()
+    };
+    for _ in 0..frames {
+        field.update(scene, art(), &keys, field.angle, 1.0 / hz);
+    }
+}
+
+#[test]
+fn atlas_and_state_changes() {
+    let (mut scene, mut f) = start();
+    println!("Atlas {} x {}", susuki::assets::ATLAS_W, art().atlas_h);
+    assert!(art().atlas_h <= 4096);
+    for (n, i) in f.clips.iter().enumerate() {
+        let clip = &art().defs[*i];
+        let count = [24, 20, 16][n];
+        assert_eq!(clip.paints[0].frames.len(), count);
+        for frame in &clip.paints[0].frames {
+            assert!(frame.slices.iter().filter(|s| s.w > 0).count() > 42);
+        }
+    }
+    press(&mut f, &mut scene, [0., 0.], true, 15, 60.);
+    assert_eq!(f.gait, Gait::Idle);
+    press(&mut f, &mut scene, [1., 0.], false, 60, 60.);
+    assert_eq!(scene.objects[f.hero].def, f.clips[1]);
+    let first = f.distance;
+    assert!((first - 61.).abs() < 1.);
+    press(&mut f, &mut scene, [1., 0.], true, 60, 60.);
+    assert_eq!(scene.objects[f.hero].def, f.clips[2]);
+    assert!(f.distance - first > 150.);
+    press(&mut f, &mut scene, [1., 0.], false, 10, 60.);
+    assert_eq!(f.gait, Gait::Walk);
+    press(&mut f, &mut scene, [0., 0.], false, 10, 60.);
+    assert_eq!(f.gait, Gait::Idle);
+    let at = f.position;
+    press(&mut f, &mut scene, [0., 0.], false, 15, 60.);
+    assert_eq!(at, f.position);
+}
+
+#[test]
+fn wasd_diagonal_and_rotated_camera() {
+    for dir in [[1., 0.], [-1., 0.], [0., -1.], [0., 1.], [1., 1.]] {
+        let (mut scene, mut f) = start();
+        press(&mut f, &mut scene, dir, false, 60, 60.);
+        let len = dir[0].hypot(dir[1]);
+        for i in 0..2 {
+            assert!((f.position[i] - HOME[i] - 61. * dir[i] / len).abs() < 0.5);
+        }
+    }
+    let (mut scene, mut f) = start();
+    f.angle = PI * 0.5;
+    press(&mut f, &mut scene, [0., -1.], false, 60, 60.);
+    assert!(f.position[0] < HOME[0] - 60.);
+    assert!((f.position[1] - HOME[1]).abs() < 0.01);
+}
+
+#[test]
+fn frame_rate_does_not_change_travel_or_foot_phase() {
+    let mut reference = None;
+    for hz in [30, 60, 120, 144] {
+        let (mut scene, mut f) = start();
+        press(&mut f, &mut scene, [0., 1.], true, hz, hz as f32);
+        assert!(f.distance > 149.);
+        assert_eq!(
+            *reference.get_or_insert((f.position, f.phase)),
+            (f.position, f.phase)
+        );
+    }
+}
+
+#[test]
+fn gate_post_stops_run_and_centre_is_passable() {
+    let (mut scene, mut f) = in_meadow();
+    f.position[0] += 29.;
+    press(&mut f, &mut scene, [0., -1.], true, 120, 60.);
+    assert!((f.position[1] - (HOME[1] + meadow::GATE + 15.)).abs() < 0.1);
+    assert_eq!(f.gait, Gait::Idle);
+    assert!(f.world.depth(f.position, RADIUS, HEIGHT) < 0.005);
+    f.position = HOME;
+    press(&mut f, &mut scene, [0., -1.], true, 120, 60.);
+    assert!(f.position[1] < HOME[1] - 265.);
+}
+
+#[test]
+fn tour_reaches_shrine_then_crosses_bridge_and_stops() {
+    let (mut scene, mut f) = in_meadow();
+    let mut north = HOME[1];
+    while !f.done() {
+        f.auto(&mut scene, art(), 0., 1. / 60.);
+        north = north.min(f.position[1]);
+        assert!(f.world.depth(f.position, RADIUS, HEIGHT) < 0.01);
+    }
+    assert!(north < HOME[1] - 400.);
+    assert!(f.report(false));
+}
+
+fn combo(f: &mut Field, s: &mut Scene, hz: usize, hold: bool) {
+    for frame in 0..hz * 2 {
+        f.combat.held = hold && frame < hz * 3 / 2;
+        let tap = frame == 0 || (!hold && [hz / 3, hz * 9 / 10].contains(&frame));
+        f.update(
+            s,
+            art(),
+            &Keys {
+                primary: tap,
+                ..Default::default()
+            },
+            f.angle,
+            1. / hz as f32,
+        );
+        assert!(f.world.depth(f.position, RADIUS, HEIGHT) < 0.01);
+    }
+    press(f, s, [0.; 2], false, hz, hz as f32);
+}
+
+#[test]
+fn three_shots_by_holding_or_tapping() {
+    for hz in [30, 60, 120, 144] {
+        for held in [true, false] {
+            let (mut s, mut f) = start();
+            f.combat.target = Some(1);
+            combo(&mut f, &mut s, hz, held);
+            assert_eq!(f.combat.counts, [1, 1, 1]);
+            assert_eq!(f.combat.hits, [0, 3]);
+            assert!(f.combat.pose().is_none());
+            assert_eq!(s.objects[f.hero].def, f.clips[0]);
+        }
+    }
+}
+
+#[test]
+fn single_click_at_high_fps_and_rotated_view() {
+    use susuki::ui::{Ui, UiInput};
+    let (mut s, mut f) = start();
+    for initial in [0., 1.24, 2.4] {
+        let mut ui = Ui::default();
+        ui.clear([514., 290.]);
+        f.angle = initial;
+        ui.view.angle = f.angle;
+        ui.view.center = f.focus();
+        (ui.view.squash, ui.view.rise) = app::tilted(f.tilt);
+        let cursor = ui.over(meadow::TARGETS[0], 42. / susuki::scene::SLICE_THICK);
+        f.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some(cursor),
+                moved: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(f.combat.target, Some(0));
+    }
+    f.update(
+        &mut s,
+        art(),
+        &Keys {
+            primary: true,
+            ..Default::default()
+        },
+        f.angle,
+        0.001,
+    );
+    press(&mut f, &mut s, [0.; 2], false, 125, 60.);
+    assert_eq!(f.combat.counts, [1, 0, 0]);
+    assert_eq!(f.combat.hits, [1, 0]);
+    assert!(f.combat.pose().is_none());
+}
+
+#[test]
+fn attacks_at_point_blank_stop_at_target() {
+    for side in 0..2 {
+        let (mut s, mut f) = start();
+        f.position = meadow::TARGETS[side];
+        f.position[0] += if side == 1 { -25.1 } else { 25.1 };
+        f.combat.target = Some(side);
+        combo(&mut f, &mut s, 60, true);
+        assert_eq!(f.combat.hits[side], 3);
+    }
+}
+
+#[test]
+fn cover_stops_fire_and_movement_returns_after_a_swing() {
+    let (mut s, mut f) = start();
+    f.combat.target = Some(1);
+    let mut walls = f.world.colliders;
+    walls.push(susuki::collide::Collider::new(
+        susuki::assets::Solid::Box([4., 100.]),
+        [HOME[0] + 58., HOME[1]],
+        0.,
+        1.,
+        [0., 100.],
+        usize::MAX,
+    ));
+    f.world = World::new(walls);
+    f.update(
+        &mut s,
+        art(),
+        &Keys {
+            primary: true,
+            ..Default::default()
+        },
+        0.,
+        1. / 60.,
+    );
+    press(&mut f, &mut s, [-1., 0.], true, 90, 60.);
+    assert_eq!(f.combat.counts, [1, 0, 0]);
+    assert_eq!(f.combat.hits, [0, 0]);
+    assert_eq!(f.gait, Gait::Run);
+    assert!(f.position[0] < HOME[0] - 75.);
+}
+
+#[test]
+fn replay_both_directions() {
+    let (mut scene, mut f) = start();
+    f.demo = "combat".into();
+    while !f.done() {
+        f.auto(&mut scene, art(), 0., 1. / 60.);
+    }
+    assert!(f.report(false));
+}
+
+#[test]
+fn continuous_hold_can_repeat_and_release_cleanly() {
+    let (mut s, mut f) = start();
+    f.combat.target = Some(1);
+    f.combat.held = true;
+    press(&mut f, &mut s, [0.; 2], false, 200, 60.);
+    f.combat.held = false;
+    press(&mut f, &mut s, [0.; 2], false, 180, 60.);
+    assert_eq!(f.combat.counts, [2, 2, 2]);
+    assert_eq!(f.combat.hits, [0, 6]);
+    assert!(f.combat.pose().is_none());
+    assert!(f.world.depth(f.position, RADIUS, HEIGHT) < 0.01);
+}
+
+#[test]
+fn wide_profile() {
+    use susuki::scene::{Camera, Options};
+    let (mut scene, mut f) = in_meadow();
+    f.tilt = 22.;
+    scene.update(STEP);
+    f.update(&mut scene, art(), &Keys::default(), 0., STEP);
+    let (squash, spacing) = app::tilted(f.tilt);
+    let camera = Camera {
+        center: f.focus().map(f32::round),
+        angle: 0.,
+        view: [1600., 900.],
+        squash,
+        shake: [0.; 2],
+    };
+    let opts = Options {
+        spacing,
+        top_first: true,
+    };
+    // Measure the legacy path for a single frame, then account for it by
+    // family. Include only environment objects, without Scorch or VFX.
+    scene.objects.truncate(f.hero);
+    scene.share_scenery = false;
+    let mut list = Vec::new();
+    let mut extra = susuki::render::Extras::default();
+    let expected = scene.emit_with(art(), &camera, &opts, &mut list, &mut extra);
+    let expected_layers = list.len() + extra.slices();
+    let mut total = (0, 0);
+    let props = scene.objects;
+    let mut groups: [Vec<Object>; 3] = Default::default();
+    for prop in props {
+        let id = art().defs[prop.def].id.split('@').next().unwrap();
+        let kind = match id {
+            "pine" | "maple" => 0,
+            "grass" | "pampas" | "blossom" => 1,
+            _ => 2,
+        };
+        groups[kind].push(prop);
+    }
+    for (name, objects) in ["trees", "ground cover", "other props"]
+        .into_iter()
+        .zip(groups)
+    {
+        let s = Scene::new(objects, [2000.; 2], None, Default::default());
+        let mut v = vec![];
+        let mut extras = susuki::render::Extras::default();
+        let n = s.emit_with(art(), &camera, &opts, &mut v, &mut extras);
+        total.0 += n;
+        total.1 += v.len() + extras.slices();
+        println!(
+            "{}: {}/{} objects, {} layers",
+            name,
+            n,
+            s.objects.len(),
+            v.len() + extras.slices()
+        );
+    }
+    assert_eq!(total, (expected, expected_layers));
+}
+
+#[test]
+fn shared_scenery_preserves_layer_counts_and_reduces_upload() {
+    use susuki::{
+        render::{Extras, Instance},
+        scene::{Camera, Options},
+    };
+    let (mut scene, mut f) = in_meadow();
+    let mut regular = Vec::new();
+    let mut shared = Vec::new();
+    let mut reference = Extras::default();
+    let mut batch = Extras::default();
+    // Reuse the same buffers as the window changes size, moves, rotates,
+    // hides trees in front of Scorch and plays a kick.
+    f.demo = "combat".into();
+    for _ in 0..87 {
+        scene.update(1. / 60.);
+        f.auto(&mut scene, art(), 0., 1. / 60.);
+    }
+    for (tilt, angle, width, top_first) in [
+        (22., 0., 1600., true),
+        (33., 0.72, 533., true),
+        (22., -2.7, 800., false),
+        (33., 1.4, 3200., true),
+    ] {
+        let (squash, spacing) = app::tilted(tilt);
+        let camera = Camera {
+            center: f.focus(),
+            angle,
+            view: [width, width * 0.5625],
+            squash,
+            shake: [0.; 2],
+        };
+        let options = Options { spacing, top_first };
+        scene.share_scenery = false;
+        let seen = scene.emit_with(art(), &camera, &options, &mut regular, &mut reference);
+        scene.share_scenery = true;
+        assert_eq!(
+            seen,
+            scene.emit_with(art(), &camera, &options, &mut shared, &mut batch)
+        );
+        let (slices, bytes) = batch.shared();
+        assert_eq!(regular.len(), shared.len() + slices);
+        assert_eq!(reference.slices() + slices, batch.slices());
+        assert!(bytes * 10 < slices * std::mem::size_of::<Instance>());
+        if width == 1600. {
+            assert!(slices > 350_000);
+        }
+    }
+    // Disabling instancing must fall back to per-object slices without
+    // leaving a stale shared draw queued from the previous frame.
+    scene.share_scenery = false;
+    let camera = Camera {
+        center: f.focus(),
+        angle: 0.,
+        view: [533., 300.],
+        squash: 0.5,
+        shake: [0.; 2],
+    };
+    scene.emit_with(
+        art(),
+        &camera,
+        &Options {
+            spacing: 1.,
+            top_first: true,
+        },
+        &mut shared,
+        &mut batch,
+    );
+    assert_eq!(batch.shared(), (0, 0));
+}
+
+fn cast_once(keys: Keys, target: usize, seconds: f32) -> Field {
+    let (mut scene, mut f) = start();
+    f.combat.target = Some(target);
+    f.update(&mut scene, art(), &keys, 0., STEP);
+    press(
+        &mut f,
+        &mut scene,
+        [0.; 2],
+        false,
+        (seconds * 60.) as usize,
+        60.,
+    );
+    f
+}
+
+#[test]
+fn targeted_skills_land_and_restore_control() {
+    for (keys, target, expected) in [
+        (
+            Keys {
+                skills: [true, false, false],
+                ..Default::default()
+            },
+            1,
+            4,
+        ),
+        (
+            Keys {
+                skills: [false, true, false],
+                ..Default::default()
+            },
+            0,
+            1,
+        ),
+        (
+            Keys {
+                skills: [false, false, true],
+                ..Default::default()
+            },
+            1,
+            3,
+        ),
+        (
+            Keys {
+                hero: app::HeroKeys {
+                    giant: true,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            0,
+            1,
+        ),
+    ] {
+        let f = cast_once(keys, target, 2.);
+        assert_eq!(
+            f.combat.hits[target], expected,
+            "{:?}",
+            f.combat.skills.casts
+        );
+        assert!(f.combat.pose().is_none());
+        assert_eq!(f.combat.counts, [0; 3]);
+    }
+}
+#[test]
+fn inferno_fist_commits_at_frame_41_and_locks_its_final_aim() {
+    let (mut scene, mut f) = start();
+    let r = Keys {
+        secondary: true,
+        ..Default::default()
+    };
+    f.combat.target = Some(0);
+    f.update(&mut scene, art(), &r, 0., STEP);
+    press(&mut f, &mut scene, [0.; 2], false, 40, 60.);
+    assert_eq!(f.combat.skills.fists, 0);
+    f.combat.target = Some(1);
+    f.update(&mut scene, art(), &Keys::default(), 0., STEP);
+    assert_eq!(f.combat.skills.fists, 1);
+    f.combat.target = Some(0);
+    f.update(&mut scene, art(), &r, 0., STEP);
+    assert!(f.combat.pose().is_some());
+    press(&mut f, &mut scene, [0.; 2], false, 120, 60.);
+    f.update(&mut scene, art(), &r, 0., STEP);
+    assert_eq!((f.combat.skills.fists, f.combat.skills.landed), (1, 0));
+    assert_eq!(f.combat.hits, [0, 1]);
+    assert!(f.combat.skills.cooldown[2] > 17.);
+}
+#[test]
+fn rockets_need_second_press_and_reset_on_landing() {
+    let (mut scene, mut f) = start();
+    let space = |jump, space_held| Keys {
+        hero: app::HeroKeys {
+            jump,
+            space_held,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    for i in 0..25 {
+        f.update(&mut scene, art(), &space(i == 0, true), 0., 1. / 60.)
+    }
+    assert_eq!(f.combat.skills.ignitions, 0);
+    for expected in [1, 1] {
+        f.update(&mut scene, art(), &space(false, false), 0., 1. / 60.);
+        for i in 0..18 {
+            f.update(&mut scene, art(), &space(i == 0, true), 0., 1. / 60.)
+        }
+        assert_eq!(f.combat.skills.ignitions, expected);
+    }
+    press(&mut f, &mut scene, [0.; 2], false, 90, 60.);
+    assert_eq!(f.combat.skills.height, 0.);
+    assert_eq!(scene.objects[f.hero].alt, 0.);
+    assert!(f.combat.pose().is_none());
+}
+#[test]
+fn skill_timing_is_independent_of_display_rate() {
+    for hz in [30usize, 60, 144] {
+        let (mut scene, mut f) = start();
+        for i in 0..5 * hz {
+            f.update(
+                &mut scene,
+                art(),
+                &Keys {
+                    secondary: i == 0,
+                    ..Default::default()
+                },
+                0.,
+                1. / hz as f32,
+            );
+        }
+        assert_eq!((f.combat.skills.fists, f.combat.skills.landed), (1, 0));
+        assert!(f.combat.pose().is_none());
+    }
+}
+#[test]
+fn dash_uses_world_collision_and_obeys_its_own_timer() {
+    let (mut scene, mut f) = start();
+    let dash = Keys {
+        mv: [1., 0.],
+        hero: app::HeroKeys {
+            dash: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    f.position = [HOME[0] + 66., meadow::TARGETS[1][1]];
+    f.update(&mut scene, art(), &dash, 0., STEP);
+    press(&mut f, &mut scene, [0.; 2], false, 28, 60.);
+    assert!((f.position[0] - (meadow::TARGETS[1][0] - 25.)).abs() < 0.1);
+    f.update(&mut scene, art(), &dash, 0., STEP);
+    assert_eq!(f.combat.skills.casts[5], 1);
+}
+
+#[test]
+fn powered_attacks_use_separate_cooldowns_and_allow_strafing() {
+    let (mut scene, mut f) = start();
+    f.combat.target = Some(1);
+    let volley = Keys {
+        skills: [false, false, true],
+        ..Default::default()
+    };
+    f.update(&mut scene, art(), &volley, 0., STEP);
+    press(&mut f, &mut scene, [0., 1.], false, 24, 60.);
+    assert!(f.position[1] > HOME[1] + 13.);
+    press(&mut f, &mut scene, [0.; 2], false, 54, 60.);
+    f.update(&mut scene, art(), &volley, 0., STEP);
+    assert!(f.combat.pose().is_none());
+    let giant = Keys {
+        hero: app::HeroKeys {
+            giant: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    f.update(&mut scene, art(), &giant, 0., STEP);
+    assert!(f.combat.pose().is_some());
+    assert_eq!(f.combat.skills.casts, [0, 0, 0, 1, 1, 0, 0]);
+}
+#[test]
+fn skills_replay_on_the_courtyard() {
+    let (mut scene, mut field) = start();
+    field.demo = "skills".into();
+    while !field.done() {
+        scene.update(1. / 60.);
+        field.auto(&mut scene, art(), 0., 1. / 60.);
+    }
+    assert!(field.report(false));
+}
+
+#[test]
+fn arena_is_clear_and_both_fighters_run_by_default() {
+    for sand in [false, true] {
+        let (mut scene, mut f) = start();
+        if sand {
+            f.select(&mut scene, art(), Hero::Kumbaba, false);
+        }
+        assert!(f.screens.is_empty());
+        assert_eq!(f.hero, 0);
+        assert_eq!(f.world.colliders.len(), meadow::TARGETS.len() + 4);
+        // Cross the spot where the old gatepost used to stand.
+        f.position[0] += 29.;
+        let mut keys = Keys {
+            mv: [0., -1.],
+            ..Default::default()
+        };
+        for _ in 0..120 {
+            f.update(&mut scene, art(), &keys, 0., STEP);
+        }
+        assert_eq!(f.gait, Gait::Run);
+        assert!((f.pace - RUN).abs() < 0.01);
+        assert!(f.position[1] < HOME[1] + meadow::GATE);
+        keys.sprint = true;
+        for _ in 0..30 {
+            f.update(&mut scene, art(), &keys, 0., STEP);
+        }
+        assert_eq!(f.gait, Gait::Walk);
+        assert!((f.pace - WALK).abs() < 0.01);
+        keys.sprint = false;
+        for _ in 0..600 {
+            f.update(&mut scene, art(), &keys, 0., STEP);
+        }
+        assert!((f.position[1] - (HOME[1] - meadow::LIMIT + RADIUS)).abs() < 0.1);
+    }
+}
+
+#[test]
+fn faster_dash_and_sandwhirl_keep_their_ranges() {
+    for (sand, seconds, range) in [
+        (false, 0.368, tempo::court(805.)),
+        (true, 0.17 * 0.91 * 1.3 + 3250. / 4020., tempo::court(3250.)),
+    ] {
+        let (mut s, mut f) = start();
+        if sand {
+            f.select(&mut s, art(), Hero::Kumbaba, false);
+        }
+        f.combat.aim = Some([0., 1.]);
+        let mut k = Keys::default();
+        k.hero.dash = !sand;
+        k.hero.giant = sand;
+        let ticks = (seconds / (STEP * MOBILITY)).ceil() as usize;
+        for i in 0..ticks {
+            f.update(&mut s, art(), &k, 0., STEP);
+            if i + 2 == ticks {
+                assert!(f.position[1] < HOME[1] + range);
+            }
+            k = Keys::default();
+        }
+        assert!((f.position[1] - HOME[1] - range).abs() < 0.03);
+        assert!(ticks as f32 * STEP < seconds * 0.8);
+        for _ in 0..30 {
+            f.update(&mut s, art(), &k, 0., STEP);
+        }
+        assert!((f.position[1] - HOME[1] - range).abs() < 0.03);
+    }
+}
+
+#[test]
+fn rush_and_flight_use_accelerated_travel() {
+    for sand in [true, false] {
+        let (mut s, mut f) = start();
+        if sand {
+            f.select(&mut s, art(), Hero::Kumbaba, false);
+        }
+        let mut k = Keys {
+            mv: [0., 1.],
+            ..Default::default()
+        };
+        for i in 0..90 {
+            k.hero.dash = sand && i == 0;
+            k.hero.jump = !sand && (i == 0 || i == 22);
+            k.hero.space_held = !sand && i >= 22;
+            let prev = f.position[1];
+            f.update(&mut s, art(), &k, 0., STEP);
+            let expected = if sand {
+                tempo::court(6000.) / 2.8 * MOBILITY
+            } else if i < 22 {
+                RUN
+            } else {
+                tempo::court(1450.) * MOBILITY
+            };
+            if i == 10 || i == 65 {
+                assert!(((f.position[1] - prev) / STEP - expected).abs() < 0.1)
+            }
+        }
+    }
+}
+
+#[test]
+fn e_cast_and_first_hit_at_practice_target() {
+    for sand in [false, true] {
+        for hz in [120, 30, 60, 144] {
+            let (mut scene, mut f) = start();
+            if sand {
+                f.select(&mut scene, art(), Hero::Kumbaba, false);
+            }
+            f.combat.target = Some(1);
+            let effect = art().def(if sand { "kum-decoy" } else { "magma" }).unwrap();
+            let mut release = None;
+            let mut hit = None;
+            for frame in 1..=hz * 3 {
+                let mut keys = Keys::default();
+                keys.skills[1] = frame == 1;
+                f.update(&mut scene, art(), &keys, 0., 1. / hz as f32);
+                let now = frame as f32 / hz as f32;
+                if release.is_none() && f.combat.fire.pieces.iter().any(|o| o.def == effect) {
+                    release = Some(now);
+                }
+                if f.combat.hits[1] != 0 {
+                    hit.get_or_insert(now);
+                }
+            }
+            let (release, hit) = (release.unwrap(), hit.unwrap());
+            let (windup, impact) = if sand {
+                let flight = (180_f32.hypot(26.) - tempo::court(110.)) / tempo::court(1820.);
+                (0.30, 0.30 + flight)
+            } else {
+                let flight =
+                    (180_f32.hypot(26.) - 15. - tempo::court(200.)) / tempo::court(850. * 1.25);
+                (0.44615, 0.44615 + flight)
+            };
+            let tolerance = STEP + 1. / hz as f32;
+            assert!((release - windup / E_RATE).abs() <= tolerance);
+            assert!((hit - impact / E_RATE).abs() <= tolerance);
+            println!(
+                "{} Hz {hz}, release {release:.3}, hit {hit:.3}",
+                if sand { "Mirage" } else { "Lava" }
+            );
+            assert_eq!(f.combat.hits, [0, 1]);
+        }
+    }
+}

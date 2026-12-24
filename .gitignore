@@ -1,0 +1,20 @@
+/target
+/out
+/Scorch.exe
+/Scorch-Field.exe
+/Scorch-Field-Optimized.exe
+/Scorch-Field-Skills.exe
+/Harmony-Arena.exe
+# Capture sources live in art. Videos and standalone builds go to Releases.
+/preview/*
+!/preview/Harmony-Arena-Online.png
+!/preview/Harmony-Arena-Duel.png
+!/preview/Harmony-Arena-Bekonto.png
+!/preview/Scorch.png
+__pycache__/
+*.pyc
+/vendor/susuki/target/
+/vendor/susuki/Cargo.lock
+*.pdb
+.DS_Store
+Thumbs.db

@@ -1,0 +1,711 @@
+//! Abar'aku places voids on terrain. Shades can feed a void but cannot
+//! create one. Pull fields persist independently of the caster's next action.
+use super::*;
+
+const BEAM_RANGE: f32 = tempo::court(4375.);
+const LASER_RANGE: f32 = tempo::court(6300.);
+const LASER_WIDTH: f32 = tempo::court(60.);
+const PHASE_SPEED: f32 = tempo::court(2400.);
+const PHASE_DURATION: f32 = 0.85;
+
+#[derive(Clone)]
+struct Portal {
+    p: V,
+    level: u8,
+    life: f32,
+    pull: f32,
+    spin: f32,
+}
+impl Portal {
+    fn radius(&self) -> f32 {
+        tempo::area(1100. + 100. * (self.level - 1) as f32)
+    }
+    fn blast(&self) -> f32 {
+        tempo::court(402.5) * (1. + 0.25 * (self.level - 1) as f32)
+    }
+    fn merge_radius(&self) -> f32 {
+        tempo::court(50.) * (1. + 0.50 * (self.level - 1) as f32)
+    }
+    fn rim(&self) -> f32 {
+        self.merge_radius() * (1.4 - 0.05 * (self.level - 1) as f32)
+    }
+}
+#[derive(Clone)]
+struct Shade {
+    p: V,
+    age: f32,
+    aim: f32,
+    cast: f32,
+}
+#[derive(Clone)]
+struct Ray {
+    origin: Point,
+    end: Point,
+    t: f32,
+    echo: bool,
+}
+#[derive(Clone, Default)]
+struct Mark {
+    count: u8,
+    left: f32,
+    immune: f32,
+}
+#[derive(Clone, Default)]
+pub(super) struct Shadow {
+    voids: Vec<Portal>,
+    shades: Vec<Shade>,
+    rays: Vec<Ray>,
+    marks: [Mark; 2],
+    renew: Vec<f32>,
+    shield: f32,
+    hold: f32,
+    phase: f32,
+    bearing: V,
+    spent: bool,
+    pose: Option<(&'static str, f32, f32)>,
+    selected: Option<usize>,
+    eclipse: f32,
+    laser: f32,
+    pub(super) pops: usize,
+    pub(super) teleports: usize,
+    pub(super) phase_count: usize,
+    pub(super) echoes: usize,
+}
+impl Shadow {
+    fn pose(&mut self, clip: &'static str, span: f32) {
+        self.pose = Some((clip, 0., span))
+    }
+    fn feed(&mut self, a: &mut Arena, p: V, echo: bool) {
+        let near = self
+            .voids
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| dist(v.p, p) <= v.merge_radius() + 4.)
+            .min_by(|(_, x), (_, y)| dist(x.p, p).total_cmp(&dist(y.p, p)))
+            .map(|(i, _)| i);
+        if near.is_none() && echo {
+            return;
+        }
+        if near.is_none() && self.voids.len() >= 5 {
+            self.voids.remove(0);
+        }
+        let total: u8 = self.voids.iter().map(|v| v.level).sum();
+        if total >= 9 && near.is_none_or(|i| self.voids[i].level < 4) {
+            if let Some((_, other)) = self
+                .voids
+                .iter_mut()
+                .enumerate()
+                .filter(|(i, _)| Some(*i) != near)
+                .max_by_key(|(_, v)| v.level)
+            {
+                other.level -= 1;
+            }
+        }
+        if let Some(i) = near {
+            let v = &mut self.voids[i];
+            v.level = (v.level + 1).min(4);
+            v.life = 25.;
+            a.fx.shock(v.p, v.rim() * 1.75, LILAC, 0.22);
+        } else {
+            self.voids.push(Portal {
+                p,
+                level: 1,
+                life: 25.,
+                pull: 0.,
+                spin: a.time,
+            });
+            a.fx.burst(pt(p, 3.), 14, VOID, 71.);
+        }
+        self.voids.retain(|v| v.level > 0)
+    }
+    fn pick(&self, a: &Arena) -> Option<usize> {
+        self.voids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, v)| {
+                let angle = dot(towards(a.p, v.p), a.aim);
+                let d = dist(v.p, a.goal);
+                let close = dist(v.p, a.p) < v.rim();
+                (angle > 0.64 || d < 55. || close).then_some((i, d + (1. - angle) * 40.))
+            })
+            .min_by(|x, y| x.1.total_cmp(&y.1))
+            .map(|(i, _)| i)
+    }
+    fn mark(&mut self, a: &mut Arena, i: usize, echo: bool) {
+        let marks = &mut self.marks[i];
+        if marks.immune > 0. {
+            return;
+        }
+        let f = &mut a.foes[i];
+        if !echo {
+            marks.count += 1;
+            marks.left = 4.;
+            if marks.count >= 7 {
+                marks.count = 0;
+                marks.left = 0.;
+                marks.immune = 4.;
+                f.stun = 1.8;
+                f.tag("STUN", 1.8);
+                f.chill = 0.;
+                f.slow = 0.;
+                a.fx.shock(f.p, 42., LILAC, 0.31);
+                return;
+            }
+        }
+        if marks.count > 0 {
+            f.slow = 0.55 * marks.count as f32 / 6.;
+            f.chill = 1.5;
+            f.tag("VOID MARK", 1.5);
+        }
+    }
+    fn fire(&mut self, a: &mut Arena) {
+        if dist(a.p, a.goal) > 0.1 {
+            a.aim = towards(a.p, a.goal)
+        }
+        a.aimed();
+        a.start(L, 0.45, "VOID BEAM");
+        self.pose("shadow-beam", 0.6 / 1.3);
+        a.set("shadow-beam", 0.17);
+        let limit = dist(a.p, a.goal).clamp(12., BEAM_RANGE);
+        let first = a.first(a.p, a.aim, limit + 2., 3.);
+        let end = if let Some(i) = first {
+            a.hit(i, 6.5, LILAC);
+            self.mark(a, i, false);
+            a.foes[i].body(41.)
+        } else {
+            let at = a.reach(a.p, a.aim, limit, 2.);
+            self.feed(a, at, false);
+            pt(at, 2.)
+        };
+        let hand = a.socket(0);
+        self.rays.push(Ray {
+            origin: hand,
+            end,
+            t: 0.,
+            echo: false,
+        });
+        a.fx.flash(hand, 23., LILAC);
+        for n in 0..self.shades.len() {
+            let at = self.shades[n].p;
+            let d = towards(at, xy(end));
+            let l = dist(at, xy(end));
+            self.shades[n].aim = facing(d);
+            self.shades[n].cast = 0.46;
+            let max = l.min(BEAM_RANGE);
+            let stop = a.reach(at, d, max, 2.);
+            let hit = a.first(at, d, max, 3.);
+            let point = if let Some(i) = hit {
+                a.strike(i, 3.25, VOID, Strike::touch(d));
+                self.mark(a, i, true);
+                a.foes[i].body(36.)
+            } else {
+                if first.is_none() && dist(stop, xy(end)) < 2. {
+                    self.feed(a, stop, true);
+                }
+                pt(stop, 3.)
+            };
+            self.rays.push(Ray {
+                origin: pt(at, 58.),
+                end: point,
+                t: 0.,
+                echo: true,
+            });
+            self.echoes += 1;
+        }
+    }
+    fn gravity(&mut self, a: &mut Arena) {
+        for i in 0..self.voids.len() {
+            let v = &self.voids[i];
+            let skip = self
+                .voids
+                .iter()
+                .any(|other| other.level > v.level && dist(v.p, other.p) < other.radius());
+            self.voids[i].pull = if skip { 0. } else { 2.30 };
+        }
+        a.start(C, 8., "GRAVITY PULL");
+        self.pose("shadow-pull", 0.58)
+    }
+    fn detonate(&mut self, a: &mut Arena, id: usize) {
+        let v = self.voids.remove(id);
+        let over = (v.level - 1) as f32;
+        let r = v.blast();
+        a.start(B, 0.4, "VOID DETONATION");
+        self.pose("shadow-blast", 0.45);
+        self.renew.push(7.);
+        self.pops += 1;
+        a.splash(
+            v.p,
+            r,
+            18. * (1. + over * 0.6),
+            700. * (2. + 0.35 * over),
+            LILAC,
+        );
+        a.fx.shock(v.p, r, VOID, 0.29);
+        a.fx.shock(v.p, r, LILAC, 0.17);
+        a.fx.burst(pt(v.p, 22.), 34, LILAC, 2.45 * r);
+        a.fx.debris("shard", pt(v.p, 2.), 12, VOID, 1.83 * r);
+        a.fx.flash(pt(v.p, 20.), r, VOID);
+        for i in 0..6 {
+            let theta = i as f32 * TAU / 6.;
+            a.fx.fade(
+                a.fx.obj(
+                    "shade",
+                    pt(offset(v.p, polar(theta), r * 0.33), 7.),
+                    1.08 + 0.13 * over,
+                    theta,
+                    WHITE,
+                    0.89,
+                ),
+                0.01,
+                pt(mul(polar(theta), r * 1.5), 158.),
+                380.,
+                4.,
+                0.45,
+            )
+        }
+    }
+    fn portals(&mut self, a: &mut Arena) {
+        for (i, v) in self.voids.iter_mut().enumerate() {
+            dec(&mut v.life);
+            dec(&mut v.pull);
+            let scale = v.rim() / 50. * smooth((25. - v.life + 0.07) / 0.19);
+            let t = a.time - v.spin;
+            let hot = Some(i) == self.selected;
+            let alpha = sat(v.life * 2.);
+            a.fx.piece("void", pt(v.p, 1.), scale, t * -2., WHITE, alpha);
+            a.fx.piece(
+                "sweep",
+                pt(v.p, 3.),
+                scale * 1.14,
+                t * 3.,
+                if hot { WHITE } else { LILAC },
+                alpha,
+            );
+            if hot {
+                a.fx.sight(v.p, v.rim() + 7., LILAC, -a.time * 1.45);
+                a.fx.ring(v.p, v.blast(), VOID, 0.59);
+            }
+            for j in 0..v.level {
+                let u = t * 2. + j as f32 * TAU / v.level as f32;
+                a.fx.orb(
+                    pt(offset(v.p, polar(u), v.rim() + 1.), 6. + u.cos() * 3.),
+                    3.8,
+                    LILAC,
+                    alpha,
+                )
+            }
+            if v.pull > 0. {
+                let r = v.radius();
+                let warning = v.pull > 2.;
+                a.fx.ring(v.p, r, if warning { PINK } else { LILAC }, 0.77);
+                for k in 0..4 {
+                    let radius = r * (1. - (t * 1.37 + k as f32 * 0.25).fract());
+                    a.fx.piece(
+                        "sweep",
+                        pt(v.p, 3. + k as f32 * 2.),
+                        radius / 50.,
+                        t * 7. + k as f32 * 1.6,
+                        VOID,
+                        0.68,
+                    );
+                }
+                if !warning {
+                    for j in 0..14 {
+                        let phi = t * 3. + j as f32 * 2.39;
+                        let radius = r * (1. - (t * 1.65 + j as f32 * 0.127).fract());
+                        a.fx.streak(
+                            pt(offset(v.p, polar(phi), radius), 4.),
+                            pt(offset(v.p, polar(phi + 0.12), radius * 0.85), 12.),
+                            1.8,
+                            LILAC,
+                            0.82,
+                        )
+                    }
+                }
+            }
+        }
+        for i in 0..2 {
+            let p = a.foes[i].p;
+            let winner = self
+                .voids
+                .iter()
+                .filter(|v| {
+                    v.pull > 0.
+                        && v.pull <= 2.
+                        && dist(v.p, p) <= v.radius() + 15.
+                        && a.clear(p, v.p)
+                })
+                .min_by(|x, y| {
+                    y.level
+                        .cmp(&x.level)
+                        .then_with(|| dist(x.p, p).total_cmp(&dist(y.p, p)))
+                });
+            if let Some(v) = winner {
+                let t = &mut a.foes[i];
+                t.tag("GRAVITY", 0.13);
+                t.p = a
+                    .walls
+                    .move_circle(
+                        t.p,
+                        mul(
+                            towards(p, v.p),
+                            dist(p, v.p).min(tempo::area(640. + v.level as f32 * 190.) * STEP),
+                        ),
+                        15.,
+                        HEIGHT,
+                    )
+                    .pos;
+            }
+        }
+        self.voids.retain(|v| v.life > 0.);
+        self.selected = self.pick(a);
+    }
+    fn effects(&mut self, a: &mut Arena) {
+        for (i, mark) in self.marks.iter_mut().enumerate() {
+            dec(&mut mark.left);
+            dec(&mut mark.immune);
+            if mark.left <= 0. {
+                mark.count = 0
+            }
+            if mark.count > 0 {
+                for j in 0..mark.count {
+                    let angle = j as f32 * TAU / 6. + a.time;
+                    a.fx.orb(
+                        pt(offset(a.foes[i].p, polar(angle), 20.), 72.),
+                        3.,
+                        LILAC,
+                        1.,
+                    )
+                }
+            }
+        }
+        self.shades.retain_mut(|s| {
+            s.age += STEP;
+            dec(&mut s.cast);
+            let (id, t) = if s.cast > 0. {
+                ("shadow-beam", 1. - s.cast / 0.46)
+            } else {
+                ("shadow-idle", (s.age / 2.36).fract())
+            };
+            let mut ghost =
+                a.fx.pose(id, t, pt(s.p, 6. + 2. * (s.age * 3.).sin()), s.aim, 1.);
+            ghost.tint = LILAC;
+            ghost.opacity = 0.65 * sat((10. - s.age) * 3.);
+            a.fx.still.push(ghost);
+            a.fx.piece("seal", pt(s.p, 1.), 0.44, -s.age, LILAC, 0.72);
+            s.age < 10.
+        });
+        self.rays.retain_mut(|b| {
+            b.t += STEP;
+            let fade = 1. - smooth((b.t - 0.065) / 0.145);
+            // The trace resolves on the input tick. Light up its whole
+            // path immediately and send the bright pulse down that path.
+            let head = mix3(b.origin, b.end, sat(b.t / 0.065));
+            a.fx.streak(
+                b.origin,
+                b.end,
+                if b.echo { 5. } else { 10. },
+                VOID,
+                fade * 0.9,
+            );
+            a.fx.streak(raise(b.origin, 3.), raise(b.end, 3.), 3.3, LILAC, fade);
+            a.fx.star(head, 23., LILAC, fade);
+            b.t < 0.21
+        });
+        dec(&mut self.shield);
+        if self.shield == 0. {
+            a.shield = 0.
+        }
+        if a.shield > 0. {
+            let p = a.chest();
+            a.fx.piece("halo", raise(p, -49.), 1.58, a.time, VOID, 0.21);
+            a.fx.rim(p, 47., a.time, 0.87, LILAC, 0.95);
+            a.fx.rim(p, 47., -a.time, 1.92, VOID, 0.97);
+            a.meter("VOID SHIELD", a.shield / 60.);
+        }
+    }
+    fn jet(a: &mut Arena, start: Point, end: Point) {
+        let length = dist(xy(start), xy(end)).hypot(start[2] - end[2]);
+        let across = side(towards(xy(start), xy(end)));
+        let wave = 0.5 + 0.5 * (a.time * 19.).sin();
+        a.fx.streak(start, end, LASER_WIDTH * (1.8 + wave * 0.25), VOID, 0.56);
+        a.fx.streak(raise(start, 5.), raise(end, 5.), LASER_WIDTH, LILAC, 1.);
+        a.fx.streak(raise(start, 9.), raise(end, 9.), 3.8, WHITE, 0.96);
+        // Two moving streams and the impact flare use the clipped endpoint.
+        // Keep the density bounded even when firing across the entire court.
+        let count = (length / 26.).ceil().clamp(7., 27.) as usize;
+        for sign in [-1., 1.] {
+            let strand = |u: f32| {
+                let center = mix3(start, end, u);
+                let theta = u * 13. - a.time * 16.;
+                let r = sign * (9. + (u * PI).sin() * 8.);
+                pt(
+                    offset(xy(center), across, theta.cos() * r),
+                    center[2] + r * theta.sin(),
+                )
+            };
+            for n in 0..count {
+                let t = (n as f32 + (a.time * 9.).fract()) / count as f32;
+                let next = (t + 0.81 / count as f32).min(1.);
+                a.fx.streak(strand(t), strand(next), 2.8, LILAC, 0.77);
+                if n % 4 == 0 {
+                    a.fx.orb(strand(t), 4.1, WHITE, 0.95);
+                }
+            }
+        }
+        a.fx.star(start, 42. + 10. * wave, LILAC, 1.);
+        a.fx.glow(start, VOID, 1.23);
+        a.fx.rim(end, 23. + 9. * wave, a.time * 3., 1.24, LILAC, 0.95);
+        a.fx.star(end, 35., WHITE, 0.85);
+        a.fx.burst(end, 1, VOID, 184.);
+    }
+
+    fn eclipse(&mut self, a: &mut Arena) {
+        let elapsed = 15.4 - self.eclipse;
+        let t = smooth((elapsed - 0.64) / 2.3) * smooth(self.eclipse / 0.32);
+        a.scale = 1. + 2. * t;
+        a.reduction = 0.5;
+        a.fx.piece("void", pt(a.p, 1.), 1. + 1.36 * t, -a.time, WHITE, 0.86);
+        a.fx.piece("seal", pt(a.p, 2.), 1. + 1.64 * t, a.time, LILAC, 0.9);
+        if elapsed < 3.4 {
+            let u = sat(elapsed / 3.4);
+            a.set("shadow-rise", u);
+            a.z = 170.
+                * if u < 0.32 {
+                    smooth(u / 0.32)
+                } else if u < 0.84 {
+                    1.
+                } else {
+                    1. - ((u - 0.84) / 0.16).powi(2)
+                };
+            let orbit = a.chest();
+            a.fx.rim(orbit, 34. + 49. * t, a.time, 1.27, LILAC, 0.95);
+            for j in 0..3 {
+                let angle = a.time * 2.64 + j as f32 * TAU / 3.;
+                let v = a.z * (0.46 + 0.18 * (angle * 2.).cos());
+                let radius = 23. + 26. * a.scale;
+                let p = offset(a.p, polar(angle), radius);
+                let to = offset(a.p, polar(angle + 0.52), radius * 0.94);
+                a.fx.streak(pt(p, v), pt(to, v + 17.), 5., VOID, 0.84);
+                a.fx.star(pt(to, v + 17.), 9. + 11. * t, LILAC, 0.95)
+            }
+            if pulse(a.time, 0.03) {
+                a.fx.burst(pt(a.p, 5.), 4, LILAC, 217.)
+            }
+            a.meter("ECLIPSE", elapsed / 3.4)
+        } else {
+            a.z = 0.;
+            if cross_at(elapsed, 3.4) {
+                a.fx.shock(a.p, 195., VOID, 0.31);
+                a.fx.shock(a.p, 146., LILAC, 0.22);
+                a.fx.debris("shard", a.feet(), 22, LILAC, 268.);
+                a.fx.flash(a.feet(), 94., VOID)
+            }
+            a.walk(0.84, true);
+            if a.buttons.fire || a.buttons.tap[L] {
+                a.aimed();
+                a.set("shadow-laser", 0.42 + 0.14 * (a.time * 3.).sin());
+                let start = mix3(a.socket(0), a.socket(1), 0.5);
+                let mut end = a.reach(a.p, a.aim, LASER_RANGE, LASER_WIDTH * 0.5);
+                let mut height = 28.;
+                // The beam descends from the raised hands to the aimed fighter.
+                if let Some(i) = a.first(a.p, a.aim, dist(a.p, end), LASER_WIDTH * 0.5) {
+                    end = a.foes[i].p;
+                    height = a.foes[i].body(41.)[2];
+                }
+                let span = dist(xy(start), end);
+                if span > 0.1 {
+                    let stop = a.reach(xy(start), towards(xy(start), end), span, 2.);
+                    height = start[2] + (height - start[2]) * sat(dist(xy(start), stop) / span);
+                    end = stop
+                }
+                let q = pt(end, height);
+                Self::jet(a, start, q);
+                if self.laser <= 0. {
+                    for i in 0..2 {
+                        let p = a.foes[i].p;
+                        if near_segment(xy(start), end, p) < 15. + LASER_WIDTH * 0.5
+                            && a.clear(a.p, p)
+                            && a.clear(xy(start), p)
+                        {
+                            a.strike(i, 3., LILAC, Strike::touch(sub(end, xy(start))));
+                            a.fx.flash(a.foes[i].body(47.), 27., VOID)
+                        }
+                    }
+                    self.laser = 0.1;
+                }
+            }
+            if len(a.vel) > 61. && pulse(a.time, 0.07) {
+                a.trail(VOID, 0.30, 0.39);
+            }
+            a.meter("ECLIPSE", self.eclipse / 12.);
+        }
+        dec(&mut self.laser);
+        dec(&mut self.eclipse)
+    }
+    pub(super) fn interrupt(&mut self) {
+        self.phase = 0.;
+        self.hold = 0.;
+        self.pose = None;
+        self.eclipse = 0.;
+        self.laser = 0.;
+    }
+    pub(super) fn step(&mut self, a: &mut Arena) {
+        self.renew.retain_mut(|t| {
+            dec(t);
+            *t > 0.
+        });
+        if self.renew.len() >= 3 {
+            a.cd[B] = self.renew[0];
+            a.total[B] = 7.
+        }
+        if a.tumbling() {
+            self.portals(a);
+            self.effects(a);
+            return;
+        }
+        self.selected = self.pick(a);
+        if a.want(R) && self.eclipse <= 0. {
+            a.start(R, 40., "ECLIPSE");
+            self.eclipse = 15.4;
+            self.phase = 0.;
+            a.vz = 0.;
+            a.vel = O;
+            self.pose = None
+        }
+        if self.eclipse > 0. {
+            self.eclipse(a)
+        } else {
+            if a.buttons.tap[JUMP] && a.z <= 0. {
+                let charged = self.voids.iter().any(|v| dist(a.p, v.p) < v.rim() + 13.);
+                a.jump(if charged { 408. } else { 281. });
+                a.uses[JUMP] += 1;
+            }
+            if a.buttons.space && a.z > 0. {
+                self.hold += STEP
+            } else {
+                self.hold = 0.
+            }
+            if !self.spent && a.ready(JUMP) && self.hold >= 0.18 {
+                self.phase = PHASE_DURATION;
+                self.bearing = a.steer();
+                self.phase_count += 1;
+                self.spent = true;
+                a.say("PHASE")
+            }
+            if !a.buttons.space {
+                self.phase = 0.
+            }
+            if a.want(SHIFT) {
+                if let Some(i) = self.selected {
+                    let to = self.voids[i].p;
+                    let from = a.chest();
+                    a.trail(LILAC, 0.64, 0.24);
+                    a.p = a.walls.push_out(to, 10., HEIGHT);
+                    a.land_now();
+                    a.vel = O;
+                    self.phase = 0.;
+                    self.teleports += 1;
+                    a.fx.flash(from, 45., VOID);
+                    a.fx.flash(a.chest(), 57., LILAC);
+                    a.start(SHIFT, 6., "VOID STEP")
+                } else {
+                    a.reject_cast("AIM AT A VOID")
+                }
+            }
+            if self.phase > 0. {
+                a.immune = true;
+                a.crossing = true;
+                a.alpha = 0.29;
+                a.tint = LILAC;
+                a.set("shadow-phase", (a.time * 0.8).fract());
+                // A fixed lock should not turn us around each time we
+                // pass the dummy. WASD still allows steering mid-phase.
+                if a.mv != O || a.target.is_none() {
+                    self.bearing = a.steer();
+                }
+                let d = self.bearing;
+                a.face(d);
+                let u = smooth((PHASE_DURATION - self.phase) / 0.065);
+                let speed = RUN + (PHASE_SPEED - RUN) * u;
+                a.move_by(mul(d, speed * STEP));
+                a.vel = mul(d, RUN);
+                a.fall(if a.vz < 0. { G * 0.46 } else { G });
+                if a.z == 0. {
+                    self.phase = 0.;
+                }
+                if pulse(a.time, 0.042) {
+                    a.trail(VOID, 0.58, 0.29)
+                }
+                a.fx.piece("shade", raise(a.chest(), -19.), 0.97, a.yaw, VOID, 0.72);
+                for sign in [-1., 1.] {
+                    let from = offset(a.p, side(d), sign * 11.);
+                    let tail = offset(from, d, -speed * 0.132);
+                    a.fx.streak(pt(from, a.z + 41.), pt(tail, a.z + 27.), 3.8, LILAC, 0.64);
+                }
+                a.meter("PHASE", self.phase / PHASE_DURATION);
+                dec(&mut self.phase);
+            } else {
+                a.walk(1., true);
+                a.fall(if a.vz < 0. { G * 0.46 } else { G });
+                if a.z <= 0. && self.spent {
+                    a.cd[JUMP] = 2.5;
+                    a.total[JUMP] = 2.5;
+                    self.spent = false;
+                    self.hold = 0.;
+                }
+                if a.want(Q) {
+                    self.shield = 4.;
+                    a.shield = 60.;
+                    a.start(Q, 12., "VOID SHIELD");
+                    self.pose("shadow-ward", 0.68)
+                } else if a.want(E) {
+                    if self.shades.len() >= 2 {
+                        self.shades.remove(0);
+                    }
+                    self.shades.push(Shade {
+                        p: a.p,
+                        age: 0.,
+                        aim: facing(a.aim),
+                        cast: 0.,
+                    });
+                    a.start(E, 5., "MIRROR SHADE");
+                    self.pose("shadow-echo", 0.46);
+                    a.fx.burst(a.chest(), 21, VOID, 111.);
+                } else if a.want(B) {
+                    if let Some(i) = self.selected {
+                        self.detonate(a, i)
+                    } else {
+                        a.reject_cast("AIM AT A VOID")
+                    }
+                } else if a.want(C) {
+                    if self.voids.is_empty() {
+                        a.reject_cast("PLACE A VOID")
+                    } else {
+                        self.gravity(a)
+                    }
+                } else if (a.buttons.fire || a.buttons.tap[L]) && a.ready(L) {
+                    self.fire(a)
+                }
+                if let Some((id, t, span)) = self.pose {
+                    a.aimed();
+                    a.set(id, t / span);
+                    self.pose = (t + STEP < span).then_some((id, t + STEP, span));
+                }
+                if a.z == 0. {
+                    a.fx.ring(a.p, 14., VOID, 0.67)
+                }
+            }
+        }
+        self.portals(a);
+        self.effects(a);
+        a.charges[B] = Some(3 - self.renew.len());
+    }
+    pub(super) fn info(&self) -> String {
+        let levels: u8 = self.voids.iter().map(|v| v.level).sum();
+        format!("VOID {levels}/9  SHADE {}/2", self.shades.len())
+    }
+    pub(super) fn dark(&self) -> f32 {
+        smooth((15.4 - self.eclipse) / 2.) * sat(self.eclipse)
+    }
+}

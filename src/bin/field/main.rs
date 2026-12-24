@@ -1,0 +1,866 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod combat;
+mod fire;
+mod kumbaba;
+mod meadow;
+mod net;
+mod roster;
+mod strike;
+use strike::{Contact, Group, Strike};
+mod tempo;
+mod timing;
+use roster::{Hero, Roster};
+use tempo::{RUN, WALK};
+#[cfg(test)]
+mod tests;
+
+use meadow::{HOME, V};
+use std::f32::consts::{PI, TAU};
+use std::sync::Arc;
+use susuki::{
+    app::{self, Args, Frame, Keys, Play, Setup},
+    assets::Assets,
+    collide::World,
+    files,
+    scene::{facing, screen_to_world, Motion, Object, Pusher, Rng, Scene},
+};
+
+const PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/field.pack"));
+const DIRS: &[&str] = &[
+    "assets/meadow",
+    "assets/stride",
+    "assets/attacks",
+    "assets/skills",
+    "assets/kumbaba",
+    "assets/sand",
+    "assets/roster",
+    "assets/techniques",
+];
+const HELP: &str = "0 opens hero select. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. H cycles heroes.
+F7 hosts a private duel and copies its invite, F8 joins from the clipboard, F9 leaves.
+F10 plays the trailer. Space skips it. M mutes the sound. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
+WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
+Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
+K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. F toggles the HUD. Z/X rotate, V tilts, +/- zoom, Esc exits.
+--scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
+--bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|combat|impact|breach|strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
+const MOBILITY: f32 = 1.30;
+// Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
+const E_RATE: f32 = 1.30;
+
+// In Susuki hero mode the sprint bit reports the physical Ctrl key.
+fn ground_speed(keys: &Keys) -> f32 {
+    if keys.sprint {
+        WALK
+    } else {
+        RUN
+    }
+}
+const RADIUS: f32 = 10.0;
+const HEIGHT: V = [0., 77.];
+const TILT: f32 = 33.0;
+const STEP: f32 = 1.0 / 120.0;
+const POOL: usize = 45;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Gait {
+    Idle,
+    Walk,
+    Run,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Fleck {
+    def: usize,
+    paint: usize,
+    pos: V,
+    alt: f32,
+    velocity: V,
+    up: f32,
+    life: f32,
+    duration: f32,
+}
+
+// A full stride spans two footfalls. Match the planted fraction of the
+// cycle to art/stride.mjs. Travel, not elapsed time, advances the gait.
+fn stride(gait: Gait) -> f32 {
+    if gait == Gait::Run {
+        60.0 * 0.56 / 0.34
+    } else {
+        48.0
+    }
+}
+
+#[derive(Clone)]
+struct Field {
+    world: World,
+    roster: Roster,
+    ward: kumbaba::Ward,
+    combat: combat::Combat,
+    hero: usize,
+    clips: [usize; 3],
+    screens: Vec<(usize, f32, f32)>,
+    gait: Gait,
+    pace: f32,
+    phase: f32,
+    position: V,
+    yaw: f32,
+    angle: f32,
+    tilt: f32,
+    accumulator: f32,
+    frames: u32,
+    display_keys: bool,
+    picture_height: f32,
+    picture_width: f32,
+    framing_shift: V,
+    court_zoom: f32,
+    camera_motion: roster::MotionLevel,
+    input: Keys,
+    scripted: bool,
+    demo: String,
+    moving_demo: bool,
+    distance: f32,
+    seen: [bool; 3],
+    flecks: [Fleck; POOL],
+    cursor: usize,
+    spark_time: f32,
+    spark: usize,
+    dust: usize,
+    rng: Rng,
+}
+
+impl Field {
+    fn particle(&mut self, scene: &mut Scene, pos: V, alt: f32, fire: bool) {
+        let i = self.cursor;
+        // The last actor-local slot holds the planted lower stack during a flinch.
+        self.cursor = (i + 1) % (POOL - 1);
+        let o = &mut scene.objects[self.hero + 1 + i];
+        let life = if fire {
+            0.32 + self.rng.f() * 0.32
+        } else {
+            0.18 + self.rng.f() * 0.20
+        };
+        o.pos = pos;
+        o.alt = alt;
+        o.paint = self.rng.below(3);
+        o.opacity = 1.;
+        o.def = if fire { self.spark } else { self.dust };
+        let wind = if fire { 17. } else { 5. };
+        self.flecks[i] = Fleck {
+            def: o.def,
+            paint: o.paint,
+            pos,
+            alt,
+            velocity: [
+                wind + (self.rng.f() - 0.5) * 24.,
+                (self.rng.f() - 0.5) * 22.,
+            ],
+            up: if fire {
+                20. + self.rng.f() * 24.
+            } else {
+                8. + self.rng.f() * 11.
+            },
+            life,
+            duration: life,
+        };
+    }
+
+    fn locomotion(&mut self, scene: &mut Scene, keys: &Keys) {
+        let input = screen_to_world(keys.mv, self.angle);
+        let len = input[0].hypot(input[1]);
+        let wanted = if len < 0.08 { 0. } else { ground_speed(keys) };
+        let acceleration = if wanted < self.pace {
+            tempo::BRAKE
+        } else if keys.sprint {
+            950.
+        } else {
+            tempo::GROUND_ACCEL
+        };
+        self.pace += (wanted - self.pace).clamp(-STEP * acceleration, STEP * acceleration);
+        if len > 0.08 {
+            let delta = (facing(input) - self.yaw + PI).rem_euclid(TAU) - PI;
+            self.yaw = (self.yaw + delta.clamp(-STEP * 23., STEP * 23.)).rem_euclid(TAU);
+        }
+        let dir = if len > 0.08 {
+            [input[0] / len, input[1] / len]
+        } else {
+            [-self.yaw.sin(), self.yaw.cos()]
+        };
+        let delta = dir.map(|x| x * self.pace * STEP);
+        let next = self
+            .world
+            .move_circle(self.position, delta, RADIUS, HEIGHT)
+            .pos;
+        let ds = (next[0] - self.position[0]).hypot(next[1] - self.position[1]);
+        self.position = next;
+        self.distance += ds;
+        let speed = ds / STEP;
+        let run_threshold = if self.gait == Gait::Run { 84. } else { 99. };
+        let gait = if speed < 1. {
+            Gait::Idle
+        } else if speed > run_threshold {
+            Gait::Run
+        } else {
+            Gait::Walk
+        };
+        if gait == Gait::Idle {
+            if self.gait != gait {
+                self.phase = 0.;
+            }
+            self.phase = (self.phase + STEP * 0.5).fract();
+        } else {
+            if self.gait == Gait::Idle {
+                self.phase = 0.25;
+            }
+            let last = self.phase;
+            self.phase = (last + ds / stride(gait)).fract();
+            if (self.phase >= 0.5 && last < 0.5) || last > self.phase {
+                let s = if self.phase >= 0.5 { -1. } else { 1. };
+                let foot = [
+                    next[0] + dir[1] * s * 6. + dir[0] * 12.,
+                    next[1] - dir[0] * s * 6. + dir[1] * 12.,
+                ];
+                for _ in 0..if gait == Gait::Run { 5 } else { 2 } {
+                    self.particle(scene, foot, 1., false);
+                }
+            }
+        }
+        self.gait = gait;
+        self.seen[gait as usize] = true;
+    }
+
+    fn tick(&mut self, scene: &mut Scene, keys: &Keys) {
+        if self.roster.knocked_out() {
+            self.stay_down();
+            return;
+        }
+        let was_flying = self.roster.tumbling();
+        let empty = Keys::default();
+        let keys = if was_flying { &empty } else { keys };
+        let cover = self.cover_mask();
+        let (old, z) = (self.position, self.roster.height());
+        if self.roster.hero().new_kit() {
+            self.extra_step(keys);
+        } else if self.roster.hero() == Hero::Kumbaba {
+            self.sand_step(scene, keys);
+        } else if self.combat.tick(
+            &mut self.position,
+            &mut self.yaw,
+            &self.world,
+            self.roster.terrain(),
+            keys.mv != [0.; 2],
+        ) {
+            self.gait = Gait::Idle;
+            self.pace = 0.;
+            self.phase = 0.;
+        } else {
+            self.locomotion(scene, keys);
+        }
+        if !self.roster.hero().new_kit() {
+            self.legacy_step(keys)
+        }
+        if self.cover_mask() != cover {
+            self.sync_cover()
+        }
+        self.finish_response(was_flying);
+        self.roster.check_impact(old, z);
+        self.roster.follow_motion();
+        let next = self.position;
+        let gait = self.gait;
+
+        self.spark_time -= STEP;
+        if self.roster.hero() == Hero::Scorch && self.spark_time <= 0. && !self.roster.tumbling() {
+            self.spark_time += if gait == Gait::Run { 0.045 } else { 0.095 };
+            let (s, c) = self.yaw.sin_cos();
+            let x = (self.rng.f() - 0.22) * 16.;
+            let y = if gait == Gait::Run { -6. } else { 0. };
+            let height = (79. + self.rng.f() * 6.) * self.tilt.to_radians().cos();
+            if let Some([a, b, z]) = self.combat.crown {
+                self.particle(scene, [a, b], z * self.tilt.to_radians().cos(), true);
+            } else {
+                self.particle(
+                    scene,
+                    [next[0] + c * x - s * y, next[1] + s * x + c * y],
+                    height,
+                    true,
+                );
+            }
+        }
+        for (f, o) in self
+            .flecks
+            .iter_mut()
+            .zip(&mut scene.objects[self.hero + 1..])
+        {
+            if f.life <= 0. {
+                continue;
+            }
+            f.life -= STEP;
+            f.pos[0] += f.velocity[0] * STEP;
+            f.pos[1] += f.velocity[1] * STEP;
+            f.alt += f.up * STEP;
+            o.opacity = (f.life / f.duration).max(0.);
+        }
+    }
+
+    fn begin_action(&mut self, scene: &mut Scene, assets: &Assets, keys: &Keys) -> bool {
+        let mut current = *keys;
+        if self.route(scene, assets, &mut current) {
+            return false;
+        }
+        self.input = current;
+        let keys = &current;
+        let hero = self.roster.hero();
+        if hero == Hero::Kumbaba {
+            self.ward.input(keys, self.angle)
+        } else if hero == Hero::Scorch {
+            if keys.primary {
+                self.combat.press();
+            }
+            self.combat.skills.input(keys, self.angle);
+        }
+        if keys.hero.overlay {
+            self.display_keys = !self.display_keys;
+        }
+        true
+    }
+
+    fn advance(&mut self, scene: &mut Scene, assets: &Assets, keys: &Keys, dt: f32) {
+        if !self.begin_action(scene, assets, keys) {
+            return;
+        }
+        let hero = self.roster.hero();
+        let k = self.input;
+        let keys = &k;
+        self.accumulator += dt.min(0.10);
+        while self.accumulator + 1e-7 >= STEP {
+            self.tick(scene, keys);
+            self.accumulator -= STEP;
+        }
+        if self.roster.return_due() {
+            let spar = self.roster.was_sparring();
+            self.select(scene, assets, hero, true);
+            if spar {
+                self.roster.spar_on();
+                self.ward.spar = hero == Hero::Kumbaba;
+            }
+        }
+        self.paint(scene, assets);
+        self.frames += 1;
+    }
+
+    fn paint(&mut self, scene: &mut Scene, assets: &Assets) {
+        let hero = self.roster.hero();
+        let o = &mut scene.objects[self.hero];
+        o.pos = self.position;
+        o.turn = self.yaw;
+        o.alt = self.combat.skills.height * self.tilt.to_radians().cos();
+        o.def = self.clips[self.gait as usize];
+        o.speed = 0.;
+        o.phase = self.phase * assets.defs[o.def].loop_secs;
+        o.flash = 0.;
+        o.opacity = 1.;
+        o.scale = 1.;
+        o.tint = [255; 3];
+        o.pitch = 0.;
+        o.roll = 0.0001;
+        o.tilt_at = 0.;
+        o.layer_range = [0, u16::MAX];
+        if hero.new_kit() {
+            self.roster.draw(o, self.tilt)
+        } else if hero == Hero::Kumbaba {
+            self.ward.hero(o, self.gait, self.phase, self.tilt)
+        } else if let Some((clip, time)) = self.combat.pose() {
+            o.def = clip;
+            o.phase = time;
+        }
+        let legs = self.roster.draw_impact(o, self.tilt);
+        for (f, o) in self.flecks.iter().zip(&mut scene.objects[self.hero + 1..]) {
+            if self.roster.knocked_out() || f.life <= 0. {
+                o.opacity = 0.;
+                continue;
+            }
+            if f.life > 0. {
+                o.def = f.def;
+                o.paint = f.paint;
+                o.opacity = (f.life / f.duration).max(0.);
+                o.pos = f.pos;
+                o.alt = f.alt;
+                o.scale = 1.;
+            }
+        }
+        if let Some(legs) = legs {
+            scene.objects[self.hero + POOL] = legs;
+        }
+        self.combat.draw(scene, self.tilt);
+        if self.roster.dueling() {
+            for o in &mut scene.objects[self.hero + 1 + POOL..self.hero + 3 + POOL] {
+                o.opacity = 0.;
+            }
+            return;
+        }
+        self.draw_targets(scene);
+        scene.lights.last_mut().unwrap().pos = self.position;
+        self.frame_court(scene);
+        scene.pushers.clear();
+        scene.pushers.push(Pusher {
+            pos: self.position,
+            radius: 36.,
+            strength: 1.55,
+        });
+        // Trees between the camera and the fighter dissolve locally, so the
+        // staff and head remain readable while crossing the gate or a grove.
+        let (sin, cos) = self.angle.sin_cos();
+        let tangent = self.tilt.to_radians().tan();
+        for &(i, w, h) in &self.screens {
+            let prop = &mut scene.objects[i];
+            let dx = prop.pos[0] - self.position[0];
+            let dy = prop.pos[1] - self.position[1];
+            let side = (dx * cos - dy * sin).abs();
+            let depth = dx * sin + dy * cos;
+            let mask = ((w + 18. - side) / 18.).clamp(0., 1.)
+                * ((depth + 6.) / 18.).clamp(0., 1.)
+                * ((h - depth * tangent + 8.) / 25.).clamp(0., 1.);
+            prop.opacity = 1. - 0.83 * mask;
+        }
+    }
+
+    fn demo_input(&self) -> Keys {
+        // Recorded through the same simulation and key mapping as manual play.
+        let (mv, run) = match self.demo.as_str() {
+            "combat" => match self.frames {
+                166..=200 => ([-1., 0.], true),
+                346..=390 => ([1., 0.], false),
+                _ => ([0., 0.], false),
+            },
+            "skills" | "idle" => ([0., 0.], false),
+            "walk" => ([1., 0.], false),
+            "run" => ([1., 0.], true),
+            _ => match self.frames {
+                0..=45 => ([0., 0.], false),
+                46..=152 => ([1., 0.], false),
+                153..=220 => ([1., 0.], true),
+                // Return to the centreline between the shrine gateposts.
+                221..=315 => ([-1., 0.], true),
+                316..=500 => ([0., -1.], true),
+                501..=597 => ([0., 1.], false),
+                598..=816 => ([0., 1.], true),
+                817..=878 => ([0., 1.], false),
+                _ => ([0., 0.], false),
+            },
+        };
+        Keys {
+            mv,
+            sprint: !run && mv != [0.; 2],
+            ..Default::default()
+        }
+    }
+}
+
+impl Play for Field {
+    fn hero_digits(&self) -> bool {
+        self.roster.picking || self.roster.hero() == Hero::Bekonto
+    }
+    fn hero_controls(&self) -> bool {
+        true
+    }
+    fn update(&mut self, scene: &mut Scene, assets: &Assets, keys: &Keys, angle: f32, dt: f32) {
+        self.angle = angle;
+        self.advance(scene, assets, keys, dt);
+    }
+    fn auto(&mut self, scene: &mut Scene, assets: &Assets, angle: f32, dt: f32) {
+        self.angle = angle;
+        if self.roster.picking {
+            self.frames += 1;
+            return;
+        }
+        if self.demo == "flow" {
+            self.flow_demo(scene, assets, dt);
+            return;
+        }
+        if let Some(drill) = self.drill() {
+            self.run_drill(scene, assets, drill, dt);
+            return;
+        }
+        if self.demo == "strafe" {
+            self.strafe_demo(scene, assets, dt);
+            return;
+        }
+        if self.demo == "breach" {
+            self.breach_demo(scene, assets, dt);
+            return;
+        }
+        if self.demo == "impact" {
+            self.impact_demo(scene, assets, dt);
+            return;
+        }
+        if self.roster.hero().new_kit() {
+            self.roster_demo(scene, assets, dt);
+            return;
+        }
+        let mut keys = self.demo_input();
+        if self.demo == "kumbaba" {
+            keys = self.ward_demo();
+        }
+        if self.demo == "skills" {
+            let frame = self.frames;
+            self.combat.target = Some(if matches!(frame,110..=224|360..=524) {
+                0
+            } else {
+                1
+            });
+            keys.skills[2] = frame == 24;
+            keys.hero.giant = frame == 121;
+            keys.skills[0] = frame == 233;
+            keys.skills[1] = frame == 364;
+            keys.hero.dash = frame == 530;
+            keys.hero.jump = matches!(frame, 592 | 612);
+            keys.hero.space_held = matches!(frame,592..=598|612..=678);
+            if (530..=550).contains(&frame) {
+                keys.mv = [-1., 0.]
+            }
+            if (612..=642).contains(&frame) {
+                keys.mv = [1., 0.]
+            }
+            if (643..=674).contains(&frame) {
+                keys.mv = [-1., 0.]
+            }
+            if (679..=701).contains(&frame) {
+                keys.mv = [-1., -0.28]
+            }
+            keys.secondary = frame == 751;
+        }
+        if self.demo == "combat" {
+            let frame = self.frames;
+            self.combat.target = match frame {
+                24..=139 | 396..=510 => Some(1),
+                210..=325 => Some(0),
+                _ => None,
+            };
+            if frame == 374 {
+                self.toggle_view();
+            }
+            self.combat.held = matches!(frame, 30..=119 | 216..=302 | 402..=486);
+            keys.primary = matches!(frame, 30 | 216 | 402);
+        }
+        self.advance(scene, assets, &keys, dt);
+    }
+    fn done(&self) -> bool {
+        if self.demo == "flow" {
+            return self.frames >= roster::FLOW_TAKE * roster::FLOW_HEROES.len() as u32;
+        }
+        if self.drill().is_some() {
+            return self.frames >= 180;
+        }
+        if self.demo == "strafe" {
+            return self.frames >= 760;
+        }
+        if self.demo == "breach" {
+            return self.frames >= 588;
+        }
+        if self.demo == "impact" {
+            return self.frames >= 1920;
+        }
+        if self.roster.hero().new_kit() {
+            return self.frames >= self.demo_limit();
+        }
+        self.frames
+            >= match self.demo.as_str() {
+                "kumbaba" => 1160,
+                "combat" => 560,
+                "skills" => 1068,
+                _ => 916,
+            }
+    }
+    fn report(&self, cut: bool) -> bool {
+        if self.demo == "flow" {
+            return cut || self.combat.hits.iter().sum::<u32>() > 0;
+        }
+        if let Some(drill) = self.drill() {
+            return self.drill_report(drill) || cut;
+        }
+        if self.demo == "strafe" {
+            return cut || (self.roster.hero() == Hero::StarBoy && self.combat.hits[1] >= 15);
+        }
+        if self.demo == "breach" {
+            return cut
+                || (self.roster.hero() == Hero::StarBoy
+                    && self.position[0] < HOME[0] - 220.
+                    && self.cover_mask().count_ones() == 5);
+        }
+        if self.demo == "impact" {
+            return cut || !self.roster.knocked_out();
+        }
+        if self.roster.hero().new_kit() {
+            return self.roster_report(cut);
+        }
+        let combo_ok = self.demo != "combat"
+            || cut
+            || (self.combat.counts == [3; 3] && self.combat.hits == [3, 6]);
+        if self.demo == "combat" {
+            println!(
+                "Launched {:?}, target hits {:?}",
+                self.combat.counts, self.combat.hits
+            );
+        }
+        let s = &self.combat.skills;
+        let skills_ok = self.demo != "skills"
+            || cut
+            || (s.casts == [1; 7]
+                && s.ignitions == 1
+                && s.fists == 1
+                && s.landed == 4
+                && self.combat.hits[0] >= 2
+                && self.combat.hits[1] >= 8
+                && s.height == 0.);
+        if self.demo == "skills" {
+            println!(
+                "Casts {:?}, jet ignitions {}, fists {}, meteors {}, hits {:?}",
+                s.casts, s.ignitions, s.fists, s.landed, self.combat.hits
+            );
+        }
+        let ok = (self.demo != "kumbaba" || cut || self.ward.report(self.combat.hits))
+            && combo_ok
+            && skills_ok
+            && self.world.depth(self.position, RADIUS, HEIGHT) < 0.01
+            && (cut
+                || self.demo != "tour"
+                || (self.seen == [true; 3]
+                    && self.distance > 1600.
+                    && self.position[1] > HOME[1] + 260.
+                    && self.gait == Gait::Idle));
+        println!(
+            "{}  movement {:?}  travel {:.1} px  position {:?}",
+            if ok { "PASS" } else { "FAIL" },
+            self.seen,
+            self.distance,
+            self.position
+        );
+        ok
+    }
+    fn focus(&self) -> V {
+        if self.scripted && self.demo.starts_with("measure-") && self.drill().is_some() {
+            return [HOME[0], HOME[1] - 86.];
+        }
+        let offset = screen_to_world(
+            [
+                0.,
+                -(35.
+                    + if self.roster.hero().new_kit() {
+                        self.roster.camera_lift()
+                    } else {
+                        0.58 * self.roster.height()
+                    })
+                    / self.tilt.to_radians().tan(),
+            ],
+            self.angle,
+        );
+        let pan = self.roster.look_offset();
+        [
+            self.position[0] + offset[0] + pan[0] + self.framing_shift[0],
+            self.position[1] + offset[1] + pan[1] + self.framing_shift[1],
+        ]
+    }
+    fn camera(&self) -> Option<(V, f32)> {
+        Some((self.focus(), self.angle))
+    }
+    fn tilt(&self) -> Option<f32> {
+        Some(self.tilt)
+    }
+    fn toggle_view(&mut self) {
+        self.tilt = if self.tilt > 28. { 22. } else { TILT };
+    }
+    fn frame(&mut self, frame: &mut Frame) {
+        let g = &mut frame.globals;
+        g.view[3] = self.court_zoom;
+        g.ground2[0] = self.position[0];
+        g.ground2[1] = self.position[1];
+        g.ground2[2] = meadow::LIMIT;
+        g.ground = self.combat.fire.glow;
+        g.bg = self.combat.fire.flash;
+        g.ground2[3] = 0.;
+        let (glow, hue) = self.roster.glow();
+        if glow[3] > 0. && self.roster.hero().new_kit() {
+            g.bg = glow;
+            g.ground2[3] = u32::from_be_bytes([0, hue[0], hue[1], hue[2]]) as f32;
+        }
+        g.light[0] = -0.54;
+        g.light[1] = 0.60;
+    }
+    fn ui(&mut self, ui: &mut susuki::ui::Ui, input: &susuki::ui::UiInput) -> app::Ask {
+        self.picture_height = ui.size[1];
+        self.picture_width = ui.size[0];
+        if self.roster.picking {
+            self.picker(ui, input);
+            return app::Ask::Nothing;
+        }
+        let saved = ui.zoom;
+        ui.zoom *= self.court_zoom;
+        if !self.scripted {
+            self.roster.hover = input.pointer;
+            self.combat.pointer_at(
+                ui,
+                input,
+                self.position,
+                self.roster.positions(),
+                self.roster.tracking_shot(),
+            );
+            if self.roster.wait_click {
+                self.combat.held = false;
+            }
+        }
+        self.combat.highlight(ui, self.roster.positions());
+        if self.display_keys {
+            self.roster_ui(ui);
+        }
+        ui.zoom = saved;
+        app::Ask::Nothing
+    }
+    fn status(&self) -> String {
+        self.controls()
+    }
+}
+
+fn forest(args: &Args) -> bool {
+    matches!(args.scene.as_deref(), Some("meadow" | "tour"))
+}
+
+fn setup(assets: &Assets, args: &Args) -> Result<(Scene, Field), String> {
+    let meadow::Meadow {
+        mut scene,
+        world,
+        screens,
+    } = if forest(args) {
+        meadow::build(assets)?
+    } else {
+        meadow::arena()
+    };
+    let get = |name: &str| assets.def(name).ok_or_else(|| format!("Missing {name}"));
+    let clips = [get("scorch-idle")?, get("scorch-walk")?, get("scorch-run")?];
+    scene.share_scenery = std::env::var_os("SCORCH_LEGACY").is_none();
+    let hero = scene.objects.len();
+    let spark = get("spark")?;
+    scene.objects.push(Object {
+        def: clips[0],
+        pos: HOME,
+        turn: 0.24,
+        roll: 0.0001,
+        motion: Motion::Free,
+        ..Default::default()
+    });
+    for _ in 0..POOL {
+        scene.objects.push(Object {
+            def: spark,
+            motion: Motion::Free,
+            opacity: 0.,
+            ..Default::default()
+        });
+    }
+    let combat = combat::Combat::new(&mut scene, assets)?;
+    let moving_demo = args.scene.as_deref() == Some("kumbaba-moving");
+    let field = Field {
+        clips,
+        roster: Roster::new(
+            assets,
+            &world,
+            Hero::from_scene(args.scene.as_deref().unwrap_or("")),
+        )?,
+        moving_demo,
+        ward: kumbaba::Ward::new(assets, &world)?,
+        combat,
+        world,
+        screens,
+        hero,
+        position: HOME,
+        angle: args.turn.to_radians(),
+        tilt: args
+            .tilt
+            .unwrap_or(if args.scene.as_deref() == Some("wide") {
+                22.
+            } else {
+                TILT
+            }),
+        yaw: 0.24,
+        phase: 0.,
+        gait: Gait::Idle,
+        pace: 0.,
+        accumulator: 0.,
+        frames: 0,
+        distance: 0.,
+        seen: [false; 3],
+        display_keys: args.ui.as_deref() == Some("keys") || (!args.bench && args.ui.is_none()),
+        picture_height: 450.,
+        picture_width: 800.,
+        framing_shift: [0.; 2],
+        court_zoom: 1.,
+        camera_motion: Default::default(),
+        input: Keys::default(),
+        scripted: args.bench,
+        demo: if moving_demo {
+            "kumbaba".into()
+        } else {
+            args.scene.clone().unwrap_or_else(|| "tour".into())
+        },
+        flecks: [Fleck::default(); POOL],
+        cursor: 0,
+        spark_time: 0.,
+        spark,
+        dust: get("dust")?,
+        rng: Rng(20261221),
+    };
+    Ok((scene, field))
+}
+
+fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
+    let (mut scene, mut field) = setup(assets, args)?;
+    if !args.bench {
+        if !field.roster.hero().new_kit() && args.scene.as_deref() != Some("scorch") {
+            field.select(&mut scene, assets, Hero::Kumbaba, false);
+        }
+        if matches!(field.demo.as_str(), "kumbaba" | "skills" | "combat") {
+            field.demo.clear()
+        }
+    }
+    if args.scene.as_deref() == Some("roster") && field.roster.hero() != Hero::Kumbaba {
+        field.select(&mut scene, assets, Hero::Kumbaba, false);
+    }
+    if !args.bench && field.demo == "breach" {
+        field.toggle_cover()
+    }
+    if field.roster.hero() != Hero::Scorch {
+        field.advance(&mut scene, assets, &Keys::default(), STEP);
+        field.frames = 0;
+    }
+    field.roster.picking =
+        (!args.bench && args.scene.is_none()) || args.scene.as_deref() == Some("roster");
+    Ok(Setup {
+        tilt: field.tilt,
+        scale: if field.demo == "wide" {
+            1.
+        } else if forest(args) {
+            3.
+        } else {
+            2.
+        },
+        play: Some(Box::new(roster::duel::Game::new(
+            field, assets, args, &mut scene,
+        )?)),
+        lighting: Some(
+            [
+                if forest(args) {
+                    include_str!("valley.wgsl")
+                } else {
+                    include_str!("arena.wgsl")
+                },
+                include_str!("field_light.wgsl"),
+            ]
+            .concat(),
+        ),
+        ..Setup::new(scene)
+    })
+}
+
+fn main() {
+    files::mount(PACK).unwrap();
+    susuki::ui::install_sheet(864, 272, include_bytes!("../../../assets/crest/arena.rgba"));
+    app::main_with(DIRS, "Harmony Arena   /   Susuki", HELP, &|_| false, &make);
+}

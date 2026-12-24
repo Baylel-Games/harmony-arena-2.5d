@@ -1,0 +1,54 @@
+HARMONY ARENA   /   BAYLEL GAMES
+2.5D    /    v0.2.0    /    Windows x64    /    Özel düello ve antrenman
+
+ZIP’i bir klasöre çıkarıp Harmony-Arena.exe dosyasını aç.
+Tanıtımı izlemek için F10’a, atlamak için boşluk tuşuna bas.
+
+İNTERNETTE BİRLİKTE OYNA
+
+1. İkiniz de aynı paketi açıp ok tuşlarıyla birer kahraman seçin.
+   Karta tıklayınca antrenmana girersiniz. Oradan da bağlanabilirsiniz.
+
+2. Odayı kuran oyuncu F7’ye bassın. INVITE COPIED yazınca davet
+   panodadır. Kodu özel mesaja Ctrl+V ile yapıştırıp arkadaşına gönder.
+   Kod 10 dakika geçerli. F7 tekrar kopyalar.
+
+3. Katılacak oyuncu HA2- ile başlayan kodun tamamını kopyalayıp
+   oyunda F8’e bassın. İki oyuncu bağlanınca maç başlar.
+   Turkuaz halka seni, mercan renkli halka rakibini gösterir.
+
+4. İki raund kazanan maçı alır. 75 saniye sonunda kalan can oranı
+   yüksek olan kazanır. Beraberlikte puan verilmez.
+
+5. Rövanşta portreye tıkla veya F1–F6 ile kahramanını değiştir.
+   İki oyuncu da Backspace ile onaylayınca aynı odada tekrar oynarsınız.
+   F9 ile odadan ayrılabilirsin. Bağlantı koparsa yeni oda açın.
+
+KONTROLLER
+
+WASD koşar, Ctrl yürür. Fareyle nişan al.
+Normal saldırı için sol tık veya J kullan. Diğer yetenekler sağ tık,
+C, Q, E, R, Shift ve boşluk tuşunda. M sesi açar veya kapatır.
+Z ve X kamerayı döndürür. V eğimi, F arayüzü değiştirir. Esc çıkar.
+
+F1  Kumbaba    Sağ tıkla önden gelen mermileri savuştur.
+F2  Scorch     E ile lav dalgası, R ile alev yumruğu gönder.
+F3  Abar’aku   Boşluğa doğru nişan alıp sağ tıkla patlat.
+F4  Colossus   Boşluk tuşuna basılı tutup bırak. Havada sol tıkla dal.
+F5  Bekonto    C ile av köpeklerini yolla. Q ile ağ at. 1–3 mühimmatı değiştirir.
+F6  Star Boy   Q ile yüksel, havada kalmak için sağ tıkı basılı tut.
+
+Y antrenmanda karşı ateşi açar. Darbe alan kahraman geldiği yöne göre
+sarsılır. Güçlü bir vuruşla savrulunca yere düşer ve ayağa kalkar.
+Bekonto ile Q ağını atıp sağ tıkı tam doldurduktan sonra bırakmayı dene.
+Ağ isabette gövdeye sarılır. Hedef savrulursa ipler çözülür.
+
+Bu sürümün davetleri HA2- ile başlar. İki oyuncu da aynı sürümü açmalı.
+Antrenmanda 0 kahraman seçimine döner. Backspace antrenmanı sıfırlar.
+İnternette DIRECT doğrudan, RELAY aktarmalı bağlantıyı gösterir.
+EU Avrupa, US Amerika, AP Asya-Pasifik bölgesini belirtir. Yandaki MS
+değeri iki oyuncu arasındaki gidiş dönüş süresidir. İlk geri sayımda
+bağlantı yolu değişebilir. Maç sırasında 120 ms ve üzerinde HIGH PING
+uyarısı görünür. Oda için iroh ağına erişim gerekir.
+Kodu yalnızca arkadaşınla paylaş.
+Antrenman ve tanıtım çevrimdışı çalışır.
