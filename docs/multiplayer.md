@@ -65,12 +65,12 @@ try {
 
 ### Windows x64 ölçümü · 24 Aralık 2026
 
-Aynı makinede iki işlem çalıştı. Her yol için üç saniyelik başlangıç süresinden sonra 21 adet 24 baytlık gidiş dönüş ölçüldü.
+Susuki v0.2.0 ve Windows x64 paketinin derleme ayarlarıyla aynı makinede iki işlem çalıştı. Her yol için üç saniyelik başlangıç süresinden sonra 21 adet 24 baytlık gidiş dönüş ölçüldü.
 
 | Yol | Ortanca RTT | p95 RTT | Maç ve rövanş |
 |---|---:|---:|---|
-| Otomatik, aynı bilgisayarda DIRECT | 0,20 ms | 0,31 ms | İki uçta aynı durum ve kazanan |
-| Zorunlu RELAY EU | 201,24 ms | 217,30 ms | Farklı kare hızları ve duraklamaya rağmen aynı durum ve kazanan |
+| Otomatik, aynı bilgisayarda DIRECT | 0,20 ms | 0,26 ms | İki uçta aynı durum ve kazanan |
+| Zorunlu RELAY EU | 206,84 ms | 243,21 ms | Farklı kare hızları ve duraklamaya rağmen aynı durum ve kazanan |
 
 Her iki koşuda Star Boy ile Bekonto rövanşı başladı. Hatalı davet ve dolu odaya üçüncü giriş denemeleri reddedildi.
 

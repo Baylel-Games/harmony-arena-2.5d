@@ -12,7 +12,7 @@ Antrenmanda mankenler toplam hasarı ve durum etkilerini gösterir. Can sıfıra
 
 ## Susuki
 
-[Susuki ana dalı d4fc470](https://github.com/Baylel-Games/susuki/tree/d4fc4709faea391adaafdc6d001e0996651cd435) kullanılıyor. Motorun paket numarası 0.1.0. Ana dal bu etiketin yedi commit ilerisinde. [Yerel uyarlamalar](../vendor/susuki/UPSTREAM.md) ve [sinematik API](../vendor/susuki/docs/cinematics.md) motorun yanındadır.
+[Susuki v0.2.0](https://github.com/Baylel-Games/susuki/tree/4b40e352591ca3d91838be70042d02cac02f7b17) sürümünü `4b40e35` commit’inden kullanıyoruz. Hareketli bir nesnenin iki tarafındaki sabit nesneler artık sıraları korunarak ayrı gruplarda çiziliyor. Bir karede en çok 256 grup oluşturuluyor. Işık gölgelendiricisi nesnenin kapattığı piksellerde zemin rengini hesaplamıyor. [Yerel uyarlamalar](../vendor/susuki/UPSTREAM.md) ve [sinematik API](../vendor/susuki/docs/cinematics.md) motorun yanındadır.
 
 
 İndeksli doku düzlemlerinin şeffaf kenarları çalışma anında atlanır. Kaynak görüntüler, palet ve piksel konumları aynı kalır. Katmanları doğrulamak için `cargo test --release --locked --bin field indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank` çalıştır.

@@ -49,6 +49,6 @@ cargo run --release --locked --bin field
 | Darbe, savrulma ve toparlanma | [strike.rs](src/bin/field/strike.rs), [impact.rs](src/bin/field/roster/impact.rs), [testler](src/bin/field/roster/duel/impact_tests.rs) |
 | Bekonto’nun ağı | [web.rs](src/bin/field/roster/bekonto/web.rs), [tekrarlanabilir sahne](src/bin/field/roster/duel/snare.rs) |
 | Kahramanlar, VFX ve sinematik | [roster](src/bin/field/roster), [art](art), [reel](src/bin/field/roster/duel/reel) |
-| Susuki | [d4fc470 ve yerel uyarlamalar](vendor/susuki/UPSTREAM.md), [motor lisansı](vendor/susuki/LICENSE) |
+| Susuki | [v0.2.0 · 4b40e35 ve yerel uyarlamalar](vendor/susuki/UPSTREAM.md), [motor lisansı](vendor/susuki/LICENSE) |
 
 [Çekim, varlık üretimi ve performans notları](docs/gelistirme.md) · [Gecikme ölçümü ve internet testleri](docs/multiplayer.md)

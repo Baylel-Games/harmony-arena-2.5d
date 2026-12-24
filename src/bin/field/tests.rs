@@ -725,3 +725,78 @@ fn e_cast_and_first_hit_at_practice_target() {
         }
     }
 }
+
+// Susuki 0.2 resumes sharing across non-shareable objects. The cut between
+// the two halves of a flinching hero must survive both sharing modes.
+#[test]
+fn shared_runs_resume_after_a_split_fighter_without_sharing_his_legs() {
+    use susuki::{
+        render::Extras,
+        scene::{Camera, Options},
+    };
+    let mut scene = meadow::arena().scene;
+    let grass = |dx| Object {
+        def: art().def("grass").unwrap(),
+        pos: [HOME[0] + dx, HOME[1]],
+        ..Object::default()
+    };
+    let legs = Object {
+        def: art().def("scorch-idle").unwrap(),
+        pos: HOME,
+        motion: Motion::Free,
+        layer_range: [0, 19],
+        ..Object::default()
+    };
+    let torso = Object {
+        layer_range: [18, u16::MAX],
+        pitch: 0.23,
+        tilt_at: 18.,
+        ..legs.clone()
+    };
+    scene.objects = vec![grass(-45.), legs, torso, grass(45.)];
+    scene.regrid();
+    let (squash, spacing) = app::tilted(33.);
+    let opts = Options {
+        spacing,
+        top_first: true,
+    };
+    let mut slices = Vec::new();
+    let mut extra = Extras::default();
+    for angle in [0., 1.31, -2.16] {
+        let camera = Camera {
+            center: HOME,
+            angle,
+            view: [600., 350.],
+            squash,
+            shake: [0.; 2],
+        };
+        for moving in [false, true] {
+            scene.share_moving = moving;
+            scene.share_scenery = false;
+            assert_eq!(
+                scene.emit_with(art(), &camera, &opts, &mut slices, &mut extra),
+                4
+            );
+            let legs: Vec<_> = slices
+                .iter()
+                .filter(|s| s.anchor == HOME)
+                .map(|s| (s.rect, s.misc))
+                .collect();
+            // The renderer fills every pixel at low tilt and draws one
+            // footprint in addition to the model's non-empty layers.
+            let ceiling = (19. * spacing.max(1.)).ceil() as i16;
+            assert_eq!(legs.iter().filter(|(_, m)| m[2] == 0).count(), 1);
+            assert!(legs.iter().all(|(_, m)| (0..=ceiling).contains(&m[2])));
+            let torso = extra.slices();
+            let all = slices.len() + torso;
+            assert!(legs.len() > 1 && torso > 0);
+            scene.share_scenery = true;
+            scene.emit_with(art(), &camera, &opts, &mut slices, &mut extra);
+            assert_eq!((extra.shared_runs(), extra.shared_ended()), (2, None));
+            assert!(slices.iter().map(|s| (s.rect, s.misc)).eq(legs));
+            assert!(slices.iter().all(|s| s.anchor == HOME));
+            assert_eq!(extra.slices() - extra.shared().0, torso);
+            assert_eq!(slices.len() + extra.slices(), all);
+        }
+    }
+}
