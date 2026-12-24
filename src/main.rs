@@ -39,8 +39,12 @@ fn profile(assets: &Assets, def: usize) -> Vec<(f32, f32)> {
             }
         }
     }
-    radii.iter().enumerate().filter(|(_,r)| **r > 0.0)
-        .map(|(k,r)| (k as f32 * SLICE_THICK, r.sqrt())).collect()
+    radii
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| **r > 0.0)
+        .map(|(k, r)| (k as f32 * SLICE_THICK, r.sqrt()))
+        .collect()
 }
 
 struct Studio {
@@ -84,12 +88,20 @@ impl Studio {
 }
 
 impl Play for Studio {
-    fn fixed_camera(&self) -> bool { true }
+    fn fixed_camera(&self) -> bool {
+        true
+    }
 
     fn update(&mut self, scene: &mut Scene, _: &Assets, keys: &Keys, _: f32, dt: f32) {
-        if keys.secondary { self.spin = !self.spin; }
-        if keys.primary { self.frozen = !self.frozen; }
-        if keys.skills[2] { self.clean = !self.clean; }
+        if keys.secondary {
+            self.spin = !self.spin;
+        }
+        if keys.primary {
+            self.frozen = !self.frozen;
+        }
+        if keys.skills[2] {
+            self.clean = !self.clean;
+        }
         if keys.mv[0].abs() > 0.01 || keys.skills[0] || keys.skills[1] {
             self.spin = false;
             self.yaw += keys.mv[0] * dt * 1.65;
@@ -119,11 +131,21 @@ impl Play for Studio {
         scene.time = self.frames as f32 * dt;
     }
 
-    fn done(&self) -> bool { self.frames >= TURN_FRAMES }
-    fn report(&self, _: bool) -> bool { self.yaw.is_finite() && self.frames > 0 }
-    fn focus(&self) -> [f32; 2] { [self.looks[0], self.looks[1] - self.framing().1] }
-    fn camera(&self) -> Option<([f32; 2], f32)> { Some((self.focus(), 0.0)) }
-    fn tilt(&self) -> Option<f32> { Some(self.incline) }
+    fn done(&self) -> bool {
+        self.frames >= TURN_FRAMES
+    }
+    fn report(&self, _: bool) -> bool {
+        self.yaw.is_finite() && self.frames > 0
+    }
+    fn focus(&self) -> [f32; 2] {
+        [self.looks[0], self.looks[1] - self.framing().1]
+    }
+    fn camera(&self) -> Option<([f32; 2], f32)> {
+        Some((self.focus(), 0.0))
+    }
+    fn tilt(&self) -> Option<f32> {
+        Some(self.incline)
+    }
 
     fn toggle_view(&mut self) {
         self.incline = if self.incline < 31.0 { 42.0 } else { FRONT };
@@ -146,10 +168,20 @@ impl Play for Studio {
 fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     let def = assets.def("scorch-idle").ok_or("Missing scorch-idle")?;
     let mode = args.scene.as_deref().unwrap_or("still");
-    let yaw = if args.bench || args.turn != 0.0 { args.turn } else { FRONT }.to_radians();
+    let yaw = if args.bench || args.turn != 0.0 {
+        args.turn
+    } else {
+        FRONT
+    }
+    .to_radians();
     let studio = Studio {
-        yaw, incline: args.tilt.unwrap_or(FRONT), spin: mode == "spin",
-        frozen: false, clean: mode == "clean", frames: 0, looks: args.look,
+        yaw,
+        incline: args.tilt.unwrap_or(FRONT),
+        spin: mode == "spin",
+        frozen: false,
+        clean: mode == "clean",
+        frames: 0,
+        looks: args.look,
         profile: profile(assets, def),
     };
     let mut scene = Scene::single(def, [0.0, 0.0], yaw, 0.0);
@@ -158,8 +190,10 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     scene.objects[0].roll = 0.0001;
     scene.objects[0].scale = studio.framing().0;
     Ok(Setup {
-        tilt: studio.incline, play: Some(Box::new(studio)),
-        lighting: Some(include_str!("kiln.wgsl").to_owned()), size: Some(SIZE),
+        tilt: studio.incline,
+        play: Some(Box::new(studio)),
+        lighting: Some(include_str!("kiln.wgsl").to_owned()),
+        size: Some(SIZE),
         ..Setup::new(scene)
     })
 }
@@ -168,7 +202,13 @@ fn main() {
     if !std::env::args().any(|a| a == "--assets") {
         files::mount(PACK).unwrap();
     }
-    app::main_in("assets/scorch", "Harmony Arena  /  Scorch    •    Susuki", HELP, &|_| false, &make);
+    app::main_in(
+        "assets/scorch",
+        "Harmony Arena  /  Scorch    •    Susuki",
+        HELP,
+        &|_| false,
+        &make,
+    );
 }
 
 #[cfg(test)]
@@ -188,7 +228,11 @@ mod tests {
             assert_eq!(sheet.slices.len(), 110);
             assert!(sheet.slices.iter().filter(|s| s.w > 0).count() >= 95);
         }
-        let args = app::parse(["--scene".to_string(), "spin".to_string()].into_iter(), HELP).unwrap();
+        let args = app::parse(
+            ["--scene".to_string(), "spin".to_string()].into_iter(),
+            HELP,
+        )
+        .unwrap();
         let mut setup = make(&args, &art).unwrap();
         let studio = setup.play.as_mut().unwrap();
         let scene = &mut setup.scene;
@@ -198,12 +242,19 @@ mod tests {
         assert!(studio.done() && studio.report(false));
         assert!((scene.objects[0].turn.cos() - 1.0).abs() < 0.001);
         let start = scene.objects[0].turn;
-        let freeze = Keys { primary: true, secondary: true, ..Default::default() };
+        let freeze = Keys {
+            primary: true,
+            secondary: true,
+            ..Default::default()
+        };
         studio.update(scene, &art, &freeze, 0.0, 0.016);
         let clock = scene.objects[0].anim_time(scene.time);
         scene.update(0.4);
         assert_eq!(scene.objects[0].anim_time(scene.time), clock);
-        let rotate = Keys { mv: [1.0, 0.0], ..Default::default() };
+        let rotate = Keys {
+            mv: [1.0, 0.0],
+            ..Default::default()
+        };
         studio.update(scene, &art, &rotate, 0.0, 0.2);
         assert!(scene.objects[0].turn > start + 0.25);
         studio.toggle_view();
