@@ -4,7 +4,7 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Altı kahramanla 
 
 **[Windows x64 paketini indir](https://github.com/Baylel-Games/harmony-arena-2.5d/releases/download/v0.2.0/Harmony-Arena-Online-Windows.zip)** · [Hızlı başlangıç](art/windows/BASLA.txt) · [Kahramanlar ve kontroller](docs/oynanis.md) · [Multiplayer geliştirme](docs/multiplayer.md)
 
-[40 saniyelik tanıtım](https://github.com/Baylel-Games/harmony-arena-2.5d/releases/download/v0.2.0/Harmony-Arena-Tanitim.mp4) · [Telefon için yatay](https://github.com/Baylel-Games/harmony-arena-2.5d/releases/download/v0.2.0/Harmony-Arena-Tanitim-Mobil.mp4) · [Dikey 9:16](https://github.com/Baylel-Games/harmony-arena-2.5d/releases/download/v0.2.0/Harmony-Arena-Tanitim-Dikey.mp4) · [Bekonto’nun ağı ve savrulma](https://github.com/Baylel-Games/harmony-arena-2.5d/releases/download/v0.2.0/Harmony-Arena-Bekonto.mp4)
+Oyun içinde **F10** ile 40 saniyelik tanıtımı izleyebilirsin. [Çekim komutları](docs/gelistirme.md#tanıtım-ve-kısa-çekim) yatay, dikey ve Bekonto yakın planını yerel olarak üretir.
 
 ![Kumbaba, Scorch, Abar’aku, Colossus, Bekonto ve Star Boy](preview/Harmony-Arena-Online.png)
 
