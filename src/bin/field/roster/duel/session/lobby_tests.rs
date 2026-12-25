@@ -19,6 +19,29 @@ fn player() -> (Game, Scene) {
 }
 
 #[test]
+fn online_kill_feed_waits_for_confirmation_and_stays_in_its_round() {
+    let (g, _) = player();
+    let mut m = sync::Match::new(art(), [Scorch, Colossus], 0).unwrap();
+    m.view.phase = Phase::Live(LIMIT);
+    m.view.feed.record(
+        m.view.frame,
+        feed::Actor::Hero(0, Scorch),
+        feed::Actor::Hero(1, Colossus),
+    );
+    let mut ui = Ui::default();
+    ui.clear([480., 270.]);
+    g.kill_feed(&mut ui, &m);
+    assert!(ui.quads.is_empty());
+    m.confirmed = m.view.clone();
+    g.kill_feed(&mut ui, &m);
+    assert!(!ui.quads.is_empty());
+    ui.quads.clear();
+    m.view.round += 1;
+    g.kill_feed(&mut ui, &m);
+    assert!(ui.quads.is_empty());
+}
+
+#[test]
 fn the_join_field_owns_game_shortcuts_and_can_recover_from_typos() {
     let (mut g, mut scene) = player();
     assert!(!g.text_input(TextKey::Type("v")));

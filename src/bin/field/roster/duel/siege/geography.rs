@@ -80,6 +80,16 @@ pub(super) fn groves() -> impl Iterator<Item = (V, f32)> {
 }
 
 pub(super) fn terrain() -> World {
+    build_terrain(true)
+}
+
+// Fault Line travels under trees and posts, but stops at water and the playable edge.
+pub(super) fn fault_walls() -> Arc<World> {
+    static WALLS: std::sync::OnceLock<Arc<World>> = std::sync::OnceLock::new();
+    WALLS.get_or_init(|| Arc::new(build_terrain(false))).clone()
+}
+
+fn build_terrain(include_groves: bool) -> World {
     let mut colliders = Vec::new();
     let mut wall = |p: V, shape: Solid, turn: f32| {
         colliders.push(Collider::new(shape, p, turn, 1., [0., 480.], usize::MAX));
@@ -104,7 +114,7 @@ pub(super) fn terrain() -> World {
             );
         }
     }
-    for (p, r) in islands().chain(groves()) {
+    for (p, r) in islands().chain(groves().filter(|_| include_groves)) {
         wall(p, Solid::Round(r), 0.);
     }
     World::new(colliders)

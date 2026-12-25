@@ -214,7 +214,7 @@ impl<const N: usize> Battlefield<N> {
         found
     }
 
-    fn unit_turn(&mut self, players: &[Box<Field>; N]) {
+    fn unit_turn(&mut self, players: &mut [Box<Field>; N]) {
         let mut next = self.units;
         for (i, u) in next.iter_mut().enumerate() {
             if !u.alive() {
@@ -294,7 +294,7 @@ impl<const N: usize> Battlefield<N> {
                         u.swing = if u.bow { 21 } else { 17 };
                         self.shots.push(Missile {
                             team: u.team,
-                            owner: u.owner,
+                            source: u.owner.map_or(Actor::Minion(u.team), Actor::Guard),
                             start: pt(u.p, if u.owner.is_some() { 40. } else { 27. }),
                             to,
                             target,
@@ -314,7 +314,80 @@ impl<const N: usize> Battlefield<N> {
             }
             u.approach(goal, space);
         }
+        self.hero_contacts(players, &mut next);
         self.units = next;
+    }
+
+    fn hero_contacts(&self, players: &mut [Box<Field>; N], next: &mut [Unit; 2 * TROOPS]) {
+        const GAP: f32 = 26.;
+        let blocked = |dest| {
+            self.posts
+                .iter()
+                .any(|p| p.alive() && dist(p.p, dest) < p.footprint())
+        };
+        // All heroes see the same unit movement. Accumulate before applying so
+        // several contacts cannot carry a hero faster than a marching wave.
+        let mut yield_to_hero = [O; 2 * TROOPS];
+        for (seat, f) in players.iter_mut().enumerate() {
+            let a = &mut f.roster.a;
+            if self.down(seat) || a.hp <= 0. || a.z >= 30. || a.crossing || a.tumbling() {
+                continue;
+            }
+            let mut shove = O;
+            for (id, unit) in next.iter().enumerate() {
+                if !unit.alive() || (unit.p[0] - f.position[0]).abs() >= GAP {
+                    continue;
+                }
+                let delta = sub(unit.p, f.position);
+                let distance = len(delta);
+                if distance >= GAP {
+                    continue;
+                }
+                let stride = sub(unit.p, self.units[id].p);
+                let normal = if distance > 0.01 {
+                    dir(delta)
+                } else if f.input.mv != O {
+                    dir(f.input.mv)
+                } else {
+                    mul(dir(stride), -1.)
+                };
+                let overlap = GAP - distance;
+                if f.input.mv != O {
+                    yield_to_hero[id] = offset(yield_to_hero[id], normal, overlap);
+                } else {
+                    let approach = (-dot(stride, normal)).clamp(0., overlap);
+                    shove = offset(shove, normal, -approach);
+                }
+            }
+            if shove != O {
+                let dest = a
+                    .walls
+                    .move_circle(
+                        f.position,
+                        limited(O, shove, SPEED * UNIT_TICK),
+                        RADIUS,
+                        HEIGHT,
+                    )
+                    .pos;
+                if !blocked(dest) && dist(dest, f.position) <= SPEED * UNIT_TICK + 0.01 {
+                    f.position = dest;
+                    a.p = dest;
+                }
+            }
+        }
+        for (unit, delta) in next.iter_mut().zip(yield_to_hero) {
+            if delta != O {
+                let dest = players[0]
+                    .roster
+                    .a
+                    .walls
+                    .move_circle(unit.p, limited(O, delta, 7.), 11., HEIGHT)
+                    .pos;
+                if !blocked(dest) && dist(dest, unit.p) <= 7.01 {
+                    unit.p = dest;
+                }
+            }
+        }
     }
 
     fn towers(&mut self, players: &[Box<Field>; N]) {
@@ -384,7 +457,7 @@ impl<const N: usize> Battlefield<N> {
                 p.cooldown = if p.core() { 57 } else { 68 };
                 p.shot = 16;
                 self.shots.push(Missile {
-                    owner: None,
+                    source: Actor::Post(i),
                     team: p.team,
                     start: pt(p.p, if p.core() { 102. } else { 119. }),
                     to,
@@ -403,13 +476,7 @@ impl<const N: usize> Battlefield<N> {
     fn impact(&mut self, players: &mut [Box<Field>; N], b: Missile) {
         match b.target {
             Target::Post(id) => {
-                let was_alive = self.posts[id].alive();
-                self.damage_post(id, b.force, None);
-                if was_alive && !self.posts[id].alive() && !self.posts[id].core() {
-                    if let Some(i) = b.owner {
-                        self.credit_tower(i);
-                    }
-                }
+                self.damage_from(id, b.force, b.source, HitSound::Normal);
             }
             Target::Wild(_) => {}
             Target::Unit(id) => {
@@ -420,7 +487,7 @@ impl<const N: usize> Battlefield<N> {
                 u.hurt(b.force);
                 let p = u.p;
                 if !u.alive() {
-                    self.unit_fell(id, b.owner, &self.xp_positions(players));
+                    self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
                 }
                 let kind = if b.kind == EventKind::Tower {
                     EventKind::Stone
@@ -458,7 +525,8 @@ impl<const N: usize> Battlefield<N> {
                 a.shield -= shield;
                 a.hp = (a.hp - (amount - shield)).max(0.);
                 if a.hp == 0. {
-                    if let Some(j) = b.owner {
+                    self.eliminations.push((b.source, Actor::Hero(i, a.hero)));
+                    if let Some(j) = b.source.owner() {
                         self.credit_hero(j);
                     }
                 }

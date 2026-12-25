@@ -20,6 +20,103 @@ fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
 }
 
 #[test]
+fn moving_heroes_push_lane_units_and_only_advancing_units_push_idle_heroes() {
+    let p = at(0., -ROAD);
+    for hero in HEROES {
+        let (mut initial, mut boards) = match_with([hero, Scorch]);
+        initial.stage([p, base(1)]);
+        let mut d = initial.clone();
+        let unit = Unit {
+            team: 0,
+            lane: 0,
+            file: 1,
+            hp: MAX_SWORD_HP,
+            p: add(p, [-25., 0.]),
+            ..Default::default()
+        };
+        d.siege.as_mut().unwrap().units[0] = unit;
+        d.step(&mut boards, art(), [Command::default(); 2]);
+        let pushed = d.players[0].position;
+        assert!(pushed[0] > p[0] && dist(pushed, p) <= 2.11, "{hero:?}");
+        assert_eq!(pushed, d.players[0].roster.a.p);
+        for team in 0..2 {
+            let mut d = initial.clone();
+            let m = d.siege.as_mut().unwrap();
+            let id = team * TROOPS;
+            m.units[id] = Unit {
+                team,
+                p: add(p, [24., 0.]),
+                held: 20,
+                ..unit
+            };
+            d.step(&mut boards, art(), [Command::default(); 2]);
+            assert_eq!(d.players[0].position, p, "{hero:?} stationary contact");
+            let walk = Command {
+                mv: [127, 0],
+                ..Default::default()
+            };
+            for _ in 0..6 {
+                d.step(&mut boards, art(), [walk, Command::default()]);
+            }
+            let hero_x = d.players[0].position[0];
+            let unit_x = d.siege.as_ref().unwrap().units[id].p[0];
+            assert!(
+                hero_x > p[0] && unit_x > p[0] + 24.,
+                "{hero:?} vs team {team}"
+            );
+            assert!(unit_x - hero_x >= 25.9);
+        }
+    }
+}
+
+#[test]
+fn fault_line_runs_under_groves_and_through_towers_without_opening_a_path_for_walkers() {
+    for tree in [true, false] {
+        let (mut d, mut boards) = full_kits([Colossus, Scorch]);
+        let id = post_id(1, 0, 0);
+        let map = d.siege.as_mut().unwrap();
+        let obstacle = if tree {
+            at(503., -349.)
+        } else {
+            map.posts[id].p
+        };
+        let from = add(obstacle, [-230., 0.]);
+        let to = add(obstacle, [230., 0.]);
+        d.stage([from, to]);
+        if tree {
+            let a = &d.players[0].roster.a;
+            assert!(a.free(from, RADIUS) && a.free(to, RADIUS));
+            assert!(!a.clear(from, to));
+            let walls = a.fault_walls.as_deref().unwrap();
+            assert!(walls.depth(obstacle, RADIUS, HEIGHT) < 0.01);
+            assert!(walls.depth(at(303., -8.), RADIUS, HEIGHT) > 0.);
+            assert!(walls.depth(at(HALF[0] + 1., 0.), RADIUS, HEIGHT) > 0.);
+        }
+        let mut cast = Command::from_keys(
+            &Keys {
+                secondary: true,
+                ..Default::default()
+            },
+            0.,
+            Some([1., 0.]),
+            Some(to),
+            false,
+        );
+        for _ in 0..90 {
+            d.step(&mut boards, art(), [cast, Command::default()]);
+            cast = cast.hold();
+        }
+        assert!(d.players[1].roster.a.hp < Scorch.hp(), "grove={tree}");
+        assert_eq!(d.players[0].roster.a.foes[0].hit_count, 1);
+        if !tree {
+            let m = d.siege.as_ref().unwrap();
+            assert!(m.posts[id].hp < m.posts[id].max);
+            assert_eq!(m.posts[id + 1].hp, m.posts[id + 1].max);
+        }
+    }
+}
+
+#[test]
 fn three_towers_on_each_side_of_each_road_have_an_order() {
     let mut m = Siege::default();
     assert_eq!(m.posts.iter().filter(|p| !p.core()).count(), 12);

@@ -153,7 +153,11 @@ fn tower_minion_and_recruited_guard_kills_reward_each_nearby_enemy_of_the_victim
         m.spawn(0);
         m.units[0].p = p;
         m.shots.push(Missile {
-            owner,
+            source: if kind == EventKind::Tower {
+                Actor::Post(post_id(1, 0, 0))
+            } else {
+                owner.map_or(Actor::Minion(1), Actor::Guard)
+            },
             kind,
             team: 1,
             target: Target::Unit(0),
@@ -170,6 +174,43 @@ fn tower_minion_and_recruited_guard_kills_reward_each_nearby_enemy_of_the_victim
         );
         assert_eq!(m.kills, [0, 0, 0, u32::from(owner.is_some())]);
     }
+}
+
+#[test]
+fn minion_and_guard_finishing_shots_keep_their_source_and_only_score_once() {
+    let (mut d, _) = team_game();
+    let p = at(0., -ROAD);
+    d.stage([p, base(1), base(0), at(0., ROAD)]);
+    let m = d.siege.as_mut().unwrap();
+    let tower = post_id(0, 0, 0);
+    let minion = Missile {
+        source: Actor::Minion(1),
+        start: pt(add(p, [60., 0.]), 30.),
+        to: p,
+        target: Target::Hero(0),
+        team: 1,
+        age: 0,
+        travel: 1,
+        force: 9999.,
+        kind: EventKind::Arrow,
+    };
+    let guard = Missile {
+        source: Actor::Guard(3),
+        target: Target::Post(tower),
+        to: m.posts[tower].p,
+        ..minion
+    };
+    m.shots.extend([minion, guard, minion, guard]);
+    m.finish(&mut d.players);
+    assert_eq!(
+        m.eliminations,
+        [
+            (Actor::Minion(1), Actor::Hero(0, Scorch)),
+            (Actor::Guard(3), Actor::Post(tower)),
+        ]
+    );
+    assert_eq!(m.deaths, [1, 0, 0, 0]);
+    assert_eq!(m.tower_kills, [0, 0, 0, 1]);
 }
 
 #[test]
@@ -548,7 +589,7 @@ fn aura_applies_the_right_incoming_factor_to_hero_and_minion_damage() {
         m.last_damage[0] = m.time;
         m.shots.clear();
         m.shots.push(Missile {
-            owner: None,
+            source: Actor::Minion(1),
             start: pt(add(p, [61., 0.]), 40.),
             to: p,
             target: Target::Hero(0),

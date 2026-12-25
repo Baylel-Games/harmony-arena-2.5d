@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <title>AFOR</title>
+  <rect x="1" y="1" width="30" height="30" rx="6" fill="#101725"/>
+  <path fill="#ffc76d" d="M3 9h4v3H3zm0 5h4v3H3zm22-5h4v3h-4zm0 5h4v3h-4zM8 6l8 8 8-8v13l-8 8-8-8z"/>
+  <path fill="#71382b" d="M11 13l5 5 5-5v5l-5 5-5-5z"/>
+  <path fill="#7ef3df" d="M16 4l4 4-4 4-4-4z"/>
+  <path fill="#fff3cd" d="M15 7h2v2h-2z"/>
+</svg>

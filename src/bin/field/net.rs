@@ -52,7 +52,7 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 
 const ALPN: &[u8] = b"baylel/harmony-arena/duel/9";
 pub(crate) const PREFIX: &str = "HA9-";
-pub(crate) const TWIN_PREFIX: &str = "TG8-";
+pub(crate) const TWIN_PREFIX: &str = "TG9-";
 // Siege is negotiated once, never inferred from the guest's menu. A duel
 // invite and its handshake remain byte-compatible with the arena release.
 const TWIN_FLAG: u8 = 8;
@@ -219,7 +219,7 @@ impl Invite {
         // mismatch before attempting to open a room with an old invite.
         if [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "TG1-", "TG2-", "TG3-",
-            "TG4-", "TG5-", "TG6-", "TG7-",
+            "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -439,7 +439,7 @@ mod tests {
     fn old_room_codes_require_the_updated_game_on_both_sides() {
         for prefix in [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "TG1-", "TG2-", "TG3-",
-            "TG4-", "TG5-", "TG6-", "TG7-",
+            "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -454,8 +454,8 @@ mod tests {
         for value in [
             "",
             "HA9-",
-            "TG8-",
-            "TG8-0123456789",
+            "TG9-",
+            "TG9-0123456789",
             "http://localhost/",
             "HA9-0123456789",
             "T",
@@ -494,7 +494,7 @@ mod tests {
         let invite = Invite::parse(&code).unwrap();
         for old in [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "TG1-", "TG2-", "TG3-",
-            "TG4-", "TG5-", "TG6-", "TG7-",
+            "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

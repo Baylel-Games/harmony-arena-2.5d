@@ -16,6 +16,12 @@ Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken **F1–F6** tuşla
 
 Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te düştükten **12 saniye** sonra son seçtiğin kahramanla üssünde doğarsın.
 
+## Maç bildirimleri ve minyonlar
+
+Sağ üstteki bildirimler kimin kimi öldürdüğünü ve hangi yapıyı kimin yıktığını gösterir. Oyuncu numarası ve kahraman adı vuruş anına aittir. Kuleleri taraf, koridor ve sıra numarasından ayırt edebilirsin. Çevrimiçi maçlarda yalnızca kesinleşen sonuçları görürsün.
+
+Twin Gates’te öldüğünde yetenek çubuğunun üstünde yeniden doğmana kaç saniye kaldığını görürsün. **Esc** ile bu sırada kahraman değiştirebilirsin. Yerinde durursan ilerleyen minyonlar seni itebilir. Yürürken iki takımın da minyonlarını kenara itersin.
+
 ## Ses ayarları
 
 **Esc** veya seçim ekranının sağ üstündeki **Audio** düğmesi menüyü açar. **Master** tüm sesleri, **Music** arka plandaki *Crossing* parçasını, **Effects** oynanış efektlerini ayarlar. Fareyle sürükle veya yukarı ve aşağı oklarla satırı seçip sol ve sağ oklarla değiştir. **Test SFX** ya da Enter, seçili kahramanın Q sesini çalar. **Defaults** seviyeleri sırasıyla %100, %36 ve %100’e döndürür.
@@ -96,7 +102,8 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 ### Colossus
 
 - **Sol tık** ileri adımlı üç saldırıyı zincirler. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
-- **C** Glacier Bomb çarpınca parçalanır. **Q** Ice Block ile önünde koruma oluştur. Bloğa dönüp yumruk atarak fırlatabilirsin. **E** kar fırtınasını başlatır. Fırtına altı saniyede yedi kez etki eder. Aynı alanda kalan rakibin yavaşlaması %20’den %60’a çıkar. **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir.
+- **C** Glacier Bomb çarpınca parçalanır. **Q** Ice Block ile önünde koruma oluştur. Bloğa dönüp yumruk atarak fırlatabilirsin. **E** kar fırtınasını başlatır. Fırtına altı saniyede yedi kez etki eder. Aynı alanda kalan rakibin yavaşlaması %20’den %60’a çıkar.
+- **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
 - **Shift** ile yuvarlanırken WASD ile yön ver. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
 
 ### Bekonto

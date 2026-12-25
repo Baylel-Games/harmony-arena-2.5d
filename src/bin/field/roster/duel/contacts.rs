@@ -72,6 +72,7 @@ fn bind<const N: usize>(
     };
     f.ward.hidden_targets = 0;
     f.ward.hero_targets = 0;
+    f.combat.lane_targets = 0;
     for (slot, target) in a.foes.iter_mut().enumerate() {
         let (body, structure) = if let Some(map) = map {
             map.occupant(i, slot, bodies)
@@ -99,6 +100,7 @@ fn bind<const N: usize>(
         target.hidden = b.hidden;
         target.structure = structure;
         let minion = map.is_some() && slot > siege::PER_SIDE && slot < MAX_TARGETS - 1;
+        target.lane_unit = minion && slot <= siege::PER_SIDE + siege::TROOPS;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;
@@ -114,7 +116,9 @@ fn bind<const N: usize>(
         f.combat.fire.aim_height[slot] = b.z + if minion { 30. } else { b.scale * 42. };
         f.combat.fire.targets[slot] = b.p;
         f.ward.targets[slot] = b.p;
-        if legacy {
+        if target.lane_unit {
+            f.combat.lane_targets |= 1 << slot;
+        } else if legacy {
             solids.push(Collider::new(
                 Solid::Round(15.),
                 b.p,
@@ -381,8 +385,14 @@ impl<const N: usize> Contest<N> {
                     label.source = Some(j);
                 }
                 a.shield -= absorb;
+                let was_alive = a.hp > 0.;
                 a.hp = (a.hp - (amount - absorb)).max(0.);
-                if a.hp == 0. {
+                if was_alive && a.hp == 0. {
+                    self.feed.record(
+                        self.frame,
+                        feed::Actor::Hero(j, old[j].hero.unwrap()),
+                        feed::Actor::Hero(i, a.hero),
+                    );
                     if let Some(map) = self.siege.as_mut() {
                         map.credit_hero(j);
                     }

@@ -10,7 +10,7 @@ pub use code::Code;
 pub use state::{Action, Member, State};
 use wire::Wire;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/7";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/8";
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";
@@ -145,8 +145,7 @@ async fn transport<T>(
             // A host has three independent input sources for each guest.
             // Combine short relay writes to avoid building a queue of tiny
             // QUIC packets. Direct paths and lobby controls need no timer.
-            if data[0] == wire::INPUT && relayed.load(Relaxed) && next > Instant::now()
-            {
+            if data[0] == wire::INPUT && relayed.load(Relaxed) && next > Instant::now() {
                 time::sleep_until(next).await;
             }
             batch.clear();

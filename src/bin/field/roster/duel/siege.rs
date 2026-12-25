@@ -5,6 +5,7 @@ use super::super::progression::{
     ELDER_XP, GUARD_XP, HERO_XP, MINION_XP, NEARBY_MINION_XP, TOWER_XP,
 };
 use super::*;
+use feed::Actor;
 
 mod bot;
 mod geography;
@@ -21,6 +22,15 @@ mod render;
 
 pub(super) const PER_SIDE: usize = 7;
 pub(super) const CORE: usize = 6;
+pub(super) const POST_NAMES: [&str; PER_SIDE] = [
+    "N TOWER 1",
+    "N TOWER 2",
+    "N TOWER 3",
+    "S TOWER 1",
+    "S TOWER 2",
+    "S TOWER 3",
+    "CORE",
+];
 const CAMPS: usize = 4;
 const WILD: usize = CAMPS * 2;
 const LINE_UNITS: usize = 24;
@@ -177,6 +187,13 @@ impl Post {
     pub fn core(self) -> bool {
         self.index == CORE
     }
+    fn footprint(self) -> f32 {
+        if self.core() {
+            51.
+        } else {
+            34.
+        }
+    }
     pub fn reach(self) -> f32 {
         if self.core() {
             CORE_RANGE
@@ -278,7 +295,7 @@ pub(super) struct Event {
 }
 #[derive(Clone, Copy)]
 struct Missile {
-    owner: Option<usize>,
+    source: Actor,
     start: Point,
     to: V,
     target: Target,
@@ -322,6 +339,8 @@ pub(super) struct Battlefield<const N: usize> {
     pub last_damage: [u32; N],
     pub selected: [Option<Target>; N],
     pub events: Vec<Event>,
+    // Resolve both combat substeps and travelling shots before publishing the tick.
+    pub(super) eliminations: Vec<(Actor, Actor)>,
     shots: Vec<Missile>,
     pub notice: Option<(u32, usize, usize)>,
     pub kills: [u32; N],
@@ -354,6 +373,7 @@ impl<const N: usize> Default for Battlefield<N> {
             last_damage: [0; N],
             selected: [None; N],
             events: Vec::new(),
+            eliminations: Vec::new(),
             shots: Vec::new(),
             notice: None,
             kills: [0; N],
@@ -468,6 +488,7 @@ impl<const N: usize> Battlefield<N> {
         a.p = f.position;
         a.yaw = f.yaw;
         a.walls = terrain();
+        a.fault_walls = Some(geography::fault_walls());
         a.foes.resize(Self::SLOTS, Dummy::default());
         for foe in &mut a.foes {
             *foe = Dummy {
@@ -702,7 +723,9 @@ impl<const N: usize> Battlefield<N> {
                         );
                     }
                     Target::Wild(id) => self.strike_wild(id, i, hero, damage, strike),
-                    Target::Post(id) => self.damage_from(id, damage, Some((hero, strike.sound)), i),
+                    Target::Post(id) => {
+                        self.damage_from(id, damage, Actor::Hero(i, hero), strike.sound)
+                    }
                     _ => {}
                 }
             }
@@ -741,7 +764,7 @@ impl<const N: usize> Battlefield<N> {
                     if !p.alive() {
                         continue;
                     }
-                    let radius = if p.core() { 51. } else { 34. };
+                    let radius = p.footprint();
                     let d = dist(f.position, p.p);
                     if d < radius {
                         let axis = if d > 0.01 {
@@ -762,17 +785,22 @@ impl<const N: usize> Battlefield<N> {
         }
     }
 
+    #[cfg(test)]
     fn damage_post(&mut self, id: usize, damage: f32, attacker: Option<(Hero, HitSound)>) {
-        self.damage_from(id, damage, attacker, 1 - self.posts[id].team);
+        let team = 1 - self.posts[id].team;
+        let (source, sound) = attacker
+            .map_or((Actor::Minion(team), HitSound::Normal), |(hero, sound)| {
+                (Actor::Hero(team, hero), sound)
+            });
+        self.damage_from(id, damage, source, sound);
     }
-    fn damage_from(
-        &mut self,
-        id: usize,
-        damage: f32,
-        attacker: Option<(Hero, HitSound)>,
-        side: usize,
-    ) {
+    fn damage_from(&mut self, id: usize, damage: f32, source: Actor, sound: HitSound) {
         let p = self.posts[id];
+        let side = source.owner().unwrap_or(1 - p.team);
+        let attacker = match source {
+            Actor::Hero(_, hero) => Some((hero, sound)),
+            _ => None,
+        };
         if !p.alive() {
             return;
         }
@@ -829,8 +857,11 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         if !self.posts[id].alive() {
-            if !p.core() && attacker.is_some() {
-                self.credit_tower(side);
+            self.eliminations.push((source, Actor::Post(id)));
+            if !p.core() {
+                if let Some(owner) = source.owner() {
+                    self.credit_tower(owner);
+                }
             }
             let kind = if p.core() {
                 EventKind::Shatter
@@ -951,7 +982,7 @@ impl<const N: usize> Battlefield<N> {
             add(b.age as u32);
             add(q(b.force));
             add(b.team as u32);
-            add(b.owner.map_or(0, |i| i as u32 + 1));
+            add(b.source.owner().map_or(0, |i| i as u32 + 1));
         }
     }
 }
