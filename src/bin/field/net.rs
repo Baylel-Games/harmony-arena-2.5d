@@ -1,6 +1,7 @@
-//! Match transport only. No account, discovery publication, permanent keys,
-//! arbitrary URLs or port forwarding. One fresh endpoint per private match.
+//! Private match transport. No account, discovery publication, permanent keys,
+//! arbitrary URLs or port forwarding. A fresh game endpoint for each room.
 //! One ordered QUIC stream in each direction keeps button edges exactly once.
+pub mod lobby;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64, Engine};
 use iroh::{
     endpoint::{presets, Connection, RecvStream, SendStream},
@@ -15,8 +16,15 @@ use tokio::{
     time::timeout,
 };
 
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/2";
-const PREFIX: &str = "HA2-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/7";
+pub(crate) const PREFIX: &str = "HA7-";
+pub(crate) const TWIN_PREFIX: &str = "TG6-";
+// Siege is negotiated once, never inferred from the guest's menu. A duel
+// invite and its handshake remain byte-compatible with the arena release.
+const TWIN_FLAG: u8 = 8;
+fn agrees(local: u8, remote: u8) -> bool {
+    remote & !TWIN_FLAG < 6 && (remote & TWIN_FLAG) == (local & TWIN_FLAG)
+}
 const BAD: &str = "INVALID INVITE";
 const WAIT: &str = "NO RELAY. CHECK INTERNET";
 const CLOSED: &str = "PEER DISCONNECTED";
@@ -62,6 +70,7 @@ pub enum Notice {
     Error(&'static str),
 }
 pub struct Link {
+    pub siege: bool,
     pub from_net: mpsc::Receiver<Notice>,
     to_net: async_channel::Sender<Packet>,
     stop: Option<oneshot::Sender<()>>,
@@ -78,6 +87,7 @@ enum Role {
     Guest(Invite),
 }
 struct Invite {
+    siege: bool,
     remote: EndpointAddr,
     secret: [u8; 16],
 }
@@ -119,13 +129,20 @@ async fn connect_endpoint(role: &Role, relay_only: bool) -> Result<Endpoint, &'s
         Role::Host => nearest_relay().await,
         Role::Guest(invite) => invite.remote.relay_urls().next().cloned(),
     };
+    bind_game(preferred, ALPN, relay_only).await
+}
+async fn bind_game(
+    preferred: Option<RelayUrl>,
+    alpn: &[u8],
+    relay_only: bool,
+) -> Result<Endpoint, &'static str> {
     let mode = preferred
         .clone()
         .map(|url| RelayMode::custom([url]))
         .unwrap_or(RelayMode::Default);
     let mut builder = Endpoint::builder(presets::Minimal)
         .relay_mode(mode)
-        .alpns(vec![ALPN.to_vec()]);
+        .alpns(vec![alpn.to_vec()]);
     if relay_only {
         builder = builder.clear_ip_transports()
     }
@@ -151,7 +168,21 @@ async fn connect_endpoint(role: &Role, relay_only: bool) -> Result<Endpoint, &'s
 }
 impl Invite {
     fn parse(text: &str) -> Result<Self, &'static str> {
-        let b = text.trim().strip_prefix(PREFIX).ok_or(BAD)?;
+        let text = text.trim();
+        // Older builds use different simulation rules. Explain the
+        // mismatch before attempting to open a room with an old invite.
+        if [
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+        ]
+        .iter()
+        .any(|old| text.starts_with(old))
+        {
+            return Err("OLD INVITE / UPDATE BOTH GAMES");
+        }
+        let siege = text.starts_with(TWIN_PREFIX);
+        let b = text
+            .strip_prefix(if siege { TWIN_PREFIX } else { PREFIX })
+            .ok_or(BAD)?;
         if b.len() != 66 {
             return Err(BAD);
         }
@@ -162,6 +193,7 @@ impl Invite {
         let relay = relays().get(raw[0] as usize).cloned().ok_or(BAD)?;
         let key = EndpointId::from_bytes(raw[1..33].try_into().unwrap()).map_err(|_| BAD)?;
         Ok(Self {
+            siege,
             remote: EndpointAddr::new(key).with_relay_url(relay),
             secret: raw[33..].try_into().unwrap(),
         })
@@ -181,20 +213,26 @@ impl Invite {
 }
 impl Link {
     pub fn host(hero: u8, relay_only: bool) -> Result<Self, &'static str> {
-        Self::start(Role::Host, hero, relay_only)
+        Self::start(Role::Host, hero, relay_only, false)
+    }
+    pub fn host_siege(hero: u8, relay_only: bool) -> Result<Self, &'static str> {
+        Self::start(Role::Host, hero, relay_only, true)
     }
     pub fn join(code: &str, hero: u8, relay_only: bool) -> Result<Self, &'static str> {
-        Self::start(Role::Guest(Invite::parse(code)?), hero, relay_only)
+        let invite = Invite::parse(code)?;
+        let siege = invite.siege;
+        Self::start(Role::Guest(invite), hero, relay_only, siege)
     }
     pub fn send(&self, packet: Packet) -> Result<(), &'static str> {
         self.to_net
             .try_send(packet)
             .map_err(|_| "CONNECTION STALLED")
     }
-    fn start(role: Role, hero: u8, relay_only: bool) -> Result<Self, &'static str> {
+    fn start(role: Role, hero: u8, relay_only: bool, siege: bool) -> Result<Self, &'static str> {
         if hero >= 6 {
             return Err("CHOOSE A HERO");
         }
+        let hero = hero | if siege { TWIN_FLAG } else { 0 };
         let (tx, from_net) = mpsc::sync_channel(128);
         let (to_net, rx) = async_channel::channel(64);
         let (stop, cancel) = oneshot::channel();
@@ -229,6 +267,7 @@ impl Link {
             })
             .map_err(|_| "NETWORK UNAVAILABLE")?;
         Ok(Self {
+            siege,
             from_net,
             to_net,
             stop: Some(stop),
@@ -244,7 +283,7 @@ async fn admit(ep: &Endpoint, secret: [u8; 16], hero: u8) -> Result<Pipe, &'stat
             let (mut send, mut recv) = conn.accept_bi().await.ok()?;
             let mut hello = [0; 17];
             recv.read_exact(&mut hello).await.ok()?;
-            if hello[..16] != secret || hello[16] >= 6 {
+            if hello[..16] != secret || !agrees(hero, hello[16]) {
                 conn.close(0u32.into(), b"invalid invite");
                 return None;
             }
@@ -270,7 +309,7 @@ async fn dial(ep: &Endpoint, invite: Invite, hero: u8) -> Result<Pipe, &'static 
     recv.read_exact(&mut remote)
         .await
         .map_err(|_| "ROOM CLOSED OR FULL")?;
-    if remote[0] >= 6 {
+    if !agrees(hero, remote[0]) {
         return Err(BAD);
     }
     Ok((conn, send, recv, remote[0]))
@@ -286,7 +325,10 @@ async fn run(
         Role::Host => {
             let mut secret = [0; 16];
             getrandom::fill(&mut secret).map_err(|_| "CANNOT CREATE ROOM")?;
-            let code = Invite::issue(&ep.addr(), secret)?;
+            let mut code = Invite::issue(&ep.addr(), secret)?;
+            if hero & TWIN_FLAG != 0 {
+                code = code.replacen(PREFIX, TWIN_PREFIX, 1);
+            }
             tx.try_send(Notice::Invite(code)).map_err(|_| CLOSED)?;
             timeout(Duration::from_secs(600), admit(ep, secret, hero))
                 .await
@@ -296,7 +338,8 @@ async fn run(
             .await
             .map_err(|_| "JOIN TIMEOUT")??,
     };
-    tx.try_send(Notice::Ready(remote)).map_err(|_| CLOSED)?;
+    tx.try_send(Notice::Ready(remote & !TWIN_FLAG))
+        .map_err(|_| CLOSED)?;
     // The receive future is kept alive even while we send. Dropping
     // read_exact on a partial frame would shift every subsequent input.
     let reader = async {
@@ -340,15 +383,41 @@ async fn run(
 mod tests {
     use super::*;
     #[test]
+    fn both_ends_must_select_the_same_rules_and_a_known_hero() {
+        for h in 0..6 {
+            for other in 0..=u8::MAX {
+                assert_eq!(agrees(h, other), other < 6);
+                assert_eq!(agrees(h | TWIN_FLAG, other), (8..14).contains(&other));
+            }
+        }
+        assert_eq!(BYTES, 24);
+    }
+
+    #[test]
+    fn old_room_codes_require_the_updated_game_on_both_sides() {
+        for prefix in [
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+        ] {
+            let code = format!(" {prefix}{} ", "A".repeat(66));
+            assert_eq!(
+                Invite::parse(&code).err(),
+                Some("OLD INVITE / UPDATE BOTH GAMES")
+            );
+        }
+    }
+
+    #[test]
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA2-",
+            "HA7-",
+            "TG6-",
+            "TG6-0123456789",
             "http://localhost/",
-            "HA2-0123456789",
+            "HA7-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA2-{}", B64.encode([255u8; 49])),
+            &format!("HA7-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -380,7 +449,11 @@ mod tests {
             panic!("no invite")
         };
         let invite = Invite::parse(&code).unwrap();
-        assert!(Invite::parse(&code.replacen(PREFIX, "HA1-", 1)).is_err());
+        for old in [
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+        ] {
+            assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
+        }
         let wrong = Invite::issue(&invite.remote, [0; 16]).unwrap();
         refused(Link::join(&wrong, 1, true).unwrap());
         let peer = Link::join(&format!("  {code}\r\n"), 5, true).unwrap();

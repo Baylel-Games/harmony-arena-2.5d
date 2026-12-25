@@ -1,6 +1,28 @@
-# Avlu ve kahramanlar
+# Haritalar ve kahramanlar
 
 [Oyunu açma ve davet](../README.md) · [Multiplayer testleri](multiplayer.md) · [Geliştirme](gelistirme.md)
+
+## Haritanı seç
+
+**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–6** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+
+**Arena FFA** dört oyuncuyla başlar. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
+
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+
+## Maçta kahraman değiştir
+
+Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken **F1–F6** tuşlarını kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
+
+Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te düştükten **12 saniye** sonra son seçtiğin kahramanla üssünde doğarsın.
+
+## Ses ayarları
+
+**Esc** veya seçim ekranının sağ üstündeki **Audio** düğmesi menüyü açar. **Master** tüm sesleri, **Music** arka plandaki *Crossing* parçasını, **Effects** oynanış efektlerini ayarlar. Fareyle sürükle veya yukarı ve aşağı oklarla satırı seçip sol ve sağ oklarla değiştir. **Test SFX** ya da Enter, seçili kahramanın Q sesini çalar. **Defaults** seviyeleri sırasıyla %100, %36 ve %100’e döndürür.
+
+Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici olarak kapatır veya açar. Menüdeyken bot maçı ve antrenman duraklar. **Çevrim içi maç devam eder.** Esc ile geri dön. F10 tanıtımının müzik ve efektleri tek kayıttadır. Onun sesini Master ile ayarlayabilirsin.
+
+![Twin Gates maçında ses ayarları ve kahraman seçimi](../preview/Harmony-Arena-Audio.png)
 
 ## Darbeyi dene
 
@@ -19,32 +41,39 @@
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
 
-Kartların altındaki veya oyun içindeki yetenek simgelerine fareyle gelince kullanım ipuçları görünür. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
+Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
 | Kontrol | İşlev |
 |---|---|
 | WASD veya yön tuşları | Kameraya göre koş. Ctrl basılıyken yürü. |
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
-| 0 | Seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6 veya H | Doğrudan kahraman seç veya sıradakine geç. Konum korunur, aktif yetenekler temizlenir. |
-| F7, F8, F9 | Avluda oda aç veya davet kodunu tekrar kopyala, panodaki kodla odaya katıl, odadan ayrıl. |
+| 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
+| F1–F6 veya H | F1–F6 ile maçta veya antrenmanda kahraman seç. H antrenmanda sıradakine geçer. |
+| F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
-| Backspace | Aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
-| Y | Mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
-| U | Avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
+| Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
+| Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
+| U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
 | K | Kamera tepkisini standart, azaltılmış veya kapalı olarak değiştir. Havada otomatik kadraj devam eder. |
 | Z / X, V, − / + | Kamerayı döndür, eğimi değiştir, uzaklaştır veya yakınlaştır. |
-| F, Esc | Arayüzü gizle veya göster. Esc ile oyundan çık. |
+| F, Esc | F arayüzü gizler veya gösterir. Esc menüyü açar veya kapatır. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
 
 ## Yetenekler
 
+### Twin Gates’te ilk yetenek
+
+Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alttaki **+** işaretli simgeye tıkla ya da **Ctrl** ile yeteneğin tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu açarsın. Her seviye için bir puan kazanırsın. **R** 4. seviyeden itibaren seçilebilir. Kumbaba’nın **Tab** yeteneği R ile açılır. 7. seviyede yedi tuşu da açabilirsin. [Kişisel XP ve orman kampları](twin-gates.md#kişisel-xp-ve-yetenekler) Twin Gates’e özgüdür. Arena ve antrenmanda tüm yeteneklerin açık.
+
 ### Kumbaba
 
-- **Sol tık** art arda üç kılıç darbesi indirir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havadayken nişan aldığın noktaya altı kum bıçağı yağar.
+- **Sol tık** art arda üç kılıç darbesi indirir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 472,5 birimden 1.417,5 birime çıktı.
 - **Sağ tık** basılıyken Sandstorm Guard gelen atışları kaynağına yansıtır. Y ile deneyebilirsin.
-- **C** Sandwhirl ile kum dalgasının üzerinde kaydırır. **Q** Sand Eruption ile ileri doğru bir sıra sütun yükseltir. **E** Mirage ile 2,4 saniye gizlenip koşan bir kopya bırakır.
-- **R** Sand Flurry en yakın erişilebilir rakibi her yönde arar. Beşinci vuruşta ilk dört kesik yeniden parlar. Ek hasar vermeden karşı tarafa geçersin. **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel.
+- **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
+- **Q** Sand Eruption’da her kum sütununun zemin halkası ve isabet yarıçapı önceki sürüme göre %25 büyüdü. Sütunların boyu ve aralarındaki mesafe aynı kaldı.
+- **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
+- **R** Sand Flurry en yakın erişilebilir düşman kahramanı her yönde arar. Hedef seçme menzili %30 arttı ve yaklaşık 285 birime çıktı. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, kuleler ve core hedef alınmaz ve hasar görmez.
+- **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel. İkinci sıçramanın yatay itişi ve dikey yay yüksekliği %50 arttı. İleri atılmak için yön tuşunu basılı tut.
 
 ### Scorch
 
@@ -56,26 +85,31 @@ Kartların altındaki veya oyun içindeki yetenek simgelerine fareyle gelince ku
 
 - **Sol tık** Void Beam hedefe denk geldiğinde işaret bırakır. Yedi doğrudan isabet sersemletir. Zemine ateş etmek boşluk açar veya mevcut boşluğu büyütür. Tüm boşluklar dokuz seviye paylaşır.
 - **Sağ tık** işaretlenen boşluğu patlatır. **C** Gravity Pull ile rakipleri boşluklara çeker. **Q** dört saniyeliğine 60 puanlık kalkan verir. **E** ışını tekrarlayan bir gölge bırakır. İki gölge aynı anda kalabilir.
-- **R** Eclipse ile büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır.
+- **R** Eclipse dönüşümü sırasında gelen hasar %50, tam formda %30 azalır. Büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. Lazer hattındakiler ve ilk isabet noktasının çevresindekiler hasar alır. İki alanda da kalan hedef aynı anda tek kez vurulur. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır.
 
 ### Colossus
 
 - **Sol tık** ileri adımlı üç saldırıyı zincirler. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
 - **C** Glacier Bomb çarpınca parçalanır. **Q** Ice Block ile önünde koruma oluştur. Bloğa dönüp yumruk atarak fırlatabilirsin. **E** kar fırtınasını başlatır. Fırtına altı saniyede yedi kez etki eder. Aynı alanda kalan rakibin yavaşlaması %20’den %60’a çıkar. **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir.
-- **Shift** ile yuvarlanırken WASD ile yön ver. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Havada sol tıkladığında Skyfall’ın ineceği yer sabitlenir.
+- **Shift** ile yuvarlanırken WASD ile yön ver. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
 
 ### Bekonto
 
-- **Sol tık** Repeater’ın dokuz okunu kullanır. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
-- **C** Sun Hounds üç av köpeğini hedefe yollar. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Tuzak kapanmadan uzaklaşan hedef kurtulur.
-- **R** Sky Volley sırasında her sol tık görüş alanındaki iki hedefe de birer ok gönderir. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+- **Sol tık** Repeater’ın dokuz okunu kullanır. Üç ok türünde de normal saldırı hasarı %15 azaldı. Zehirli normal okun zamanla verdiği hasar da buna dahil. Impaler ve Sky Volley hasarları değişmedi. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
+- **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Tuzak kapanmadan uzaklaşan hedef kurtulur.
+- **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
 
 ### Star Boy
 
 - **Sol tık** Twin Pulse iki elden sırayla ateş eder. **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
-- **C** Light Volley ile hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar. **R** Divine Punishment havada vuruş zinciridir.
+- **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar.
+- **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın.
 - **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
+
+### Yakalanınca ne olur?
+
+Star Boy’un C veya R ışını ya da Kumbaba’nın R’si seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
 
 ## Hareketi ve etki alanını dene
 

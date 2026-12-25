@@ -1,0 +1,1358 @@
+use super::*;
+use crate::tests::art;
+fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
+    let (mut d, b) = Duel::new(art(), heroes).unwrap();
+    d.set_siege();
+    d.phase = Phase::Live(LIMIT);
+    (d, b)
+}
+
+// Late-game combat cases deliberately exercise the entire kit. Simulated
+// matches, opening, economy and rematch tests still start at level one.
+fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
+    let (mut d, b) = match_with(heroes);
+    d.siege
+        .as_mut()
+        .unwrap()
+        .progress
+        .fill(Progress::complete());
+    (d, b)
+}
+
+#[test]
+fn three_towers_on_each_side_of_each_road_have_an_order() {
+    let mut m = Siege::default();
+    assert_eq!(m.posts.iter().filter(|p| !p.core()).count(), 12);
+    for team in 0..2 {
+        let core = core_id(team);
+        assert!(!m.vulnerable(core));
+        for lane in 0..2 {
+            for (tier, &x) in ROWS.iter().enumerate() {
+                let id = post_id(team, lane, tier);
+                assert_eq!(m.vulnerable(id), tier == 0);
+                assert_eq!(m.posts[id].p, lane_at(lane, sign(team) * x, 58.));
+                let next = if tier == 2 { core } else { id + 1 };
+                assert!(
+                    dist(m.posts[id].p, m.posts[next].p)
+                        > m.posts[id].reach() + m.posts[next].reach() + 150.
+                );
+            }
+        }
+        let lane = team;
+        let gate = post_id(team, lane, 2);
+        let hp = m.posts[gate].max;
+        m.damage_post(gate, 100., Some((Scorch, HitSound::Normal)));
+        assert_eq!(m.posts[gate].hp, hp);
+        for tier in 0..3 {
+            let id = post_id(team, lane, tier);
+            assert!(m.vulnerable(id));
+            m.damage_post(id, 5000., None);
+            assert!(!m.posts[id].alive());
+            assert_eq!(m.vulnerable(core), tier == 2);
+        }
+        assert!(m.posts[post_id(team, 1 - lane, 0)].alive());
+        m.damage_post(core, 10000., None);
+        assert_eq!(m.winner(), Some(if team == 0 { 1 } else { DRAW }));
+    }
+}
+
+#[test]
+fn three_crossings_and_both_spawn_yards_are_walkable() {
+    let w = terrain();
+    for x in [-CROSS, 0., CROSS, -SPAWN, SPAWN] {
+        let p = at(x, -ROAD);
+        let q = w.move_circle(p, [0., 2. * ROAD], RADIUS, HEIGHT).pos;
+        assert!(dist(q, at(x, ROAD)) < 1.);
+    }
+    for (p, _) in islands() {
+        assert!(w.depth(p, RADIUS, HEIGHT) > 0.);
+        let from = [p[0], HOME[1] - ROAD];
+        assert!(w.move_circle(from, [0., 2. * ROAD], RADIUS, HEIGHT).pos[1] < HOME[1]);
+    }
+}
+
+#[test]
+fn opening_wave_is_symmetric_and_has_two_roles() {
+    let (mut d, mut boards) = match_with([Scorch, Kumbaba]);
+    for _ in 0..FIRST_WAVE {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let s = d.siege.as_ref().unwrap();
+    for team in 0..2 {
+        for lane in 0..2 {
+            let us = s
+                .units
+                .iter()
+                .filter(|u| u.alive() && u.team == team && u.lane == lane)
+                .collect::<Vec<_>>();
+            assert_eq!(us.len(), PACK);
+            assert_eq!(us.iter().filter(|u| u.bow).count(), 1);
+        }
+    }
+    assert_eq!(s.next_wave(), WAVE - OPENING_LEAD);
+    for _ in 0..WAVE * 3 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let s = d.siege.as_ref().unwrap();
+    assert_eq!(s.wave, 4);
+    let hp = |team| {
+        s.units
+            .iter()
+            .filter(|u| u.team == team)
+            .map(|u| u.hp)
+            .sum::<f32>()
+    };
+    assert!((hp(0) - hp(1)).abs() < 2., "blue {} red {}", hp(0), hp(1));
+    assert!(s.posts.iter().all(|p| p.hp == p.max));
+}
+
+#[test]
+fn uncontested_lanes_stay_even_across_recycled_unit_slots() {
+    // Simulate ten minutes of only the lane logic. Neither hero leaves
+    // the fountain, so both teams should meet on equal terms repeatedly.
+    let (mut d, _) = match_with([Scorch, Scorch]);
+    let map = d.siege.as_mut().unwrap();
+    let mut peak = 0;
+    for tick in 1..=600 * 60 {
+        map.begin(&mut d.players, &d.initial, &mut d.labels);
+        map.finish(&mut d.players);
+        let alive = map.units.iter().filter(|u| u.alive()).count();
+        peak = peak.max(alive);
+        if tick % (60 * 60) == 0 {
+            for lane in 0..2 {
+                let hp = [0, 1].map(|i| {
+                    map.units
+                        .iter()
+                        .filter(|u| u.alive() && u.team == i && u.lane == lane)
+                        .map(|u| u.hp)
+                        .sum::<f32>()
+                });
+                assert!((hp[0] - hp[1]).abs() < 0.1, "lane {lane} at {tick}: {hp:?}");
+            }
+        }
+    }
+    assert!(map.wave >= 33);
+    assert!(peak < 2 * TROOPS, "a lane is stalled");
+    assert!(
+        map.posts.iter().all(|p| p.hp == p.max),
+        "idle pressure favours one lane"
+    );
+}
+
+#[test]
+fn respawn_is_exactly_twelve_seconds_even_in_overtime() {
+    for seconds in [0, 105, 525, 2400] {
+        let (mut d, mut b) = match_with([Kumbaba, Scorch]);
+        let m = d.siege.as_mut().unwrap();
+        m.time = seconds * 60;
+        for player in &mut d.players {
+            player.roster.a.hp = 0.;
+        }
+        let idle = [Command::default(); 2];
+        d.step(&mut b, art(), idle);
+        for remaining in (1..=720).rev() {
+            assert_eq!(d.siege.as_ref().unwrap().respawn, [remaining; 2]);
+            assert!(d.players.iter().all(|f| f.roster.a.hp <= 0.));
+            d.step(&mut b, art(), idle);
+        }
+        assert_eq!(d.siege.as_ref().unwrap().respawn, [0; 2]);
+        for (i, player) in d.players.iter().enumerate() {
+            assert_eq!(player.roster.a.hp, player.roster.hero().hp());
+            assert_eq!(player.position, base(i));
+        }
+    }
+}
+
+#[test]
+fn knockouts_respawn_without_resetting_structures_or_ending_match() {
+    let (mut d, mut b) = match_with([StarBoy, Bekonto]);
+    d.siege.as_mut().unwrap().posts[2].hp = 140.;
+    d.players[0].roster.a.hp = 0.;
+    d.players[0].roster.check_impact(base(0), 0.);
+    for _ in 0..=RESPAWN {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let s = d.siege.as_ref().unwrap();
+    assert_eq!(s.deaths, [1, 0]);
+    assert!(s.safe[0] > 0 && !s.down(0));
+    assert_eq!(d.players[0].roster.a.hp, StarBoy.hp());
+    assert_eq!(s.posts[2].hp, 140.);
+    assert!(matches!(d.phase, Phase::Live(_)));
+}
+
+#[test]
+#[ignore = "balance report, play six full deterministic sieges"]
+fn lane_report() {
+    let dual = std::env::var_os("DUAL_BOTS").is_some();
+    let rivals = std::env::var_os("LANE_RIVALS").is_some();
+    let rematch = std::env::var_os("LANE_REMATCH").is_some();
+    let trace = std::env::var("LANE_TRACE")
+        .ok()
+        .map(|s| Hero::from_scene(&s));
+    let limit = std::env::var("LANE_LIMIT")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(720);
+    let enemy = std::env::var("LANE_HERO")
+        .ok()
+        .map_or(Scorch, |s| Hero::from_scene(&s));
+    std::thread::scope(|scope| {
+        for h in HEROES {
+            if trace.is_some_and(|hero| hero != h) {
+                continue;
+            }
+            scope.spawn(move || {
+                let rival = if rivals {
+                    super::super::session::Game::rival(h)
+                } else {
+                    enemy
+                };
+                let (mut d, mut boards) = match_with([h, rival]);
+                if rematch {
+                    // Same reset as a real rematch. With two intact lanes
+                    // the bots now start south, but can still rotate freely.
+                    d.reset_round();
+                    d.phase = Phase::Live(LIMIT);
+                }
+                let mut stats = vec![];
+                let mut milestones = [[0u32;2];2];
+                let mut standing = [(0u32,O);2];
+                let mut stalled = [0u32;2];
+                let mut pickups = [0u32;2];
+                let mut last = 0;
+                for n in 0..(60 * limit) {
+                    let m = d.siege.as_ref().unwrap();
+                    let first = m.bot(&d, 0);
+                    let second = if dual {
+                        m.bot(&d, 1)
+                    } else {
+                        Command::default()
+                    };
+                    d.step(&mut boards, art(), [first, second]);
+                    let m = d.siege.as_ref().unwrap();
+                    for (i,c) in [first,second].into_iter().enumerate() {
+                        let p = sub(d.players[i].position,HOME);
+                        if m.regen[i]==globes::REGEN {pickups[i]+=1;}
+                        for (j,lv) in [4,7].into_iter().enumerate() {
+                            if m.progress[i].level()>=lv && milestones[i][j]==0 {milestones[i][j]=(n+1)/60;}
+                        }
+                        if m.down(i) || dist(standing[i].1,p)>36. || (c.mv==[0,0] && c.buttons & (1<<8)!=0) {
+                            standing[i]=(n,p);
+                        }
+                        stalled[i]=stalled[i].max(n-standing[i].0);
+                        if trace.is_some() && n%120==0 {
+                            println!("TRACE {i} t={} p={:.0},{:.0} hp={:.0} mv={:?} at={:?} target={:?} kills={} camps={} idle={}", n/60,p[0],p[1],d.players[i].roster.a.hp,c.mv,c.point.map(|d| d/4),m.selected[i],m.kills[i],m.claims[i],(n-standing[i].0)/60);
+                        }
+                    }
+                    let dead = m.posts.iter().filter(|p| !p.alive()).count();
+                    if dead != last {
+                        let taken = m
+                            .posts
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, p)| !p.alive())
+                            .map(|(i, _)| i)
+                            .collect::<Vec<_>>();
+                        stats.push((n / 60, taken));
+                        last = dead;
+                    }
+                    if n % 3600 == 3599 {
+                        let p = d.players[0].position;
+                        let fort = m.posts.iter().map(|b| b.hp as i32).collect::<Vec<_>>();
+                        println!(
+                    "{h:?} t={} p={:.0},{:.0} hp={:.0}, posts={fort:?}, deaths={:?} kills={:?}",
+                    (n + 1) / 60,
+                    p[0],
+                    p[1],
+                    d.players[0].roster.a.hp,
+                    m.deaths,
+                    m.kills
+                );
+                    }
+                    if matches!(d.phase, Phase::Finish(..)) {
+                        break;
+                    }
+                }
+                let m = d.siege.as_ref().unwrap();
+                println!("PACE {h:?}/{rival:?} skills {milestones:?} globes {pickups:?} stationary {:?}", stalled.map(|n|n/60));
+                println!("ENDSTATS {h:?}/{rival:?} xp {:?} levels {:?} camps {:?} takedowns {:?} personal towers {:?}",
+                    m.progress.map(|p| p.xp), m.progress.map(|p| p.level()), m.claims, m.takedowns, m.tower_kills);
+                println!(
+                    "RESULT {h:?}/{rival:?} {:?} sec {} kills {:?} deaths {:?} towers {stats:?}",
+                    m.winner(),
+                    m.time / 60,
+                    m.kills,
+                    m.deaths
+                );
+            });
+        }
+    });
+}
+
+fn attack(p: V, target: V, frame: u32) -> Command {
+    let mut keys = Keys {
+        primary: frame.is_multiple_of(18),
+        ..Keys::default()
+    };
+    keys.hero.attack_held = true;
+    Command::from_keys(&keys, 0., Some(towards(p, target)), Some(target), false)
+}
+
+#[test]
+fn actual_primary_shots_reach_structures_and_the_last_troop_slot() {
+    for h in HEROES {
+        for unit in [true, false] {
+            for i in 0..2 {
+                let (mut d, mut boards) = match_with([h, h]);
+                let foe = 1 - i;
+                let id = (foe + 1) * TROOPS - 1;
+                let fort = post_id(foe, 1, 0);
+                let m = d.siege.as_mut().unwrap();
+                let p = if unit { at(0., ROAD) } else { m.posts[fort].p };
+                if unit {
+                    assert_eq!(Target::Unit(id).slot(), PER_SIDE + TROOPS);
+                    m.units[id] = Unit {
+                        team: foe,
+                        lane: 1,
+                        hp: MAX_SWORD_HP,
+                        held: u8::MAX,
+                        p,
+                        ..Unit::default()
+                    };
+                }
+                let radius = if matches!(h, Kumbaba | Colossus) {
+                    57.
+                } else {
+                    161.
+                };
+                let mut start = [base(0), base(1)];
+                start[i] = add(p, [sign(i) * radius, 0.]);
+                d.stage(start);
+                let mut damaged = false;
+                for frame in 0..120 {
+                    let mut keys = [Command::default(); 2];
+                    keys[i] = attack(start[i], p, frame);
+                    d.step(&mut boards, art(), keys);
+                    let m = d.siege.as_ref().unwrap();
+                    damaged = if unit {
+                        m.units[id].hp < MAX_SWORD_HP
+                    } else {
+                        m.posts[fort].hp < m.posts[fort].max
+                    };
+                    if damaged {
+                        break;
+                    }
+                }
+                assert!(damaged, "{h:?} side {i} vs unit={unit} did not connect");
+                assert_eq!(d.players[foe].roster.a.hp, h.hp(), "phantom hero hit");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_core_has_the_final_word_and_rematch_starts_cleanly() {
+    let (mut d, mut boards) = match_with([Scorch, Kumbaba]);
+    let map = d.siege.as_mut().unwrap();
+    let core = core_id(1);
+    let at = map.posts[core].p;
+    for tier in 0..3 {
+        map.posts[post_id(1, 0, tier)].hp = 0.;
+    }
+    map.posts[core].hp = 1.;
+    let start = add(at, [-170., 0.]);
+    d.stage([start, base(1)]);
+    for n in 0..94 {
+        let c = attack(start, at, n);
+        d.step(&mut boards, art(), [c, Command::default()]);
+        if matches!(d.phase, Phase::Finish(..)) {
+            break;
+        }
+    }
+    assert!(matches!(d.phase, Phase::Finish(_, 0)));
+    let map = d.siege.as_ref().unwrap();
+    assert!(map.events.iter().any(|e| e.kind == EventKind::Shatter));
+    let before = map.time;
+    let hp = d.players[0].roster.a.hp;
+    for _ in 0..FINISH {
+        d.step(&mut boards, art(), [Command::default(); 2])
+    }
+    assert!(matches!(d.phase, Phase::Won(0)));
+    assert_eq!(d.players[0].roster.a.hp, hp);
+    let m = d.siege.as_ref().unwrap();
+    assert!(m.events.is_empty() && m.time > before);
+    d.step(
+        &mut boards,
+        art(),
+        [Command::vote(Colossus), Command::default()],
+    );
+    assert!(matches!(d.phase, Phase::Won(0)));
+    d.step(
+        &mut boards,
+        art(),
+        [Command::default(), Command::vote(Bekonto)],
+    );
+    assert!(matches!(d.phase, Phase::Ready(_)));
+    assert_eq!(d.round, 2);
+    let m = d.siege.as_ref().unwrap();
+    assert_eq!(m.wave, 0);
+    assert!(m.posts.iter().all(|p| p.hp == p.max));
+    for (i, p) in d.players.iter().enumerate() {
+        assert_eq!(p.roster.hero(), [Colossus, Bekonto][i]);
+        assert_eq!(p.roster.a.foes.len(), Siege::SLOTS);
+        assert_eq!(m.progress[i], Progress::default());
+        assert!(dist(p.position, base(i)) < 1.);
+    }
+}
+
+#[test]
+fn wave_escort_and_retaliation_change_tower_priority() {
+    let (mut d, mut b) = match_with([Colossus, Scorch]);
+    let id = post_id(1, 0, 0);
+    let m = d.siege.as_mut().unwrap();
+    let p = m.posts[id].p;
+    let ally = add(p, [-190., 0.]);
+    let rival = add(p, [60., 0.]);
+    m.units[0] = Unit {
+        p: add(p, [-212., 0.]),
+        hp: MAX_SWORD_HP,
+        ..Default::default()
+    };
+    d.stage([ally, rival]);
+    d.step(&mut b, art(), [Command::default(); 2]);
+    let m = d.siege.as_mut().unwrap();
+    assert!(m.pushing[id]);
+    assert_eq!(m.posts[id].focus, Some(Target::Unit(0)));
+    m.hero_hit(1, rival, ally);
+    d.step(&mut b, art(), [Command::default(); 2]);
+    let m = d.siege.as_ref().unwrap();
+    assert_eq!(m.posts[id].focus, Some(Target::Hero(0)));
+    for _ in 0..45 {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    let alerts = m
+        .events
+        .iter()
+        .filter(|e| e.kind == EventKind::Targeted && e.team == 0)
+        .count();
+    assert_eq!(alerts, 1, "one acquisition cue, not a ping on every shot");
+}
+
+#[test]
+fn bots_on_both_sides_open_on_the_other_lane_after_a_rematch() {
+    for h in HEROES {
+        let (mut d, mut boards) = match_with([h, h]);
+        for lane in 0..2 {
+            if lane == 1 {
+                d.reset_round();
+                d.phase = Phase::Live(LIMIT);
+            }
+            for _ in 0..40 {
+                let m = d.siege.as_ref().unwrap();
+                let cmds = [m.bot(&d, 0), m.bot(&d, 1)];
+                d.step(&mut boards, art(), cmds);
+            }
+            for (i, p) in d.players.iter().enumerate() {
+                let delta = sub(p.position, HOME);
+                assert!(
+                    delta[1] * sign(lane) > 60.,
+                    "{h:?} on team {i}, lane {lane}: {delta:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn bot_rotates_through_a_passable_bridge_to_defend_either_side() {
+    for i in 0..2 {
+        let (mut d, mut boards) = match_with([Scorch, Scorch]);
+        let mut start = [O; 2];
+        start[i] = at(203. * sign(i), -ROAD);
+        start[1 - i] = at(604. * sign(i), ROAD);
+        d.stage(start);
+        let mut crossed = false;
+        for _ in 0..455 {
+            let m = d.siege.as_ref().unwrap();
+            let mut keys = [Command::default(); 2];
+            keys[i] = m.bot(&d, i);
+            d.step(&mut boards, art(), keys);
+            let f = &d.players[i];
+            assert!(f.roster.a.walls.depth(f.position, RADIUS, HEIGHT) < 0.6);
+            if f.position[1] > HOME[1] + BANK {
+                crossed = true;
+                break;
+            }
+        }
+        assert!(crossed, "team {i} stuck at {:?}", d.players[i].position);
+    }
+}
+
+#[test]
+fn respawn_protection_survives_movement_and_ends_on_offensive_inputs() {
+    let (mut d, mut boards) = full_kits([Kumbaba, Scorch]);
+    d.siege.as_mut().unwrap().safe = [SAFE; 2];
+    let jog = Keys {
+        mv: [0., -1.],
+        ..Default::default()
+    };
+    let c = Command::from_keys(&jog, 0., Some([1., 0.]), None, false);
+    d.step(&mut boards, art(), [c; 2]);
+    assert_eq!(d.siege.as_ref().unwrap().safe, [SAFE - 1; 2]);
+    let mut glass = Keys::default();
+    glass.hero.harmony = true;
+    let mut fire = Keys::default();
+    fire.hero.attack_held = true;
+    let cmd = [glass, fire].map(|k| Command::from_keys(&k, 0., None, None, false));
+    d.step(&mut boards, art(), cmd);
+    assert_eq!(d.siege.as_ref().unwrap().safe, [0; 2]);
+}
+
+#[test]
+fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
+    for pair in [[Bekonto, StarBoy], [Kumbaba, Scorch], [Abaraku, Colossus]] {
+        let (mut d, mut b) = full_kits(pair);
+        for f in &mut d.players {
+            f.roster.a.cd[R] = 45.;
+            f.roster.a.total[R] = 45.;
+            f.roster.a.cd[C] = 3.;
+            f.combat.skills.cooldown[2] = 25.;
+            f.ward.cooldown[4] = 14.;
+            f.roster.a.hp = 0.;
+            f.roster.check_impact(f.position, 0.);
+        }
+        let mut keys = Keys {
+            primary: true,
+            ..Keys::default()
+        };
+        keys.skills[2] = true;
+        let spam = Command::from_keys(&keys, 0., None, None, false);
+        for _ in 0..RESPAWN {
+            d.step(&mut b, art(), [spam; 2]);
+        }
+        assert!(d.players.iter().all(|f| f.roster.a.foes[0].hidden));
+        d.step(&mut b, art(), [Command::default(); 2]);
+        for f in &d.players {
+            let a = &f.roster.a;
+            assert_eq!(a.hp, a.hero.hp());
+            assert_eq!(a.cd[C], 0.);
+            assert_eq!(a.total[R], 45.);
+            assert!((a.cd[R] - 33.).abs() < 0.05, "{:?}: {}", a.hero, a.cd[R]);
+            assert!((f.ward.cooldown[4] - 2.).abs() < 0.05);
+            assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
+            assert_eq!(f.action_counts(), [0; 8]);
+        }
+    }
+}
+
+#[test]
+fn melee_splash_reaches_both_edges_of_a_pack_without_repeated_contact() {
+    // A single real Colossus punch sweeps two different hit-mask bits.
+    let (mut d, mut boards) = match_with([Colossus, Scorch]);
+    let center = at(0., -ROAD);
+    d.stage([add(center, [-56., 0.]), base(1)]);
+    let indexes = [TROOPS, 2 * TROOPS - 1];
+    let m = d.siege.as_mut().unwrap();
+    for (i, &id) in indexes.iter().enumerate() {
+        m.units[id] = Unit {
+            team: 1,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            p: add(center, [0., sign(i) * 22.]),
+            ..Default::default()
+        };
+    }
+    for n in 0..45 {
+        let hit = if n == 0 {
+            attack(d.players[0].position, center, 0)
+        } else {
+            Command::default()
+        };
+        d.step(&mut boards, art(), [hit, Command::default()]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    for id in indexes {
+        let u = m.units[id];
+        assert!(
+            (MAX_SWORD_HP - u.hp - 13. * 1.4).abs() < 0.1,
+            "id {id} hp {}",
+            u.hp
+        );
+    }
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
+    assert_eq!(d.players[0].action_counts()[L], 1);
+}
+
+#[test]
+fn return_fire_and_captain_waves_remain_fair_after_a_breach() {
+    let mut m = Siege::default();
+    let core = core_id(1);
+    m.time = 5;
+    m.damage_post(core, 12., Some((Scorch, HitSound::Normal)));
+    assert!(m.posts.iter().all(|p| p.hit_at.is_none()));
+    for tier in 0..3 {
+        m.posts[post_id(1, 1, tier)].hp = 0.;
+    }
+    m.spawn(0);
+    for team in 0..2 {
+        for lane in 0..2 {
+            let officers = m
+                .units
+                .iter()
+                .filter(|u| u.alive() && u.team == team && u.lane == lane && u.captain)
+                .count();
+            assert_eq!(officers, if team == 0 && lane == 1 { 2 } else { 0 });
+        }
+    }
+    for t in [10, 16, 222, 230, 496] {
+        m.time = t;
+        m.damage_post(core, 12., None);
+    }
+    assert_eq!(
+        m.events
+            .iter()
+            .filter(|e| e.kind == EventKind::Alarm)
+            .count(),
+        2
+    );
+    assert_eq!(m.posts[core].hit_at, Some(496));
+    assert!(m.posts[core_id(0)].hit_at.is_none());
+    assert_eq!(m.posts[core].hp, m.posts[core].max - 60.);
+}
+
+#[test]
+fn the_map_flashes_only_damaged_living_structures() {
+    let mut m = Siege::default();
+    let outer = post_id(0, 0, 0);
+    let next = outer + 1;
+    assert_eq!(m.posts[outer].percent(), 100);
+    m.time = 10;
+    m.damage_post(next, 100., Some((Colossus, HitSound::Normal)));
+    assert!(!m.posts[next].under_attack(10));
+    m.damage_post(outer, 0.25, None);
+    let tower = m.posts[outer];
+    assert_eq!(tower.percent(), 99);
+    assert!(tower.under_attack(10));
+    assert!(tower.under_attack(153));
+    assert!(!tower.under_attack(154));
+    m.time = 155;
+    m.damage_post(outer, tower.hp - 0.25, None);
+    assert_eq!(m.posts[outer].percent(), 1);
+    assert!(m.posts[outer].under_attack(156));
+    m.damage_post(outer, 5., None);
+    assert_eq!(m.posts[outer].percent(), 0);
+    assert!(!m.posts[outer].under_attack(156));
+}
+
+#[test]
+fn ability_movement_keeps_every_kit_inside_the_world() {
+    // Approach the edge of a bank, then turn across a bridge and dash at
+    // the outer wall. Test with the same quantised aim and input as a peer.
+    for pair in [[StarBoy, Colossus], [Bekonto, Abaraku], [Scorch, Kumbaba]] {
+        for at_edge in [false, true] {
+            let (mut d, mut b) = full_kits(pair);
+            d.stage(std::array::from_fn(|i| {
+                at(
+                    sign(i) * 324.,
+                    sign(i) * if at_edge { HALF[1] - 102. } else { BANK + 105. },
+                )
+            }));
+            for n in 0..410 {
+                let cmds = std::array::from_fn(|i| {
+                    let p = d.players[i].position;
+                    let axis = if at_edge { sign(i) } else { -sign(i) };
+                    let v = dir([
+                        if (115..248).contains(&n) {
+                            -sign(i) * 3.
+                        } else {
+                            0.
+                        },
+                        axis,
+                    ]);
+                    let mut keys = Keys {
+                        mv: v,
+                        ..Keys::default()
+                    };
+                    keys.skills[0] = n == 0;
+                    keys.hero.jump = matches!(n, 3 | 17 | 74 | 251 | 298);
+                    keys.hero.space_held = (17..60).contains(&n) || (251..283).contains(&n);
+                    keys.hero.dash = matches!(n, 1 | 82 | 158 | 231 | 315);
+                    keys.skills[1] = n == 95;
+                    keys.skills[2] = n == 167;
+                    keys.secondary = n == 268;
+                    keys.primary = n % 19 == 0;
+                    Command::from_keys(&keys, 0., Some(v), Some(offset(p, v, 512.)), false)
+                });
+                d.step(&mut b, art(), cmds);
+                for f in &d.players {
+                    let a = &f.roster.a;
+                    let depth = a.walls.depth(f.position, RADIUS, HEIGHT);
+                    assert!(
+                        depth.is_finite()
+                            && f.position.iter().all(|v| v.is_finite())
+                            && a.z.is_finite()
+                    );
+                    if !a.crossing && a.z < 1. {
+                        assert!(
+                            depth < 0.9,
+                            "{:?} tick {n} depth {depth} at {:?}, edge {at_edge}",
+                            a.hero,
+                            f.position
+                        );
+                    }
+                    let v = sub(f.position, HOME);
+                    assert!(
+                        v[0].abs() < HALF[0] + 1. && v[1].abs() < HALF[1] + 1.,
+                        "{:?} escaped the arena in frame {n}",
+                        a.hero
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn one_wave_threatens_a_hero_without_bursting_them() {
+    // No allied wave, tower or healing aura. The four troops must be a
+    // real threat, while leaving time for a player to respond or cross.
+    let (mut d, _) = match_with([Scorch, Kumbaba]);
+    let place = at(0., -ROAD);
+    d.stage([place, base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    m.spawn(0);
+    for u in &mut m.units {
+        if u.team != 1 || u.lane != 0 || !u.alive() {
+            *u = Unit::default();
+            continue;
+        }
+        let [dx, dy] = match u.file {
+            0 => [16., -31.],
+            1 => [33., 0.],
+            2 => [16., 31.],
+            _ => [116., 0.],
+        };
+        u.p = add(place, [dx, dy]);
+    }
+    for tick in 1..=60 * 24 {
+        m.time = tick;
+        m.advance(&mut d.players);
+        let hp = d.players[0].roster.a.hp;
+        if tick == 60 * 5 {
+            println!("Unassisted wave at five seconds: {hp:.2} HP remaining");
+            assert!(hp > Scorch.hp() * 0.47 && hp < Scorch.hp() * 0.81);
+        }
+        if hp <= 0. {
+            println!("Unassisted wave vs idle Scorch: {:.2}s", tick as f32 / 60.);
+            assert!((11 * 60..=19 * 60).contains(&tick));
+            return;
+        }
+    }
+    panic!("wave cannot finish a stationary hero");
+}
+
+#[test]
+fn patrol_precedes_the_next_wave_by_one_march_interval() {
+    let (mut d, mut boards) = match_with([Scorch, Abaraku]);
+    let mut times = Vec::new();
+    for tick in 1..60 * 34 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+        let m = d.siege.as_ref().unwrap();
+        let slot = times.len() * 2 * PACK + 1;
+        if m.units[slot].alive() && dist(m.units[slot].p, at(0., -ROAD)) < 100. {
+            times.push(tick);
+            if times.len() == 2 {
+                break;
+            }
+        }
+    }
+    assert_eq!(times.len(), 2);
+    let delta = (times[1] - times[0]) as f32 / 60.;
+    println!(
+        "Patrol at {:.2}s, second wave +{delta:.2}s",
+        times[0] as f32 / 60.
+    );
+    assert!((6 * 60..9 * 60).contains(&times[0]));
+    assert!((16.5..=19.5).contains(&delta));
+}
+
+#[test]
+fn poisoned_arrows_cannot_keep_ticking_on_stone() {
+    let (mut d, mut boards) = match_with([Bekonto, Colossus]);
+    let id = post_id(1, 0, 0);
+    let fort = d.siege.as_ref().unwrap().posts[id];
+    let place = add(fort.p, [-162., 0.]);
+    d.stage([place, base(1)]);
+    let mut shot = attack(place, fort.p, 0);
+    shot.number = 1;
+    d.step(&mut boards, art(), [shot, Command::default()]);
+    for _ in 0..225 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let lost = fort.hp - d.siege.as_ref().unwrap().posts[id].hp;
+    // One unescorted hit. Poison would otherwise inflict six more ticks.
+    assert!(
+        (lost - 26. * 0.52 * 0.85 * 0.34).abs() < 0.02,
+        "stone took {lost}"
+    );
+}
+
+#[test]
+fn each_hero_can_clear_a_sword_minion_with_base_attacks() {
+    // Character-specific power, travel time and combo timing are real.
+    // Hold the opponent in place so the clock excludes following a wave.
+    for h in HEROES {
+        let (mut d, mut boards) = match_with([h, StarBoy]);
+        let target = at(0., -ROAD);
+        let distance = if matches!(h, Kumbaba | Colossus) {
+            57.
+        } else {
+            167.
+        };
+        let hero = add(target, [-distance, 0.]);
+        d.stage([hero, base(1)]);
+        let id = TROOPS;
+        let m = d.siege.as_mut().unwrap();
+        m.units[id] = Unit {
+            team: 1,
+            lane: 0,
+            file: 1,
+            p: target,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            ..Default::default()
+        };
+        let mut contacts = 0;
+        let mut last_hp = MAX_SWORD_HP;
+        let mut clear = None;
+        let limit = 6 * 60;
+        for tick in 0..limit {
+            d.siege.as_mut().unwrap().units[id].held = u8::MAX;
+            d.step(
+                &mut boards,
+                art(),
+                [attack(hero, target, tick), Command::default()],
+            );
+            let hp = d.siege.as_ref().unwrap().units[id].hp;
+            if hp < last_hp {
+                contacts += 1;
+            }
+            if hp == 0. {
+                clear = Some(tick + 1);
+                break;
+            }
+            last_hp = hp;
+        }
+        let frames = clear.unwrap_or(limit);
+        println!(
+            "{h:?} vs sword unit: {:.2}s, {contacts} hits",
+            frames as f32 / 60.
+        );
+        assert!(
+            clear.is_some() && (2..=18).contains(&contacts),
+            "{h:?} could not clear or one-shot a full soldier"
+        );
+    }
+}
+
+#[test]
+fn an_unescorted_basic_pack_cannot_demolish_a_full_outer_tower() {
+    let (mut d, _) = match_with([Scorch, Colossus]);
+    let m = d.siege.as_mut().unwrap();
+    let id = post_id(1, 0, 0);
+    let tower = m.posts[id];
+    m.spawn(0);
+    for u in &mut m.units {
+        if u.team == 0 && u.lane == 0 && u.alive() {
+            u.p = add(
+                tower.p,
+                [
+                    if u.bow { -369. } else { -303. },
+                    -58. + (u.file as f32 - 1.) * 39.,
+                ],
+            );
+        } else {
+            *u = Unit::default();
+        }
+    }
+    for tick in 1..=60 * 24 {
+        m.time = tick;
+        m.advance(&mut d.players);
+        if !m.units.iter().any(|u| u.alive()) {
+            let lost = tower.hp - m.posts[id].hp;
+            println!(
+                "Unescorted tower wave: {:.1} HP ({:.1}%), cleared in {:.2}s",
+                lost,
+                100. * lost / tower.hp,
+                tick as f32 / 60.
+            );
+            assert!(lost > tower.hp * 0.1 && lost < tower.hp * 0.78);
+            return;
+        }
+    }
+    panic!("wave survived tower too long");
+}
+
+#[test]
+fn one_sky_volley_cannot_concentrate_a_whole_wave_on_the_hero() {
+    // At a choke point every soldier can be under the same projected
+    // footprint as a hero. Each guided arrow still has exactly one mark.
+    let (mut d, mut boards) = full_kits([Bekonto, Scorch]);
+    let target = at(0., -ROAD);
+    d.stage([add(target, [-255., 0.]), target]);
+    let m = d.siege.as_mut().unwrap();
+    m.wave = 1;
+    for u in &mut m.units[TROOPS..TROOPS + 4] {
+        *u = Unit {
+            team: 1,
+            lane: 0,
+            p: target,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            ..Default::default()
+        };
+    }
+    for tick in 0..96 {
+        for u in &mut d.siege.as_mut().unwrap().units[TROOPS..TROOPS + 4] {
+            u.p = target;
+        }
+        let cmd = Command {
+            buttons: LOCK
+                | match tick {
+                    0 => 1 << R,
+                    51 => 1 << L,
+                    _ => 0,
+                },
+            ..Default::default()
+        };
+        d.step(&mut boards, art(), [cmd, Command::default()]);
+    }
+    assert_eq!(d.players[0].roster.hunter.salvos, 1);
+    let hp = d.players[1].roster.a.hp;
+    assert!(
+        (hp - (Scorch.hp() - 38. * 0.65)).abs() < 0.1,
+        "hero has {hp} HP"
+    );
+    let m = d.siege.as_ref().unwrap();
+    assert!(m.units[TROOPS..TROOPS + 4]
+        .iter()
+        .all(|u| u.hp > 0. && u.hp < MAX_SWORD_HP));
+}
+
+#[test]
+fn each_quarter_cracks_once_and_only_the_first_lane_breaks_the_seal() {
+    for team in 0..2 {
+        let mut m = Siege::default();
+        let outer = post_id(team, 0, 0);
+        let heart = core_id(team);
+        let cracks = |s: &Siege, core: bool| {
+            s.events
+                .iter()
+                .filter(|e| e.kind == EventKind::Fracture { core })
+                .count()
+        };
+        let opens = |s: &Siege| {
+            s.events
+                .iter()
+                .filter(|e| e.kind == EventKind::Breach)
+                .count()
+        };
+        // Locked and zero damage contacts should not leave scars.
+        m.damage_post(heart, 800., None);
+        assert_eq!(cracks(&m, true), 0);
+        m.damage_post(outer, TOWER_HP[0] * 0.25 - 1., None);
+        assert_eq!(cracks(&m, false), 0);
+        m.damage_post(outer, 1., None);
+        m.damage_post(outer, 3., None);
+        assert_eq!(cracks(&m, false), 1);
+        m.damage_post(outer, TOWER_HP[0] * 0.5, None);
+        assert_eq!(m.posts[outer].damage_stage(), 3);
+        assert_eq!(cracks(&m, false), 2);
+        for lane in 0..2 {
+            for tier in 0..3 {
+                m.damage_post(post_id(team, lane, tier), 1000., None);
+                assert_eq!(opens(&m), usize::from(lane > 0 || tier == 2));
+            }
+        }
+        assert_eq!(cracks(&m, false), 2);
+        assert_eq!(
+            m.events
+                .iter()
+                .find(|e| e.kind == EventKind::Breach)
+                .unwrap()
+                .p,
+            m.posts[heart].p
+        );
+        for n in 1..=4 {
+            m.damage_post(heart, 164., None);
+            assert_eq!(cracks(&m, true), n.min(3));
+        }
+        assert_eq!(opens(&m), 1);
+        assert_eq!(m.winner(), Some((1 - team) as u8));
+    }
+}
+
+#[test]
+fn penetrating_attacks_do_not_ask_for_a_different_tower_while_sieging_the_right_one() {
+    // A missed orb, Inferno Fist or Fault Line can reach a protected
+    // building off screen while the player is still hitting the front one.
+    for h in [Scorch, Colossus] {
+        let (mut d, mut boards) = full_kits([h, Colossus]);
+        let outer = post_id(1, 0, 0);
+        let mut contacts = 0;
+        // Include the longer march around the sanctuary.
+        for _ in 0..1320 {
+            let input = d.siege.as_ref().unwrap().bot(&d, 0);
+            d.step(&mut boards, art(), [input, Command::default()]);
+            let map = d.siege.as_ref().unwrap();
+            if map.selected[0] == Some(Target::Post(outer)) && map.posts[outer].alive() {
+                contacts += 1;
+                assert_eq!(map.backdoor[0], 0, "{h:?} on frame {}", d.frame);
+                // The next check needs the second tower to still be locked.
+                if contacts > 50 && map.posts[outer].hp < map.posts[outer].max {
+                    break;
+                }
+            }
+        }
+        let m = d.siege.as_mut().unwrap();
+        assert!(contacts > 20 && m.posts[outer].hp < m.posts[outer].max);
+        let mid = post_id(1, 0, 1);
+        assert_eq!(m.posts[mid].hp, m.posts[mid].max);
+        m.selected[0] = Some(Target::Post(mid));
+        m.damage_post(mid, 60., Some((h, HitSound::Normal)));
+        assert!(m.backdoor[0] > 0 && m.posts[mid].hp == m.posts[mid].max);
+        m.selected[0] = Some(Target::Post(outer));
+        m.damage_post(outer, 9., Some((h, HitSound::Normal)));
+        assert_eq!(m.backdoor[0], 0);
+    }
+}
+
+#[test]
+fn picking_while_down_keeps_the_timer_and_returns_the_new_hero_at_base() {
+    let (mut d, mut boards) = match_with([Colossus, Scorch]);
+    let f = &mut d.players[0];
+    f.roster.a.cd[R] = 30.;
+    f.roster.a.hp = 0.;
+    f.roster.check_impact(f.position, 0.);
+    let idle = Command::default();
+    d.step(&mut boards, art(), [idle; 2]);
+    for t in 0..RESPAWN {
+        let map = d.siege.as_ref().unwrap();
+        assert_eq!(map.respawn[0], RESPAWN - t);
+        assert!(map.down(0));
+        assert_eq!(d.players[0].roster.a.hp, 0.);
+        let mut keys = Keys::default();
+        keys.hero.choose = match t {
+            30 => 1,
+            500 => 2,
+            719 => 5,
+            _ => 0,
+        };
+        let choice = Command::from_keys(&keys, 0., None, None, false);
+        d.step(&mut boards, art(), [choice, idle]);
+    }
+    let map = d.siege.as_ref().unwrap();
+    assert!(!map.down(0));
+    assert_eq!(map.safe[0], SAFE);
+    assert_eq!(map.deaths[0], 1);
+    let p = &d.players[0];
+    assert_eq!(p.roster.hero(), Bekonto);
+    assert_eq!(p.roster.a.hp, Bekonto.hp());
+    assert_eq!(p.position, base(0));
+    assert!((p.recharge(R).0 - 18.).abs() < 0.1);
+}
+
+#[test]
+fn towers_respond_to_the_actual_aggressor_on_either_team_in_two_vs_two() {
+    for home in 0..2 {
+        let enemy = home ^ 1;
+        let (mut d, mut boards) = Contest::new(art(), [Scorch; 4]).unwrap();
+        d.set_siege();
+        d.phase = Phase::Live(LIMIT);
+        let id = post_id(home, 0, 0);
+        let map = d.siege.as_mut().unwrap();
+        let p = map.posts[id].p;
+        let side = sign(enemy);
+        let unit = enemy * TROOPS;
+        map.units[unit] = Unit {
+            team: enemy,
+            hp: MAX_SWORD_HP,
+            p: add(p, [212. * side, 0.]),
+            ..Default::default()
+        };
+        let mut positions = d.players.each_ref().map(|p| p.position);
+        positions[home + 2] = add(p, [-70. * side, 0.]);
+        positions[enemy] = add(p, [85. * side, 0.]);
+        positions[enemy + 2] = add(p, [155. * side, 0.]);
+        d.stage(positions);
+        d.step(&mut boards, art(), [Command::default(); 4]);
+        assert_eq!(
+            d.siege.as_ref().unwrap().posts[id].focus,
+            Some(Target::Unit(unit))
+        );
+        d.players[enemy + 2].roster.a.hit(MAX_TARGETS - 1, 12., SUN);
+        d.step(&mut boards, art(), [Command::default(); 4]);
+        let map = d.siege.as_ref().unwrap();
+        assert_eq!(map.posts[id].focus, Some(Target::Hero(enemy + 2)));
+        assert_eq!(map.posts[id].aggressor, Some(enemy + 2));
+        for _ in 0..67 {
+            d.step(&mut boards, art(), [Command::default(); 4]);
+        }
+        assert!(d.players[enemy + 2].roster.a.hp < Scorch.hp());
+        assert_eq!(d.players[enemy].roster.a.hp, Scorch.hp());
+        assert_eq!(d.players[home].roster.a.hp, Scorch.hp());
+    }
+}
+
+#[test]
+fn archers_can_pick_both_enemies_and_will_not_damage_their_other_ally() {
+    for home in 0..2 {
+        for target in [home ^ 1, (home ^ 1) + 2] {
+            let (mut d, mut boards) = Contest::new(art(), [Colossus; 4]).unwrap();
+            d.set_siege();
+            d.phase = Phase::Live(LIMIT);
+            let center = at(0., -ROAD);
+            let mut positions = d.players.each_ref().map(|p| p.position);
+            positions[target] = add(center, [95., 0.]);
+            positions[home + 2] = add(center, [22., 0.]);
+            d.stage(positions);
+            let map = d.siege.as_mut().unwrap();
+            map.units[home * TROOPS] = Unit {
+                team: home,
+                hp: MAX_ARCHER_HP,
+                bow: true,
+                p: center,
+                ..Default::default()
+            };
+            d.step(&mut boards, art(), [Command::default(); 4]);
+            assert_eq!(
+                d.siege.as_ref().unwrap().shots[0].target,
+                Target::Hero(target)
+            );
+            for _ in 0..29 {
+                d.step(&mut boards, art(), [Command::default(); 4]);
+            }
+            assert!(d.players[target].roster.a.hp < Colossus.hp());
+            assert_eq!(d.players[home + 2].roster.a.hp, Colossus.hp());
+        }
+    }
+}
+
+#[test]
+fn bots_do_not_read_a_sudden_dodge_or_snap_back_to_the_rival() {
+    for h in HEROES {
+        let (mut d, mut boards) = full_kits([h, Scorch]);
+        let p = at(-130., -ROAD);
+        let q = at(130., -ROAD);
+        d.stage([p, q]);
+        for _ in 0..15 {
+            d.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        let m = d.siege.as_ref().unwrap();
+        let original = m.bot(&d, 0);
+        assert!(original.unassisted());
+        assert_eq!(original.buttons & LOCK, 0);
+        assert_eq!(
+            Command::decode(original.encode(10, 9, 0), 10).unwrap().0,
+            original
+        );
+        // Keep the new position inside the normal aim magnet. There should
+        // be no change in heading and no implicit hero selection.
+        d.stage([p, add(q, [0., -5.])]);
+        let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert_eq!(original, bot);
+        d.step(&mut boards, art(), [bot, Command::default()]);
+        assert_eq!(d.players[0].combat.target, None, "{h:?}");
+        assert!(d.players[0].roster.a.unassisted);
+        // A normal human cursor still gets the original targeting rules.
+        let mouse = attack(p, q, 1);
+        d.step(&mut boards, art(), [mouse, Command::default()]);
+        assert_eq!(d.players[0].combat.target, Some(0), "{h:?}");
+        assert!(!d.players[0].roster.a.unassisted);
+    }
+}
+
+#[test]
+fn bot_fault_line_keeps_the_first_warning_and_allows_a_sidestep() {
+    for dodge in [false, true] {
+        let (mut d, mut boards) = full_kits([Colossus, Scorch]);
+        d.stage([at(-135., -ROAD), at(135., -ROAD)]);
+        for _ in 0..35 {
+            d.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        let ice = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(ice.keys().secondary);
+        d.step(&mut boards, art(), [ice, Command::default()]);
+        let axis = d.players[0].roster.ice.fault_windup().unwrap();
+        let mut released = false;
+        for t in 0..82 {
+            let cmd = if released {
+                Command::default()
+            } else {
+                d.siege.as_ref().unwrap().bot(&d, 0)
+            };
+            let mut k = Keys::default();
+            if dodge && t < 55 {
+                k.mv = [0., -1.];
+            }
+            d.step(
+                &mut boards,
+                art(),
+                [cmd, Command::from_keys(&k, 0., None, None, false)],
+            );
+            if let Some((dir, ..)) = d.players[0].roster.ice.fault_view() {
+                assert!(dist(axis, dir) < 0.001);
+                released = true;
+            }
+        }
+        assert!(released);
+        assert_eq!(d.players[1].roster.a.hp == Scorch.hp(), dodge);
+    }
+}
+
+#[test]
+fn scorch_bot_saves_a_learned_dash_for_close_contacts() {
+    let (mut d, mut boards) = full_kits([Scorch, Kumbaba]);
+    d.stage([at(-65., -ROAD), at(65., -ROAD)]);
+    for _ in 0..14 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
+    assert!(cmd.unassisted() && cmd.keys().hero.dash && cmd.mv[0] < -100);
+    d.siege.as_mut().unwrap().progress[0] = Progress::default();
+    d.siege.as_mut().unwrap().progress[0].learn(Q);
+    assert!(!d.siege.as_ref().unwrap().bot(&d, 0).keys().hero.dash);
+}
+
+#[test]
+fn melee_bot_does_not_wait_within_a_guarded_archers_range() {
+    let (mut d, _) = full_kits([Kumbaba, Scorch]);
+    let tower = d.siege.as_ref().unwrap().posts[post_id(1, 0, 0)].p;
+    d.stage([add(tower, [-346., 0.]), base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    m.time = 28;
+    m.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        bow: true,
+        hp: MAX_ARCHER_HP,
+        p: add(tower, [-197., 0.]),
+        ..Default::default()
+    };
+    let c = d.siege.as_ref().unwrap().bot(&d, 0);
+    assert!(c.keys().skills[0] && c.mv[0] < -100);
+}
+
+#[test]
+fn bot_repeater_aims_from_recent_motion_and_can_be_dodged() {
+    for dodge in [false, true] {
+        let (mut d, mut boards) = full_kits([Bekonto, Scorch]);
+        d.stage([at(-155., -ROAD), at(155., -ROAD)]);
+        // Isolate normal bolts from trap, net and Sky Volley damage.
+        d.players[0].roster.a.cd[1..].fill(10.);
+        for _ in 0..10 {
+            d.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        for tick in 0..24 {
+            let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+            let mut k = Keys::default();
+            if dodge && tick >= 2 {
+                k.mv = [0., 1.];
+            }
+            d.step(
+                &mut boards,
+                art(),
+                [bot, Command::from_keys(&k, 0., None, None, false)],
+            );
+            assert_eq!(d.players[0].combat.target, None);
+        }
+        assert_eq!(d.players[0].roster.hunter.shots, 1);
+        assert_eq!(d.players[1].roster.a.hp == Scorch.hp(), dodge);
+    }
+}
+
+#[test]
+fn bekonto_bot_uses_a_wave_to_attack_the_tower_without_a_hero_lock() {
+    let (mut d, mut boards) = full_kits([Bekonto, Scorch]);
+    let fort = post_id(1, 0, 0);
+    let at = d.siege.as_ref().unwrap().posts[fort].p;
+    let p = add(at, [-370., 0.]);
+    d.stage([p, base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    m.time = 8;
+    for j in 0..3 {
+        m.units[TROOPS + j] = Unit {
+            team: 1,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            p: add(p, [150. + j as f32 * 34., 0.]),
+            ..Unit::default()
+        };
+    }
+    let opener = d.siege.as_ref().unwrap().bot(&d, 0);
+    assert!(opener.keys().secondary);
+    d.step(&mut boards, art(), [opener, Command::default()]);
+    for _ in 0..160 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(c.unassisted());
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    assert_eq!(d.players[0].roster.hunter.salvos, 5);
+    let post = d.siege.as_ref().unwrap().posts[fort];
+    assert!(post.hp < post.max);
+}
+
+#[test]
+fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
+    let (mut game, mut boards) = Contest::new(art(), [Kumbaba, Colossus, Scorch, Bekonto]).unwrap();
+    game.set_siege();
+    game.siege
+        .as_mut()
+        .unwrap()
+        .progress
+        .fill(Progress::complete());
+    game.phase = Phase::Live(LIMIT);
+    let fort = post_id(1, 0, 0);
+    let m = game.siege.as_mut().unwrap();
+    m.time = FIRST_WAVE + 1;
+    let tower = m.posts[fort];
+    let soldier = add(tower.p, [-29., 0.]);
+    m.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        p: soldier,
+        hp: MAX_SWORD_HP,
+        held: u8::MAX,
+        ..Default::default()
+    };
+    let start = add(tower.p, [-233., 0.]);
+    let target = add(tower.p, [36., 0.]);
+    game.stage([start, base(1), base(0), target]);
+    let cast = Keys {
+        secondary: true,
+        ..Default::default()
+    };
+    let aim = Command::from_keys(&cast, 0., Some([1., 0.]), Some(soldier), false);
+    for frame in 0..103 {
+        let mut keys = [Command::default(); 4];
+        keys[0] = if frame == 0 { aim } else { aim.hold() };
+        game.step(&mut boards, art(), keys);
+        if frame == 33 {
+            assert!(game.captured(3));
+            assert!(!game.captured(1));
+            assert!(!game.captured(2));
+        }
+    }
+    let m = game.siege.as_ref().unwrap();
+    assert_eq!(m.posts[fort].hp, tower.hp);
+    assert_eq!(m.units[TROOPS].hp, MAX_SWORD_HP);
+    assert_eq!(game.players[3].roster.a.hp, Bekonto.hp() - 54.);
+    assert_eq!(game.players[0].roster.a.foes[MAX_TARGETS - 1].hit_count, 5);
+    assert!(!game.captured(3));
+}
+
+#[path = "economy_tests.rs"]
+mod economy;

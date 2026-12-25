@@ -10,15 +10,17 @@ impl Field {
             self.select(scene, assets, h, true)
         }
         self.combat.target = Some(1);
-        let mut k = Keys::default();
-        k.mv = match n {
-            0..=45 => [0., -1.],
-            46..=126 => [0., 1.],
-            127..=190 => [-1., 0.],
-            191..=252 => [1., 0.],
-            253..=296 => [0., -1.],
-            297..=360 => [-1., -0.44],
-            _ => O,
+        let mut k = Keys {
+            mv: match n {
+                0..=45 => [0., -1.],
+                46..=126 => [0., 1.],
+                127..=190 => [-1., 0.],
+                191..=252 => [1., 0.],
+                253..=296 => [0., -1.],
+                297..=360 => [-1., -0.44],
+                _ => O,
+            },
+            ..Default::default()
         };
         k.hero.attack_held = n < 303;
         k.hero.guard_held = (315..353).contains(&n);

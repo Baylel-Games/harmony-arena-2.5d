@@ -14,7 +14,7 @@ pub(super) struct Crack {
     from: V,
     d: V,
     age: f32,
-    hit: u8,
+    hit: crate::HitMask,
     rows: Vec<Bank>,
     cover: u8,
 }
@@ -98,7 +98,7 @@ impl Crack {
             self.rows[j - 1].station
         };
         let stop = self.rows.last().unwrap().station;
-        for i in 0..2 {
+        for i in 0..a.foes.len() {
             if self.hit & (1 << i) != 0 {
                 continue;
             }
@@ -217,7 +217,7 @@ impl Crack {
             }
         }
 
-        if j % 4 != 0 && !end {
+        if !j.is_multiple_of(4) && !end {
             let i = usize::from((j * 37) % 13 < 6);
             let sign = i as f32 * 2. - 1.;
             let r = row.sides[i];

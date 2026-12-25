@@ -1,4 +1,4 @@
-"""Build, test and package the standalone Windows duel from the project root."""
+"""Build and test the standalone Windows game with both maps."""
 from __future__ import annotations
 
 import json
@@ -9,9 +9,9 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-OUT = ROOT / "out" / "online"
+OUT = ROOT / "out" / "lobby"
 TARGET = ROOT / "target" / "share"
-ZIP = OUT / "Harmony-Arena-Online-Windows.zip"
+ZIP = OUT / "Harmony-Arena-Multiplayer-Windows.zip"
 PLATFORM = "x86_64-pc-windows-msvc"
 EXE = TARGET / PLATFORM / "release" / "field.exe"
 

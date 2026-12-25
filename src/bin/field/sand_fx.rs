@@ -46,9 +46,10 @@ pub(super) struct Effect {
     kind: Kind,
     pos: V,
     d: V,
+    launch: V,
     age: f32,
     life: f32,
-    hit: u8,
+    hit: crate::HitMask,
     count: usize,
 }
 
@@ -175,6 +176,7 @@ impl Ward {
             kind,
             pos,
             d,
+            launch: d,
             age: 0.,
             life,
             hit: 0,
@@ -189,8 +191,8 @@ impl Ward {
             .map(|i| self.targets[i])
             .or(c.skills.ground)
             .map(|q| sub(q, at))
-            .unwrap_or_else(|| mul(axis, tempo::court(2100.)));
-        let center = along(at, unit(v), len(v).min(tempo::court(2100.)));
+            .unwrap_or_else(|| mul(axis, BLADES_RANGE));
+        let center = along(at, unit(v), len(v).min(BLADES_RANGE));
         for n in 0..6 {
             let i = n as f32;
             let phi = facing(axis) + (137.5_f32.to_radians() * i);
@@ -224,7 +226,15 @@ impl Ward {
     pub(super) fn scatter(&self, f: &mut Fire, p: V, z: f32, n: usize, speed: f32) {
         f.sand(self.art.grit, point(p, z), n, speed)
     }
-    fn echo(&self, f: &mut Fire, key: &str, time: f32, p: V, yaw: f32, alpha: f32, solid: bool) {
+    fn echo(
+        &self,
+        f: &mut Fire,
+        (key, time): (&str, f32),
+        p: V,
+        yaw: f32,
+        alpha: f32,
+        solid: bool,
+    ) {
         let tr = &self.tracks[key];
         let i = tr.frame(time, key == "decoy" || key == "rush");
         let mut o = placed(tr.def, p, 0., yaw, 1., alpha);
@@ -304,8 +314,7 @@ impl Ward {
         let mate = along(along(p, side(d), 48.), d, -43.);
         self.echo(
             f,
-            "partner",
-            t,
+            ("partner", t),
             mate,
             facing(d),
             sat(t * 7.) * sat((1.85 - t) * 4.),
@@ -335,18 +344,55 @@ impl Ward {
         }
     }
     fn contacts(&mut self, c: &mut Combat, e: &mut Effect, p: V, r: f32) {
-        for (i, q) in self.targets.into_iter().enumerate() {
+        for i in 0..self.targets.len() {
+            let q = self.targets[i];
             if e.hit & (1 << i) == 0 && len(sub(q, p)) < r + 15. && clear(&self.terrain, p, q, 2.) {
                 e.hit |= 1 << i;
                 let (damage, strike) = match e.kind {
-                    Ridge => (24., Strike::blow(e.d, 2, 135., 1560.)),
+                    Ridge => (
+                        24.,
+                        Strike::blow(e.d, 2, 135., 1560.).sounding(crate::strike::HitSound::Sand),
+                    ),
                     BladeShot { .. } => (6., Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
-                    Wave => (112., Strike::blow(e.d, 3, 390., 3000.)),
+                    Wave => (
+                        112.,
+                        Strike::blow(e.d, 3, 390., 3000.).sounding(crate::strike::HitSound::Glass),
+                    ),
                     _ => unreachable!(),
                 };
                 self.hit(c, i, damage, strike)
             }
         }
+    }
+
+    // A soft steer toward a visible runner in the original forward cone.
+    // Keeping the launch axis avoids U-turns when a hero passes the double.
+    fn mirage_heading(&self, e: Effect) -> V {
+        let eligible = self.hero_targets & !self.hidden_targets;
+        let mut nearest = 560.;
+        let mut goal = e.d;
+        for (i, &q) in self.targets.iter().enumerate() {
+            if eligible & (1 << i) == 0 {
+                continue;
+            }
+            let v = sub(q, e.pos);
+            let d = len(v);
+            if d >= nearest
+                || d < 0.1
+                || dot(v, e.launch) < 0.84 * d
+                || dot(v, e.d) < 0.68 * d
+                || !clear(&self.terrain, e.pos, q, 2.)
+            {
+                continue;
+            }
+            nearest = d;
+            goal = unit(v);
+        }
+        let across = side(e.d);
+        let turn = dot(goal, across)
+            .atan2(dot(goal, e.d))
+            .clamp(-1.65 * STEP, 1.65 * STEP);
+        unit(along(mul(e.d, turn.cos()), across, turn.sin()))
     }
 
     pub(super) fn effects_tick(&mut self, c: &mut Combat, hero: V, world: &World) {
@@ -356,6 +402,9 @@ impl Ward {
             e.age += STEP;
             let t = e.age;
             let u = sat(t / e.life);
+            if matches!(e.kind, Double) {
+                e.d = self.mirage_heading(e);
+            }
             let d = e.d;
             let p = e.pos;
             let yaw = facing(d);
@@ -386,8 +435,7 @@ impl Ward {
                 }
                 Wake => self.echo(
                     &mut c.fire,
-                    "rush",
-                    self.time,
+                    ("rush", self.time),
                     p,
                     yaw,
                     0.44 * (1. - u),
@@ -469,7 +517,8 @@ impl Ward {
                         if a >= 0.95 {
                             continue;
                         }
-                        let scale = (0.83 + 0.27 * (n % 3) as f32)
+                        let scale = RIDGE_SPIKE_SCALE
+                            * (0.83 + 0.27 * (n % 3) as f32)
                             * sat(a / 0.085).sqrt()
                             * sat((0.95 - a) / 0.31);
                         c.fire.piece(
@@ -483,11 +532,11 @@ impl Ward {
                             self.art.ring,
                             point(at, 1.),
                             yaw,
-                            0.55 + 0.22 * a,
+                            RIDGE_RADIUS_SCALE * (0.55 + 0.22 * a),
                             sat(1. - 3. * a),
                         );
                         if (0.054..0.23).contains(&a) {
-                            self.contacts(c, &mut e, at, tempo::court(103.))
+                            self.contacts(c, &mut e, at, tempo::court(103.) * RIDGE_RADIUS_SCALE)
                         }
                     }
                 }
@@ -498,7 +547,11 @@ impl Ward {
                     // of the 2.4 second stealth on the actual character.
                     let mut travel = dt * MIRAGE_SPEED * E_RATE;
                     let mut first = None;
-                    for (i, q) in self.targets.into_iter().enumerate() {
+                    for i in 0..self.targets.len() {
+                        if self.hero_targets & (1 << i) == 0 {
+                            continue;
+                        }
+                        let q = self.targets[i];
                         let v = sub(q, p);
                         let inside = MIRAGE_REACH.powi(2) - dot(v, side(d)).powi(2);
                         if inside < 0. {
@@ -521,8 +574,7 @@ impl Ward {
                     }
                     self.echo(
                         &mut c.fire,
-                        "decoy",
-                        t * E_RATE * 3.15,
+                        ("decoy", t * E_RATE * 3.15),
                         e.pos,
                         yaw,
                         0.94,
@@ -536,7 +588,14 @@ impl Ward {
                         self.spawn(Pulse, e.pos, d, 0.37);
                         self.scatter(&mut c.fire, e.pos, 28., 39, 195.);
                     } else if (t * 21.).floor() != ((t - STEP) * 21.).floor() {
-                        self.echo(&mut c.fire, "decoy", t * E_RATE * 3.15, p, yaw, 0.39, false);
+                        self.echo(
+                            &mut c.fire,
+                            ("decoy", t * E_RATE * 3.15),
+                            p,
+                            yaw,
+                            0.39,
+                            false,
+                        );
                         self.scatter(&mut c.fire, p, 5., 5, 65.);
                     }
                 }
@@ -598,10 +657,12 @@ impl Ward {
                         self.spawn(Pulse, q, d, 0.25);
                         self.scatter(&mut c.fire, q, 37., 17, 116.);
                     } else if len(sub(q, hero)) < 17. && self.height < 38. && self.alpha() >= 1. {
-                        c.fire.impact(point(hero, 32.));
-                        self.received += 12.;
-                        self.last_hit = d;
-                        self.flash = 0.82;
+                        if !self.whirling() {
+                            c.fire.impact(point(hero, 32.));
+                            self.received += 12.;
+                            self.last_hit = d;
+                            self.flash = 0.82;
+                        }
                         done = true;
                     }
                     if len(sub(q, self.targets[source])) > 18. && world.depth(q, 1., HEIGHT) > 0.01
@@ -814,8 +875,7 @@ impl Ward {
         if t < 0.15 {
             self.echo(
                 f,
-                swing,
-                0.07,
+                (swing, 0.07),
                 along(p, d, -FLURRY_RADIUS * 0.95),
                 yaw,
                 0.36 * sat(1. - t / 0.15),
@@ -825,8 +885,7 @@ impl Ward {
         if t < 0.23 {
             self.echo(
                 f,
-                swing,
-                0.075 + 0.245 * thrust,
+                (swing, 0.075 + 0.245 * thrust),
                 at,
                 yaw,
                 0.97 * sat((0.23 - t) / 0.11),
@@ -847,7 +906,7 @@ impl Ward {
             for j in 0..4 {
                 let (q, dir, pitch) = slash_line(center, axis, j);
                 self.art
-                    .line(f, q, h, facing(dir), pitch, span, 0.81 * fade);
+                    .line(f, point(q, h), facing(dir), pitch, span, 0.81 * fade);
             }
         }
         // A handful of chips carry the impulse past the tip. They follow
@@ -865,10 +924,10 @@ impl Ward {
         }
         let size = power * (0.78 + 0.22 * sat(u * 7.));
         let offset = along(p, d, -12. * (1. - sat(u * 7.)));
-        self.art.line(f, offset, h, yaw, slant, size, alpha);
+        self.art.line(f, point(offset, h), yaw, slant, size, alpha);
         if n == 4 {
             self.art
-                .line(f, p, h + 6., yaw, -0.035, size * 0.94, alpha * 0.65);
+                .line(f, point(p, h + 6.), yaw, -0.035, size * 0.94, alpha * 0.65);
         }
         if u < 0.46 {
             self.art
@@ -881,8 +940,7 @@ impl Art {
     pub(super) fn line(
         &self,
         f: &mut Fire,
-        p: V,
-        z: f32,
+        [x, y, z]: Point,
         yaw: f32,
         slant: f32,
         s: f32,
@@ -890,7 +948,7 @@ impl Art {
     ) {
         let mut o = placed(
             self.rift,
-            p,
+            [x, y],
             z - 6. * susuki::scene::SLICE_THICK * s,
             yaw + PI * 0.5,
             s,

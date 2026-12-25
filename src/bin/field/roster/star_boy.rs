@@ -53,7 +53,7 @@ struct Path {
     end: Point,
     first: f32,
     second: f32,
-    hit: u8,
+    hit: crate::HitMask,
     arrived: bool,
 }
 #[derive(Clone, Default)]
@@ -67,7 +67,7 @@ struct Assault {
 pub(super) struct Light {
     shots: Vec<Pulse>,
     beams: Vec<Beam>,
-    chain: [u32; 2],
+    chain: Vec<u32>,
     hand: usize,
     twin: f32,
     cannon: Option<Cannon>,
@@ -76,8 +76,8 @@ pub(super) struct Light {
     warp: Option<Warp>,
     volley: Option<Assault>,
     divine: Option<Assault>,
-    spent: usize,
-    refill: f32,
+    pub(super) spent: usize,
+    pub(super) refill: f32,
     buffer: bool,
     wait_release: bool,
     framing: f32,
@@ -87,6 +87,33 @@ pub(super) struct Light {
     pub(super) aim_path: Option<(Point, Point, usize)>,
 }
 impl Light {
+    // The ray connects before the first damaging hit. The cast itself
+    // owns the hold, so an interrupted attack cannot leave a stale timer.
+    pub(super) fn held_target(&self) -> Option<usize> {
+        self.volley
+            .as_ref()
+            .or(self.divine.as_ref())
+            .filter(|s| !s.hit)
+            .and_then(|s| s.target)
+    }
+    pub(super) fn miss_assault(&mut self) {
+        if let Some(s) = self.volley.as_mut().or(self.divine.as_mut()) {
+            s.target = None;
+        }
+    }
+    pub(super) fn action_detail(&self) -> [u32; 3] {
+        let c = self
+            .cannon
+            .as_ref()
+            .filter(|c| !c.fired && c.released.is_none());
+        [
+            c.is_some_and(|c| c.time > 0.125) as u32,
+            c.map_or(0, |c| c.level as u32),
+            self.divine
+                .as_ref()
+                .is_some_and(|v| v.age >= 2. && v.target.is_some()) as u32,
+        ]
+    }
     pub(super) fn bright_beam(&self) -> Option<(Point, Point, f32)> {
         self.beams
             .iter()
@@ -150,9 +177,9 @@ impl Light {
                     hue,
                     Strike::touch(sub(xy(p), xy(b))),
                 );
-                if s.pair {
+                if s.pair && !a.foes[i].structure {
                     self.chain[i] += 1;
-                    if self.chain[i] % 3 == 0 {
+                    if self.chain[i].is_multiple_of(3) {
                         a.foes[i].flinch = 0.24;
                         a.foes[i].tag("FLINCH", 0.44);
                     }
@@ -196,7 +223,7 @@ impl Light {
     }
     fn orbit(&self, a: &Arena, i: usize) -> Point {
         let d = polar(a.yaw);
-        let sign = if i % 2 == 0 { 1. } else { -1. };
+        let sign = if i.is_multiple_of(2) { 1. } else { -1. };
         let angle = i as f32 * 0.30;
         let base = offset(a.p, d, -14. - angle * 7.);
         pt(
@@ -512,7 +539,7 @@ impl Light {
             if dist(xy(previous), xy(v)) < 0.01 {
                 continue;
             }
-            for i in 0..2 {
+            for i in 0..a.foes.len() {
                 let q = a.foes[i].p;
                 if p.hit & (1 << i) == 0
                     && near_segment(xy(previous), xy(v), q) < 21.
@@ -731,7 +758,11 @@ impl Light {
                         }
                     }
                 }
-                if cross_at(t, contact / 60.) && a.clear(a.p, at) {
+                if cross_at(t, contact / 60.) {
+                    s.hit = j == 3;
+                    if !a.clear(a.p, at) {
+                        continue;
+                    }
                     if j == 3 {
                         self.beams.push(Beam {
                             from: a.socket(2),
@@ -793,6 +824,13 @@ impl Light {
         self.buffer = false;
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        self.chain.resize_with(a.foes.len(), u32::default);
+        // A newly spawned unit must not inherit another soldier's combo.
+        for (chain, f) in self.chain.iter_mut().zip(&a.foes) {
+            if f.p == duel::ABSENT {
+                *chain = 0;
+            }
+        }
         // Keep the receiver of an airborne shot framed until its beam has
         // gone, including a release during the last few frames of a fall.
         if self.path.is_some() || (a.z > 8. && self.cannon.is_some()) {
@@ -814,7 +852,7 @@ impl Light {
             }
         }
         a.charges[SHIFT] = Some(3 - self.spent);
-        if self.spent == 3 {
+        if self.spent == 3 && a.cd[SHIFT] <= self.refill {
             a.cd[SHIFT] = self.refill;
             a.total[SHIFT] = 3.5
         }

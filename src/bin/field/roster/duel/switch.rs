@@ -1,0 +1,173 @@
+//! Live roster changes are single simulation inputs. The pristine template
+//! already contains every kit. Avoid file loads, scene edits and wall time
+//! when the same transition is simulated again by a late network input.
+use super::*;
+
+#[derive(Clone, Default)]
+pub(super) struct PlayerSwitch {
+    pub(super) at: u32,
+    // These resources don't have a corresponding action on every hero.
+    // Store absolute 60 Hz deadlines so they keep recharging off the field.
+    glass: u32,
+    fuel: u32,
+    bolts: Option<(bekonto::Tip, usize, u32, u32)>,
+    rolls: [u32; 3],
+    flickers: [u32; 3],
+    detonations: [u32; 3],
+}
+
+impl PlayerSwitch {
+    pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
+        add(self.at);
+        add(self.glass);
+        add(self.fuel);
+        if let Some((tip, ammo, swap, reload)) = self.bolts {
+            add(tip as u32);
+            add(ammo as u32);
+            add(swap);
+            add(reload);
+        }
+        for &until in self
+            .rolls
+            .iter()
+            .chain(&self.flickers)
+            .chain(&self.detonations)
+        {
+            add(until);
+        }
+    }
+
+    fn transfer(&mut self, frame: u32, old: &Field, next: &mut Field) {
+        self.at = frame;
+        let deadline = |time: f32| frame + (time * 60.).round() as u32;
+        let left = |until: u32| until.saturating_sub(frame) as f32 / 60.;
+        let queue = |spent: usize, first: f32, period: f32| {
+            std::array::from_fn(|i| {
+                if i < spent {
+                    deadline(first + period * i as f32)
+                } else {
+                    0
+                }
+            })
+        };
+        match old.roster.hero() {
+            Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
+            StarBoy => {
+                let light = &old.roster.light;
+                self.flickers = queue(light.spent, light.refill, 3.5);
+            }
+            Kumbaba => self.glass = deadline(old.ward.recharge(8).0),
+            Bekonto => {
+                let h = &old.roster.hunter;
+                self.rolls = queue(3 - h.rolls, h.refill, 5.);
+                self.bolts = Some((h.tip, h.ammo, deadline(h.swap), deadline(1.15 - h.reload)));
+            }
+            Abaraku => {
+                let times = &old.roster.voids.renew;
+                self.detonations =
+                    std::array::from_fn(|i| times.get(i).copied().map_or(0, deadline));
+            }
+            _ => {}
+        }
+        let hero = next.roster.hero();
+        match hero {
+            Kumbaba => next.ward.inherit_recharge(8, left(self.glass)),
+            Scorch => next.combat.skills.refuel_in(left(self.fuel)),
+            StarBoy => {
+                let light = &mut next.roster.light;
+                let mut pending = self.flickers.map(left).into_iter().filter(|&t| t > 0.);
+                light.spent = pending.clone().count();
+                light.refill = pending.next().unwrap_or(0.);
+            }
+            Bekonto => {
+                let h = &mut next.roster.hunter;
+                let mut pending = self.rolls.map(left).into_iter().filter(|&t| t > 0.);
+                h.rolls = 3 - pending.clone().count();
+                h.refill = pending.next().unwrap_or(0.);
+                if let Some((tip, ammo, swap, reload)) = self.bolts {
+                    h.tip = tip;
+                    h.swap = left(swap);
+                    h.ammo = ammo;
+                    if ammo == 0 {
+                        if reload <= frame {
+                            h.ammo = 9;
+                        } else {
+                            h.reload = (1.15 - left(reload)).max(0.);
+                        }
+                    }
+                }
+            }
+            Abaraku => {
+                next.roster
+                    .voids
+                    .renew
+                    .extend(self.detonations.map(left).into_iter().filter(|&t| t > 0.));
+            }
+            _ => {}
+        }
+        // The same key inherits the remaining seconds, including R. The
+        // basic attack differs (melee combo, magazine, beam, etc.).
+        for slot in B..=JUMP {
+            let (remaining, total) = old.recharge(slot);
+            match hero {
+                Kumbaba => next.ward.inherit_recharge(slot, remaining),
+                Scorch => next.combat.skills.inherit_recharge(slot, remaining),
+                _ => {
+                    next.roster.a.cd[slot] = remaining;
+                    next.roster.a.total[slot] = total;
+                }
+            }
+        }
+    }
+}
+
+impl<const N: usize> Contest<N> {
+    pub(super) fn choose_starter(&mut self, i: usize, hero: Hero) {
+        if self.initial[i].roster.hero() == hero {
+            return;
+        }
+        // Keep rollback snapshots and the other player's spawn intact.
+        let starter = &mut Arc::make_mut(&mut self.initial)[i].roster;
+        starter.a.hero = hero;
+        starter.a.hp = hero.hp();
+        starter.cursor = hero;
+    }
+
+    pub(super) fn switch_hero(&mut self, i: usize, hero: Hero) {
+        if self.players[i].roster.hero() == hero {
+            return;
+        }
+        self.choose_starter(i, hero);
+        self.next_heroes[i] = hero;
+        let mut next = self.initial[i].clone();
+        let old = &self.players[i];
+        self.switches[i].transfer(self.frame, old, &mut next);
+        next.position = old.position;
+        next.yaw = old.yaw;
+        next.rng = old.rng.clone();
+        let prev = &old.roster.a;
+        let a = &mut next.roster.a;
+        a.p = next.position;
+        a.yaw = next.yaw;
+        a.lens.clone_from(&prev.lens);
+        a.time = prev.time;
+        a.hp = (prev.hp / prev.hero.hp()).clamp(0., 1.) * hero.hp();
+        a.hurt = prev.hurt;
+        // Statuses on the shooter's foe slots belong to the people hit.
+        // Keep catches, forced movement and KO, never the old kit's casts,
+        // shields, minions summoned by a spell, or projectiles.
+        a.foes.clone_from(&prev.foes);
+        a.response.clone_from(&prev.response);
+        a.knock.clone_from(&prev.knock);
+        if a.tumbling() || a.knock.is_some() {
+            a.z = prev.z;
+            a.vz = prev.vz;
+            a.vel = prev.vel;
+        }
+        if a.hp > 0. {
+            a.fx.shock(a.p, 45., hero.color(), 0.34);
+            a.fx.burst(a.chest(), 12, hero.color(), 115.);
+        }
+        self.players[i] = next;
+    }
+}

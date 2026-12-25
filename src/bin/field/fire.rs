@@ -29,11 +29,11 @@ struct Flare {
 }
 #[derive(Clone)]
 pub struct Fire {
-    pub(crate) targets: [V; 2],
-    pub(crate) aim_height: [f32; 2],
+    pub(crate) targets: Vec<V>,
+    pub(crate) aim_height: [f32; MAX_TARGETS],
     pool: Vec<Flare>,
     pub(super) pieces: Vec<Object>,
-    pub(super) sand_hit: [f32; 2],
+    pub(super) sand_hit: [f32; MAX_TARGETS],
     sun: usize,
     pub(super) fist: usize,
     pub(super) plume: usize,
@@ -51,10 +51,11 @@ pub struct Fire {
     burst: usize,
     shock: usize,
     lick: usize,
-    heat: [f32; 2],
+    heat: [f32; MAX_TARGETS],
     rng: Rng,
     shin: Option<(Point, Point)>,
-    pub contacts: [Contact; 2],
+    pub contacts: [Contact; MAX_TARGETS],
+    pub surface: crate::strike::Surface,
     pub cover_hit: Option<(V, V)>,
     pub glow: [f32; 4],
     pub flash: [f32; 4],
@@ -83,8 +84,8 @@ impl Fire {
         }
         Ok(Self {
             pool: Vec::with_capacity(CAPACITY),
-            targets: TARGETS,
-            aim_height: [42.; 2],
+            targets: TARGETS.to_vec(),
+            aim_height: [42.; MAX_TARGETS],
             pieces: Vec::with_capacity(150),
             sun: def("sun")?,
             fist: def("fx-fist")?,
@@ -103,12 +104,13 @@ impl Fire {
             burst: def("burst")?,
             shock: def("shock")?,
             lick: def("lick")?,
-            heat: [0.; 2],
-            sand_hit: [0.; 2],
+            heat: [0.; MAX_TARGETS],
+            sand_hit: [0.; MAX_TARGETS],
             shin: None,
             rng: Rng(2912317),
-            contacts: Default::default(),
+            contacts: [Contact::default(); MAX_TARGETS],
             cover_hit: None,
+            surface: Default::default(),
             glow: [0.; 4],
             flash: [0.; 4],
         })
@@ -162,7 +164,8 @@ impl Fire {
             }
             f.age < f.duration && f.pos[2] >= -2.
         });
-        for (i, p) in self.targets.into_iter().enumerate() {
+        for i in 0..self.targets.len() {
+            let p = self.targets[i];
             self.sand_hit[i] = (self.sand_hit[i] - STEP).max(0.);
             let old = self.heat[i];
             self.heat[i] = (old - STEP).max(0.);
@@ -182,6 +185,12 @@ impl Fire {
                 self.emit(self.coal, pos, v, HEAT, [size * 0.32, 0.05], 0.45);
             }
         }
+    }
+    pub(super) fn retire_target(&mut self, i: usize, p: V) {
+        self.targets[i] = p;
+        self.heat[i] = 0.;
+        self.sand_hit[i] = 0.;
+        self.contacts[i] = Default::default();
     }
     pub fn ignite(&mut self, i: usize) {
         self.heat[i] = BURN;

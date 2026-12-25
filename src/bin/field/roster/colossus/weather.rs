@@ -9,6 +9,7 @@ const TAIL: f32 = 1.35;
 #[derive(Clone, Default)]
 pub(super) struct Blizzard {
     ticks: u16,
+    pub(super) pulses: u32,
 }
 impl Blizzard {
     pub(super) fn live(&self) -> bool {
@@ -19,9 +20,9 @@ impl Blizzard {
         (0.24 + 0.76 * smooth(age / 0.26)) * (1. - smooth((age - LAST) / 0.48))
     }
     fn pulse(a: &mut Arena, n: u32) {
-        for i in 0..2 {
+        for i in 0..a.foes.len() {
             let at = a.foes[i].p;
-            if dist(a.p, at).hypot(a.z) > STORM_RADIUS || !a.clear(a.p, at) {
+            if a.foes[i].structure || dist(a.p, at).hypot(a.z) > STORM_RADIUS || !a.clear(a.p, at) {
                 continue;
             }
             let f = &mut a.foes[i];
@@ -58,6 +59,7 @@ impl Blizzard {
         let beat = age.round();
         if beat <= LAST && cross_at(age, beat) {
             Self::pulse(a, beat as u32);
+            self.pulses += 1;
         }
         let alpha = self.strength();
         self.ticks += 1;

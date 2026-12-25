@@ -155,8 +155,10 @@ fn inferno_keeps_its_ue_expansion_and_front_only_hits_at_every_rate() {
             f.position = add(TARGETS[0], [-326., off]);
             f.combat.aim = Some([1., 0.]);
             for n in 0..(hz * 3) {
-                let mut k = Keys::default();
-                k.secondary = n == 0;
+                let k = Keys {
+                    secondary: n == 0,
+                    ..Default::default()
+                };
                 f.update(&mut s, art(), &k, 0., 1. / hz as f32);
             }
             assert_eq!(f.combat.hits, [expected; 2], "hz={hz}, offset={off}");
@@ -427,7 +429,7 @@ fn the_blizzard_uses_seven_discrete_beats_and_only_the_tail_renews() {
         if count > 0 && n % 120 == 0 {
             stamps += 1;
         }
-        let [a, b] = f.roster.a.foes;
+        let [a, b] = [f.roster.a.foes[0], f.roster.a.foes[1]];
         if n < 120 {
             close(a.slow, 0.2);
             close(b.slow, 0.);

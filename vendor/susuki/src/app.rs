@@ -301,6 +301,9 @@ pub struct Keys {
 /// Additional edge-triggered actions used only with Play::hero_controls.
 #[derive(Clone, Copy, Default)]
 pub struct HeroKeys {
+    /// A left-button or touch press in the displayed picture. This lets a
+    /// game consume HUD clicks before resolving the same frame's attack.
+    pub click_at: Option<[f32; 2]>,
     pub dash: bool,
     pub giant: bool,
     pub jump: bool,
@@ -333,8 +336,21 @@ pub enum Ask {
     Quit,
 }
 
+/// Optional text entry consumes keys before game actions and shortcuts.
+#[derive(Clone, Copy, Debug)]
+pub enum TextKey<'a> {
+    Type(&'a str),
+    Paste,
+    Erase,
+    Clear,
+    SelectAll,
+    Submit,
+    Cancel,
+}
+
 /// A game that runs in a scene. The window gives it the keys; `--bench` and `--script` let it play itself.
 pub trait Play {
+    fn text_input(&mut self, _key: TextKey<'_>) -> bool { false }
     fn hero_controls(&self) -> bool { false }
     /// In a hero selection screen or a kit with ammo choices, use digits in-game.
     fn hero_digits(&self) -> bool { false }
@@ -1274,6 +1290,14 @@ impl Demo {
         ui_in.left |= pad.left;
         ui_in.right |= pad.right;
         ui_in.held = self.held.mouse_down;
+        if hero_mode && ui_in.click {
+            if let (Some([x, y]), Some([left, top, w, h])) = (self.cursor, self.renderer.blit_area) {
+                let (pw, ph) = self.renderer.size();
+                if w > 0. && h > 0. {
+                    hero.click_at = Some([(x - left) * pw as f32 / w, (y - top) * ph as f32 / h]);
+                }
+            }
+        }
         ui_in.dt = dt;
         ui_in.accept |= pad.primary;
         ui_in.back |= pad.restart;
@@ -1577,6 +1601,20 @@ impl ApplicationHandler for App<'_> {
                 if event.state == ElementState::Released {
                     demo.held.keys.remove(&code);
                     return;
+                }
+                let control = demo.held.keys.contains(&KeyCode::ControlLeft) || demo.held.keys.contains(&KeyCode::ControlRight);
+                let text_key = match code {
+                    KeyCode::KeyV if control => Some(TextKey::Paste),
+                    KeyCode::KeyA if control => Some(TextKey::SelectAll),
+                    KeyCode::Backspace if control => Some(TextKey::Clear),
+                    KeyCode::Backspace => Some(TextKey::Erase),
+                    KeyCode::Delete => Some(TextKey::Clear),
+                    KeyCode::Enter | KeyCode::NumpadEnter => Some(TextKey::Submit),
+                    KeyCode::Escape => Some(TextKey::Cancel),
+                    _ => event.text.as_deref().map(TextKey::Type),
+                };
+                if let (Some(key), Some(play)) = (text_key, &mut demo.play) {
+                    if (!event.repeat || matches!(key, TextKey::Erase)) && play.text_input(key) { return; }
                 }
                 if !demo.held.press(code, event.repeat, &mut demo.ui_in) {
                     return;

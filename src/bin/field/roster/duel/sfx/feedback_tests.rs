@@ -1,0 +1,376 @@
+//! Listen through the normal 60 Hz simulation. No sound device, GUI or
+//! hand-scheduled impacts. Keep hit confirmation and spatial mixing active.
+use super::*;
+use crate::tests::art;
+
+fn stage(hero: Hero, range: f32) -> (Duel, Boards) {
+    let (mut d, b) = Duel::new(art(), [hero, Colossus]).unwrap();
+    d.stage([add(HOME, [-range / 2., 0.]), add(HOME, [range / 2., 0.])]);
+    d.phase = Phase::Live(LIMIT);
+    (d, b)
+}
+
+fn aim_portal(t: u32) -> Command {
+    let spot = add(HOME, [43., 102.]);
+    let mut cmd = Command::from_keys(&Keys::default(), 0., Some([0., 1.]), Some(spot), false);
+    match t {
+        1 => cmd.buttons |= 1 << L,
+        36 => cmd.buttons |= 1 << C,
+        _ => {}
+    }
+    cmd
+}
+
+#[test]
+fn pull_tracks_the_portal_until_expiry_or_detonation() {
+    for pop in [false, true] {
+        let (mut d, mut b) = stage(Abaraku, 190.);
+        let mut bus = Bus::default();
+        let mut windows = vec![];
+        let mut endings = vec![];
+        let mut start = vec![];
+        let mut pan = vec![];
+        for t in 0..195 {
+            let mut cmd = aim_portal(t);
+            if pop && t == 92 {
+                cmd.buttons |= 1 << B;
+            }
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            for _ in 0..2 {
+                bus.read(
+                    &d,
+                    Listener::Hero(0, Some(&d)),
+                    0.,
+                    |fx, _, x, _| match fx {
+                        Gravity => start.push(t),
+                        Vortex => {
+                            windows.push(t);
+                            pan.push(x);
+                        }
+                        VortexEnd | CollapseOrb => endings.push((t, fx)),
+                        _ => {}
+                    },
+                );
+            }
+        }
+        assert_eq!(start, [36]);
+        assert!((53..=55).contains(&windows[0]), "{windows:?}");
+        assert!(windows.windows(2).all(|w| w[1] - w[0] == patches::HOP));
+        assert!(
+            pan.iter().any(|&p| p > 0.30) && pan.iter().any(|&p| p < 0.15),
+            "{pan:?}"
+        );
+        if pop {
+            assert_eq!(endings, [(92, CollapseOrb)]);
+            assert!(windows.iter().all(|&t| t < 92));
+        } else {
+            assert_eq!(windows.len(), 7);
+            assert_eq!(endings, [(windows[0] + 7 * patches::HOP, VortexEnd)]);
+        }
+    }
+}
+
+#[test]
+fn a_bolt_keeps_its_tip_when_the_next_round_changes_in_flight() {
+    let (mut d, mut b) = stage(Bekonto, 310.);
+    let mut bus = Bus::default();
+    let mut sounds = vec![];
+    for t in 0..165 {
+        let cmd = Command {
+            buttons: LOCK | u16::from(t == 85),
+            number: match t {
+                1 => 1,
+                94 => 2,
+                _ => 0,
+            },
+            ..Default::default()
+        };
+        d.step(&mut b, art(), [cmd, Command::default()]);
+        bus.read(&d, Listener::Hero(0, None), 0., |fx, _, _, _| {
+            if matches!(fx, VenomBolt | LoadFrost | FrostTip | VenomTip | PoisonTick) {
+                sounds.push(fx);
+            }
+        });
+    }
+    assert!(
+        sounds.starts_with(&[VenomBolt, LoadFrost, VenomTip, PoisonTick]),
+        "{sounds:?}"
+    );
+}
+
+#[test]
+fn low_damage_heavy_attacks_keep_their_impact_and_guard_takes_priority() {
+    for (hero, key, fx) in [
+        (Scorch, C, Blast),
+        (Scorch, E, LavaHit),
+        (Kumbaba, Q, DuneHit),
+        (Colossus, C, Crush),
+    ] {
+        let (mut d, mut b) = stage(hero, 127.);
+        let mut bus = Bus::default();
+        let mut heard = vec![];
+        for t in 0..146 {
+            let cmd = Command {
+                buttons: LOCK | (u16::from(t == 2) << key),
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            bus.read(&d, Listener::Hero(0, None), 0., |fx, _, _, _| {
+                heard.push(fx)
+            });
+        }
+        assert!(
+            d.labels[1].hp > 0. && d.labels[1].hp < 35.,
+            "{hero:?} {}",
+            d.labels[1].hp
+        );
+        assert!(heard.contains(&fx), "{hero:?} {heard:?}");
+        d.frame += 22;
+        d.labels[1].block(d.frame, "PARRY");
+        heard.clear();
+        bus.read(&d, Listener::Hero(0, None), 0., |fx, _, _, _| {
+            heard.push(fx)
+        });
+        assert_eq!(heard, [Parried]);
+    }
+}
+
+#[test]
+fn ground_bursts_are_spatial_and_do_not_claim_an_enemy_hit() {
+    let (mut d, _) = stage(Scorch, 210.);
+    let mut details = Details::default();
+    let field = &mut d.players[0];
+    let ear = field.position;
+    let axis = [1., 0.];
+    field
+        .combat
+        .fire
+        .surface
+        .burst(add(ear, [184., 0.]), HitSound::Normal);
+    let (fx, gain, pan) = details.on_ground(field, 3, ear, axis).unwrap();
+    assert_eq!(fx, Fizzle);
+    assert!(pan > 0. && gain < contact_level(Burn, false, false));
+    assert!(details.on_ground(field, 21, ear, axis).is_none());
+    for (n, kind) in [HitSound::Heavy, HitSound::Lava, HitSound::Meteor]
+        .into_iter()
+        .enumerate()
+    {
+        field.combat.fire.surface.burst(ear, kind);
+        let tick = 30 + 9 * n as u32;
+        let (cue, _, _) = details.on_ground(field, tick, ear, axis).unwrap();
+        assert_ne!(cue, contact(Scorch, kind));
+    }
+    field
+        .combat
+        .fire
+        .surface
+        .burst(add(ear, [0., 880.]), HitSound::Heavy);
+    assert!(details.on_ground(field, 58, ear, axis).is_none());
+    assert!(details
+        .on_ground(field, 78, add(ear, [0., 880.]), axis)
+        .is_none());
+}
+
+#[test]
+fn traps_nets_and_hounds_sound_at_the_victim_without_an_arrow_hit() {
+    for (key, distance, cue) in [(C, 146., Bite), (Q, 155., Snag), (E, 61., Clamp)] {
+        let (mut d, mut b) = stage(Bekonto, distance);
+        let mut bus = Bus::default();
+        let mut heard = vec![];
+        for t in 0..195 {
+            let cmd = Command {
+                buttons: LOCK | (u16::from(t == 1) << key),
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            bus.read(&d, Listener::Hero(0, None), 0., |fx, _, pan, _| {
+                heard.push((fx, pan));
+            });
+        }
+        assert!(
+            heard.iter().any(|&(fx, p)| fx == cue && p > 0.),
+            "{cue:?}: {heard:?}"
+        );
+        assert!(!heard.iter().any(|&(fx, _)| matches!(fx, Shaft | Broadhead)));
+    }
+}
+
+#[test]
+fn only_the_bolt_that_freezes_a_target_has_the_ice_lock_sound() {
+    let (mut d, mut b) = stage(Bekonto, 144.);
+    let mut bus = Bus::default();
+    let mut heard = vec![];
+    for t in 0..198 {
+        let cmd = Command {
+            buttons: LOCK | (1 << 8) | u16::from(t == 1),
+            number: 2,
+            ..Default::default()
+        };
+        d.step(&mut b, art(), [cmd, Command::default()]);
+        bus.read(&d, Listener::Hero(0, None), 0., |fx, _, _, _| {
+            if matches!(fx, FrostTip | FreezeTip) {
+                heard.push(fx);
+            }
+        });
+    }
+    assert!(
+        heard.starts_with(&[FrostTip, FrostTip, FrostTip, FreezeTip, FrostTip]),
+        "{heard:?}"
+    );
+    assert_eq!(heard.iter().filter(|&&fx| fx == FreezeTip).count(), 1);
+}
+
+#[test]
+fn ice_storm_and_burning_glass_follow_their_visible_beats() {
+    for (hero, button) in [(Colossus, 1 << E), (Kumbaba, HARMONY)] {
+        let (mut d, mut b) = stage(hero, 127.);
+        let mut bus = Bus::default();
+        let mut cues = vec![];
+        for t in 0..439 {
+            let cmd = Command {
+                buttons: LOCK | if t == 2 { button } else { 0 },
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            for _ in 0..2 {
+                bus.read(&d, Listener::Hero(0, Some(&d)), 0., |fx, _, _, _| {
+                    if matches!(fx, Rime | GlassRise | GlassWave | GlassHit | Cleave) {
+                        cues.push((fx, t));
+                    }
+                });
+            }
+        }
+        if hero == Colossus {
+            assert_eq!(cues.len(), 7, "{cues:?}");
+            assert!(cues.windows(2).all(|p| p[1].1 - p[0].1 == 60));
+        } else {
+            let heard: Vec<_> = cues.iter().map(|p| p.0).collect();
+            assert_eq!(heard, [GlassRise, GlassWave, GlassHit]);
+        }
+    }
+}
+
+#[test]
+fn a_poison_tick_never_steals_the_next_impact() {
+    let (mut d, _) = stage(Bekonto, 120.);
+    let mut bus = Bus::default();
+    let mut heard = vec![];
+    for (frame, sound) in [
+        (11, HitSound::PoisonTick),
+        (12, HitSound::IceArrow),
+        (39, HitSound::BlastArrow),
+        (39, HitSound::PoisonTick),
+    ] {
+        d.frame = frame;
+        d.labels[1].strike(frame, 2., 0., sound);
+        if sound == HitSound::BlastArrow {
+            continue;
+        }
+        for _ in 0..2 {
+            bus.read(&d, Listener::Hero(0, Some(&d)), 0., |fx, _, _, _| {
+                heard.push(fx)
+            });
+        }
+    }
+    assert_eq!(heard, [Open, PoisonTick, FrostTip, BlastTip]);
+}
+
+#[test]
+fn a_void_shield_absorbs_a_fireball_without_a_flame_or_sword_hit() {
+    let (mut d, mut b) = Duel::new(art(), [Scorch, Abaraku]).unwrap();
+    d.stage([add(HOME, [-100., 0.]), add(HOME, [100., 0.])]);
+    d.phase = Phase::Live(LIMIT);
+    let mut bus = Bus::default();
+    let mut heard = vec![];
+    for t in 0..78 {
+        let cmd = |k| Command {
+            buttons: LOCK | (u16::from(t == 1) << k),
+            ..Default::default()
+        };
+        d.step(&mut b, art(), [cmd(L), cmd(Q)]);
+        bus.read(&d, Listener::Hero(1, None), 0., |fx, _, _, _| {
+            heard.push(fx)
+        });
+    }
+    assert!(heard.contains(&Absorb), "{heard:?}");
+    assert!(!heard.iter().any(|fx| matches!(fx, Burn | Blast | Parried)));
+}
+
+#[test]
+fn six_hero_sound_reel() {
+    let mut sound = Sound::default();
+    sound.record();
+    for (hero, range, frames, expected) in [
+        (StarBoy, 190., 159, &[Twin, Glint][..]),
+        (Scorch, 174., 251, &[Orb, Burn, Giant, Blast]),
+        (Abaraku, 190., 206, &[Ray, Gravity, Vortex, VortexEnd]),
+        (Kumbaba, 73., 119, &[Cut, Backslash, SabreEnd, SteelHit]),
+        (
+            Colossus,
+            76.,
+            260,
+            &[Punch, IceHook, HammerEnd, FrostHit, Crush],
+        ),
+        (Bekonto, 180., 270, &[VenomTip, FrostTip, BlastTip]),
+    ] {
+        let (mut d, mut b) = stage(hero, range);
+        let mut bus = Bus {
+            round: d.round,
+            started: true,
+            ..Default::default()
+        };
+        let mut mixer = Mixer::default();
+        let mut heard = vec![];
+        for t in 0..frames {
+            let mut cmd = Command {
+                buttons: LOCK,
+                ..Default::default()
+            };
+            match hero {
+                StarBoy | Kumbaba | Colossus | Scorch => {
+                    let end = match hero {
+                        StarBoy => 133,
+                        Scorch => 94,
+                        Kumbaba => 81,
+                        _ => 116,
+                    };
+                    if (7..end).contains(&t) {
+                        cmd.buttons |= 1 << 8;
+                        if t == 7 {
+                            cmd.buttons |= 1 << L;
+                        }
+                    }
+                    if t == 145 && matches!(hero, Colossus | Scorch) {
+                        cmd.buttons |= 1 << C;
+                    }
+                }
+                Abaraku => cmd = aim_portal(t),
+                Bekonto => {
+                    if t % 96 == 3 {
+                        cmd.number = 1 + (t / 96) as u8;
+                    }
+                    if t % 96 == 18 {
+                        cmd.buttons |= 1 << L;
+                    }
+                }
+            }
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            bus.read(&d, Listener::Hero(0, None), 0., |fx, gain, pan, rate| {
+                heard.push((t, fx));
+                mixer.play(&sound, fx, gain, pan, rate);
+            });
+            sound.tick(1. / 60.);
+            sound.advance(1. / 60.);
+        }
+        println!("{hero:?} {heard:?}");
+        for cue in expected {
+            assert!(
+                heard.iter().any(|(_, fx)| fx == cue),
+                "{hero:?} missing {cue:?}"
+            );
+        }
+    }
+    if let Some(path) = std::env::var_os("HARMONY_SFX_WAV") {
+        sound.save(std::path::Path::new(&path)).unwrap();
+    }
+}

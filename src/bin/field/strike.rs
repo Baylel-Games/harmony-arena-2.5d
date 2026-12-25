@@ -13,6 +13,59 @@ pub enum Group {
     AirSwords,
 }
 
+/// Presentation only. A delayed hit must keep the material of the
+/// projectile even after the attacker has switched weapons or spells.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum HitSound {
+    #[default]
+    Normal,
+    Heavy,
+    Sand,
+    Glass,
+    Lava,
+    Meteor,
+    BlastArrow,
+    IceArrow,
+    Freeze,
+    PoisonArrow,
+    PoisonTick,
+    Hound,
+    Net,
+    Trap,
+}
+impl HitSound {
+    pub fn heavy(self) -> bool {
+        matches!(
+            self,
+            Self::Heavy | Self::Lava | Self::Sand | Self::Glass | Self::Freeze
+        )
+    }
+
+    pub fn with_damage(self, damage: f32) -> Self {
+        if self == Self::Normal && damage >= 35. {
+            Self::Heavy
+        } else {
+            self
+        }
+    }
+}
+
+/// Last projectile that burst against scenery without striking a target.
+/// A counter survives both substeps of a frame without queuing stale tails.
+#[derive(Clone, Copy, Default)]
+pub struct Surface {
+    pub count: u32,
+    pub at: V,
+    pub sound: HitSound,
+}
+impl Surface {
+    pub fn burst(&mut self, at: V, sound: HitSound) {
+        self.count += 1;
+        self.at = at;
+        self.sound = sound;
+    }
+}
+
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Strike {
     pub along: V,
@@ -21,6 +74,7 @@ pub struct Strike {
     pub launch: f32,
     pub group: Group,
     pub heavy: bool,
+    pub sound: HitSound,
 }
 impl Strike {
     pub fn touch(along: V) -> Self {
@@ -38,11 +92,21 @@ impl Strike {
             launch,
             heavy: launch > 0.,
             group: Group::Single,
+            sound: if launch > 0. {
+                HitSound::Heavy
+            } else {
+                HitSound::Normal
+            },
         }
     }
 
     pub fn once(mut self, group: Group) -> Self {
         self.group = group;
+        self
+    }
+
+    pub fn sounding(mut self, sound: HitSound) -> Self {
+        self.sound = sound;
         self
     }
 }

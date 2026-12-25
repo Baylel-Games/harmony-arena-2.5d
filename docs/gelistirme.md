@@ -37,9 +37,145 @@ Proje dizininde Python 3 ve Rust ile aşağıdaki komutu çalıştır. Betik pay
 python art/windows/package.py
 ~~~
 
+### Ses paneli ve müzik
+
+[Ses ayarları](../src/bin/field/roster/duel/settings.rs) çevrim içi simülasyonun dışında çalışır. Kayıt yolu Windows’ta `%LOCALAPPDATA%\Baylel Games\Harmony Arena 2.5D\audio.json`. Her satır 0–100 aralığında bir düzeydir. Fareyle ayar yaparken düğmeyi bırakınca dosya yenilenir. **M** geçici sessize alır. Kayıt klasörü yazılamıyorsa oturumdaki ayar uygulanır ve panel uyarı gösterir.
+
+[Crossing](../assets/audio/crossing.flac), Sound ile bu oyun için üretilen geçici enstrümantal parça. [loop.py](../art/audio/loop.py) 144 saniyelik stereo kayıttan 136 saniyelik döngü üretir. Son bölümdeki iki ölçü açılışla örtüşür. Uygulama 44,1 kHz stereo FLAC dosyasını içerir. Kaynak WAV derleme için gerekmez. Parça ilk tuş veya tıklamayla başlar. Karakter seçiminde bir yeteneği dinlediğinde müzik geçici olarak kısılır. F10 tanıtımı kendi ses kaydını kullanır.
+
+v0.4.0 Windows paketinde varsayılan seviyelerle kaydettiğimiz 150 saniyelik `siege-mix` sahnesinin tümleşik ses yüksekliği −23,9 LUFS, en yüksek gerçek tepe değeri −4,4 dBTP oldu. Müzik 136. saniyede başa döner. Aşağıdaki `music` kaydı bu geçişi de içerir.
+
+`--bench` kişisel tercih dosyasını kullanmaz. `music` parça döngüsünü, `siege-mix` maç seslerini müzikle, `siege-switch` aynı karakter yuvasında altı kahramanı sırayla kaydeder. `audio` menüdeki ses panelini gösterir. `siege-menu` 600. karede bot maçını durdurup paneli açar. Efekt karşılaştırmaları için `soundcheck`, `siege` ve kahraman sahnelerinde müzik kapalıdır.
+
+~~~powershell
+.\Harmony-Arena.exe --bench --scene music --frames 8620 --size 480x270 --wav out/music.wav
+.\Harmony-Arena.exe --bench --scene siege-mix --frames 5200 --size 802x452 --wav out/mix.wav
+.\Harmony-Arena.exe --bench --scene siege-menu --ui keys --frames 600 --size 960x540 --shot out/menu.png
+.\Harmony-Arena.exe --bench --scene siege-switch --ui keys --frames 1350 --size 960x540 --shot out/switch.png
+cargo test --release --locked --bin field duel::settings::
+cargo test --release --locked --bin field local_and_remote_switches_reconcile_across_both_maps
+~~~
+
+### Oyun içi sesler ve görsel efektler
+
+Seçim ekranında yetenek simgesine tıkla. Aynı yeteneğin varyasyonlarını doğrudan oyun içindeki ses bankasından dinleyebilirsin. `--bench --scene soundcheck --frames 4878` ile bu ekranı kaydedersen altı kahramanın sekizer temel eylemi ve Kumbaba’nın ek Tab yeteneği sırayla çalar. Tam kayıt 81,3 saniyedir. Susuki’nin varsayılan 3.000 karelik ölçümünde kayıt yarıda kesilir. Bekleme, bırakma, isabet ve düşme sesleri oyunda gerçekleşen olaya göre devreye girer.
+
+~~~powershell
+.\Harmony-Arena.exe --bench --scene soundcheck --frames 4878 --ui keys --size 800x450 --wav out/soundcheck.wav
+.\Harmony-Arena.exe --bench --scene flow --ui keys --size 960x540 --frames 3000 --wav out/combat.wav
+cargo test --release --locked --bin field duel::sfx::
+~~~
+
+Altı kahramanın saldırılarını ve isabetlerini peş peşe karşılaştırmak için [maç simülasyonunu kullanan ses testini](../src/bin/field/roster/duel/sfx/feedback_tests.rs) çalıştır. Yaklaşık 21 saniyelik stereo kayıtta sırasıyla Star Boy (Radiant), Scorch, Abar’aku, Kumbaba, Colossus ve Bekonto var. Test ses kartına ihtiyaç duymaz.
+
+~~~powershell
+New-Item -ItemType Directory -Force out | Out-Null
+$env:HARMONY_SFX_WAV = "$PWD\out\hero-sfx.wav"
+cargo test --release --locked --bin field six_hero_sound_reel
+Remove-Item Env:HARMONY_SFX_WAV
+~~~
+
+- Sound ile hazırlanmış 34 özgün kayıttan kesilen 214 parça, 44,1 kHz tek kanallı PCM olarak [field.pcm](../assets/audio/field.pcm) içinde. [trim.py](../art/audio/trim.py) ses bankasıyla birlikte [parça dizinini](../src/bin/field/roster/duel/sfx/stems.rs) üretir. Oyunu derlemek için ham WAV dosyalarına gerek yok. Kaynak kayıtlarla yeniden düzenleme yapacaksan NumPy ve `python art/audio/trim.py <WAV-klasörü>` kullan. Betikteki `CUTS` anahtarları dosya adlarıdır.
+- [patches.rs](../src/bin/field/roster/duel/sfx/patches.rs) içinde 147 ses efekti var. Her satır süreyi milisaniye olarak belirtir. Katmanlar seçenekler, seviye yüzdesi, hız yüzdesi ve gecikme sırasını izler. Her efekt için iki ila beş katman tek sese karıştırılır. Dört varyasyon karışık sırayla çalar. Art arda aynı varyasyon seçilemez.
+- [sfx.rs](../src/bin/field/roster/duel/sfx.rs) basılı tutulan hareketlerde 500 ms’lik farklı kayıt parçalarını 250 ms aralıkla üst üste bindirir. Aynı saldırı kahramana ve yanındaki minyonlara birden isabet ederse kahramanın darbe sesi öncelik alır. Simülasyonun aynı karesini yeniden oynatmak sesi tekrarlamaz. Kule hedefi, core kilidinin açılması ve core’a saldırı uyarıları mesafeden bağımsızdır. Taş ve kristalin çatlama sesleri yapıya yaklaştıkça güçlenir.
+- `fast_attacks_have_a_clear_lead_in_every_take` testi, 44 hızlı eylem ve isabet sesinin 176 varyasyonunda belirgin sesin başladığı anı ölçer. İlk 50 ms içinde, en az bir milisaniyelik dilimin RMS seviyesi en güçlü 50 ms’lik bölümün RMS seviyesinin %12’sini aşmalı. Ses kartı ve ağ gecikmesi bu ölçüme dahil değildir.
+- [accents.rs](../src/bin/field/roster/accents.rs) ve sesler, simülasyonun başarılı eylem sayaçlarını okur. Yeni efekt çizimleri için `node art/roster_fx.mjs` çalıştır. Hasar, hedef seçimi, mermi süresi ve oyun içi tanıtım bu sunum katmanından bağımsızdır.
+
+<details>
+<summary>Uzun maçlarda ses seviyesi</summary>
+
+Windows paketinde altı `--bench --scene siege-KAHRAMAN` kaydının toplam 53 dakika 42 saniyelik stereo sesini taradık. Bu çekimler maçları, sonuç ekranlarını ve rövanş açılışlarını kapsıyor. Hiçbir örnek dijital tavanı görmedi. En yüksek örnek −4,00 dBFS oldu. Her kaydın en yüksek 100 ms RMS seviyesine ulaştığı bölümü ayrıca dinledik. Son sütun bu bölümlerin başlangıçlarını gösterir.
+
+| Sahne | Kare | En yüksek örnek | En yüksek RMS (100 ms) | Başlangıç |
+|---|---:|---:|---:|---:|
+| `siege-kumbaba` | 34.800 | −6,43 dBFS | −18,62 dBFS | 379,80 sn |
+| `siege-scorch` | 43.380 | −5,03 dBFS | −15,50 dBFS | 17,53 sn |
+| `siege-abaraku` | 21.840 | −4,57 dBFS | −16,60 dBFS | 148,79 sn |
+| `siege-colossus` | 30.300 | −4,00 dBFS | −15,05 dBFS | 375,23 sn |
+| `siege-bekonto` | 25.020 | −6,23 dBFS | −18,13 dBFS | 60,36 sn |
+| `siege-starboy` | 37.980 | −5,65 dBFS | −15,92 dBFS | 426,46 sn |
+
+~~~powershell
+.\Harmony-Arena.exe --bench --scene siege-starboy --ui keys --frames 37980 --turn 0 --tilt 40 --size 802x452 --wav out/starboy.wav
+~~~
+
+</details>
+
+<details>
+<summary>Hangi tuş hangi sesi başlatır?</summary>
+
+Bu tabloda seçim ekranındaki ilk seslerin `Fx` adları var. Bir sesi değiştirmek için [ses tanımlarında](../src/bin/field/roster/duel/sfx/patches.rs) ilgili adı ara. Oyunda kombo, mühimmat, havadaki durum ve isabet olayları ayrıca değerlendirilir.
+
+| Tuş | Kumbaba | Scorch | Abar’aku | Colossus | Bekonto | Star Boy |
+|---|---|---|---|---|---|---|
+| Sol tık | `Cut` | `Orb` | `Ray` | `Punch` | `Bolt` | `Twin` |
+| Sağ tık | `Guard` | `Triple` | `CollapseOrb` | `Tackle` | `Impale` | `Cannon` |
+| C | `Sandwhirl` | `Giant` | `GravityPreview` | `Glacier` | `Hounds` | `LightKick` |
+| Q | `Eruption` | `Bombard` | `Barrier` | `Block` | `CastNet` | `Path` |
+| E | `MirageStep` | `Wave` | `Mirror` | `Blizzard` | `ArmTrap` | `Barrage` |
+| R | `FlurryPreview` | `Inferno` | `Eclipse` | `Fault` | `Sky` | `Divine` |
+| Shift | `Rush` | `FlameDash` | `RiftStep` | `Roll` | `Dodge` | `Flicker` |
+| Boşluk | `Cyclone` | `Lift` | `Levitate` | `Leap` | `Hop` | `StarLeap` |
+
+Seçim ekranında süreli iki yeteneğin kısa önizlemesi çalar. Maçta seslerin devamını aşağıdaki olaylar belirler.
+
+- **Star Boy (Radiant)** sol tıkta iki el arasında geçerken `Twin` sesinin perdesi değişir. Işık hedefe değdiğinde daha tok bir `Glint` duyulur. E’nin bağımsız atışları `Satellite` kullanır.
+- **Scorch** ateş topuyla vurduğunda `Burn`, büyük ateş topuyla vurduğunda `Blast` çalar. Lav ve göktaşlarının ayrı isabet sesleri var. Boş zemindeki veya siperdeki patlama için çarpma noktasında `Fizzle` ya da `ScorchedStone` duyulur.
+- **Abar’aku** sol tıkla yerde bir boşluk açıp C’ye bastığında `Gravity` ile 0,30 saniyelik uyarıyı başlatır. İki saniyelik çekiş boyunca `Vortex` boşluğun konumundan gelir. Son çeyrek saniyede `VortexEnd` devreye girer. Sağ tıkla erken patlatırsan çekişin devamı kesilir ve `CollapseOrb` çalar.
+- **Kumbaba** R’ye bastığında `Flurry` başlar. İlk dört gölge belirdikçe `ShadeArc`, beşincide `LastArc` duyulur. Yarıda kesilen vuruşlar sessiz kalır. Dokuzuncu simge **Tab** ile kullanılan Glass Cataclysm. Hazırlıkta `GlassRise`, dalganın çıkışında `GlassWave`, isabette `GlassHit` çalar.
+- **Colossus** C’yi boşa attığında `IceBreak`, bir hedefi vurduğunda `Crush` duyulur. E’de fırtına boyunca yedi buz halkasına `Rime` eşlik eder. Shift’i yarıda durdurduğunda `RollingRock` yavaşça söner.
+- **Bekonto** ok havadayken mühimmat değiştirse bile isabette ok üzerindeki uç duyulur. Hedefi donduran ok `FreezeTip` kullanır. Zehir hasarı sonraki vuruşu susturmaz. Q ağı yakaladığında `Snag`, köpekler ısırdığında `Bite` hedefin konumundan gelir. E’nin kapanı boşta da tetiklenebilir. Yalnızca yakaladığı hedefte `Clamp` çalar.
+
+</details>
+
+### Twin Gates çekimleri
+
+Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/siege.wgsl) ve [siege](../src/bin/field/roster/duel/siege) içinde. `node art/siege.mjs` ile kule, core, koridor minyonları, iki kamp yaratığı, iyileştirme küresi, ağaç ve kıyı çizimlerini yenileyebilirsin. Katmanlar `assets/siege` altında hazırdır. [Denge testinin yönergeleri](twin-gates.md#denge-kontrolü) isteğe bağlıdır.
+
+~~~powershell
+.\Harmony-Arena.exe --scene twin-gates
+.\Harmony-Arena.exe --bench --scene siege-map --turn 0 --tilt 58 --size 1366x768 --frames 640 --shot out/field.png
+.\Harmony-Arena.exe --bench --scene siege-plan --turn 0 --tilt 40 --size 800x450 --ui keys --frames 684 --shot out/plan.png
+.\Harmony-Arena.exe --bench --scene siege-bekonto --turn 0 --tilt 40 --size 960x540 --ui keys --frames 1400 --shot out/fight.png --wav out/fight.wav
+~~~
+
+`siege-camp` kampı, `siege-gate` eski taş kapıyı, `siege-forest` kuzey ormanını, `siege-south` güney yolunu, `siege-skills` açılıştaki yetenek seçimini gösterir. `twins` ve `twins-plan` dört kişilik oyun ve taktik harita görünümleridir.
+
+`siege` iki botu karşılaştırır. `siege-kumbaba`, `siege-scorch`, `siege-abaraku`, `siege-colossus`, `siege-bekonto` ve `siege-starboy` izlenen kahramanı seçer. `siege-rival` diğer istemcinin görünümünü, `siege-wave` güney koridorundaki birlikleri gösterir. `siege-push` rakip kahraman müdahale etmeden gerçekleşen kuşatmayı ve bitişi sınar.
+
+### Twin Gates performansı
+
+25 Aralık 2026’da v0.6.0 Windows x64 sürümü Radeon RX 9070 XT üzerinde Vulkan ve açık ışıklandırmayla ölçüldü. Susuki’nin `--bench` çıktısı işlemciyle ekran kartının birlikte tamamladığı kare süresini verir. Ağ testleri aynı bilgisayarda çalışırken her sahne bir kez ölçüldü. Pencere yenilemesi, internet gecikmesi ve tuşa basıldıktan sonra geçen süre bu ölçüme dahil değildir.
+
+| Sahne | Çözünürlük | Dönüş ve eğim | Kare | Ortalama | En yavaş %1 |
+|---|---:|---|---:|---:|---:|
+| `siege-map` | 1920 × 1080 | 0° ve 58° | 3.600 | 1,339 ms | 1,661 ms |
+| `siege-bekonto` | 1920 × 1080 | 0° ve 40° | 3.600 | 1,583 ms | 1,939 ms |
+| `siege-starboy` | 1920 × 1080 | 45° ve 38° | 3.600 | 1,784 ms | 6,971 ms |
+| `twins` | 1920 × 1080 | 0° ve 40° | 2.500 | 1,590 ms | 1,945 ms |
+| `siege-map` | 3840 × 2160 | 0° ve 58° | 1.800 | 3,200 ms | 3,734 ms |
+
+~~~powershell
+.\Harmony-Arena.exe --bench --scene siege-map --size 1920x1080 --turn 0 --tilt 58 --frames 3600 --ui keys
+~~~
+
+v0.3.0’da uzun süreli kontrol için `siege-scorch` sahnesini 802 × 452 çözünürlükte 74.200 kare (20 dakika 37 saniyelik simülasyon) çalıştırdık. İlk yüklemeden sonra iki saniyede bir ölçülen Windows işlem belleği 452–457 MiB aralığında kaldı. Kayıt sırasında Susuki WAV’a yazacağı örnekleri bellekte tuttuğundan, bellek karşılaştırmasını `--wav` ve `--video` olmadan yap.
+
+### Dört kişilik maçların ekranları
+
+Örnek lobi kodları yalnızca arayüzü göstermek içindir. Bu sahneler internete bağlanmaz. Gerçek bağlantı ve dört süreçli maç testleri [çevrim içi oyun belgesinde](multiplayer.md) yer alıyor.
+
+~~~powershell
+.\Harmony-Arena.exe --bench --scene lobby-twin --size 640x360 --ui keys --frames 2 --shot out/lobby.png
+.\Harmony-Arena.exe --bench --scene join-key --size 320x180 --ui keys --frames 2 --shot out/join.png
+.\Harmony-Arena.exe --bench --scene ffa --size 800x450 --ui keys --frames 18 --shot out/ffa.png
+.\Harmony-Arena.exe --bench --scene twins-east --size 800x450 --ui keys --frames 63 --shot out/2v2.png
+.\Harmony-Arena.exe --bench --scene twins-plan --size 640x360 --ui keys --frames 30 --shot out/2v2-map.png
+~~~
+
 ### Tanıtım ve kısa çekim
 
-**F10** oyunda tanıtımı açar. **Space** atlar, **M** sesi açar veya kapatır. Geçici müzik ve efektler proje için Sound ile üretildi. Gömülü sesler `assets/trailer` içinde. Betiklerde Node.js 24 ve PATH üzerindeki FFmpeg kullanılır.
+**F10** oyunda tanıtımı açar. **Space** atlar, **M** sesi açar veya kapatır. Geçici müzik ve efektler proje için Sound ile üretildi. Tanıtımın sesleri `assets/trailer` içinde. Betiklerde Node.js 24 ve PATH üzerindeki FFmpeg kullanılır.
 
 Aşağıdaki ilk beş komut ağ bağlantısı kurmadan oda ekranını, örnek bir düelloyu, rövanşı ve Kumbaba’nın Mirage yeteneğini iki oyuncunun gözünden gösterir. Son üç komut Node.js ve FFmpeg kullanır. Susuki’nin `Sequence` zaman çizelgesi 2.400 kareyi ve stereo sesi üretir. Betik 960 × 540 piksel kaydı 1080p için tam iki kat büyütür ve küçük bir telefon kopyası çıkarır. Dikey sürümde motor kamerayı ve kahraman kartlarını 540 × 960 piksele göre yeniden yerleştirir. Karakterler, kamera hareketleri, başlıklar, VFX ve çarpışmalar motor içinde çizilir.
 
@@ -85,7 +221,7 @@ Altı kahramanın kesintisiz kaydı için `--bench --scene flow` kullan. Her kah
 
 ## Önceki ölçümler
 
-Bu bölüm hız ayarları ve instancing çalışmasında kaydedilen tarihsel karşılaştırmaları içerir. v0.2.0’ın güncel çevrimiçi ölçümleri [multiplayer notlarında](multiplayer.md).
+Bu bölüm hız ayarları ve instancing çalışmasında kaydedilen tarihsel karşılaştırmaları içerir. Çevrim içi bağlantı ölçümleri [multiplayer notlarında](multiplayer.md).
 
 ### Büyük saldırıların kare süresine etkisi
 

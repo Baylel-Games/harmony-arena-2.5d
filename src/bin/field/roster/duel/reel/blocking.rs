@@ -33,6 +33,10 @@ pub fn cast(index: usize) -> ([Hero; 2], f32, f32) {
 pub fn place(assets: &Assets, i: usize) -> Result<(Duel, Boards), String> {
     let (heroes, span, sign) = cast(i);
     let (mut d, b) = Duel::new(assets, heroes)?;
+    // The authored edit supplies its own accents and original score.
+    for f in &mut d.players {
+        f.demo = "reel".into();
+    }
     let delta = [span * sign / 2., 0.];
     // Leave room beyond Skyfall for the second throw, and beyond the first
     // Lightpath bounce for Divine Punishment. Both actors still collide

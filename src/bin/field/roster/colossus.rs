@@ -47,7 +47,7 @@ pub(super) struct Ice {
     action: IceAction,
     time: f32,
     axis: V,
-    mask: u8,
+    mask: crate::HitMask,
     next: usize,
     chain: f32,
     drive_scale: f32,
@@ -55,10 +55,14 @@ pub(super) struct Ice {
     buffer: f32,
     bounce: f32,
     load: Option<f32>,
+    // Granted only by a launch that actually spends Charged Leap. Neither
+    // altitude nor the remaining cooldown identifies the current jump.
+    charged_leap: bool,
     dive: Option<Drop>,
     cover: Option<Cover>,
     snow: Option<Blizzard>,
     blast: Option<Glacier>,
+    pub(super) surface: crate::strike::Surface,
     fault: Option<Crack>,
     left: Option<(V, f32)>,
     pub(super) landing_preview: Option<V>,
@@ -130,7 +134,9 @@ impl Ice {
             let score = cosine - 0.25 * d / assist;
             if score > best {
                 best = score;
-                self.axis = dir;
+                if !a.unassisted {
+                    self.axis = dir;
+                }
                 self.drive_scale = sat((d - 15. - 11. - ARM_OFFSET) / travel.max(0.01));
             }
         }
@@ -166,7 +172,7 @@ impl Ice {
             ICE,
             if last { 123. } else { 72. },
         );
-        for j in 0..2 {
+        for j in 0..a.foes.len() {
             let q = a.foes[j].p;
             if dist(center, q) <= radius + 15. && a.clear(center, q) && a.clear(a.p, q) {
                 let knock = if last {
@@ -225,7 +231,7 @@ impl Ice {
             if phase <= 3. / 60. + 0.00001 {
                 a.drive_breach(self.axis, REACH[i] + ARM_OFFSET, 4.);
                 let cosine = [82.0f32, 94.][i].to_radians().cos();
-                for j in 0..2 {
+                for j in 0..a.foes.len() {
                     let p = a.foes[j].p;
                     if self.mask & (1 << j) == 0
                         && dot(towards(a.p, p), self.axis) >= cosine
@@ -352,14 +358,16 @@ impl Ice {
                 None
             };
             if g.flight >= BOMB_SPEED * 1.4 || !a.free(g.p, tempo::court(67.)) || hit.is_some() {
+                let mut landed = hit.is_some();
                 if let Some(i) = hit {
                     a.strike(i, 32., ICE, Strike::blow(g.d, 2, 124., 1030.));
                     a.push(i, g.d, 46.)
                 }
-                for i in 0..2 {
+                for i in 0..a.foes.len() {
                     let q = a.foes[i].p;
                     let d = dist(q, g.p);
                     if Some(i) != hit && d <= BOMB_RADIUS + 15. && a.clear(g.p, q) {
+                        landed = true;
                         let power = 1. - 0.55 * sat((d - 15.) / BOMB_RADIUS);
                         a.strike(
                             i,
@@ -368,6 +376,9 @@ impl Ice {
                             Strike::blow(sub(q, g.p), 2, 205. * power, 1180. * power),
                         )
                     }
+                }
+                if !landed {
+                    self.surface.burst(g.p, HitSound::Heavy);
                 }
                 a.fx.debris("shard", pt(g.p, 24.), 24, WHITE, 239.);
                 a.fx.flash(pt(g.p, 33.), 58., SNOW);
@@ -454,7 +465,8 @@ impl Ice {
         }
         if !a.buttons.space {
             self.launch_view = self.landing_preview.take().map(|end| (end, 0.));
-            if power > 0. {
+            self.charged_leap = power > 0.;
+            if self.charged_leap {
                 a.start(JUMP, 7., "CHARGED LEAP")
             } else {
                 a.uses[JUMP] += 1
@@ -465,14 +477,18 @@ impl Ice {
             self.load = None
         }
     }
+    pub(super) fn can_skyfall(&self, a: &Arena) -> bool {
+        self.charged_leap && a.z > 0. && self.action == Free && a.ready(L)
+    }
+
     fn airborne(&mut self, a: &mut Arena) {
-        if self.dive.is_none() {
-            if a.buttons.tap[JUMP] && !a.jump_used && a.air_time > STEP {
-                a.jump_used = true;
-                a.jump(a.vz.max(300.));
-                a.uses[JUMP] += 1;
-                a.say("DOUBLE JUMP")
-            }
+        if self.dive.is_none() && a.buttons.tap[JUMP] && !a.jump_used && a.air_time > STEP {
+            a.jump_used = true;
+            a.jump(a.vz.max(300.));
+            a.uses[JUMP] += 1;
+            a.say("DOUBLE JUMP")
+        }
+        if self.can_skyfall(a) {
             let delta = sub(a.goal, a.p);
             let range = (a.z * 3.6).min(tempo::court(3600.));
             let d = dir(delta);
@@ -480,7 +496,8 @@ impl Ice {
             a.fx.sight(goal, 26., SNOW, a.time * 2.);
             a.fx.piece("snow", pt(goal, 2.), 0.81, -a.time, ICE, 0.98);
             a.fx.ring(goal, skyfall_radius(sat(a.z / 140.)), ICE, 0.57);
-            if a.want(L) && self.action == Free {
+            if a.buttons.tap[L] {
+                self.charged_leap = false;
                 let duration = (a.z / tempo::court(3950.))
                     .max(dist(a.p, goal) / tempo::court(6700.))
                     .max(0.14);
@@ -514,7 +531,7 @@ impl Ice {
                 a.land_now();
                 a.vel = O;
                 a.crossing = false;
-                for i in 0..2 {
+                for i in 0..a.foes.len() {
                     let q = a.foes[i].p;
                     let dist = (dist(a.p, q) - 15.).max(0.);
                     if dist <= r && a.clear(a.p, q) {
@@ -575,6 +592,9 @@ impl Ice {
             a.vel = steer_air(a.vel, a.mv);
             a.move_by(mul(a.vel, STEP));
             a.fall(G);
+            if a.z <= 0. {
+                self.charged_leap = false;
+            }
             self.peak = self.peak.max(a.z)
         }
     }
@@ -643,7 +663,7 @@ impl Ice {
             let mark = a.fx.obj("snow", pt(prev, 1.6), 1.75, a.yaw, SNOW, 0.82);
             a.fx.fade(mark, 0.55, [0.; 3], 0., 0., 0.39);
         }
-        for i in 0..2 {
+        for i in 0..a.foes.len() {
             if self.mask & (1 << i) == 0
                 && dist(a.foes[i].p, a.p) < if rolling { 55. } else { 46. }
                 && a.clear(a.p, a.foes[i].p)
@@ -664,7 +684,9 @@ impl Ice {
         }
     }
     fn controls(&mut self, a: &mut Arena) {
-        if a.buttons.tap[L] {
+        // A midair click requests Skyfall only. Don't queue it as a ground
+        // punch when an ordinary jump lands a few ticks later.
+        if a.buttons.tap[L] && a.z <= 0. && self.load.is_none() {
             self.buffer = 0.25
         }
         if let Punch(i @ 0..=1) = self.action {
@@ -694,9 +716,11 @@ impl Ice {
         if a.buttons.tap[JUMP] && a.z <= 0. {
             a.casts.clear();
             self.action = Free;
+            self.charged_leap = false;
+            self.buffer = 0.;
             self.queued = false;
             self.chain = 0.;
-            if a.ready(JUMP) {
+            if !a.basic_jump_only && a.ready(JUMP) {
                 self.load = Some(0.)
             } else {
                 a.jump(280.);
@@ -740,6 +764,19 @@ impl Ice {
             }
         }
     }
+    pub(super) fn punch_step(&self) -> usize {
+        match self.action {
+            Punch(i) => i,
+            _ => 0,
+        }
+    }
+    /// During the telegraph, the CPU keeps the initial bearing of the crack.
+    pub(super) fn fault_windup(&self) -> Option<V> {
+        (self.action == Fault && self.time < 0.9).then_some(self.axis)
+    }
+    pub(super) fn rolling(&self) -> bool {
+        self.action == Rolling
+    }
     pub(super) fn armored(&self) -> bool {
         self.action == Shoulder && (0.25..1.29).contains(&self.time)
     }
@@ -750,6 +787,7 @@ impl Ice {
         self.buffer = 0.;
         self.chain = 0.;
         self.load = None;
+        self.charged_leap = false;
         self.dive = None;
         self.launch_view = None;
         self.landing_preview = None;
@@ -859,8 +897,12 @@ impl Ice {
             Fault => {
                 a.set("ice-fault", t / 1.5);
                 if t < 0.9 {
-                    a.aimed();
-                    self.axis = a.aim;
+                    // A free shot commits on the first frame of the warning.
+                    // A human player can still steer during the wind-up.
+                    if !a.unassisted {
+                        a.aimed();
+                        self.axis = a.aim;
+                    }
                     Crack::telegraph(a, self.axis, t);
                 }
                 if cross_at(t, 0.9) {
@@ -901,5 +943,94 @@ impl Ice {
     }
     pub(super) fn whiteout(&self) -> f32 {
         self.snow.as_ref().map_or(0., Blizzard::strength)
+    }
+    pub(super) fn frost_pulses(&self) -> u32 {
+        self.snow.as_ref().map_or(0, |storm| storm.pulses)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{art, start};
+
+    fn setup() -> (Scene, Field) {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Colossus, true);
+        f.roster.a.foes[0].p = add(f.position, [60., 0.]);
+        f.combat.target = Some(0);
+        (scene, f)
+    }
+
+    fn launch(scene: &mut Scene, f: &mut Field, hold: usize) {
+        for n in 0..=hold {
+            let mut k = Keys::default();
+            k.hero.jump = n == 0;
+            k.hero.space_held = n < hold;
+            f.update(scene, art(), &k, 0., STEP);
+        }
+        assert!(f.roster.height() > 0.);
+    }
+
+    fn click_and_land(scene: &mut Scene, f: &mut Field) {
+        for n in 0..250 {
+            let k = Keys {
+                primary: n == 0,
+                ..Default::default()
+            };
+            f.update(scene, art(), &k, 0., STEP);
+        }
+        assert_eq!(f.roster.height(), 0.);
+        assert!(!f.roster.ice.can_skyfall(&f.roster.a));
+    }
+
+    #[test]
+    fn ordinary_and_double_jumps_never_turn_midair_clicks_into_landing_hits() {
+        for double in [false, true] {
+            let (mut scene, mut f) = setup();
+            launch(&mut scene, &mut f, 6);
+            for n in 0..92 {
+                let mut k = Keys::default();
+                k.hero.jump = double && n == 32;
+                f.update(&mut scene, art(), &k, 0., STEP);
+            }
+            assert!(f.roster.height() > 0.);
+            assert_eq!(f.roster.a.jump_used, double);
+            assert!(!f.roster.ice.can_skyfall(&f.roster.a));
+            click_and_land(&mut scene, &mut f);
+            assert_eq!(f.roster.ice.landings, 0);
+            assert_eq!(f.roster.a.uses[L], 0);
+            assert_eq!(f.roster.a.foes[0].damage, 0.);
+            assert_eq!(f.roster.a.foes[0].vel, O);
+        }
+    }
+
+    #[test]
+    fn a_partial_charge_grants_one_dive_and_cooldown_jumps_cannot_reuse_it() {
+        let (mut scene, mut f) = setup();
+        launch(&mut scene, &mut f, 18);
+        for _ in 0..31 {
+            f.update(&mut scene, art(), &Keys::default(), 0., STEP);
+        }
+        assert!(f.roster.ice.can_skyfall(&f.roster.a));
+        click_and_land(&mut scene, &mut f);
+        assert_eq!(f.roster.ice.landings, 1);
+        assert!(f.roster.a.foes[0].damage > 0.);
+        assert!(!f.roster.a.ready(JUMP));
+        launch(&mut scene, &mut f, 0);
+        click_and_land(&mut scene, &mut f);
+        assert_eq!(f.roster.ice.landings, 1);
+        assert_eq!(f.roster.a.uses[L], 1);
+    }
+
+    #[test]
+    fn interruption_disarms_a_charged_leap_even_while_airborne() {
+        let (mut scene, mut f) = setup();
+        launch(&mut scene, &mut f, 111);
+        assert!(f.roster.ice.can_skyfall(&f.roster.a));
+        f.roster.ice.interrupt();
+        assert!(!f.roster.ice.can_skyfall(&f.roster.a));
+        click_and_land(&mut scene, &mut f);
+        assert_eq!(f.roster.a.uses[L], 0);
     }
 }

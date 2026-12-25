@@ -62,10 +62,14 @@ const NAMES: [&str; 9] = [
     "GLASS CATACLYSM",
 ];
 // Distances from AM_Kumbaba_FlurryCast. The five impacts use montage time.
-const FLURRY_RANGE: f32 = tempo::court(975.);
+pub(crate) const FLURRY_RANGE: f32 = tempo::court(975.) * 1.30;
 const FLURRY_RADIUS: f32 = tempo::court(330.);
 const FLURRY_LEAVE: f32 = 1.79;
 const GHOST_LEAD: f32 = 0.07;
+
+fn ghost_at(index: usize) -> f32 {
+    0.68 + index as f32 * 0.16 + if index == 4 { 0.20 } else { 0. }
+}
 const GHOST_DASH: f32 = 0.13;
 
 // SwordSand.cpp, SlashShapes. Store angles once so the finale can
@@ -98,16 +102,22 @@ const WHIRL_SPEED: f32 = tempo::court(4020.);
 const WHIRL_RANGE: f32 = tempo::court(3250.);
 const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
+const RIDGE_SPIKE_SCALE: f32 = 1.30;
+const RIDGE_RADIUS_SCALE: f32 = RIDGE_SPIKE_SCALE * 1.25;
 const MIRAGE_SPEED: f32 = tempo::court(1820.);
 const MIRAGE_REACH: f32 = tempo::court(110.);
 const MIRAGE_LIFE: f32 = 2.2;
 const CYCLONE_DURATION: f32 = 0.66;
+// Boost both components of the second leap without changing the first
+// jump, the attack window, or the time at which air blades become usable.
+const CYCLONE_BOOST: f32 = 1.5;
+const BLADES_RANGE: f32 = tempo::court(2100.) * 3.;
 // SwordAscensionMotion::Travel integrates a decelerating ascent.
 // On a directional second jump the source vector is (up + input * .48).
 fn cyclone_travel(seconds: f32) -> f32 {
     let t = seconds.clamp(0., CYCLONE_DURATION);
     let horizontal = 0.48 / 1_f32.hypot(0.48);
-    tempo::body((1820. - 640. * t / CYCLONE_DURATION) * t * horizontal)
+    tempo::body((1820. - 640. * t / CYCLONE_DURATION) * t * horizontal) * CYCLONE_BOOST
 }
 fn whirl_travel(t: f32) -> f32 {
     ((t - WHIRL_START) * WHIRL_SPEED).clamp(0., WHIRL_RANGE)
@@ -160,18 +170,28 @@ fn travel(world: &World, p: &mut V, d: V, ds: f32) -> bool {
     dot(sub(*p, old), d) + 0.01 >= ds
 }
 
+#[derive(Clone, Copy, Default)]
+struct FlurryLocks {
+    // A missed cast still has a visible dash but cannot acquire a target
+    // outside the cast range by extending the final circle beyond it.
+    acquired: bool,
+    held: crate::HitMask,
+    missed: crate::HitMask,
+}
+
 #[derive(Clone)]
 pub struct Ward {
     tracks: Arc<HashMap<String, Track>>,
-    pub(crate) targets: [V; 2],
-    pub(crate) hidden_rival: bool,
+    pub(crate) targets: Vec<V>,
+    pub(crate) hidden_targets: crate::HitMask,
+    pub(crate) hero_targets: crate::HitMask,
     art: Art,
     act: Action,
     time: f32,
     axis: V,
     origin: V,
     goal: V,
-    struck: u8,
+    struck: crate::HitMask,
     pending: tempo::InputBuffer<(Action, V)>,
     jump_buffer: f32,
     buffer: f32,
@@ -187,13 +207,14 @@ pub struct Ward {
     flash: f32,
     momentum: f32,
     still: f32,
-    cooldown: [f32; 9],
+    pub(crate) cooldown: [f32; 9],
     casts: [u32; 9],
     swings: [u32; 3],
     reflects: u32,
     pub(super) received: f32,
     pub(super) last_hit: V,
-    pub(super) stunned: [f32; 2],
+    pub(super) stunned: [f32; MAX_TARGETS],
+    flurry_locks: FlurryLocks,
     flurry_center: V,
     flurry_exit: V,
     effects: Vec<Effect>,
@@ -224,8 +245,11 @@ impl Ward {
         }
         Ok(Self {
             tracks: Arc::new(tracks),
-            targets: TARGETS,
-            hidden_rival: false,
+            targets: TARGETS.to_vec(),
+            hidden_targets: 0,
+            // Practice dummies stand in for enemy heroes. Matches rebuild
+            // this mask from the live occupants of the stable target slots.
+            hero_targets: (1 << TARGETS.len()) - 1,
             art: Art::new(get)?,
             act: Free,
             time: 0.,
@@ -262,7 +286,8 @@ impl Ward {
             reflects: 0,
             received: 0.,
             last_hit: [0.; 2],
-            stunned: [0.; 2],
+            stunned: [0.; MAX_TARGETS],
+            flurry_locks: FlurryLocks::default(),
             flurry_center: HOME,
             flurry_exit: HOME,
             effects: Vec::with_capacity(96),
@@ -311,6 +336,7 @@ impl Ward {
         }
     }
     fn start(&mut self, act: Action, p: V, d: V) {
+        self.flurry_locks = FlurryLocks::default();
         self.origin = p;
         self.axis = d;
         self.struck = 0;
@@ -337,6 +363,7 @@ impl Ward {
         self.private_blade = None;
     }
     fn finish(&mut self) {
+        self.flurry_locks = FlurryLocks::default();
         self.act = Free;
         self.time = 0.;
         self.previous = None;
@@ -393,8 +420,54 @@ impl Ward {
             c[6],
         ]
     }
+    pub(crate) fn slash_step(&self) -> usize {
+        match self.act {
+            Slash(i) => i as usize,
+            _ => 0,
+        }
+    }
+    pub(crate) fn action_detail(&self) -> (bool, bool, u32) {
+        (
+            self.act == Blades,
+            self.air > 0. && self.act != Cyclone,
+            self.reflects,
+        )
+    }
+    pub(crate) fn harmony_cues(&self) -> (u32, bool) {
+        (self.casts[8], self.act == Glass && self.time >= 1.45)
+    }
+    pub(crate) fn flurry_cuts(&self) -> u32 {
+        if self.act != Flurry {
+            return 0;
+        }
+        (0..4).take_while(|&i| self.time >= ghost_at(i)).count() as u32
+    }
+    pub(crate) fn final_cut(&self) -> bool {
+        self.act == Flurry && self.time >= ghost_at(4)
+    }
+    pub(crate) fn flurry_holds(&self) -> crate::HitMask {
+        if self.act == Flurry {
+            self.flurry_locks.held & self.hero_targets
+        } else {
+            0
+        }
+    }
+    pub(crate) fn miss_flurry(&mut self, slot: usize) {
+        if self.act == Flurry && slot < MAX_TARGETS {
+            let bit = 1 << slot;
+            self.flurry_locks.held &= !bit;
+            self.flurry_locks.missed |= bit;
+            self.stunned[slot] = 0.;
+        }
+    }
+    pub(crate) fn rushing(&self) -> bool {
+        self.act == Rush
+    }
     pub(crate) fn guarding(&self) -> bool {
         self.act == Guard
+    }
+    pub(crate) fn whirling(&self) -> bool {
+        self.act == Whirl
     }
     pub(crate) fn concealed(&self) -> bool {
         self.vanish > 0.
@@ -424,7 +497,11 @@ impl Ward {
         self.air = duration;
         self.air_span = duration;
         self.air_start = self.height;
-        self.arc = if self.act == Cyclone { 65. } else { 54. };
+        self.arc = if self.act == Cyclone {
+            65. * CYCLONE_BOOST
+        } else {
+            54.
+        };
     }
     fn leap(&mut self, p: V, mv: V) {
         self.launch(LEAP);
@@ -461,7 +538,7 @@ impl Ward {
             } else if self.cooldown[6] <= 0. {
                 self.start(Cyclone, p, mv);
                 self.launch(CYCLONE_DURATION / MOBILITY + 0.39);
-                self.drift = mul(mv, tempo::body(540. * 0.48) * MOBILITY);
+                self.drift = mul(mv, tempo::body(540. * 0.48) * MOBILITY * CYCLONE_BOOST);
             }
             return;
         }
@@ -519,18 +596,59 @@ impl Ward {
 impl Ward {
     // Receiver keeps its own visual response. No flame status for physical hits.
     fn hit(&mut self, c: &mut Combat, i: usize, damage: f32, strike: Strike) {
-        c.hits[i] += 1;
+        if let Some(n) = c.hits.get_mut(i) {
+            *n += 1;
+        }
         c.fire.contacts[i].add(damage, strike);
         c.fire.sand_hit[i] = 0.35;
         self.scatter(&mut c.fire, self.targets[i], 33., 14, 125.);
     }
+    // Resolve the swept leading edge, not the index of the first opponent in the
+    // lobby. A large tick may intersect two heroes at slightly different times.
+    fn whirl_contact(&self, from: V, to: V, radius: f32) -> Option<(usize, f32)> {
+        let span = len(sub(to, from));
+        (0..self.targets.len())
+            .filter(|&i| self.hero_targets & (1 << i) != 0)
+            .filter_map(|i| {
+                let t = self.targets[i];
+                let delta = sub(t, from);
+                let depth = dot(delta, self.axis);
+                let cross = dot(delta, side(self.axis));
+                let reach = radius * radius - cross * cross;
+                if reach < 0. {
+                    return None;
+                }
+                let half = reach.sqrt();
+                let entry = (depth - half).max(0.);
+                (depth + half >= 0.
+                    && entry <= span
+                    && clear(&self.terrain, along(from, self.axis, entry), t, 2.))
+                .then_some((i, entry))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
     fn area(&mut self, c: &mut Combat, world: &World, p: V, r: f32, front: bool) {
-        for (i, t) in self.targets.into_iter().enumerate() {
+        for i in 0..self.targets.len() {
+            let t = self.targets[i];
             let delta = sub(t, p);
+            // Heroes have already been resolved by the swept Sandwhirl test.
+            if self.act == Whirl && self.hero_targets & (1 << i) != 0 {
+                continue;
+            }
             if self.struck & (1 << i) == 0
                 && len(delta) <= r + 14.
                 && (!front || dot(delta, self.axis) > len(delta) * 0.20)
-                && clear(world, p, t, 2.)
+                && clear(
+                    if self.act == Whirl {
+                        &self.terrain
+                    } else {
+                        world
+                    },
+                    p,
+                    t,
+                    2.,
+                )
             {
                 self.struck |= 1 << i;
                 let amount = match self.act {
@@ -580,10 +698,14 @@ impl Ward {
         let mut best = (FLURRY_RANGE, -2.);
         let mut direction = press;
         let mut center = walk(self.origin, press, FLURRY_RANGE);
-        for q in self
+        let visible = self.hero_targets & !self.hidden_targets & !self.flurry_locks.missed;
+        let mut primary = 0;
+        for (i, q) in self
             .targets
-            .into_iter()
-            .skip(usize::from(self.hidden_rival))
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(i, _)| visible & (1 << i) != 0)
         {
             let gap = sub(q, self.origin);
             let d = unit(gap);
@@ -600,6 +722,7 @@ impl Ward {
                 continue;
             }
             best = (dist, score);
+            primary = 1 << i;
             center = at;
             direction = d;
         }
@@ -614,6 +737,8 @@ impl Ward {
             body = q;
         }
         self.axis = direction;
+        self.flurry_locks.acquired = primary != 0;
+        self.flurry_locks.held = primary;
         self.flurry_center = center;
         self.goal = body;
         self.flurry_exit = if world.depth(exit, RADIUS, HEIGHT) > 0.01 {
@@ -675,8 +800,7 @@ impl Ward {
             let midpoint = along(self.origin, span, 0.5);
             self.art.line(
                 &mut c.fire,
-                midpoint,
-                26.,
+                point(midpoint, 26.),
                 facing(d),
                 0.,
                 (len(span) / 184.).max(0.10),
@@ -686,7 +810,7 @@ impl Ward {
         } else if t < FLURRY_LEAVE {
             *p = self.goal;
             for j in 0..5 {
-                let ghost = 0.68 + j as f32 * 0.16 + if j == 4 { 0.20 } else { 0. };
+                let ghost = ghost_at(j);
                 if crossed(t, ghost) {
                     self.spawn(
                         Ghost(j),
@@ -699,10 +823,23 @@ impl Ward {
                     self.struck = 0;
                     // During the cuts we use terrain-only visibility. A dummy
                     // occupying the centre must not occlude the circular hit.
-                    for (i, q) in self.targets.into_iter().enumerate() {
+                    let eligible = self.hero_targets & !self.flurry_locks.missed;
+                    for i in 0..self.targets.len() {
+                        let bit = 1 << i;
+                        if !self.flurry_locks.acquired || eligible & bit == 0 {
+                            continue;
+                        }
+                        let q = self.targets[i];
+                        if self.flurry_locks.held & bit == 0
+                            && (self.hidden_targets & bit != 0
+                                || len(sub(q, self.origin)) > FLURRY_RANGE)
+                        {
+                            continue;
+                        }
                         if len(sub(q, self.flurry_center)) <= FLURRY_RADIUS + 15.
                             && clear(&self.terrain, self.flurry_center, q, 1.)
                         {
+                            self.flurry_locks.held |= bit;
                             self.stunned[i] = 0.6;
                             self.hit(
                                 c,
@@ -713,6 +850,8 @@ impl Ward {
                         }
                     }
                     if j == 4 {
+                        // Release on impact, after the last ghost's windup.
+                        self.flurry_locks.held = 0;
                         c.fire.flash = [self.flurry_center[0], self.flurry_center[1], 40., 1.02];
                         self.scatter(&mut c.fire, self.flurry_center, 24., 31, 207.);
                     }
@@ -727,8 +866,7 @@ impl Ward {
             }
             self.art.line(
                 &mut c.fire,
-                along(self.flurry_center, delta, 0.5 * u),
-                27.,
+                point(along(self.flurry_center, delta, 0.5 * u), 27.),
                 facing(d),
                 0.,
                 (len(delta) * u / 167.).max(0.06),
@@ -860,15 +998,30 @@ impl Ward {
                 let ground = self.act == Whirl;
                 let elapsed = if ground { whirl_travel } else { cyclone_travel };
                 let ds = elapsed(t) - elapsed(t - dt);
-                // Both moves ignore combatants while active. Static terrain
-                // still clips the path and the final capsule must be free.
+                let from = *p;
                 let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
+                let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
+                if active {
+                    if let Some((i, entry)) = self.whirl_contact(from, *p, tempo::court(204.)) {
+                        *p = along(from, axis, entry);
+                        let delta = sub(self.targets[i], *p);
+                        let power = if dot(delta, side(axis)).abs() > 9.2 {
+                            14.
+                        } else {
+                            24.
+                        };
+                        self.hit(c, i, power, Strike::blow(delta, 2, 112., 1140.));
+                        self.struck |= 1 << i;
+                        // Go straight to recovery, retaining the protection of C.
+                        self.time = WHIRL_END;
+                    }
+                }
                 if ground {
                     self.sandwhirl(&mut c.fire, *p, t, dt);
                 } else {
                     self.lift(&mut c.fire, *p, t);
                 }
-                if !ground || (WHIRL_START..WHIRL_END).contains(&t) {
+                if !ground || active {
                     let r = if ground {
                         tempo::court(204.)
                     } else {
@@ -876,7 +1029,7 @@ impl Ward {
                     };
                     self.area(c, world, *p, r - 14., false);
                 }
-                if ground && t >= WHIRL_END && t - dt < WHIRL_END {
+                if ground && self.time >= WHIRL_END && t - dt < WHIRL_END {
                     *p = world.push_out(*p, RADIUS, HEIGHT);
                 }
                 if !ok
@@ -958,7 +1111,10 @@ impl Ward {
         }
         if self.spar {
             self.reload -= STEP;
-            if self.reload <= 0. && self.stunned[self.shooter] <= 0. {
+            if self.reload <= 0.
+                && self.stunned[self.shooter] <= 0.
+                && self.flurry_holds() & (1 << self.shooter) == 0
+            {
                 let from = self.targets[self.shooter];
                 self.spawn(Bolt(self.shooter, false), from, unit(sub(*p, from)), 3.);
                 self.reload = 1.36;
@@ -1029,8 +1185,14 @@ impl Ward {
         };
         (label, self.momentum)
     }
+    pub(crate) fn inherit_recharge(&mut self, slot: usize, time: f32) {
+        self.cooldown[Self::cooldown_index(slot)] = time;
+    }
+    fn cooldown_index(slot: usize) -> usize {
+        [7, 0, 1, 2, 3, 4, 5, 6, 8][slot]
+    }
     pub(super) fn recharge(&self, slot: usize) -> (f32, f32) {
-        let i = [7, 0, 1, 2, 3, 4, 5, 6, 8][slot];
+        let i = Self::cooldown_index(slot);
         if i == 7 && self.air <= 0. {
             return (0., 0.);
         }

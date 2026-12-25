@@ -1,41 +1,118 @@
-# İnternet düellosu
+# İnternette Arena ve Twin Gates
 
 [Kurulum](../README.md) · [Kaynak kodu](../src/bin/field/roster/duel) · [Darbe testleri](../src/bin/field/roster/duel/impact_tests.rs)
 
-Davetli iki oyuncu aynı simülasyonu çalıştırır. İlk bağlantıyı iroh kurar. Her iki uç da doğrudan yol arar ve gerektiğinde aktarma sunucusunu kullanır. Bu sürümde merkezi maç sunucusu veya hile önleme servisi bulunmuyor.
+## Kodu paylaş ve katıl
 
-![İki kahramanın düellosu](../preview/Harmony-Arena-Duel.png)
+Tüm oyuncular aynı **v0.6.1** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Kumbaba’nın Q isabet alanı değiştiği için önceki sürümün lobisiyle bağlantı kurulmaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
+
+| Lobide | İşlem |
+|---|---|
+| Herkes | **F1–F6** veya portreler ile kahraman seçer. **YOU** kendi kartını işaretler. |
+| Kurucu | **Tab** haritayı, **SET 1V1** ve **4 PLAYERS** kapasiteyi değiştirir. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
+| Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
+| Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
+
+**Arena FFA** dört oyuncunun tek başına mücadele ettiği moddur. Bir raundun süresi 75 saniyedir. Tek kişi kaldığında veya süre dolduğunda raund biter. Süre dolunca en yüksek can oranı kazanır. Liderlerin oranı eşitse puan verilmez. İki raund alan kazanır. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Bir koridoru açıp rakip core’u yok eden takım kazanır.
+
+Twin Gates’te [seviye, XP ve yetenek seçimi](twin-gates.md#kişisel-xp-ve-yetenekler) oyuncuya aittir. Aynı takımdaki iki oyuncunun seviyeleri farklı olabilir. Öldürdüğün orman yaratığının XP’sini sen alırsın. Kampı bitirince iki yaratık da takımın için savaşır. Yeşil küreyi aldığında yakınındaki takım arkadaşın da iyileşir.
+
+![Serbest Arena’da dört oyuncu ve raund puanları](../preview/Harmony-Arena-FFA.png)
+
+## Bağlantı ve kopma
+
+- `CHECK YOUR CODE` veya `ENTER 12 CHARACTERS` görünürse kodu tekrar kopyala. Boşluklar ve tireler isteğe bağlıdır. 0, 1, I ve O kullanılmaz.
+- `LOBBY FULL` tüm yerlerin dolu olduğunu, `MATCH IN PROGRESS` kurucunun maçı başlatmış olduğunu gösterir. Kurucu **F8** ile lobiye dönebilir.
+- Bir misafir ayrılırsa maç sona erer ve kalanlar aynı kodla yeni bir maça hazırlanabilir. Boş yere tekrar girilebilir. Kurucu çıkarsa oda kapanır. Kurucunun tek başına beklediği lobi 30 dakika hareketsiz kalırsa kapanır.
+- `LOBBY NOT FOUND` veya `JOIN TIMEOUT` durumunda kurucunun lobiyi açık tuttuğundan, herkesin aynı paketi kullandığından ve iroh ağına erişebildiğinden emin ol.
+- **DIRECT** kurucuyla doğrudan veri iletimini, **RELAY** iroh aktarmasını gösterir. **MS** tahmini gidiş dönüş süresidir. Kurucu en yüksek değeri, konuk kurucuyla arasındaki değeri görür.
+
+Kod bir özel davettir. Yalnızca katılmasını istediğin kişilerle paylaş. Bağlantı kodu, panodaki metin veya ağ kimliği test kayıtlarına yazılmaz. Oyunun arkadaş maçları için merkezi bir maç sunucusu, otomatik kurucu devri veya hile önleme servisi yoktur.
 
 ## Kodda nereden başlamalı?
 
-| Adım | Dosya ve işlev | İncelenecek davranış |
-|---|---|---|
-| Oda ve taşıma | [net.rs](../src/bin/field/net.rs) | Geçici kimlik, 10 dakikalık davet, iroh bağlantısı, yol seçimi ve RTT. Orijinal davet kodlarını kayıtlara koyma. |
-| Girdi toplama | [session.rs](../src/bin/field/roster/duel/session.rs) · `Game::play_frame` | Yerel cihazın kare hızından bağımsız 60 Hz komut üretimi. Tek seferlik basışları tüketir. Rakip iki kareden fazla öndeyse saati geçici olarak 1,12 kat hızlandırır. |
-| Komut | [duel.rs](../src/bin/field/roster/duel.rs) · `Command` | Hareketi ve nişanı dünya koordinatlarına çevirir. Can, konum, kamera ve görüntü boyutu karşıya gönderilmez. |
-| Tahmin ve düzeltme | [sync.rs](../src/bin/field/roster/duel/sync.rs) · `Match::reconcile` | İki komut da gelince `confirmed` ilerler. `view` kopyasına henüz onaylanmamış yerel komutlar ve rakibin son basılı tuşları uygulanır. |
-| İsabet | [duel.rs](../src/bin/field/roster/duel.rs) · `Duel::substep` | Her komutta iki adet 120 Hz adım çalışır. İki tarafın vuruşu alınır, savunma çözülür ve hasar uygulanır. Aynı anda savrulma mümkündür. |
-| Tepki | [impact.rs](../src/bin/field/roster/impact.rs) · `Response` | Savrulma sayacı, yön, uçuş ve kısa koruma süresi geri sarılabilir durumun parçasıdır. Ağın yakalama alanı görsel iplerden bağımsızdır. |
-| Sunum | [sfx.rs](../src/bin/field/roster/duel/sfx.rs), [camera.rs](../src/bin/field/roster/duel/camera.rs) | Yerel saldırı sesi tahminle başlar. Karşı saldırı, isabet ve sonuç sesleri onay bekler. Kamera değişikliği maç sonucunu değiştirmemeli. |
+| Parça | Kaynak ve görev |
+|---|---|
+| Lobi kodu | [code.rs](../src/bin/field/net/lobby/code.rs) 52 rastgele bit, 3 bit aktarma seçimi ve son karakterde yazım kontrolü kullanır. Geçici arama bağlantısı yalnızca aktarma üzerinden çalışır. Kodu bilen kişi geçici bağlantı bilgisini alır. Asıl oyun kimliği ve 16 baytlık davet anahtarı bağımsız üretilir. |
+| Lobi yönetimi | [state.rs](../src/bin/field/net/lobby/state.rs) kararlı P1–P4 numaralarını maçtaki yerlere eşler. [host.rs](../src/bin/field/net/lobby/host.rs) oyuncuyu bağlantısından tanır, katılımı ve hazır onaylarını yönetir, komutları kalan oyunculara sırayla iletir. |
+| Arayüz | [Lobi ekranı](../src/bin/field/roster/duel/interface/lobby.rs) ve [oyun geçişleri](../src/bin/field/roster/duel/session/party.rs) kod, kopyalama, takım seçimi ve maça girişi yönetir. |
+| Simülasyon | [sync.rs](../src/bin/field/roster/duel/sync.rs) bütün oyuncuların komutları ulaşınca onaylı kareyi ilerletir. Eksik oyuncuların hareketi son basılı tuşlardan tahmin edilir. Gelen diğer oyuncuların komutları bekletilmez. |
+| Çarpışmalar | [contacts.rs](../src/bin/field/roster/duel/contacts.rs) her 60 Hz komut için iki adet 120 Hz adım çalıştırır. Tüm saldırganların isabetleri toplanır ve her savunmacının kalkanı bir kez hesaplanır. |
+| Twin Gates | [siege.rs](../src/bin/field/roster/duel/siege.rs) ve [lanes.rs](../src/bin/field/roster/duel/siege/lanes.rs) iki rakibi, her taraftaki yedi yapıyı ve takım başına 24 koridor minyonu ile 8 kamp savaşçısını izler. Ayrıca 8 tarafsız kamp yaratığı bulunur. Rakip kahramanların hedef yuvaları 0 ve 48’dir. Takım arkadaşına hedef yuvası atanmaz. |
+| Sunum | [Kamera](../src/bin/field/roster/duel/camera.rs), [HUD](../src/bin/field/roster/duel/interface/four.rs) ve [sesler](../src/bin/field/roster/duel/sfx.rs) oyuncuya özeldir. Yetenek başlangıcı yerel tahminden duyulabilir. İsabetler onaylı kareden gelir. |
 
 ## Zaman ve paket biçimi
 
-`WINDOW = 20` en çok 333 ms ileri tahmine izin verir. Bu üst sınıra ulaşılırsa girdi akışı yetişene kadar yeni adım bekler. Sabit bir gecikme eklenmez. 200 ms gidiş dönüşte simetrik bir hatta son rakip girdisi yaklaşık 6 komut geridedir. Kendi karakterin hemen hareket eder. Rakip o sırada yön veya savunma değiştirdiyse düzeltme görebilirsin.
+Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyuncu yalnızca kendi komutlarını gönderir. Paketler oyuncunun sahadaki konumunu veya canını taşımaz. Kurucu, alıcıya kendi komutunu geri göndermez. Aktarmalı bağlantıda ardışık komutlar yaklaşık 25 ms aralıklarla birleştirilebilir. Doğrudan bağlantıda bu bekleme uygulanmaz. Her maçta ve lobiye dönüşte oturum sayacı değişir. Önceki maçtan geciken tuşlar yeni maça uygulanmaz.
 
-`HA2-` daveti ve `baylel/harmony-arena/duel/2` protokolü v0.2.0 ile kullanılır. Aynı kod tabanından derlenmiş iki istemciyle çalış. Simülasyon veya komut uyumluluğu bozulduğunda ikisini de güncelle. İki uç sıralı ve güvenilir akışla saniyede 60 adet 24 baytlık komut gönderir. Taşıma ek yükü hariç yön başına 1.440 bayt/sn eder.
+Tahmin sınırı 1’e 1 için 20, dört kişilik maçta 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
+
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/5`, geçici arama protokolü `baylel/harmony-arena/locator/1` adını kullanır.
+
+Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
+
+Maçta **F1–F6** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Ölüyken yapılan seçim doğum zamanını değiştirmez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
+
+Her misafir saniyede 60 komut üretir. Dört kişilik maçta, taşıma ek yükü hariç misafir başına yaklaşık 1.920 bayt/sn gönderim ve 5.760 bayt/sn alım gerekir. Aşağıdaki tablo 24 baytlık komut içeriğini gösterir.
 
 | Baytlar | İçerik |
 |---|---|
 | 0–3 | Girdi sıra numarası |
 | 4–7 | Onaylanan son kare |
 | 8–11 | Onaylanan durumun 32 bitlik karşılaştırma değeri |
-| 12–13 | Tuşlar, kilit, nişan ve rövanş seçimi |
+| 12–13 | Tuşlar, kilit, nişan, kahraman veya yetenek seçimi, rövanş oyu |
 | 14–15 | İki işaretli hareket bileşeni |
-| 16–19, 20–23 | Her eksen için zemin konumu ve nişan yönü. Konumların üst bitleri Bekonto’nun mühimmat seçimini taşır. |
+| 16–19, 20–23 | Her eksen için çeyrek birim duyarlıkta zemin konumu ve nişan yönü. Konumların üst bitleri Bekonto’nun mühimmat seçimini taşır. |
 
-Çok baytlı alanlar little-endian sıralıdır. `Duel::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
+Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–6 aralığında kahraman numarasını taşır. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Rövanş oylamasında 14. bit açık, 6. ve 7. bitler kapalıdır. Üç seçim de tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
 
-## Değişikliği ölç
+Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
+
+## Dört kişilik testler
+
+İlk üç test çevrimdışı çalışır. İnternet testleri dahili iroh aktarmalarını kullanır. `four_process_lobby` kurucuyla birlikte dört ayrı oyun süreci çalıştırır. Kodu standart girişten iletir ve sistem panosunu değiştirmez. İstemciler 45, 60, 75 ve 90 Hz hızlarındadır. Birinin 410 ms duraklamasının ardından Arena ve Twin Gates’te onaylı durumlar karşılaştırılır. İki kişi ayrıldıktan sonra aynı lobide P1 ve P4 düellosu da oynanır.
+
+```powershell
+cargo test --release --locked --bin field four_tests
+cargo test --release --locked --bin field lobby_tests
+cargo test --release --locked --bin field net::lobby
+cargo test --release --locked --bin field private_lobby -- --ignored --test-threads=1
+cargo test --release --locked --bin field four_process_lobby -- --ignored --nocapture
+try {
+    $env:ARENA_VIA_RELAY = "1"
+    $env:ARENA_FULL_MATCH = "1"
+    cargo test --release --locked --bin field four_process_lobby -- --ignored --nocapture
+} finally {
+    Remove-Item Env:ARENA_VIA_RELAY, Env:ARENA_FULL_MATCH -ErrorAction SilentlyContinue
+}
+```
+
+`ARENA_FULL_MATCH` seçilirse her iki dört kişilik maçta da sonuç ve rövanşa kadar oynanır. Bu testlerde saldırı ve hareketler gerçek oyun komutlarıyla üretilir. Oyuncuların başlangıçta karşılıklı saldırmasının ardından savunma tarafı bekler. Aynı makinede başlatılan süreçler farklı ev ağlarının tamamını temsil etmez.
+
+`timing stage` satırında her süreç için bekleme sayısı, ardışık en uzun bekleme ve toplam bekleme ayrı yazılır. Bunlar yerel tahmin sınırına gelindiğinde ilerlemeyen görüntü karelerinin sürelerinden hesaplanır. Ağ gecikmesini ise `rtt` alanı gösterir. İlk sahne Arena, ikincisi Twin Gates, sonuncusu iki kişilik düellodur.
+
+### Dört kişilik Windows x64 denemesi · 25 Aralık 2026
+
+**v0.6.0** ile aynı Windows bilgisayarında kurucu ve üç misafir ayrı süreçlerde çalıştı. Arena’da 493. karede, Twin Gates 2v2’de 813. karede dört oyuncunun da onayladığı oyun durumları eşleşti. Lobi iki oyuncuya düştükten sonra 265. karede iki oyuncu aynı oyun durumunu gördü.
+
+Aktarmalı bağlantıdaki tam maç denemesinde dört oyuncu sırasıyla Q, C, E ve sağ tık yeteneklerini açtı. Batıdan bir oyuncu kuzeybatı kampını temizledi. Takım arkadaşı koridorda ilerledi. Kurucunun 1.112. karedeki kaydında aynı takımın iki oyuncusu 97 ve 68 XP’ye, diğer iki oyuncu 32’şer XP’ye sahipti. Dört istemci de kamp savaşçılarının katıldığını, oyuncuların farklı XP kazandığını ve maç sonunda aynı takımın kazandığını doğruladı. Dördü de yeni kahramanlarla rövanşa geçti. Bağlantı testi için savunmacılar açılıştan sonra yerlerinde bekledi.
+
+#### Önceki sürümden ölçümler
+
+v0.5.0 için aynı bilgisayarda kurucu ile üç misafir ayrı süreçlerde çalıştı. Her süreç kendi komutlarını üretti. Dört oyuncunun onayladığı oyun durumu Arena’da 493. karede, Twin Gates’te 813. karede karşılaştırıldı.
+
+| Deneme | Arena FFA | Twin Gates 2v2 |
+|---|---|---|
+| Otomatik bağlantı, aynı bilgisayarda doğrudan iletim | Dört durum eşleşti. P1 kazandı ve rövanş başladı. | Dört durum eşleşti. Batı takımı kazandı ve rövanş başladı. |
+| Yalnızca aktarma, gözlenen ortanca gidiş dönüş süresi 205–206 ms | Dört durum eşleşti. P1 kazandı ve rövanş başladı. | Dört durum eşleşti. Batı takımı kazandı ve rövanş başladı. |
+
+Her iki denemede de yeni kahramanlar seçildi ve rövanşta skor sıfırlandı. P2 ile P3 ayrıldıktan sonra kurucu lobi kapasitesini ikiye düşürdü. P1 ile P4’ün durumları 265. karede eşleşti. Ayrı bir testte dolu lobiye beşinci oyuncu alınmadı. Maç sırasında bir misafir ayrıldığında kalanlar aynı lobiye döndü ve boşalan yere yeni bir misafir katıldı.
+
+Ayrı bir aktarma denemesinde kurucu, ekran üzerinden takım arkadaşını seçti. Misafirlerden biri portreye tıklayarak kahraman seçti, diğeri hazır düğmesine bastı. Eşzamanlı başka oyun testleri çalışırken bir istemcide Twin Gates boyunca toplam 2,65 saniye komut beklemesi ölçüldü. Bu denemede tek bir kesintinin süresi ölçülmedi. Aynı senaryo tek başına tekrarlanınca 410 ms süren yapay duraklama dahil en uzun ardışık bekleme yaklaşık 133 ms oldu. Twin Gates’te kurucunun toplam beklemesi 50 ms, en uzun beklemesi yaklaşık 17 ms idi. Her iki denemede de dört oyuncu aynı kazananı gördü ve rövanşa geçti.
+
+Bu süreler test sırasındaki bağlantıya aittir. Dört ayrı evden oynandığında gecikme değişebilir. Senaryodaki kazananlar kahramanların güç dengesini ölçmez.
+
+## İki kişilik bağlantı testleri
 
 Önce ağ bağlantısı gerektirmeyen testleri çalıştır. Asimetrik gecikmede altı kahraman, 200 ms gidiş dönüşte yerel komut zamanı ve Bekonto’nun ağıyla başlayan savrulma ayrı ayrı kontrol edilebilir.
 
@@ -43,19 +120,22 @@ Davetli iki oyuncu aynı simülasyonu çalıştırır. İlk bağlantıyı iroh k
 cargo test --release --locked --bin field asymmetric_jitter_resimulates_every_kit
 cargo test --release --locked --bin field local_movement_and_cast_start
 cargo test --release --locked --bin field delayed_net_and_impaler
+cargo test --release --locked --bin field twin_gates_rollback_covers_all_kits_and_both_lanes
 cargo test --release --locked --no-fail-fast
 ```
 
-Aşağıdaki testler gerçek internet bağlantısı kullanır. `two_process_duel` aynı programın iki işlemini başlatır. Daveti anonim boruyla iletir ve sistem panosunu değiştirmez. İkinci koşuda 144 Hz ve 30 Hz istemcilerden biri 570 ms duraklatılır.
+Aşağıdaki testler gerçek internet bağlantısı kullanır. `two_process_duel` ve `two_process_twin_gates` aynı programın iki işlemini başlatır. Davet anonim boruyla iletilir. Sistem panosu değişmez. `ARENA_FULL_MATCH` açıkken sonuç ve rövanş da doğrulanır. İki süreç de maçta kahraman değiştirir, ilk kahramanına geri döner ve eşinin seçimini doğrular. Konuk ses panelini yarım saniye açık tutar. Kısa senaryo Twin Gates’te 1.410, Arena’da 564. karede iki tarafın durumunu karşılaştırır. `ARENA_MIXED_FPS` ile 144 Hz ve 30 Hz istemcilerden biri 570 ms duraklatılır.
 
 ```powershell
 cargo test --release --locked --bin field net::tests -- --include-ignored --nocapture
 $env:ARENA_FULL_MATCH = '1'
+$env:ARENA_MIXED_FPS = '1'
 try {
     cargo test --release --locked --bin field two_process_duel -- --ignored --nocapture
+    cargo test --release --locked --bin field two_process_twin_gates -- --ignored --nocapture
     $env:ARENA_VIA_RELAY = '1'
-    $env:ARENA_MIXED_FPS = '1'
     cargo test --release --locked --bin field two_process_duel -- --ignored --nocapture
+    cargo test --release --locked --bin field two_process_twin_gates -- --ignored --nocapture
 } finally {
     $env:ARENA_FULL_MATCH = $null
     $env:ARENA_VIA_RELAY = $null
@@ -63,17 +143,17 @@ try {
 }
 ```
 
-### Windows x64 ölçümü · 24 Aralık 2026
+### Önceki sürümde iki kişilik Windows x64 ölçümü · 25 Aralık 2026
 
-Susuki v0.2.0 ve Windows x64 paketinin derleme ayarlarıyla aynı makinede iki işlem çalıştı. Her yol için üç saniyelik başlangıç süresinden sonra 21 adet 24 baytlık gidiş dönüş ölçüldü.
+Harmony Arena v0.4.0 ve Susuki v0.2.0 ile aynı bilgisayarda iki işlem çalıştı. Her bağlantı yolunda üç saniyelik başlangıçtan sonra 21 adet 24 baytlık paketin gidiş dönüş süresi ölçüldü.
 
-| Yol | Ortanca RTT | p95 RTT | Maç ve rövanş |
+| Yol | Ortanca RTT | p95 RTT | Arena ve Twin Gates |
 |---|---:|---:|---|
-| Otomatik, aynı bilgisayarda DIRECT | 0,20 ms | 0,26 ms | İki uçta aynı durum ve kazanan |
-| Zorunlu RELAY EU | 206,84 ms | 243,21 ms | Farklı kare hızları ve duraklamaya rağmen aynı durum ve kazanan |
+| Otomatik, aynı bilgisayarda DIRECT | 0,17 ms | 0,21 ms | Her iki maçta da durum ve kazanan iki uçta eşleşti |
+| Zorunlu RELAY EU | 203,99 ms | 214,09 ms | Her iki maçta da durum ve kazanan iki uçta eşleşti |
 
-Her iki koşuda Star Boy ile Bekonto rövanşı başladı. Hatalı davet ve dolu odaya üçüncü giriş denemeleri reddedildi.
+İlk istemci 144 Hz, ikincisi 30 Hz hızında çalıştı. Yavaş istemciyi ayrıca 570 ms duraklattık. Her iki haritada da maç içinde kahraman değişimleri iki uçta eşleşti. Konuk ses panelini açtığında simülasyon devam etti. Twin Gates’te her iki bağlantı yolunda da karşılıklı saldırıların ardından bir oyuncu savunmayı bıraktı. Üç kule ile core yıkıldı ve iki istemci aynı sonuçta buluştu. Dört maçta da Star Boy ile Bekonto rövanşı başladı. Hatalı davet ve dolu odaya üçüncü giriş denemeleri reddedildi.
 
 İki ev arasındaki performans henüz ölçülmedi. Bir sonraki karşılaştırmada iki ayrı erişim noktasında aynı sürümü aç. Geri sayımda ve raund başladıktan 10 saniye sonra DIRECT veya RELAY bilgisini ve MS değerini kaydet. Her iki uçta yerel komutun ilk görüntülendiği kareyi, beklenen kare sayısını, düzeltme mesafesini ve yeniden simülasyon süresini ayrı değerlendir. Ağ rotası ve tahmin maliyeti farklı sorunlara işaret edebilir.
 
-Optimizasyon için `Match::reconcile` içindeki `confirmed.clone()` ve tekrar oynatılan adımları profillemek iyi bir başlangıçtır. Özellikle çok sayıda görsel parça üreten sahnelerde ölç. Değişiklikten sonra aynı girdilerde `confirmed` ve `view` değerlerinin tekrar birleştiğini ve tek seferlik saldırıların ikinci kez çalmadığını doğrula.
+Optimizasyon için `Simulation::reconcile` içindeki `confirmed.clone()` ve tekrar oynatılan adımları profillemek iyi bir başlangıçtır. Özellikle çok sayıda görsel parça üreten sahnelerde ölç. Değişiklikten sonra aynı girdilerde `confirmed` ve `view` değerlerinin tekrar birleştiğini ve tek seferlik saldırıların ikinci kez çalmadığını doğrula.

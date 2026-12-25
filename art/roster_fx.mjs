@@ -296,4 +296,55 @@ asset('plume',36,98,22,v=>{
   v.chain([[-4,39,22,5],[0,19,25,4.1],[-5,-6,20,1.1],[-6,-15,21,.3]],forge[6])
   v.chain([[7,34,18,4.1],[11,7,18,2.3],[7,-14,14,.5]],forge[5])
 },forge.slice(2))
+// Cast filigree. Keep each piece readable over a dark ground plane, with
+// a luminous cutting edge and a dimmer second hue. Local +Y is the tip.
+// A hooked fleck of obsidian with two thin tongues of fire.
+asset('cinder',20,30,12,v=>{
+  v.chain([[-1,-13,4,.45],[-4,-4,5,2.4],[0,2,6,4.7],[1,8,7,3.8],[0,13,9,.5]],flame[1])
+  v.chain([[3,-11,6,.45],[5,-5,8,1.7],[4,2,10,2.7],[2,9,10,1.7]],flame[3])
+  v.chain([[-1,-6,8,.35],[0,-1,9,1.1],[0,4,10,2.45],[0,10,10,.5]],flame[5])
+})
+// A curved blade with turquoise inlay and a trail of grains.
+asset('sirocco',32,30,8,v=>{
+  v.chain([[-14,-10,2,.4],[-8,-1,2,1.55],[-2,5,3,3.2],[6,9,4,2.4],[14,11,4,.4]],gold[3])
+  v.chain([[-13,-7,4,.33],[-6,3,5,1.3],[1,9,5,1.9],[13,11,5,.3]],beam[1])
+  v.chain([[-5,-6,4,.23],[2,1,6,1.65],[8,4,6,.45]],frost[1])
+  v.ball(6,-6,3,1.9,1.9,1.9,gold[4])
+},[...beam,...gold.slice(-2),frost[1]])
+// An impossible orbit around an unlit core.
+asset('umbra-knot',26,30,14,v=>{
+  v.ball(0,0,9,6.1,7.8,6.3,umbra)
+  for(const s of [-1,1]){
+    v.chain([[8*s,-11*s,4,.4],[9*s,0,8,2.3],[6*s,7*s,10,2.1],[-1*s,12*s,13,1.46],[-7*s,13*s,15,.3]],violet[2])
+    v.chain([[10*s,0,8,.45],[7*s,7*s,12,1.15],[-1*s,12*s,14,1.1]],violet[4])
+  }
+  v.rod([0,-3,15],[0,3,15],1.3,.15,violet[3])
+},violet.slice(2))
+// A broken fork of ice. The exposed facet is almost white.
+asset('ice-fork',28,34,11,v=>{
+  v.chain([[0,-15,3,.4],[-1,-5,5,3.2],[0,6,7,4.2],[1,15,12,.51]],ice[3])
+  for(const s of [-1,1]){
+    v.chain([[0,-9,4,2.32],[s*7,-3,6,2.2],[s*11,6,6,.45]],ice[4])
+    v.rod([s*7,-3,8],[s*11,6,7],1.3,.35,frost[2])
+  }
+  v.chain([[-1,-11,6,.34],[1,3,10,2.39],[1,14,13,.4]],frost[3])
+})
+// Notched fletching. Its two vanes separate on a roll or a cast.
+asset('quill',22,36,9,v=>{
+  v.rod([0,-15,5],[0,16,6],1.5,.51,gold[4])
+  for(const s of [-1,1]){
+    v.chain([[s*9,-14,3,.5],[s*7,-6,4,2.6],[s*2,4,5,1.95],[0,9,6,.6]],0x93bd32)
+    v.chain([[s*8,-5,6,.3],[s*6,2,7,2.4],[s*1,10,7,1.2],[0,13,7,.2]],0xd7f774)
+    v.rod([s*6,4,8],[0,12,8],1.03,.3,beam[1])
+  }
+},[gold[4],0xd7f774,beam[1]])
+// A pierced four-pointed star, split into a warm and a cold half.
+asset('sun-spear',28,36,9,v=>{
+  for(const s of [-1,1]){
+    const c=s===1?gold[4]:beam[0]
+    v.chain([[0,-16,5,.3],[s*4,-4,5,1.93],[s*12,0,5,.5],[s*4,4,5,1.93],[0,16,5,.3]],c)
+    v.chain([[0,-15,7,.2],[s*3,-4,7,1.1],[s*10,0,7,.9],[s*3,4,7,1.1],[0,15,7,.2]],glow)
+  }
+  v.ball(0,0,7,1.55,1.55,1.8,frost[0])
+},[glow,gold[4],beam[0],frost[0]])
 writeFileSync(root+'objects.json',JSON.stringify({refs:[{turn:35,t:1.3},{turn:200,t:2.7},{turn:0,t:0}],background:[26,31,39],objects},null,1)+'\n')

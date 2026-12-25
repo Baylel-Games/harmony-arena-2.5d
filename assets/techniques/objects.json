@@ -2949,6 +2949,396 @@
      ]
     }
    ]
+  },
+  {
+   "id": "fx-cinder",
+   "w": 20,
+   "h": 30,
+   "count": 12,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       254,
+       255
+      ],
+      [
+       230,
+       225,
+       255
+      ],
+      [
+       255,
+       228,
+       178
+      ],
+      [
+       255,
+       244,
+       207
+      ],
+      [
+       255,
+       253,
+       250
+      ],
+      [
+       211,
+       150,
+       255
+      ],
+      [
+       245,
+       221,
+       255
+      ],
+      [
+       244,
+       94,
+       7
+      ],
+      [
+       255,
+       150,
+       18
+      ],
+      [
+       255,
+       210,
+       59
+      ],
+      [
+       255,
+       243,
+       155
+      ],
+      [
+       221,
+       250,
+       255
+      ],
+      [
+       245,
+       254,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/cinder.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-sirocco",
+   "w": 32,
+   "h": 30,
+   "count": 8,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       228,
+       178
+      ],
+      [
+       255,
+       244,
+       207
+      ],
+      [
+       255,
+       253,
+       250
+      ],
+      [
+       255,
+       198,
+       80
+      ],
+      [
+       255,
+       244,
+       149
+      ],
+      [
+       164,
+       238,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/sirocco.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-umbra-knot",
+   "w": 26,
+   "h": 30,
+   "count": 14,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       173,
+       119,
+       250
+      ],
+      [
+       211,
+       150,
+       255
+      ],
+      [
+       245,
+       221,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/umbra-knot.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-ice-fork",
+   "w": 28,
+   "h": 34,
+   "count": 11,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       254,
+       255
+      ],
+      [
+       230,
+       225,
+       255
+      ],
+      [
+       255,
+       228,
+       178
+      ],
+      [
+       255,
+       244,
+       207
+      ],
+      [
+       255,
+       253,
+       250
+      ],
+      [
+       211,
+       150,
+       255
+      ],
+      [
+       245,
+       221,
+       255
+      ],
+      [
+       244,
+       94,
+       7
+      ],
+      [
+       255,
+       150,
+       18
+      ],
+      [
+       255,
+       210,
+       59
+      ],
+      [
+       255,
+       243,
+       155
+      ],
+      [
+       221,
+       250,
+       255
+      ],
+      [
+       245,
+       254,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/ice-fork.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-quill",
+   "w": 22,
+   "h": 36,
+   "count": 9,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       244,
+       149
+      ],
+      [
+       215,
+       247,
+       116
+      ],
+      [
+       255,
+       244,
+       207
+      ]
+     ],
+     "frames": [
+      "sheets/quill.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-sun-spear",
+   "w": 28,
+   "h": 36,
+   "count": 9,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       254,
+       255
+      ],
+      [
+       255,
+       244,
+       149
+      ],
+      [
+       255,
+       228,
+       178
+      ],
+      [
+       119,
+       206,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/sun-spear.png"
+     ]
+    }
+   ]
   }
  ]
 }

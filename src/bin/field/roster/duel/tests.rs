@@ -554,11 +554,11 @@ fn local_movement_and_cast_start_do_not_wait_for_a_200_ms_round_trip() {
                 assert_eq!(m.confirmed.players[local].position, origin);
             }
             if frame == 10 {
-                assert_eq!(sfx::counts(&m.view.players[local])[E], 1);
-                assert_eq!(sfx::counts(&m.confirmed.players[local])[E], 0);
+                assert_eq!(m.view.players[local].action_counts()[E], 1);
+                assert_eq!(m.confirmed.players[local].action_counts()[E], 0);
             }
             if frame == 16 {
-                assert_eq!(sfx::counts(&m.confirmed.players[local])[E], 1);
+                assert_eq!(m.confirmed.players[local].action_counts()[E], 1);
             }
         }
         for packet in delayed {
@@ -571,3 +571,293 @@ fn local_movement_and_cast_start_do_not_wait_for_a_200_ms_round_trip() {
 
 #[path = "impact_tests.rs"]
 mod reactions;
+
+/// Independent peers receive asymmetrical bursts, then compare the authoritative
+/// map after projectiles, control effects, kills and the first captain wave.
+#[test]
+fn twin_gates_rollback_covers_all_kits_and_both_lanes() {
+    for pair in [[Scorch, Colossus], [Bekonto, Kumbaba], [Abaraku, StarBoy]] {
+        let mut a = Match::on_map(art(), pair, 0, true).unwrap();
+        let mut b = Match::on_map(art(), pair, 1, true).unwrap();
+        let mut ab = std::collections::VecDeque::new();
+        let mut ba = std::collections::VecDeque::new();
+        let (mut oracle, mut boards) = Duel::new(art(), pair).unwrap();
+        oracle.set_siege();
+        for n in 0..1920 {
+            let map = oracle.siege.as_ref().unwrap();
+            let cmds = [map.bot(&oracle, 0), map.bot(&oracle, 1)];
+            oracle.step(&mut boards, art(), cmds);
+            ab.push_back(a.submit(cmds[0]).unwrap());
+            ba.push_back(b.submit(cmds[1]).unwrap());
+            if n % 4 == 0 {
+                while ab.len() > 6 {
+                    b.ingest(ab.pop_front().unwrap()).unwrap();
+                }
+            }
+            if n % 7 == 0 {
+                while ba.len() > 10 {
+                    a.ingest(ba.pop_front().unwrap()).unwrap();
+                }
+            }
+            a.reconcile(art()).unwrap();
+            b.reconcile(art()).unwrap();
+            assert_eq!(a.view.frame, n + 1);
+            assert_eq!(b.view.frame, n + 1);
+        }
+        for p in ab {
+            b.ingest(p).unwrap();
+        }
+        for p in ba {
+            a.ingest(p).unwrap();
+        }
+        let expected = oracle.signature();
+        // A 32-second run covers the forward patrol (0.8), the first
+        // base pack (9.8) and the captain pack (27.8), plus countdown.
+        let map = oracle.siege.as_ref().unwrap();
+        assert_eq!(map.wave, 3);
+        for lane in 0..2 {
+            for team in 0..2 {
+                assert!(map
+                    .units
+                    .iter()
+                    .any(|u| u.alive() && u.captain && u.team == team && u.lane == lane));
+            }
+        }
+        for m in [&mut a, &mut b] {
+            m.reconcile(art()).unwrap();
+            assert_eq!(m.view.signature(), expected);
+            assert_eq!(m.confirmed.signature(), expected);
+        }
+        let m = oracle.siege.as_mut().unwrap();
+        m.posts[4].hp -= 13.;
+        assert_ne!(
+            oracle.signature(),
+            expected,
+            "tower health missing from sync"
+        );
+    }
+}
+
+fn pick_live(hero: Hero) -> Command {
+    let mut keys = Keys::default();
+    keys.hero.choose = hero as u8 + 1;
+    Command::from_keys(&keys, 0., None, None, false)
+}
+
+#[test]
+fn live_choices_are_one_shot_and_cannot_vote_or_turn_into_attacks() {
+    for h in HEROES {
+        let c = pick_live(h);
+        assert_eq!(c.switch_to(), Some(h));
+        assert_eq!(c.hold(), IDLE);
+        assert_eq!(Command::decode(c.encode(67, 50, 123), 67).unwrap().0, c);
+        assert_eq!(Command::vote(h).switch_to(), None);
+        let mut pending = attack(Q);
+        pending.merge(c);
+        pending.merge(attack(R));
+        pending.merge(attack(E));
+        assert_eq!(pending, c);
+        pending.merge(pick_live(StarBoy));
+        assert_eq!(pending, pick_live(StarBoy));
+    }
+    for n in [
+        VOTE | 7,
+        SWITCH,
+        SWITCH | 7,
+        SWITCH | 0x100 | 2,
+        SWITCH | HARMONY | 1,
+    ] {
+        assert!(Command::decode(Command { buttons: n, ..IDLE }.encode(1, 0, 0), 1).is_err());
+    }
+    let (mut d, mut boards) = fight([Kumbaba, Scorch], 200.);
+    d.step(&mut boards, art(), [Command::vote(Bekonto); 2]);
+    assert_eq!(d.next_heroes, [Kumbaba, Scorch]);
+    d.phase = Phase::Won(0);
+    d.step(&mut boards, art(), [pick_live(StarBoy); 2]);
+    assert_eq!(d.votes, [false; 2]);
+    assert_eq!(d.next_heroes, [Kumbaba, Scorch]);
+}
+
+#[test]
+fn choosing_a_hero_keeps_health_fraction_control_and_recharge_through_all_six_kits() {
+    let (mut d, mut boards) = fight([Bekonto, Scorch], 270.);
+    d.score = [1, 0];
+    d.players[0].roster.a.hp = 88.;
+    d.players[0].roster.a.shield = 40.;
+    d.players[0].roster.a.cd[R] = 33.;
+    d.players[0].roster.a.total[R] = 45.;
+    d.players[0].roster.a.cd[E] = 4.;
+    d.players[1].roster.a.foes[0].net = 1.;
+    let spot = d.players[0].position;
+    let checkpoint = d.clone();
+    let hash = checkpoint.signature();
+    for h in [Kumbaba, Scorch, Colossus, StarBoy, Abaraku, Bekonto] {
+        d.step(&mut boards, art(), [pick_live(h), pick_live(Colossus)]);
+        let f = &d.players[0];
+        assert_eq!(f.roster.hero(), h);
+        assert_eq!(f.position, spot);
+        assert!((f.roster.a.hp - h.hp() * 0.4).abs() < 0.001);
+        assert_eq!(f.roster.a.shield, 0.);
+        assert!(f.recharge(R).0 > 32.8 && f.recharge(R).0 < 33.);
+        assert!(f.recharge(E).0 > 3.8 && f.recharge(E).0 < 4.);
+        assert!(d.players[1].roster.a.foes[0].net > 0.8);
+        assert_eq!(d.score, [1, 0]);
+        assert_eq!(d.initial[0].roster.hero(), h);
+        assert_eq!(d.initial[0].roster.a.hp, h.hp());
+        assert_eq!(checkpoint.signature(), hash);
+        assert_eq!(checkpoint.initial[0].roster.hero(), Bekonto);
+    }
+    d.reset_round();
+    assert_eq!(d.players[0].roster.hero(), Bekonto);
+    assert_eq!(d.players[1].roster.hero(), Colossus);
+    assert_eq!(d.players[0].recharge(R).0, 0.);
+}
+
+#[test]
+fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
+    let (mut d, mut boards) = fight([Bekonto, Abaraku], 300.);
+    d.players[0].roster.hunter.rolls = 1;
+    d.players[0].roster.hunter.refill = 0.5;
+    d.players[1].roster.voids.renew = vec![0.5, 2., 4.];
+    d.step(&mut boards, art(), [pick_live(Kumbaba); 2]);
+    d.players[0].ward.cooldown[8] = 7.;
+    d.step(&mut boards, art(), [pick_live(Scorch); 2]);
+    for _ in 0..60 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    d.step(&mut boards, art(), [pick_live(Bekonto), pick_live(Abaraku)]);
+    assert_eq!(d.players[0].roster.hunter.rolls, 2);
+    assert!((4.3..4.6).contains(&d.players[0].roster.hunter.refill));
+    assert_eq!(d.players[1].roster.voids.renew.len(), 2);
+    d.step(&mut boards, art(), [pick_live(Kumbaba), IDLE]);
+    assert!((5.8..6.1).contains(&d.players[0].ward.recharge(8).0));
+}
+
+#[test]
+fn local_and_remote_switches_reconcile_across_both_maps() {
+    for twin in [false, true] {
+        let pair = [Scorch, Bekonto];
+        let mut a = Match::on_map(art(), pair, 0, twin).unwrap();
+        let mut b = Match::on_map(art(), pair, 1, twin).unwrap();
+        let mut queue = std::collections::VecDeque::new();
+        let (mut oracle, mut boards) = Duel::new(art(), pair).unwrap();
+        if twin {
+            oracle.set_siege();
+        }
+        for i in 0..716 {
+            let cmd = std::array::from_fn(|side| {
+                if i % 83 == 5 || i == READY as u32 || i == READY as u32 + 1 {
+                    pick_live(HEROES[((i as usize / 83) + 2 * side) % 6])
+                } else {
+                    drive(i, side)
+                }
+            });
+            oracle.step(&mut boards, art(), cmd);
+            queue.push_back([a.submit(cmd[0]).unwrap(), b.submit(cmd[1]).unwrap()]);
+            if i % 4 == 0 {
+                while queue.len() > 7 {
+                    let [ab, ba] = queue.pop_front().unwrap();
+                    a.ingest(ba).unwrap();
+                    b.ingest(ab).unwrap();
+                }
+            }
+            a.reconcile(art()).unwrap();
+            b.reconcile(art()).unwrap();
+        }
+        for [ab, ba] in queue {
+            a.ingest(ba).unwrap();
+            b.ingest(ab).unwrap();
+        }
+        for game in [&mut a, &mut b] {
+            game.reconcile(art()).unwrap();
+            assert_eq!(game.view.signature(), oracle.signature());
+            assert_eq!(game.confirmed.signature(), oracle.signature());
+            assert_eq!(game.confirmed.next_heroes, oracle.next_heroes);
+            assert!(game.confirmed.switches.iter().all(|epoch| epoch.at > 0));
+        }
+    }
+}
+
+#[test]
+fn live_choices_keep_the_quiver_flicker_charges_and_jet_fuel_on_their_own_clocks() {
+    let (mut d, mut boards) = fight([Scorch, StarBoy], 300.);
+    d.players[0].combat.skills.refuel_in(5.);
+    d.players[1].roster.light.spent = 3;
+    d.players[1].roster.light.refill = 2.5;
+    d.step(&mut boards, art(), [pick_live(Bekonto), pick_live(Scorch)]);
+    let hunter = &mut d.players[0].roster.hunter;
+    hunter.ammo = 2;
+    hunter.tip = bekonto::Tip::Frost;
+    hunter.swap = 1.5;
+    d.step(&mut boards, art(), [pick_live(Colossus); 2]);
+    for _ in 0..60 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    d.players[1].roster.a.cd[SHIFT] = 5.;
+    d.step(&mut boards, art(), [pick_live(Scorch), pick_live(StarBoy)]);
+    assert!((3.86..4.05).contains(&d.players[0].combat.skills.refuel_time()));
+    assert_eq!(d.players[1].roster.light.spent, 3);
+    assert!((1.3..1.55).contains(&d.players[1].roster.light.refill));
+    assert!(d.players[1].recharge(SHIFT).0 > 4.9);
+    d.step(&mut boards, art(), [pick_live(Bekonto), IDLE]);
+    let h = &d.players[0].roster.hunter;
+    assert_eq!(h.ammo, 2);
+    assert!(h.tip == bekonto::Tip::Frost);
+    assert!((0.37..0.55).contains(&h.swap));
+}
+
+#[test]
+fn swapping_during_a_launch_cannot_break_the_stun_or_start_a_counterattack() {
+    let (mut d, mut boards) = fight([Scorch, Kumbaba], 260.);
+    d.players[0]
+        .roster
+        .a
+        .dealt
+        .add(80., Strike::blow([0., 12.], 3, 165., 1840.));
+    for _ in 0..7 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    let old = d.players[1].roster.height();
+    assert!(old > 1.);
+    d.step(&mut boards, art(), [IDLE, pick_live(StarBoy)]);
+    let p = &d.players[1];
+    assert!(p.roster.tumbling() && p.roster.height() > 1.);
+    assert_eq!(p.roster.hero(), StarBoy);
+    assert!((p.roster.a.hp - 136.).abs() < 0.001);
+    for _ in 0..8 {
+        d.step(&mut boards, art(), [IDLE, attack(R)]);
+        assert!(d.players[1].roster.tumbling());
+        assert_eq!(d.players[1].action_counts()[R], 0);
+    }
+    for _ in 0..150 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    assert!(!d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.height(), 0.);
+}
+
+#[test]
+fn sandwhirl_protects_for_exactly_the_cast_and_then_takes_damage_again() {
+    let (mut d, mut boards) = fight([Kumbaba, Bekonto], 220.);
+    let mut seen = 0;
+    for n in 0..95 {
+        let c = if n == 0 { attack(C) } else { IDLE };
+        d.step(&mut boards, art(), [c, IDLE]);
+        let player = &d.players[0];
+        assert_eq!(player.roster.a.immune, player.ward.whirling());
+        if player.ward.whirling() {
+            seen += 1;
+        }
+    }
+    assert!(seen > 20);
+    assert!(!d.players[0].roster.a.immune);
+    d.stage([HOME, add(HOME, [145., 0.])]);
+    for n in 0..28 {
+        d.step(
+            &mut boards,
+            art(),
+            [IDLE, if n == 0 { attack(L) } else { attack(L).hold() }],
+        );
+    }
+    assert!(d.players[0].roster.a.hp < Kumbaba.hp());
+}

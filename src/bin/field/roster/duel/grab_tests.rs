@@ -1,0 +1,270 @@
+//! A caught defender cannot change the outcome by mashing escape buttons.
+//! Compare against the same cast on an idle player so the finisher can still
+//! move or launch the victim without being mistaken for voluntary movement.
+use super::*;
+use crate::tests::art;
+
+fn skill(slot: usize) -> Keys {
+    let mut keys = Keys {
+        secondary: slot == R,
+        ..Default::default()
+    };
+    keys.hero.giant = slot == C;
+    keys
+}
+
+fn escape(t: usize) -> Command {
+    let mut keys = Keys {
+        mv: [0., 1.],
+        ..Default::default()
+    };
+    match t % 8 {
+        0 => keys.hero.dash = true,
+        1 => keys.hero.jump = true,
+        2 => keys.hero.choose = Colossus as u8 + 1,
+        3 => keys.skills[0] = true,
+        4 => keys.secondary = true,
+        5 => keys.primary = true,
+        6 => keys.hero.attack_held = true,
+        _ => {}
+    }
+    Command::from_keys(&keys, 0., Some([0., 1.]), None, false)
+}
+
+fn captured<const N: usize>(
+    heroes: [Hero; N],
+    spawn: [V; N],
+    slot: usize,
+    caught: usize,
+    hits: &[f32],
+    twin: bool,
+) {
+    let (mut game, mut boards) = Contest::new(art(), heroes).unwrap();
+    if twin {
+        game.set_siege();
+        game.siege
+            .as_mut()
+            .unwrap()
+            .progress
+            .fill(Progress::complete());
+    }
+    game.stage(spawn);
+    game.phase = Phase::Live(LIMIT);
+    let mut idle = game.clone();
+    let victim = N - 1;
+    let cast = skill(slot);
+    let opener = Command::from_keys(
+        &cast,
+        0.,
+        Some(towards(spawn[0], spawn[victim])),
+        Some(spawn[victim]),
+        true,
+    );
+    let mut damage = Vec::new();
+    for frame in 0..160 {
+        let mut commands = [Command::default(); N];
+        commands[0] = if frame == 0 { opener } else { opener.hold() };
+        if N == 4 && frame == caught {
+            // P2 has the same hero as P4 but is outside the attack.
+            commands[1] = escape(0);
+        }
+        idle.step(&mut boards, art(), commands);
+        if frame >= caught {
+            commands[victim] = escape(frame - caught);
+        }
+        let before = game.players[victim].roster.a.hp;
+        game.step(&mut boards, art(), commands);
+        let p = &game.players[victim];
+        let reference = &idle.players[victim];
+        assert_eq!(p.roster.hero(), Bekonto, "switched on frame {frame}");
+        assert_eq!(p.action_counts(), [0; 8], "acted on frame {frame}");
+        assert_eq!(p.position, reference.position, "moved on frame {frame}");
+        assert_eq!(p.roster.height(), reference.roster.height());
+        assert_eq!(p.roster.a.hp, reference.roster.a.hp);
+        if p.roster.a.hp < before {
+            damage.push(before - p.roster.a.hp);
+            assert_eq!(game.labels[victim].source, Some(0));
+            if damage.len() == hits.len() {
+                break;
+            }
+        }
+    }
+    assert_eq!(damage, hits);
+    assert_eq!(
+        game.players[victim].roster.a.hp,
+        Bekonto.hp() - hits.iter().sum::<f32>()
+    );
+    if N == 4 {
+        assert_eq!(game.players[1].action_counts()[SHIFT], 1);
+        assert!(dist(game.players[1].position, spawn[1]) > 50.);
+        for i in [1, 2] {
+            assert_eq!(game.players[i].roster.a.hp, heroes[i].hp());
+        }
+    }
+
+    // Let the authored knockdown and get-up play. Suppressed inputs must
+    // not fire afterwards. Fresh movement, roll and switch must all work.
+    for _ in 0..96 {
+        game.step(&mut boards, art(), [Command::default(); N]);
+    }
+    assert_eq!(game.players[victim].roster.hero(), Bekonto);
+    assert_eq!(game.players[victim].action_counts(), [0; 8]);
+    let landed = game.players[victim].position;
+    let mut commands = [Command::default(); N];
+    commands[victim] = escape(7);
+    for _ in 0..12 {
+        game.step(&mut boards, art(), commands);
+    }
+    assert!(game.players[victim].position[1] > landed[1] + 5.);
+    commands[victim] = escape(0);
+    game.step(&mut boards, art(), commands);
+    assert_eq!(game.players[victim].action_counts()[SHIFT], 1);
+    commands[victim] = escape(2);
+    game.step(&mut boards, art(), commands);
+    assert_eq!(game.players[victim].roster.hero(), Colossus);
+}
+
+fn positions() -> [V; 2] {
+    [add(HOME, [-80., 0.]), add(HOME, [80., 0.])]
+}
+
+#[test]
+fn light_volley_holds_from_the_beam_through_the_kick() {
+    captured([StarBoy, Bekonto], positions(), C, 11, &[35.], false);
+}
+
+#[test]
+fn divine_punishment_holds_for_all_four_hits() {
+    captured(
+        [StarBoy, Bekonto],
+        positions(),
+        R,
+        12,
+        &[20., 25., 25., 40.],
+        false,
+    );
+}
+
+#[test]
+fn flurry_holds_from_target_acquisition_through_the_fifth_cut() {
+    captured(
+        [Kumbaba, Bekonto],
+        positions(),
+        R,
+        31,
+        &[9., 9., 9., 9., 18.],
+        false,
+    );
+}
+
+#[test]
+fn twin_gates_divine_punishment_holds_p4_but_not_p2_or_the_ally_in_its_path() {
+    captured(
+        [StarBoy, Bekonto, Colossus, Bekonto],
+        [
+            siege::at(-80., siege::ROAD),
+            siege::at(-90., -siege::ROAD),
+            siege::at(0., siege::ROAD),
+            siege::at(80., siege::ROAD),
+        ],
+        R,
+        12,
+        &[20., 25., 25., 40.],
+        true,
+    );
+}
+
+#[test]
+fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
+    for (hero, slot, beam) in [(StarBoy, C, 10), (StarBoy, R, 11), (Kumbaba, R, 30)] {
+        for early in [true, false] {
+            let (mut game, mut boards) = Duel::new(art(), [hero, Bekonto]).unwrap();
+            game.stage(positions());
+            game.phase = Phase::Live(LIMIT);
+            let k = skill(slot);
+            let cast = Command::from_keys(&k, 0., Some([1., 0.]), None, false);
+            let mut roll = Keys {
+                mv: [1., 0.],
+                ..Keys::default()
+            };
+            roll.hero.dash = true;
+            let roll = Command::from_keys(&roll, 0., None, None, false);
+            let mut held = false;
+            for frame in 0..138 {
+                let trigger = if early { beam - 10 } else { beam - 2 };
+                let input = if frame == trigger {
+                    roll
+                } else {
+                    Command::default()
+                };
+                let attack = if frame == 0 { cast } else { cast.hold() };
+                game.step(&mut boards, art(), [attack, input]);
+                held |= game.captured(1);
+            }
+            assert_eq!(held, !early, "{hero:?} {slot} early={early}");
+            let expected = match (hero, slot) {
+                _ if early => 0.,
+                (Kumbaba, R) => 54.,
+                (StarBoy, C) => 35.,
+                _ => 110.,
+            };
+            assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, expected);
+            assert!(!game.captured(1));
+        }
+    }
+}
+
+#[test]
+fn switching_out_the_attacker_releases_the_target_immediately() {
+    for (hero, slot, frames) in [(StarBoy, C, 12), (StarBoy, R, 16), (Kumbaba, R, 35)] {
+        let (mut game, mut boards) = Duel::new(art(), [hero, Bekonto]).unwrap();
+        game.stage(positions());
+        game.phase = Phase::Live(LIMIT);
+        let k = skill(slot);
+        let attack = Command::from_keys(&k, 0., Some([1., 0.]), None, false);
+        for n in 0..frames {
+            let c = if n == 0 { attack } else { attack.hold() };
+            game.step(&mut boards, art(), [c, Command::default()]);
+        }
+        assert!(game.captured(1));
+        game.step(&mut boards, art(), [escape(2), Command::default()]);
+        assert!(!game.captured(1));
+        game.step(&mut boards, art(), [Command::default(), escape(0)]);
+        assert_eq!(game.players[1].action_counts()[SHIFT], 1);
+    }
+}
+
+#[test]
+fn every_hero_loses_control_during_a_confirmed_combo() {
+    for victim in HEROES {
+        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 110.), (Kumbaba, R, 54.)] {
+            let (mut game, mut boards) = Duel::new(art(), [hero, victim]).unwrap();
+            game.stage(positions());
+            game.phase = Phase::Live(LIMIT);
+            let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
+            let mut duration = 0;
+            for frame in 0..135 {
+                let attack = if frame == 0 { cast } else { cast.hold() };
+                let input = if game.captured(1) {
+                    duration += 1;
+                    escape(duration - 1)
+                } else {
+                    Command::default()
+                };
+                game.step(&mut boards, art(), [attack, input]);
+                if duration > 0 && !game.captured(1) {
+                    break;
+                }
+            }
+            assert!(duration > 0 && !game.captured(1));
+            let fighter = &game.players[1];
+            assert_eq!(fighter.roster.hero(), victim);
+            assert_eq!(fighter.action_counts(), [0; 8]);
+            assert_eq!(
+                fighter.roster.a.hp,
+                victim.hp() - hits,
+                "{hero:?} {slot} vs {victim:?}"
+            );
+        }
+    }
+}

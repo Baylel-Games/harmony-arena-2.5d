@@ -2,7 +2,7 @@
 name = "harmony-arena-25d"
 description = "Harmony Arena 2.5D by Baylel Games"
 edition = "2021"
-version = "0.2.0"
+version = "0.6.1"
 publish = false
 default-run = "field"
 
@@ -17,6 +17,7 @@ serde_json = "1"
 iroh = { version = "1.7", default-features = false, features = ["tls-ring"] }
 tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
 base64 = "0.22"
+blake3 = "1"
 getrandom = "0.4"
 
 [target.'cfg(windows)'.dependencies]

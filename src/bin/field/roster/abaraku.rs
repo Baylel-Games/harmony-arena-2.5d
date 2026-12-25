@@ -4,9 +4,12 @@ use super::*;
 
 const BEAM_RANGE: f32 = tempo::court(4375.);
 const LASER_RANGE: f32 = tempo::court(6300.);
-const LASER_WIDTH: f32 = tempo::court(60.);
+const LASER_WIDTH: f32 = 34.;
+const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
 const PHASE_DURATION: f32 = 0.85;
+const PULL_TIME: f32 = 2.;
+const PULL_WARNING: f32 = 0.30;
 
 #[derive(Clone)]
 struct Portal {
@@ -55,8 +58,8 @@ pub(super) struct Shadow {
     voids: Vec<Portal>,
     shades: Vec<Shade>,
     rays: Vec<Ray>,
-    marks: [Mark; 2],
-    renew: Vec<f32>,
+    marks: Vec<Mark>,
+    pub(super) renew: Vec<f32>,
     shield: f32,
     hold: f32,
     phase: f32,
@@ -133,7 +136,7 @@ impl Shadow {
     }
     fn mark(&mut self, a: &mut Arena, i: usize, echo: bool) {
         let marks = &mut self.marks[i];
-        if marks.immune > 0. {
+        if a.foes[i].structure || marks.immune > 0. {
             return;
         }
         let f = &mut a.foes[i];
@@ -220,10 +223,18 @@ impl Shadow {
                 .voids
                 .iter()
                 .any(|other| other.level > v.level && dist(v.p, other.p) < other.radius());
-            self.voids[i].pull = if skip { 0. } else { 2.30 };
+            self.voids[i].pull = if skip { 0. } else { PULL_WARNING + PULL_TIME };
         }
         a.start(C, 8., "GRAVITY PULL");
         self.pose("shadow-pull", 0.58)
+    }
+    /// Live pull fields only. An overlapping weaker portal, an expired
+    /// portal and one just detonated by the caster contribute no voice.
+    pub(super) fn pulls(&self) -> impl Iterator<Item = (V, u8, f32)> + '_ {
+        self.voids
+            .iter()
+            .filter(|v| v.pull > 0. && v.pull <= PULL_TIME)
+            .map(|v| (v.p, v.level, v.pull))
     }
     fn detonate(&mut self, a: &mut Arena, id: usize) {
         let v = self.voids.remove(id);
@@ -296,7 +307,7 @@ impl Shadow {
             }
             if v.pull > 0. {
                 let r = v.radius();
-                let warning = v.pull > 2.;
+                let warning = v.pull > PULL_TIME;
                 a.fx.ring(v.p, r, if warning { PINK } else { LILAC }, 0.77);
                 for k in 0..4 {
                     let radius = r * (1. - (t * 1.37 + k as f32 * 0.25).fract());
@@ -324,14 +335,17 @@ impl Shadow {
                 }
             }
         }
-        for i in 0..2 {
+        for i in 0..a.foes.len() {
+            if a.foes[i].structure {
+                continue;
+            }
             let p = a.foes[i].p;
             let winner = self
                 .voids
                 .iter()
                 .filter(|v| {
                     v.pull > 0.
-                        && v.pull <= 2.
+                        && v.pull <= PULL_TIME
                         && dist(v.p, p) <= v.radius() + 15.
                         && a.clear(p, v.p)
                 })
@@ -361,13 +375,17 @@ impl Shadow {
         self.selected = self.pick(a);
     }
     fn effects(&mut self, a: &mut Arena) {
-        for (i, mark) in self.marks.iter_mut().enumerate() {
+        for (i, mark) in self.marks.iter_mut().take(a.foes.len()).enumerate() {
+            if a.foes[i].p == duel::ABSENT {
+                *mark = Mark::default();
+                continue;
+            }
             dec(&mut mark.left);
             dec(&mut mark.immune);
             if mark.left <= 0. {
                 mark.count = 0
             }
-            if mark.count > 0 {
+            if mark.count > 0 && !a.foes[i].hidden {
                 for j in 0..mark.count {
                     let angle = j as f32 * TAU / 6. + a.time;
                     a.fx.orb(
@@ -464,7 +482,8 @@ impl Shadow {
         let elapsed = 15.4 - self.eclipse;
         let t = smooth((elapsed - 0.64) / 2.3) * smooth(self.eclipse / 0.32);
         a.scale = 1. + 2. * t;
-        a.reduction = 0.5;
+        // Incoming damage multiplier, shared by hero, structure and creep hits.
+        a.reduction = if elapsed < 3.4 { 0.50 } else { 0.70 };
         a.fx.piece("void", pt(a.p, 1.), 1. + 1.36 * t, -a.time, WHITE, 0.86);
         a.fx.piece("seal", pt(a.p, 2.), 1. + 1.64 * t, a.time, LILAC, 0.9);
         if elapsed < 3.4 {
@@ -492,7 +511,7 @@ impl Shadow {
             if pulse(a.time, 0.03) {
                 a.fx.burst(pt(a.p, 5.), 4, LILAC, 217.)
             }
-            a.meter("ECLIPSE", elapsed / 3.4)
+            a.meter("ARMOR 50%", elapsed / 3.4)
         } else {
             a.z = 0.;
             if cross_at(elapsed, 3.4) {
@@ -506,29 +525,26 @@ impl Shadow {
                 a.aimed();
                 a.set("shadow-laser", 0.42 + 0.14 * (a.time * 3.).sin());
                 let start = mix3(a.socket(0), a.socket(1), 0.5);
-                let mut end = a.reach(a.p, a.aim, LASER_RANGE, LASER_WIDTH * 0.5);
-                let mut height = 28.;
-                // The beam descends from the raised hands to the aimed fighter.
-                if let Some(i) = a.first(a.p, a.aim, dist(a.p, end), LASER_WIDTH * 0.5) {
-                    end = a.foes[i].p;
-                    height = a.foes[i].body(41.)[2];
-                }
-                let span = dist(xy(start), end);
-                if span > 0.1 {
-                    let stop = a.reach(xy(start), towards(xy(start), end), span, 2.);
-                    height = start[2] + (height - start[2]) * sat(dist(xy(start), stop) / span);
-                    end = stop
-                }
-                let q = pt(end, height);
+                // Only terrain clips the ray. Its first contact blooms into
+                // a disc, while the rest of the beam can still hit a back row.
+                let end = a.reach(a.p, a.aim, LASER_RANGE, 3.);
+                let span = dist(a.p, end);
+                let center = a.first(a.p, a.aim, span, LASER_WIDTH).map_or(end, |i| {
+                    let along = dot(sub(a.foes[i].p, a.p), a.aim).clamp(0., span);
+                    offset(a.p, a.aim, along)
+                });
+                let q = pt(end, 28.);
                 Self::jet(a, start, q);
+                a.fx.streak(pt(a.p, 4.), pt(end, 4.), LASER_WIDTH * 2., VOID, 0.31);
+                a.fx.rim(pt(center, 5.), LASER_BLAST, a.time * 2.8, 0.12, LILAC, 0.81);
                 if self.laser <= 0. {
-                    for i in 0..2 {
+                    a.fx.shock(center, LASER_BLAST, VOID, 0.18);
+                    for i in 0..a.foes.len() {
                         let p = a.foes[i].p;
-                        if near_segment(xy(start), end, p) < 15. + LASER_WIDTH * 0.5
-                            && a.clear(a.p, p)
-                            && a.clear(xy(start), p)
-                        {
-                            a.strike(i, 3., LILAC, Strike::touch(sub(end, xy(start))));
+                        let beam = near_segment(a.p, end, p) <= 15. + LASER_WIDTH;
+                        let splash = dist(center, p) <= LASER_BLAST + 15. && a.clear(center, p);
+                        if (beam || splash) && a.clear(a.p, p) {
+                            a.strike(i, 3., LILAC, Strike::touch(a.aim));
                             a.fx.flash(a.foes[i].body(47.), 27., VOID)
                         }
                     }
@@ -538,7 +554,7 @@ impl Shadow {
             if len(a.vel) > 61. && pulse(a.time, 0.07) {
                 a.trail(VOID, 0.30, 0.39);
             }
-            a.meter("ECLIPSE", self.eclipse / 12.);
+            a.meter("ARMOR 30%", self.eclipse / 12.);
         }
         dec(&mut self.laser);
         dec(&mut self.eclipse)
@@ -551,11 +567,12 @@ impl Shadow {
         self.laser = 0.;
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        self.marks.resize_with(a.foes.len(), Mark::default);
         self.renew.retain_mut(|t| {
             dec(t);
             *t > 0.
         });
-        if self.renew.len() >= 3 {
+        if self.renew.len() >= 3 && a.cd[B] <= self.renew[0] {
             a.cd[B] = self.renew[0];
             a.total[B] = 7.
         }
@@ -577,7 +594,8 @@ impl Shadow {
             self.eclipse(a)
         } else {
             if a.buttons.tap[JUMP] && a.z <= 0. {
-                let charged = self.voids.iter().any(|v| dist(a.p, v.p) < v.rim() + 13.);
+                let charged =
+                    !a.basic_jump_only && self.voids.iter().any(|v| dist(a.p, v.p) < v.rim() + 13.);
                 a.jump(if charged { 408. } else { 281. });
                 a.uses[JUMP] += 1;
             }
@@ -707,5 +725,60 @@ impl Shadow {
     }
     pub(super) fn dark(&self) -> f32 {
         smooth((15.4 - self.eclipse) / 2.) * sat(self.eclipse)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{art, start};
+    use susuki::{assets::Solid, collide::Collider};
+
+    #[test]
+    fn eclipse_blast_and_piercing_ray_stack_neither_damage_nor_hits_through_cover() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Abaraku, true);
+        let a = &mut f.roster.a;
+        a.p = HOME;
+        a.aim = [1., 0.];
+        a.buttons.fire = true;
+        a.walls = World::new(vec![Collider::new(
+            Solid::Box([8., 160.]),
+            add(HOME, [414., 0.]),
+            0.,
+            1.,
+            [0., 480.],
+            1,
+        )]);
+        // One on the centre of the explosion, one off-axis, one behind the
+        // front row, one in cover and one beyond the splash radius.
+        a.foes = [
+            [164., 0.],
+            [164., 79.],
+            [324., 8.],
+            [457., 0.],
+            [164., 115.],
+        ]
+        .map(|v| Dummy {
+            p: add(HOME, v),
+            ..Default::default()
+        })
+        .to_vec();
+        let shadow = &mut f.roster.voids;
+        shadow.eclipse = 14.9;
+        shadow.eclipse(a);
+        assert_eq!(a.reduction, 0.5);
+        assert!(a.foes.iter().all(|d| d.damage == 0.));
+        shadow.eclipse = 11.9;
+        shadow.eclipse(a);
+        assert_eq!(a.reduction, 0.7);
+        assert_eq!(
+            a.foes.iter().map(|d| d.damage as i32).collect::<Vec<_>>(),
+            [3, 3, 3, 0, 0]
+        );
+        assert_eq!(
+            a.foes.iter().map(|d| d.hit_count).collect::<Vec<_>>(),
+            [1, 1, 1, 0, 0]
+        );
     }
 }

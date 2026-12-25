@@ -1,0 +1,554 @@
+use super::*;
+use crate::net::lobby::{Action, Code, Event, Lobby, State};
+use app::TextKey;
+
+#[derive(Default)]
+pub(in crate::roster::duel) struct Party {
+    pub network: Option<Lobby>,
+    pub id: usize,
+    pub roster: Option<State>,
+    pub edit: Option<Entry>,
+    pub routes: [Option<Route>; 4],
+    pub message: Option<(&'static str, std::time::Instant)>,
+}
+
+#[derive(Default)]
+pub(in crate::roster::duel) struct Entry {
+    pub value: String,
+    pub selected: bool,
+    pub warning: Option<&'static str>,
+}
+
+impl Entry {
+    pub fn display(&self) -> String {
+        if self.value.len() > 12 {
+            return "DUEL INVITE".into();
+        }
+        let mut s = String::new();
+        for (i, c) in self.value.chars().enumerate() {
+            if i == 4 || i == 8 {
+                s.push('-');
+            }
+            s.push(c);
+        }
+        s
+    }
+    fn clear(&mut self) {
+        self.value.clear();
+        self.warning = None;
+        self.selected = false;
+    }
+    fn paste(&mut self, text: &str) {
+        let s = text.trim();
+        if s.len() == 70
+            && (s.starts_with(crate::net::PREFIX) || s.starts_with(crate::net::TWIN_PREFIX))
+            && s.bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        {
+            self.clear();
+            self.value.push_str(s);
+            return;
+        }
+        match Code::parse(s) {
+            Ok(code) => {
+                self.clear();
+                self.value = code.display().replace('-', "");
+            }
+            Err(_) => self.warning = Some("COPY A VALID LOBBY CODE"),
+        }
+    }
+    pub fn clipboard(&mut self) {
+        #[cfg(windows)]
+        let text = clipboard_win::get_clipboard_string().ok();
+        #[cfg(not(windows))]
+        let text = std::env::var("ARENA_INVITE").ok();
+        if let Some(text) = text {
+            self.paste(&text);
+        } else {
+            self.warning = Some("CLIPBOARD UNAVAILABLE");
+        }
+    }
+    fn key(&mut self, key: TextKey<'_>) -> u8 {
+        match key {
+            TextKey::Type(text) => {
+                for ch in text.chars().filter(char::is_ascii_alphanumeric) {
+                    if self.selected || self.value.len() > 12 {
+                        self.clear();
+                    }
+                    if self.value.len() < 12 {
+                        self.warning = None;
+                        self.value.push(ch.to_ascii_uppercase());
+                    }
+                }
+            }
+            TextKey::Erase => {
+                if self.selected || self.value.len() > 12 {
+                    self.clear();
+                } else {
+                    self.value.pop();
+                    self.warning = None;
+                }
+            }
+            TextKey::SelectAll => self.selected = true,
+            TextKey::Clear => self.clear(),
+            TextKey::Paste => self.clipboard(),
+            TextKey::Cancel => return 3,
+            TextKey::Submit => return 5,
+        }
+        0
+    }
+}
+
+impl Room {
+    pub fn hosting_match(&self) -> bool {
+        self.party
+            .as_ref()
+            .is_some_and(|p| p.id == 0 && p.roster.is_some_and(|s| s.playing))
+    }
+    pub fn signal(&mut self, action: Action) {
+        let Some(p) = &self.party else {
+            return;
+        };
+        let (Some(net), Some(s)) = (&p.network, p.roster) else {
+            return;
+        };
+        if let Err(e) = net.send(s.generation, action) {
+            self.error = Some(e);
+        }
+    }
+    pub(super) fn input(&self, data: Packet) -> Result<(), &'static str> {
+        if let Some(p) = &self.party {
+            let net = p.network.as_ref().ok_or("NO CONNECTION")?;
+            net.send(p.roster.ok_or("NO MATCH")?.generation, Action::Input(data))
+        } else {
+            self.link.as_ref().ok_or("NO CONNECTION")?.send(data)
+        }
+    }
+    fn join(&mut self) {
+        let Some(entry) = self.party.as_mut().and_then(|p| p.edit.as_mut()) else {
+            return;
+        };
+        if entry.value.len() > 12 {
+            let code = entry.value.clone();
+            if let Err(e) = self.open(&code) {
+                self.party.as_mut().unwrap().edit.as_mut().unwrap().warning = Some(e);
+            } else {
+                self.party = None;
+                self.note = "CONNECTING";
+            }
+            return;
+        }
+        match Code::parse(&entry.value) {
+            Ok(code) => match Lobby::join(self.hero as u8, &code.display(), false) {
+                Ok(lobby) => {
+                    self.invite = Some(code.display());
+                    self.note = "CONNECTING";
+                    self.party = Some(Party {
+                        network: Some(lobby),
+                        id: 1,
+                        ..Default::default()
+                    });
+                }
+                Err(e) => entry.warning = Some(e),
+            },
+            Err(e) => entry.warning = Some(e),
+        }
+    }
+    pub fn alert(&mut self, text: &'static str) {
+        if let Some(p) = &mut self.party {
+            p.message = Some((text, std::time::Instant::now()));
+        }
+    }
+    pub fn accept(&mut self) {
+        let Some(p) = &self.party else {
+            return;
+        };
+        let Some(s) = p.roster else {
+            return;
+        };
+        if p.id == 0 {
+            if s.can_start() {
+                self.signal(Action::Start);
+            } else if !s.complete() {
+                self.alert("WAITING FOR PLAYERS");
+            } else {
+                self.alert("WAITING FOR READY");
+            }
+        } else if let Some(member) = s.players[p.id] {
+            self.signal(Action::Ready(!member.ready));
+        }
+    }
+}
+
+impl Game {
+    pub(super) fn edit_code(&mut self, key: TextKey<'_>) -> bool {
+        if self.settings.open {
+            return false;
+        }
+        if let Some(e) = self
+            .room
+            .as_mut()
+            .and_then(|r| r.party.as_mut())
+            .and_then(|p| p.edit.as_mut())
+        {
+            let action = e.key(key);
+            if action != 0 {
+                self.action = action;
+            }
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn select_room(&mut self, scene: &mut Scene, action: u8) {
+        if action == 3 {
+            self.leave(scene);
+            return;
+        }
+        if let Some(r) = &mut self.room {
+            if r.error.is_none() {
+                let edit = r.party.as_mut().and_then(|p| p.edit.as_mut());
+                match action {
+                    1 if r.invite.is_some() => {
+                        r.copy();
+                        r.alert(r.note);
+                    }
+                    2 if edit.is_some() => edit.unwrap().clipboard(),
+                    2 if r.hosting_match() => r.signal(Action::Return),
+                    5 => r.join(),
+                    _ => {}
+                }
+                return;
+            }
+            self.leave(scene);
+        }
+        let hero = if self.solo.roster.picking {
+            self.solo.roster.cursor
+        } else {
+            self.solo.roster.hero()
+        };
+        let mut room = Room::new(hero, usize::from(action == 2));
+        room.siege = self.twin && self.solo.roster.picking && room.side == 0;
+        if self.solo.hero != 0 {
+            room.error = Some("USE THE ARENA MAP");
+        } else if action == 2 {
+            room.party = Some(Party {
+                id: 1,
+                edit: Some(Entry::default()),
+                ..Default::default()
+            });
+        } else if action == 1 {
+            room.note = "CREATING LOBBY";
+            match Lobby::host(hero as u8, room.siege, false) {
+                Ok(net) => {
+                    room.party = Some(Party {
+                        network: Some(net),
+                        ..Default::default()
+                    })
+                }
+                Err(e) => room.error = Some(e),
+            }
+        } else {
+            return;
+        }
+        self.room = Some(room);
+    }
+
+    pub(super) fn lobby_keys(&mut self, k: &Keys) {
+        let Some(room) = &mut self.room else {
+            return;
+        };
+        let Some(p) = &room.party else {
+            return;
+        };
+        let Some(s) = p.roster else {
+            return;
+        };
+        if s.playing || room.error.is_some() {
+            return;
+        }
+        if p.id == 0 && k.hero.harmony {
+            room.signal(Action::Rules {
+                siege: !s.siege,
+                four: s.four,
+            });
+        } else if (1..=6).contains(&k.hero.choose) {
+            room.signal(Action::Hero(k.hero.choose - 1));
+        }
+    }
+
+    fn set_roster(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+        s: State,
+        id: usize,
+    ) -> Result<(), &'static str> {
+        let r = self.room.as_mut().ok_or("NO ROOM")?;
+        let p = r.party.as_mut().ok_or("NO LOBBY")?;
+        let old = p.roster;
+        let local = s.seat(id);
+        p.id = id;
+        p.roster = Some(s);
+        for (member, route) in s.players.iter().zip(&mut p.routes) {
+            if member.is_none() {
+                *route = None;
+            }
+        }
+        r.hero = HEROES[s.players[id].ok_or("UNKNOWN PLAYER")?.hero as usize];
+        r.siege = s.siege;
+        self.twin = s.siege;
+        r.side = local;
+        r.note = "LOBBY";
+        if !s.playing {
+            if old.is_some_and(|b| b.playing) {
+                r.alert(if s.complete() {
+                    "BACK IN LOBBY"
+                } else {
+                    "PLAYER LEFT THE MATCH"
+                });
+                self.clear_battle(scene);
+            } else if old.is_some_and(|b| b.generation != s.generation) {
+                r.alert("LOBBY CHANGED  /  READY AGAIN");
+            }
+            return Ok(());
+        }
+        if old.is_some_and(|b| b.playing && b.generation == s.generation) {
+            return Ok(());
+        }
+        if self.battle.is_some() || self.four.is_some() {
+            return Err("ROOM OCCUPIED");
+        }
+        let heroes = s
+            .order()
+            .map(|n| s.players[n].map_or(Scorch, |m| HEROES[m.hero as usize]));
+        if s.four {
+            self.enter_four(scene, assets, heroes, local, s.siege)
+        } else {
+            self.enter(scene, assets, heroes[1 - local])
+        }
+    }
+
+    pub(super) fn poll_party(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+    ) -> Result<(), &'static str> {
+        while let Some(r) = &mut self.room {
+            let Some(p) = &mut r.party else {
+                break;
+            };
+            let Some(net) = &p.network else {
+                break;
+            };
+            if let Some(e) = r.error {
+                return Err(e);
+            }
+            match net.events.try_recv() {
+                Ok(Event::Code(code)) => {
+                    r.invite = Some(code);
+                    r.issued = Some(std::time::Instant::now());
+                }
+                Ok(Event::Roster(s, id)) => self.set_roster(scene, assets, s, id)?,
+                Ok(Event::Route(id, path)) => {
+                    p.routes[id] = Some(path);
+                    r.route = p.routes.iter().flatten().copied().max_by_key(|r| r.ms);
+                }
+                Ok(Event::Error(e)) => return Err(e),
+                Ok(Event::Input(generation, seat, data, host_lead)) => {
+                    if p.roster
+                        .is_some_and(|s| s.playing && s.generation == generation)
+                    {
+                        if let Some(m) = &mut self.four {
+                            m.receive(seat, data)?;
+                            if seat == 0 {
+                                m.pace(host_lead);
+                            }
+                        } else if let Some(m) = &mut self.battle {
+                            m.receive(seat, data)?;
+                            if seat == 0 {
+                                m.pace(host_lead);
+                            }
+                        }
+                    }
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Err("CONNECTION CLOSED"),
+            }
+        }
+        Ok(())
+    }
+
+    fn enter_four(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+        heroes: [Hero; 4],
+        local: usize,
+        siege: bool,
+    ) -> Result<(), &'static str> {
+        let mut m = Box::new(
+            sync::Simulation::on_map(assets, heroes, local, siege)
+                .map_err(|_| "CANNOT LOAD HEROES")?,
+        );
+        self.twin = siege;
+        self.prepare(scene, assets, &mut m);
+        self.four = Some(m);
+        Ok(())
+    }
+
+    pub(super) fn prepare<const N: usize>(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+        m: &mut sync::Simulation<N>,
+    ) {
+        if self.twin && !self.preview {
+            self.camera.tilt = 40.;
+        }
+        self.camera.viewer = Some(m.local);
+        self.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
+        self.camera.fit(&m.view, self.size, 0., true);
+        self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
+        self.input = Command::default();
+        self.aim = Cursor::default();
+        self.elapsed = 0.;
+        self.hud = true;
+        self.tactical = false;
+        self.rematch = None;
+        self.vote_click = false;
+        self.audio = sfx::Bus::default();
+        self.settings.block_mouse = true;
+    }
+    pub(super) fn clear_battle(&mut self, scene: &mut Scene) {
+        self.battle = None;
+        self.four = None;
+        if let Some(old) = self.saved.take() {
+            *scene = *old;
+        }
+        self.tactical = false;
+        self.camera.viewer = None;
+        self.camera.tilt = self.solo.tilt;
+        self.audio = sfx::Bus::default();
+        self.settings.block_mouse = true;
+    }
+    pub(super) fn failed(&mut self, scene: &mut Scene, reason: &'static str) {
+        self.clear_battle(scene);
+        if let Some(r) = &mut self.room {
+            r.link = None;
+            r.route = None;
+            if let Some(p) = &mut r.party {
+                p.network = None;
+                p.roster = None;
+                if p.id != 0 {
+                    r.error = None;
+                    let draft = r.invite.as_deref().unwrap_or("").replace('-', "");
+                    p.edit = Some(Entry {
+                        value: draft,
+                        selected: true,
+                        warning: Some(reason),
+                    });
+                } else {
+                    r.error = Some(reason);
+                }
+            } else {
+                r.error = Some(reason);
+            }
+            r.invite = None;
+        }
+    }
+}
+
+impl Game {
+    pub(super) fn preview_lobby(
+        &mut self,
+        stage: &str,
+        scene: &mut Scene,
+        assets: &Assets,
+    ) -> Result<(), String> {
+        if !matches!(
+            stage,
+            "online"
+                | "lobby"
+                | "lobby-guest"
+                | "lobby-twin"
+                | "lobby-duel"
+                | "join"
+                | "join-key"
+                | "ffa"
+                | "ffa-results"
+                | "twins"
+                | "twins-east"
+                | "twins-plan"
+                | "twins-results"
+        ) {
+            return Ok(());
+        }
+        let mut r = Room::new(Scorch, 0);
+        let mut party = Party::default();
+        if stage.starts_with("join") {
+            party.edit = Some(Entry {
+                value: if stage == "join-key" {
+                    "HX7P3RZ".into()
+                } else {
+                    String::new()
+                },
+                ..Default::default()
+            });
+            r.party = Some(party);
+            self.room = Some(r);
+            return Ok(());
+        }
+        let siege = stage.starts_with("twins") || stage == "lobby-twin";
+        let mut state = State::new(Scorch as u8, siege);
+        state.four = stage != "lobby-duel";
+        state.playing = stage.starts_with("ffa") || stage.starts_with("twins");
+        if stage != "online" {
+            for (i, h) in [Abaraku, StarBoy, Bekonto]
+                .into_iter()
+                .enumerate()
+                .take(state.capacity() - 1)
+            {
+                if stage == "lobby" && i == 2 {
+                    continue;
+                }
+                state.players[i + 1] = Some(crate::net::lobby::Member {
+                    hero: h as u8,
+                    ready: state.playing || i != 1 || stage == "lobby-twin",
+                });
+            }
+        }
+        let me = match stage {
+            "lobby-guest" => 2,
+            "twins-east" => 3,
+            _ => 0,
+        };
+        r.invite = Some("HX7P-3RZ9-GMKS".into());
+        r.party = Some(party);
+        self.room = Some(r);
+        self.preview = state.playing;
+        self.set_roster(scene, assets, state, me)
+            .map_err(str::to_string)?;
+        if let Some(m) = &mut self.four {
+            self.tactical = stage == "twins-plan";
+            if siege {
+                self.camera.tilt = 40.;
+            }
+            m.view.phase = Phase::Live(LIMIT);
+            let center = if siege {
+                siege::at(0., siege::ROAD)
+            } else {
+                HOME
+            };
+            m.view.stage(
+                [[-116., -63.], [102., -70.], [-107., 80.], [107., 74.]].map(|v| add(center, v)),
+            );
+            if stage.ends_with("results") {
+                m.view.score = [2, 0, 1, 1];
+                m.view.phase = Phase::Won(0);
+                m.view.votes = [false, true, false, true];
+            }
+        }
+        Ok(())
+    }
+}

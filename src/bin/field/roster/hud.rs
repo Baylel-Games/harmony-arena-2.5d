@@ -9,6 +9,43 @@ const EDGE: Colour = [65, 79, 99, 245];
 const KEYS: [&str; 9] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE", "TAB"];
 const ICON: [usize; 9] = [0, 1, 2, 4, 5, 6, 7, 3, 8];
 
+// Input uses this exact layout, including the compact and nine-slot bars.
+#[derive(Clone, Copy)]
+pub(super) struct BarLayout {
+    n: usize,
+    span: f32,
+    x0: f32,
+    h0: f32,
+    row: f32,
+}
+impl BarLayout {
+    pub fn new(hero: Hero, [w, h]: V) -> Self {
+        let tight = h < 295. || w < 490.;
+        let n = if hero == Kumbaba { 9 } else { 8 };
+        let span = ((w - 16.) / n as f32)
+            .min(if tight { 40. } else { 49. })
+            .floor()
+            .max(1.);
+        let x0 = ((w * 0.5).round() - span * n as f32 * 0.5).floor();
+        let h0 = if tight { 36. } else { 47. };
+        let row = (h - h0 - if tight { 6. } else { 12. }).floor();
+        Self {
+            n,
+            span,
+            x0,
+            h0,
+            row,
+        }
+    }
+    pub fn slot(self, p: V) -> Option<usize> {
+        if p[0] < self.x0 || !(self.row..self.row + self.h0).contains(&p[1]) {
+            return None;
+        }
+        let slot = ((p[0] - self.x0) / self.span) as usize;
+        (slot < self.n).then_some(slot)
+    }
+}
+
 fn rgba(c: Tint, alpha: u8) -> Colour {
     [c[0], c[1], c[2], alpha]
 }
@@ -129,12 +166,12 @@ impl Hero {
             Kumbaba => [
                 "Hold for three cuts. In the air, throw six blades.",
                 "Hold to reflect shots back to their source.",
-                "Ride the wave. Aim along a line of enemies.",
+                "Invulnerable. Pass troops and stop at the first hero.",
                 "Raise a line of sand pillars toward the cursor.",
-                "Slip out of sight and leave a running decoy.",
-                "Dash to the nearest open target and cut five times.",
+                "Vanish. Your double curves toward heroes ahead and ignores troops.",
+                "Catch the nearest enemy hero. Only heroes take the five cuts.",
                 "Steer with WASD. Attack or jump to break out.",
-                "Jump again in the air to rise on a cyclone.",
+                "Jump again to rise. Hold a direction to surge.",
             ],
             Scorch => [
                 "Hold to chain three fireball attacks.",
@@ -152,7 +189,7 @@ impl Hero {
                 "Draw nearby enemies into the voids you placed.",
                 "Gain a 60 point shield for up to four seconds.",
                 "Leave a shade that echoes your beam. Up to two.",
-                "Grow to giant size, then hold LMB to channel the ray.",
+                "50% armor while rising, then 30%. Hold LMB for an AoE beam.",
                 "Aim at one of your voids and teleport to it.",
                 "Hold in the air to phase. Jump from a void for height.",
             ],
@@ -164,12 +201,12 @@ impl Hero {
                 "Carry a blizzard that chills nearby enemies.",
                 "Send an advancing line of ice through the arena.",
                 "Steer with WASD. Press Shift again to stop.",
-                "Hold to preview your leap. Release, aim and click to dive.",
+                "Only a charged leap lets you dive with LMB.",
             ],
             Bekonto => [
                 "Hold to fire. Change bolts with 1 Venom, 2 Frost, 3 Blast.",
                 "Hold to draw. Fire into a wall for extra impact damage.",
-                "Aim at a target. Three hounds hunt and bite in turn.",
+                "Send three hounds to hunt for 6.2 seconds.",
                 "Trap the first enemy caught in the net.",
                 "Lay seven jaws. Crossing a live wire trips one.",
                 "Click five times in the air. Each volley seeks all targets.",
@@ -179,10 +216,10 @@ impl Hero {
             StarBoy => [
                 "Hold to fire alternating pulses from both hands.",
                 "Hold in the air to hover. Release to fire up to level four.",
-                "Close the gap with a kick. Cancels a charged shot.",
+                "The beam holds the target until your kick lands.",
                 "Aim at the ground to rebound, then hold RMB to hover.",
                 "Send eight photons. Flicker preserves the remaining shots.",
-                "Aim at a target to launch a series of aerial strikes.",
+                "Land the beam to hold your target through four hits.",
                 "Blink with WASD. Keeps your current cannon charge.",
                 "Jump again to blink upward using a Flicker charge.",
             ],
@@ -206,30 +243,100 @@ impl Hero {
         )
     }
 }
+/// Menu-only feedback. Keep auditions out of gameplay and its rollback state.
+#[derive(Default)]
+pub(crate) struct Audition {
+    pub(super) pending: Option<(Hero, usize)>,
+    active: Option<(Hero, usize)>,
+    remaining: f32,
+}
+impl Audition {
+    const SPAN: f32 = 1.50;
+    // Each column leaves room for the longest release in that slot.
+    // In particular Eclipse needs more space than a dodge or basic hit.
+    const LENGTHS: [u32; 9] = [72, 90, 90, 102, 114, 168, 75, 84, 108];
+    pub(super) fn check_frames() -> u32 {
+        Self::LENGTHS[..8].iter().sum::<u32>() * HEROES.len() as u32 + Self::LENGTHS[8]
+    }
+
+    fn start(&mut self, h: Hero, slot: usize) {
+        if self.remaining > Self::SPAN - 0.18 {
+            return;
+        }
+        self.active = Some((h, slot));
+        self.pending = self.active;
+        self.remaining = Self::SPAN;
+    }
+    fn tick(&mut self, dt: f32) {
+        self.remaining = (self.remaining - dt).max(0.);
+        if self.remaining <= 0. {
+            self.active = None;
+        }
+    }
+    /// Audition all 48 core inputs plus Kumbaba's extra action through
+    /// the identical playback path, even during an audio-only bench run.
+    pub(super) fn check(&mut self, frame: u32) -> Hero {
+        let mut t = frame.saturating_sub(1) % Self::check_frames();
+        for hero in HEROES {
+            let count = if hero == Kumbaba { 9 } else { 8 };
+            for (slot, &span) in Self::LENGTHS[..count].iter().enumerate() {
+                if t < span {
+                    self.active = Some((hero, slot));
+                    self.remaining = Self::SPAN * (1. - t as f32 / span as f32);
+                    if t == 5 {
+                        self.pending = self.active;
+                    }
+                    return hero;
+                }
+                t -= span;
+            }
+        }
+        unreachable!("the check covers exactly one pass through the roster")
+    }
+}
+
 impl Field {
     pub(crate) fn picker(&mut self, ui: &mut Ui, input: &UiInput) {
+        self.pick_map(ui, input, None)
+    }
+    pub(crate) fn pick_map(
+        &mut self,
+        ui: &mut Ui,
+        input: &UiInput,
+        mode: Option<(&mut bool, Hero, &mut Audition)>,
+    ) {
         let [w, h] = ui.size;
         let cx = (w * 0.5).floor();
         let cy = (h * 0.5).floor();
         let short = h < 315.;
-        let columns = if w < 515. && h >= 330. { 3 } else { 6 };
+        // Use the full width in low windows. On a tall screen, put
+        // the audition strip between the two rows. A pointer can reach
+        // it from either row without passing over a different portrait.
+        let columns = if w < 515. && h >= 410. { 3 } else { 6 };
         let rows = 6 / columns;
         let gap = if w < 610. { 4. } else { 7. };
         let pad = if short { 12. } else { 24. };
-        let budget = if short { 102. } else { 168. };
+        let row_gap = if rows == 2 { 60. } else { gap };
+        let budget = if short {
+            114.
+        } else if rows == 2 {
+            224.
+        } else {
+            168.
+        };
         let ww = (((w - pad * 2. + gap) / columns as f32 - gap)
             .min(((h - budget) / rows as f32 - 36.) * 0.86))
         .floor()
         .clamp(35., 160.);
         let portrait = (ww * 7. / 6.).floor();
         let hh = portrait + if short { 27. } else { 40. };
-        let block = (hh + gap) * rows as f32 - gap;
+        let block = (hh + row_gap) * rows as f32 - row_gap;
         let top = (cy - block * 0.5 - if short { 0. } else { 9. }).round();
         let start = (cx - ((ww + gap) * columns as f32 - gap) * 0.5).round();
         let rect = |i: usize| {
             [
                 start + (ww + gap) * (i % columns) as f32,
-                top + (hh + gap) * (i / columns) as f32,
+                top + (hh + row_gap) * (i / columns) as f32,
             ]
         };
         let r = &mut self.roster;
@@ -271,11 +378,145 @@ impl Field {
         } else {
             3.
         };
-        let title_y = (top * 0.48 - ts * 3.5 - 5.).max(4.).floor();
-        mid(ui, cx, title_y, ts, MILK, "HARMONY ARENA");
-        let caption = title_y + ts * 7. + if short { 5. } else { 11. };
-        if top - caption > 10. {
-            caps(ui, cx, caption, 146_f32.min(cx * 0.8), "CHOOSE YOUR HERO")
+        let mut opponent = None;
+        let mut audition = None;
+        let checking = self.scripted && self.demo == "soundcheck";
+        if let Some((twin, rival, audio)) = mode {
+            if !checking {
+                audio.tick(input.dt);
+            }
+            audition = Some(audio);
+            let tall = top >= 98. && w >= 476.;
+            let tiny = top < 58. || w < 420.;
+            let subline = if tall { 16. } else { 0. };
+            let bar_h = if tiny {
+                15.
+            } else if tall {
+                28.
+            } else {
+                21.
+            };
+            let key_w = if tiny { 28. } else { 40. };
+            let tab_w = ((w - key_w - 24.) * 0.5).clamp(83., 169.).floor();
+            let title_size = if tiny { 2. } else { ts };
+            let space = top - subline - bar_h - title_size * 7. - 9.;
+            let title_y = (space * 0.38).floor().max(3.);
+            let y = (top - 10. - bar_h - subline - (space * 0.10).max(0.))
+                .round()
+                .max(title_y + title_size * 7. + 4.);
+            mid(ui, cx, title_y, title_size, MILK, "HARMONY ARENA");
+            let center_y = y + (bar_h * 0.5).floor();
+            let label_y = center_y - 3.;
+            let tab_centers = [cx - (tab_w + key_w) * 0.5, cx + (tab_w + key_w) * 0.5];
+            let hot = tab_centers.map(|x| {
+                input.pointer.is_some_and(|p| {
+                    (p[0] - x).abs() < tab_w * 0.5 && p[1] >= y && p[1] < y + bar_h
+                })
+            });
+            if input.click {
+                if hot[0] {
+                    *twin = false
+                }
+                if hot[1] {
+                    *twin = true
+                }
+                if input.pointer.is_some_and(|p| {
+                    (p[0] - cx).abs() < key_w * 0.5 && (p[1] - center_y).abs() <= 9.
+                }) {
+                    *twin = !*twin
+                }
+            }
+            ui.rect(cx - 12., center_y - 7., 25., 14., [18, 28, 43, 251]);
+            ui.frame(cx - 12., center_y - 7., 25., 14., [64, 86, 106, 210]);
+            mid(ui, cx, label_y, 1., [183, 204, 217, 255], "TAB");
+            for (i, x) in tab_centers.into_iter().enumerate() {
+                let sel = (*twin as usize) == i;
+                let active = if i == 0 {
+                    [249, 195, 112, 255]
+                } else {
+                    [107, 238, 206, 255]
+                };
+                let color = if sel {
+                    active
+                } else if hot[i] {
+                    MILK
+                } else {
+                    [157, 183, 203, 255]
+                };
+                let fill = if sel {
+                    if i == 0 {
+                        [51, 39, 29, 245]
+                    } else {
+                        [12, 50, 53, 245]
+                    }
+                } else {
+                    [13, 21, 35, 248]
+                };
+                let l = (x - tab_w * 0.5).round();
+                ui.rect(l, y, tab_w, bar_h, fill);
+                ui.frame(
+                    l,
+                    y,
+                    tab_w,
+                    bar_h,
+                    if sel || hot[i] {
+                        color
+                    } else {
+                        [51, 73, 102, 245]
+                    },
+                );
+                if sel {
+                    ui.rect(l + 1., y + bar_h - 2., tab_w - 2., 2., color);
+                    diamond(ui, x, y + bar_h - 1., 3, color);
+                }
+                let sym = l + 14.;
+                if tab_w >= 135. {
+                    if i == 0 {
+                        diamond(ui, sym, center_y, 6, color);
+                        diamond(ui, sym, center_y, 4, fill);
+                        diamond(ui, sym, center_y, 1, color);
+                    } else {
+                        for dy in [-4., 4.] {
+                            ui.rect(sym - 7., center_y + dy, 15., 1., color);
+                            for dx in [-6., 6.] {
+                                diamond(ui, sym + dx, center_y + dy, 1, color);
+                            }
+                        }
+                        ui.rect(sym, center_y - 3., 1., 7., color);
+                    }
+                }
+                let names = if tab_w >= 135. {
+                    ["ARENA  /  FFA", "TWIN GATES  /  2V2"]
+                } else {
+                    ["ARENA", "TWIN GATES"]
+                };
+                mid(
+                    ui,
+                    x + if tab_w >= 135. { 8. } else { 0. },
+                    label_y,
+                    1.,
+                    color,
+                    names[i],
+                );
+            }
+            if *twin {
+                opponent = Some(rival);
+            }
+            if tall {
+                let info = if *twin {
+                    "PUSH ONE LANE   /   BREAK THE ENEMY CORE"
+                } else {
+                    "PRACTICE   /   ONLINE 1V1 OR FREE FOR ALL"
+                };
+                mid(ui, cx, y + bar_h + 9., 1., [156, 183, 208, 255], info);
+            }
+        } else {
+            let title_y = (top * 0.48 - ts * 3.5 - 5.).max(4.).floor();
+            mid(ui, cx, title_y, ts, MILK, "HARMONY ARENA");
+            let caption = title_y + ts * 7. + if short { 5. } else { 11. };
+            if top - caption > 10. {
+                caps(ui, cx, caption, 146_f32.min(cx * 0.8), "CHOOSE YOUR HERO")
+            }
         }
         for (i, hero) in HEROES.into_iter().enumerate() {
             let sel = hero == r.cursor;
@@ -324,6 +565,18 @@ impl Field {
                 if sel { INK } else { MILK },
                 &(i + 1).to_string(),
             );
+            if opponent == Some(hero) && ww > 51. {
+                let rose = [255, 143, 111, 255];
+                ui.rect(x + ww - 30., y + 5., 25., 14., [25, 11, 17, 238]);
+                ui.frame(x + ww - 30., y + 5., 25., 14., [205, 87, 68, 217]);
+                mid(ui, x + ww - 17., y + 8., 1., rose, "BOT");
+            }
+            // A 320px-wide window has room for six glyphs per card.
+            let name = if ww < width(hero.name(), 1.) + 4. {
+                ["KUMBA", "SCOR", "ABAR", "COLO", "BEKO", "STAR"][i]
+            } else {
+                hero.name()
+            };
             let name_size = if ww >= 110. && !short { 2. } else { 1. };
             mid(
                 ui,
@@ -331,7 +584,7 @@ impl Field {
                 base + if short { 4. } else { 6. },
                 name_size,
                 MILK,
-                hero.name(),
+                name,
             );
             if ww >= 51. {
                 mid(
@@ -346,16 +599,50 @@ impl Field {
             ui.rect(x + 1., y + hh - 2., ww - 2., 2., rgba(hue, 255));
         }
         let selected = r.cursor;
-        let y = top + block + if short { 9. } else { 18. };
+        let y = if rows == 2 {
+            top + hh + 15.
+        } else {
+            top + block
+                + if short {
+                    9.
+                } else if h - top - block < 100. {
+                    12.
+                } else {
+                    18.
+                }
+        };
+        let button_top = h - if short { 20. } else { 30. };
+        let icon = if w > 700. && !short { 22_f32 } else { 16. };
+        let d = icon.min(button_top - y - 18.).floor();
         let mut detail = None;
-        if !short && rows == 1 && y + 82. < h {
-            let d = if w > 700. { 22. } else { 16. };
+        if d >= 8. && w >= 300. {
             let space = (w / 10.).min(60.).floor();
-            for i in 0..8 {
-                let x = cx + space * (i as f32 - 3.5);
+            let count = if selected == Kumbaba { 9 } else { 8 };
+            for (i, key) in KEYS.iter().take(count).enumerate() {
+                let x = cx + space * (i as f32 - (count - 1) as f32 * 0.5);
                 let hot = input.pointer.is_some_and(|p| {
                     (p[0] - x).abs() < space * 0.43 && (y - 3.0..y + d + 15.).contains(&p[1])
                 });
+                if let Some(a) = audition.as_mut() {
+                    if hot && input.click && !checking {
+                        a.start(selected, i);
+                    }
+                    if a.active == Some((selected, i)) {
+                        let amount = a.remaining / Audition::SPAN;
+                        ui.rect(
+                            x - space * 0.4,
+                            y - 4.,
+                            space * 0.8,
+                            d + 19.,
+                            rgba(selected.color(), (40. + amount * 48.) as u8),
+                        );
+                        let len = (space * 0.8 * amount).ceil();
+                        ui.rect(x - space * 0.4, y + d + 14., len, 2., MILK);
+                        if detail.is_none() {
+                            detail = Some(i);
+                        }
+                    }
+                }
                 if hot {
                     ui.frame(
                         x - space * 0.4,
@@ -378,34 +665,60 @@ impl Field {
                         rgba(selected.color(), 255)
                     },
                 );
-                mid(
-                    ui,
-                    x,
-                    y + d + 4.,
-                    1.,
-                    if hot { SAND } else { PALE },
-                    KEYS[i],
-                );
+                mid(ui, x, y + d + 4., 1., if hot { SAND } else { PALE }, key);
             }
         }
-        if let Some(i) = detail {
-            if h - y > 101. {
-                mid(
-                    ui,
-                    cx,
-                    h - 59.,
-                    1.,
-                    rgba(selected.color(), 255),
-                    selected.moves()[i],
-                );
+        let bottom = if rows == 2 {
+            top + block + 4.
+        } else {
+            y + d + 16.
+        };
+        let tip_y = button_top - 13.;
+        let show_label = tip_y - 16. >= bottom + 5.;
+        let can_show_tip = tip_y >= bottom + 5.;
+        if show_label || (can_show_tip && audition.is_some()) {
+            let line = if show_label { tip_y - 16. } else { tip_y };
+            if let Some(i) = detail {
+                let name = if i == 8 {
+                    "Glass Cataclysm"
+                } else {
+                    selected.moves()[i]
+                };
+                let message = if checking {
+                    format!("{}   /   {}", KEYS[i], name)
+                } else if audition.is_some() {
+                    format!("{name}   /   CLICK TO LISTEN")
+                } else {
+                    name.to_string()
+                };
+                mid(ui, cx, line, 1., rgba(selected.color(), 255), &message);
+            } else if audition.is_some() {
+                let hint = if checking {
+                    "SKILL SOUNDS"
+                } else {
+                    "CLICK A SKILL TO LISTEN"
+                };
+                mid(ui, cx, line, 1., PALE, hint);
             }
         }
-        let tip = detail.map_or_else(|| selected.tip(), |i| selected.advice(i));
-        if width(tip, 1.) < w - 16. && h - y > 31. {
-            mid(ui, cx, h - if short { 32. } else { 43. }, 1., MILK, tip)
+        let tip = match detail {
+            Some(8) => "Kumbaba's extra action. Press Tab during play.",
+            Some(i) => selected.advice(i),
+            None => selected.tip(),
+        };
+        if show_label || (can_show_tip && audition.is_none()) {
+            let hint = if width(tip, 1.) < w - 16. {
+                tip
+            } else {
+                selected.name()
+            };
+            mid(ui, cx, tip_y, 1., MILK, hint)
         }
     }
     pub(crate) fn roster_ui(&self, ui: &mut Ui) {
+        self.kit_ui(ui, None);
+    }
+    pub(super) fn kit_ui(&self, ui: &mut Ui, level: Option<(Progress, u32)>) {
         let [w, h] = ui.size;
         let r = &self.roster;
         let a = &r.a;
@@ -478,13 +791,21 @@ impl Field {
             }
             Bekonto => r.hunter.info(),
             Abaraku => r.voids.info(),
-            Colossus => if a.z > 0. {
+            Colossus => if level.is_some_and(|(p, _)| !p.has(JUMP)) {
+                "SPACE   JUMP"
+            } else if r.ice.can_skyfall(a) {
                 "LMB   SKYFALL"
+            } else if a.z > 0. && !a.jump_used {
+                "SPACE  DOUBLE JUMP"
+            } else if a.z > 0. {
+                ""
             } else {
                 "HOLD SPACE   LEAP"
             }
             .into(),
-            StarBoy => if a.z > 0. {
+            StarBoy => if level.is_some_and(|(p, _)| !p.has(B)) {
+                "LMB   PULSES"
+            } else if a.z > 0. {
                 "HOLD RMB   HOVER"
             } else {
                 "Q  +  HOLD RMB"
@@ -532,6 +853,46 @@ impl Field {
             );
         }
         ui.text(left, y + height - 13., 1., PALE, &subline);
+        if let Some((p, now)) = level {
+            let lvl = p.level();
+            let floor = progression::THRESHOLDS[lvl - 1];
+            let next = progression::THRESHOLDS.get(lvl).copied();
+            let fill = next.map_or(1., |v| (p.xp - floor) as f32 / (v - floor) as f32);
+            let line = y + height;
+            let info = next.map_or_else(
+                || "MAX LEVEL".to_owned(),
+                |v| format!("{} / {} XP", p.xp - floor, v - floor),
+            );
+            let fresh = p.leveled.is_some_and(|t| now.saturating_sub(t) < 96);
+            ui.rect(y, line, w0, 21., INK);
+            ui.rect(
+                y + 1.,
+                line + 2.,
+                39.,
+                12.,
+                if fresh { SAND } else { [58, 50, 45, 245] },
+            );
+            mid(
+                ui,
+                y + 20.,
+                line + 4.,
+                1.,
+                if fresh { INK } else { SAND },
+                &format!("LV {lvl}"),
+            );
+            ui.text(y + w0 - 6. - width(&info, 1.), line + 4., 1., MILK, &info);
+            ui.rect(y + 3., line + 16., w0 - 6., 3., EDGE);
+            ui.rect(y + 3., line + 16., ((w0 - 6.) * fill).round(), 3., SAND);
+            if let Some((_, amount)) = p.recent.filter(|(t, _)| now.saturating_sub(*t) < 76) {
+                let note = if fresh {
+                    format!("+{amount} XP   LEVEL UP")
+                } else {
+                    format!("+{amount} XP")
+                };
+                ui.rect(y, line + 22., width(&note, 1.) + 12., 14., INK);
+                ui.text(y + 6., line + 25., 1., SAND, &note);
+            }
+        }
         if !a.dueling && w > w0 + 164. {
             let rx = w - y - 127.;
             ui.rect(
@@ -577,13 +938,13 @@ impl Field {
                 }
             }
         }
-        let n = if hero == Kumbaba { 9 } else { 8 };
-        let span = ((w - 16.) / n as f32)
-            .min(if tight { 40. } else { 49. })
-            .floor();
-        let x0 = (x - span * n as f32 * 0.5).floor();
-        let h0 = if tight { 36. } else { 47. };
-        let row = (h - h0 - y).floor();
+        let BarLayout {
+            n,
+            span,
+            x0,
+            h0,
+            row,
+        } = BarLayout::new(hero, ui.size);
         // Compact labels clear the projected head and shoulders even when
         // melee, free camera rotation or a giant Eclipse stack hides a target.
         let thick = susuki::scene::SLICE_THICK;
@@ -667,15 +1028,10 @@ impl Field {
         }
         let mut hovered = None;
         let mut advice = None;
-        for i in 0..n {
+        for (i, &key) in KEYS.iter().take(n).enumerate() {
             let xx = x0 + i as f32 * span;
             let cx = xx + span * 0.5;
-            let (remaining, duration) = match hero {
-                Kumbaba => self.ward.recharge(i),
-                Scorch => self.combat.skills.recharge(i),
-                _ => (a.cd[i], a.total[i]),
-            };
-            let key = KEYS[i];
+            let (remaining, duration) = self.recharge(i);
             let hot = self.roster.hover.is_some_and(|p| {
                 (xx..xx + span).contains(&p[0]) && (row..row + h0).contains(&p[1])
             });
@@ -686,6 +1042,87 @@ impl Field {
                     advice = Some(hero.advice(i));
                     hero.moves()[i]
                 })
+            }
+            if let Some((progress, _)) = level.filter(|(progress, _)| !progress.has(i)) {
+                let can = progress.available(i);
+                let tint = if can { SAND } else { PALE };
+                let edge = if can && hot {
+                    MILK
+                } else if can {
+                    SAND
+                } else {
+                    EDGE
+                };
+                let icon_tint = if can && hot {
+                    MILK
+                } else if can {
+                    [200, 173, 124, 255]
+                } else {
+                    [91, 109, 129, 244]
+                };
+                ui.rect(xx + 1., row, span - 2., h0, INK);
+                if can {
+                    ui.rect(
+                        xx + 2.,
+                        row + 1.,
+                        span - 4.,
+                        h0 - 16.,
+                        if hot {
+                            [116, 78, 40, 229]
+                        } else {
+                            [54, 43, 33, 210]
+                        },
+                    );
+                }
+                let d = (h0 - 18.).min(span - 5.);
+                hero.mark(ui, i, cx - d * 0.5, row + 2., d, icon_tint);
+                ui.frame(xx + 1., row, span - 2., h0, edge);
+                let badge = if i == R && progress.level() < progression::ULT_LEVEL {
+                    "L4"
+                } else if i == 8 {
+                    "R"
+                } else if can {
+                    "+"
+                } else {
+                    ""
+                };
+                if !badge.is_empty() {
+                    let ww = if badge.len() > 1 { 17. } else { 12. };
+                    let at = xx + span - ww - 1.;
+                    ui.rect(at, row, ww, 12., if can { SAND } else { EDGE });
+                    mid(
+                        ui,
+                        at + ww / 2.,
+                        row + 2.,
+                        1.,
+                        if can { INK } else { MILK },
+                        badge,
+                    );
+                } else {
+                    // Padlock on the special cast. The base jump remains usable.
+                    let l = xx + span - 12.;
+                    ui.frame(l + 2., row + 3., 5., 6., PALE);
+                    ui.rect(l + 1., row + 6., 7., 6., PALE);
+                }
+                let short = if span < 34. && i == JUMP {
+                    "SPC"
+                } else if span < 34. && i == SHIFT {
+                    "SHF"
+                } else {
+                    key
+                };
+                mid(
+                    ui,
+                    cx,
+                    row + h0 - 10.,
+                    1.,
+                    if i == JUMP { MILK } else { tint },
+                    short,
+                );
+                if hot && i == 8 {
+                    advice = Some("Unlock Sand Flurry to use Glass Cataclysm.");
+                }
+                continue;
             }
             let instant = duration <= 0.46 && remaining > 0.;
             let cold = remaining > 0. && duration > 0.46;
@@ -758,7 +1195,48 @@ impl Field {
                 },
             );
         }
+        let mut row = row;
+        if let Some((progress, _)) = level {
+            let points = progress.points();
+            let here = self
+                .roster
+                .hover
+                .and_then(|p| BarLayout::new(hero, ui.size).slot(p));
+            let note = match here {
+                Some(R) if progress.level() < progression::ULT_LEVEL => {
+                    "R REQUIRES LEVEL 4".to_owned()
+                }
+                Some(JUMP) if !progress.has(JUMP) => if points > 0 {
+                    "JUMP READY   /   CLICK TO LEARN SPECIAL"
+                } else {
+                    "JUMP READY   /   SPECIAL LOCKED"
+                }
+                .to_owned(),
+                Some(i) if progress.available(i) => format!("CLICK OR CTRL + {} TO LEARN", KEYS[i]),
+                Some(8) if !progress.has(R) => "UNLOCKS WITH R".to_owned(),
+                Some(i) if !progress.has(i) => "NEEDS 1 SKILL POINT".to_owned(),
+                _ if points > 0 => {
+                    let suffix = if points > 1 { "S" } else { "" };
+                    if tight {
+                        format!("{points} PT   CLICK + OR CTRL + KEY")
+                    } else {
+                        format!("{points} SKILL POINT{suffix}    /    CLICK + OR CTRL + KEY")
+                    }
+                }
+                _ => String::new(),
+            };
+            if !note.is_empty() {
+                let ww = width(&note, 1.) + 20.;
+                ui.rect(x - ww * 0.5, row - 19., ww, 17., INK);
+                ui.frame(x - ww * 0.5, row - 19., ww, 17., [158, 119, 63, 255]);
+                mid(ui, x, row - 14., 1., SAND, &note);
+                row -= 19.;
+            }
+        }
         if let Some(age) = a.down_age() {
+            if a.dueling {
+                return;
+            }
             ui.rect(x - 63., row - 28., 126., 22., INK);
             mid(
                 ui,
@@ -813,7 +1291,7 @@ impl Field {
             return "Select a hero    1-6".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6 heroes   F HUD   V view   K camera   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   F HUD   V view   K camera   Z/X rotate",
             self.roster.hero().name()
         )
     }

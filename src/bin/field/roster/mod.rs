@@ -1,10 +1,12 @@
 //! Hero selection, the fixed-clock practice simulation and shared targeting.
 use super::{fire::Point, meadow::TARGETS, *};
+use crate::strike::HitSound;
 use susuki::ui::{Ui, UiInput};
 pub(super) mod duel;
 mod effects;
 use effects::*;
 mod abaraku;
+mod accents;
 mod bekonto;
 mod camera;
 mod colossus;
@@ -13,6 +15,8 @@ mod demo;
 pub(super) use demo::{FLOW_HEROES, FLOW_TAKE};
 mod hud;
 mod impact;
+mod progression;
+use progression::Progress;
 mod star_boy;
 mod stride;
 pub(crate) use camera::MotionLevel;
@@ -227,10 +231,12 @@ struct Dummy {
     damage: f32,
     combo: f32,
     latest: f32,
+    latest_sound: HitSound,
     pop: f32,
     net: f32,
     form: Option<Hero>,
     snare_blocked: bool,
+    structure: bool,
     hips: V,
     chest: V,
     freeze: f32,
@@ -309,12 +315,15 @@ struct Arena {
     last_hit: V,
     knock: Option<impact::Knock>,
     aim: V,
+    unassisted: bool,
+    basic_jump_only: bool,
     goal: V,
     target: Option<usize>,
     buttons: Buttons,
     casts: tempo::InputBuffer<(usize, V)>,
     dash_direction: V,
-    foes: [Dummy; 2],
+    foes: Vec<Dummy>,
+    collateral: Vec<(usize, f32, Strike)>,
     spar: bool,
     hostile: Vec<Hostile>,
     timer: f32,
@@ -377,15 +386,20 @@ impl Arena {
             time: 0.,
             cycle: 0.,
             aim: [0., 1.],
+            unassisted: false,
+            basic_jump_only: false,
             goal: HOME,
             target: None,
             buttons: Buttons::default(),
             casts: Default::default(),
             dash_direction: O,
-            foes: TARGETS.map(|p| Dummy {
-                p,
-                ..Default::default()
-            }),
+            foes: TARGETS
+                .map(|p| Dummy {
+                    p,
+                    ..Default::default()
+                })
+                .to_vec(),
+            collateral: Vec::new(),
             spar: false,
             hostile: vec![],
             timer: 0.85,
@@ -686,7 +700,8 @@ impl Arena {
     }
     fn resolve(&mut self) {
         if self.z < 30. && !self.crossing {
-            for t in self.foes {
+            for i in 0..self.foes.len() {
+                let t = self.foes[i];
                 let d = dist(self.p, t.p);
                 let clearance = if self.hero == Colossus {
                     25. + colossus::ARM_OFFSET
@@ -709,7 +724,7 @@ impl Arena {
     }
     fn first(&self, a: V, d: V, r: f32, width: f32) -> Option<usize> {
         let b = offset(a, d, r);
-        (0..2)
+        (0..self.foes.len())
             .filter(|&i| {
                 if self.foes[i].hidden {
                     return false;
@@ -722,6 +737,19 @@ impl Arena {
     /// Resolve a projectile in travel order. Cover can be raised between
     /// launch and impact, even on a shot aimed at a locked target.
     fn trace_shot(&self, from: Point, to: Point, radius: f32) -> (Point, Option<usize>, bool) {
+        self.trace_toward(from, to, radius, None)
+    }
+
+    /// The MOBA volley sends one arrow per marked target. Keep the terrain
+    /// and shield checks, but don't stack other soldiers' arrows on a hero
+    /// when a whole wave is compressed into the same footprint.
+    fn trace_toward(
+        &self,
+        from: Point,
+        to: Point,
+        radius: f32,
+        mark: Option<usize>,
+    ) -> (Point, Option<usize>, bool) {
         let steps = (dist(xy(from), xy(to)).hypot(from[2] - to[2]) / 2.)
             .ceil()
             .max(1.) as usize;
@@ -731,7 +759,13 @@ impl Arena {
             if !self.free(xy(p), radius) {
                 return (last, None, true);
             }
-            if let Some(id) = self.contact(xy(last), xy(p), radius) {
+            let candidate = match mark {
+                Some(id) => {
+                    (near_segment(xy(last), xy(p), self.foes[id].p) <= 15. + radius).then_some(id)
+                }
+                None => self.contact(xy(last), xy(p), radius),
+            };
+            if let Some(id) = candidate {
                 let body = &self.foes[id];
                 if p[2] + radius >= body.z
                     && p[2] <= body.body(66.)[2] + radius
@@ -746,7 +780,7 @@ impl Arena {
     }
 
     fn contact(&self, from: V, to: V, width: f32) -> Option<usize> {
-        (0..2)
+        (0..self.foes.len())
             .filter(|&i| near_segment(from, to, self.foes[i].p) <= 15. + width)
             .min_by(|&i, &j| dist(from, self.foes[i].p).total_cmp(&dist(from, self.foes[j].p)))
     }
@@ -756,6 +790,8 @@ impl Arena {
     fn strike(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
         if self.dueling && i == 0 {
             self.dealt.add(damage, strike);
+        } else if self.dueling && self.foes.len() > 2 && self.foes[i].p != duel::ABSENT {
+            self.collateral.push((i, damage, strike));
         }
         let target = &mut self.foes[i];
         target.flash = 0.19;
@@ -766,6 +802,7 @@ impl Arena {
         target.combo = 4.;
         target.damage += damage;
         target.latest = damage;
+        target.latest_sound = strike.sound;
         target.pop = 0.56;
         self.lens.impact(damage, dist(self.p, target.p) < 100.);
         let p = target.body(38.);
@@ -780,7 +817,7 @@ impl Arena {
         self.foes[i].flinch = 0.23;
     }
     fn splash(&mut self, p: V, r: f32, damage: f32, launch: f32, c: Tint) {
-        for i in 0..2 {
+        for i in 0..self.foes.len() {
             let q = self.foes[i].p;
             if dist(p, q) < r + 15. && self.clear(p, q) {
                 let d = towards(p, q);
@@ -863,7 +900,7 @@ impl Arena {
             let d = bolt.d;
             let gap = dist(p, self.p);
             let along = dot(sub(p, self.p), d);
-            if along >= 0. && along < 198. * STEP && gap > 16. && gap < 48. && self.z < 50. {
+            if (0. ..198. * STEP).contains(&along) && gap > 16. && gap < 48. && self.z < 50. {
                 self.lens.close_call(false);
             }
             let at = pt(p, 39.);
@@ -957,7 +994,7 @@ impl Roster {
             || (self.hero() == Bekonto && self.a.buttons.guard)
     }
     pub fn positions(&self) -> [V; 2] {
-        self.a.foes.map(|f| f.p)
+        std::array::from_fn(|i| self.a.foes[i].p)
     }
     pub fn draw(&self, o: &mut Object, tilt: f32) {
         *o = self.a.model();
@@ -993,7 +1030,14 @@ impl Roster {
             a.recovery_input();
         }
         match a.hero {
-            StarBoy => self.light.step(a),
+            StarBoy => {
+                self.light.step(a);
+                if !a.dueling {
+                    if let Some(slot) = self.light.held_target() {
+                        a.foes[slot].stun = STEP;
+                    }
+                }
+            }
             Abaraku => self.voids.step(a),
             Bekonto => self.hunter.step(a),
             Colossus => {
@@ -1033,8 +1077,8 @@ impl Roster {
                 );
             }
         }
-        for f in a.foes {
-            if f.hidden {
+        for f in &a.foes {
+            if f.hidden || f.structure {
                 continue;
             }
             if f.freeze > 0. {
@@ -1057,10 +1101,10 @@ impl Roster {
         }
         a.incoming();
         a.buttons.clear();
-        combat.hits = a.foes.map(|f| f.hit_count);
+        combat.hits = std::array::from_fn(|i| a.foes[i].hit_count);
     }
     fn animate_dummies(&self, scene: &mut Scene, hero: usize) {
-        for (i, f) in self.a.foes.iter().enumerate() {
+        for (i, f) in self.a.foes.iter().take(2).enumerate() {
             let o = &mut scene.objects[hero + 1 + POOL + i];
             o.pos = f.p;
             o.scale = 1.;
@@ -1081,6 +1125,14 @@ impl Roster {
 }
 
 impl Field {
+    fn recharge(&self, slot: usize) -> (f32, f32) {
+        match self.roster.hero() {
+            Kumbaba => self.ward.recharge(slot),
+            Scorch => self.combat.skills.recharge(slot),
+            _ => (self.roster.a.cd[slot], self.roster.a.total[slot]),
+        }
+    }
+
     pub(super) fn select(&mut self, scene: &mut Scene, assets: &Assets, hero: Hero, reset: bool) {
         self.remove_cover();
         if reset {
@@ -1184,22 +1236,30 @@ impl Field {
             };
         }
         a.prepare(k, self.angle, &self.combat);
-        for i in 0..2 {
-            let contact = std::mem::take(&mut self.combat.fire.contacts[i]);
+        for (i, c) in self
+            .combat
+            .fire
+            .contacts
+            .iter_mut()
+            .take(a.foes.len())
+            .enumerate()
+        {
+            let contact = std::mem::take(c);
             if contact.damage > 0. {
                 a.strike(i, contact.damage, a.hero.color(), contact.strike);
             }
         }
         if a.hero == Kumbaba {
+            a.immune = self.ward.whirling();
             let hit = std::mem::take(&mut self.ward.received);
-            if hit > 0. {
+            if hit > 0. && !a.immune {
                 a.hp -= hit;
                 a.hurt = 0.18;
                 a.lens.hurt(false);
                 let d = self.ward.last_hit;
                 a.react(hit, Strike::blow(d, 1, 25., 860.), d);
             }
-            for (i, t) in self.ward.stunned.iter().enumerate() {
+            for (i, t) in self.ward.stunned.iter().take(a.foes.len()).enumerate() {
                 a.foes[i].stun = *t
             }
         }

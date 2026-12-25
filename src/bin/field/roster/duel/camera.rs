@@ -5,6 +5,7 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(super) struct View {
     pub center: V,
+    pub viewport: V,
     pub angle: f32,
     pub tilt: f32,
     pub zoom: f32,
@@ -14,6 +15,7 @@ impl Default for View {
     fn default() -> Self {
         Self {
             center: HOME,
+            viewport: [800., 450.],
             angle: 0.,
             tilt: TILT,
             zoom: 1.,
@@ -22,12 +24,75 @@ impl Default for View {
     }
 }
 impl View {
-    pub fn fit(&mut self, duel: &Duel, size: V, dt: f32, snap: bool) {
+    pub fn fit<const N: usize>(&mut self, duel: &Contest<N>, size: V, dt: f32, snap: bool) {
+        self.viewport = size;
+        if let Some(map) = &duel.siege {
+            let team = self.viewer.unwrap_or(0);
+            let f = &duel.players[team];
+            let a = &f.roster.a;
+            let follow = if snap { 1. } else { 1. - (-dt * 12.6).exp() };
+            let (squash, rise) = self.tilt.to_radians().sin_cos();
+            let desired = (size[1] / 555.)
+                .clamp(0.65, 1.08)
+                .min((size[0] / 880.).max(0.37));
+            let out = if a.z > 96. { (a.z - 96.) * 0.00072 } else { 0. };
+            let mut center = f.position;
+            if map.down(team) && map.respawn[team] < 90 {
+                let t = smooth(1. - map.respawn[team] as f32 / 90.);
+                center = mix(center, siege::Battlefield::<N>::spawn_point(team), t);
+            }
+            if let Phase::Finish(n, w) = duel.phase {
+                if w < 2 {
+                    center = mix(
+                        center,
+                        map.posts[(1 - w as usize) * siege::PER_SIDE + siege::CORE].p,
+                        smooth((FINISH - n) as f32 / 32.),
+                    );
+                }
+            }
+            let vertical = (38. + a.z.max(0.) * 0.65) * rise / squash;
+            let look = if a.vel == O {
+                O
+            } else {
+                limited(O, mul(a.vel, 0.12), 42.)
+            };
+            self.zoom += (desired * (1. - out.min(0.28)) - self.zoom) * follow;
+            // Keep the outside of the wall in the margin. A limited
+            // correction still leaves room to see above a jumping hero.
+            let (s, c) = self.angle.sin_cos();
+            let hx = 0.5 * size[0] / self.zoom;
+            let hy = 0.5 * size[1] / (squash * self.zoom);
+            let visible = [c.abs() * hx + s.abs() * hy, s.abs() * hx + c.abs() * hy];
+            let mut goal = add(
+                add(center, look),
+                screen_to_world([0., -vertical], self.angle),
+            );
+            let correction = std::array::from_fn(|i| {
+                let bound = (siege::HALF[i] - 0.79 * visible[i]).max(0.);
+                let d = goal[i] - HOME[i];
+                d.clamp(-bound, bound) - d
+            });
+            let screen = screen_to_world(correction, -self.angle);
+            let bounded = [
+                screen[0].clamp(-hx * 0.49, hx * 0.49),
+                screen[1].clamp(-hy * 0.34, hy * 0.34),
+            ];
+            goal = add(goal, screen_to_world(bounded, self.angle));
+            self.center = if dist(self.center, goal) > 620. {
+                goal
+            } else {
+                mix(self.center, goal, follow)
+            };
+            return;
+        }
         let mut min = [f32::INFINITY; 2];
         let mut max = [f32::NEG_INFINITY; 2];
         let (s, c) = self.angle.sin_cos();
         let (squash, rise) = self.tilt.to_radians().sin_cos();
         for (i, p) in duel.players.iter().enumerate() {
+            if N > 2 && p.roster.a.hp <= 0. && duel.players.iter().any(|q| q.roster.a.hp > 0.) {
+                continue;
+            }
             // The rival can follow the illusion, never the vanished player's
             // actual movements. The neutral cinematic camera can see both.
             let hidden = self.viewer.is_some_and(|viewer| viewer != i)
@@ -49,6 +114,10 @@ impl View {
             let z = if hidden { 0. } else { a.z.max(0.) };
             min[1] = min[1].min(v - (z + 100. * a.scale) * rise - 15.);
             max[1] = max[1].max(v + 20.);
+        }
+        // A knocked-out spectator cannot follow the real body of a vanished survivor.
+        if !min[0].is_finite() {
+            return;
         }
         let room = [
             (size[0] - 109.).max(200.),
@@ -80,11 +149,17 @@ impl View {
             ),
         );
     }
-    pub fn paint(&self, duel: &mut Duel, boards: &mut Boards, assets: &Assets, scene: &mut Scene) {
+    pub fn paint<const N: usize>(
+        &self,
+        duel: &mut Contest<N>,
+        boards: &mut Stages<N>,
+        assets: &Assets,
+        scene: &mut Scene,
+    ) {
         scene.objects.clear();
         let center = app::whole(self.center);
-        if scene.lights.len() == 1 {
-            scene.lights.push(scene.lights[0]);
+        if !scene.lights.is_empty() && scene.lights.len() < N {
+            scene.lights.resize(N, scene.lights[0]);
         }
         for (i, p) in duel.players.iter_mut().enumerate() {
             let src = &mut boards.boards[i];
@@ -93,7 +168,10 @@ impl View {
             p.reveal_fighters(src, self.angle);
             p.tilt = TILT;
             let vanished = p.ward.concealed() && !p.roster.knocked_out();
-            let hidden = vanished && self.viewer.is_some_and(|viewer| viewer != i);
+            let hidden = vanished
+                && self.viewer.is_some_and(|viewer| {
+                    viewer != i && (duel.siege.is_none() || (viewer ^ i) & 1 != 0)
+                });
             for (slot, obj) in src.objects.iter().enumerate() {
                 if hidden && slot <= p.hero + POOL {
                     continue;
@@ -124,27 +202,67 @@ impl View {
                 light.strength = if p.ward.concealed() { 0. } else { 1.65 };
             }
         }
+        if let Some(map) = &duel.siege {
+            map.paint(self, duel, scene);
+        }
     }
-    pub fn lights(&self, duel: &Duel, frame: &mut Frame) {
+    pub fn lights<const N: usize>(&self, duel: &Contest<N>, frame: &mut Frame) {
         let g = &mut frame.globals;
         g.view[3] = self.zoom;
         g.ground = [0.; 4];
         g.bg = [0.; 4];
         g.light[0] = -0.54;
         g.light[1] = 0.60;
-        let feet: [V; 2] = std::array::from_fn(|i| {
+        let missing = if duel.siege.is_some() {
+            ABSENT
+        } else {
+            [1.; 2]
+        };
+        let feet: [V; N] = std::array::from_fn(|i| {
             let p = &duel.players[i];
-            if (p.ward.concealed() && self.viewer != Some(i))
+            if (p.ward.concealed()
+                && self.viewer.is_some_and(|viewer| {
+                    viewer != i && (duel.siege.is_none() || (viewer ^ i) & 1 != 0)
+                }))
                 || p.ward.phasing()
                 || p.roster.knocked_out()
             {
-                [1.; 2]
+                missing
             } else {
                 p.position
             }
         });
+        if N == 4 || duel.siege.is_some() {
+            // The larger valley crosses zero on both axes. Preserve full
+            // positions for both 1v1 and 2v2 instead of packing two unsigned
+            // coordinates into a float.
+            g.world[2] = N as f32;
+            g.pushers[12..16].fill([0.; 4]);
+            for (i, p) in feet.iter().enumerate() {
+                let shown = *p != missing
+                    && duel.players[i].roster.a.hp > 0.
+                    && duel.siege.as_ref().is_none_or(|m| !m.down(i));
+                let own = self.viewer == Some(i);
+                let tint = if duel.siege.is_some() {
+                    (i ^ self.viewer.unwrap_or(0)) & 1
+                } else {
+                    i
+                };
+                g.pushers[12 + i] = [
+                    p[0],
+                    p[1],
+                    if shown { 1. } else { 0. },
+                    (tint + if own { 4 } else { 0 }) as f32,
+                ];
+            }
+        }
         let packed = feet[1][0].round() + feet[1][1].round() * 2048.;
         g.ground2 = [feet[0][0], feet[0][1], -packed, 0.];
+        if let Some(map) = &duel.siege {
+            g.ground2 = [feet[0][0], feet[0][1], -4194304., 0.];
+            g.shadow[2] = map.time as f32 / 60.;
+            g.shadow[3] = (self.viewer.unwrap_or(0) & 1) as f32;
+        }
         for f in &duel.players {
             let (mut glow, hue) = f.roster.glow();
             let fire = &f.combat.fire;

@@ -5,11 +5,19 @@
 /Scorch-Field-Optimized.exe
 /Scorch-Field-Skills.exe
 /Harmony-Arena.exe
+/Harmony-Arena-Multiplayer.exe
 # Capture sources live in art. Videos and standalone builds go to Releases.
 /preview/*
 !/preview/Harmony-Arena-Online.png
+!/preview/Harmony-Arena-Lobby.png
+!/preview/Harmony-Arena-FFA.png
+!/preview/Harmony-Arena-2v2.png
 !/preview/Harmony-Arena-Duel.png
 !/preview/Harmony-Arena-Bekonto.png
+!/preview/Harmony-Arena-Twin-Gates.png
+!/preview/Harmony-Arena-Tactics.png
+!/preview/Harmony-Arena-Siege.png
+!/preview/Harmony-Arena-Audio.png
 !/preview/Scorch.png
 __pycache__/
 *.pyc

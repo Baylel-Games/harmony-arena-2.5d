@@ -35,14 +35,24 @@ const DIRS: &[&str] = &[
     "assets/sand",
     "assets/roster",
     "assets/techniques",
+    "assets/siege",
 ];
 const HELP: &str = "0 opens hero select. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. H cycles heroes.
-F7 hosts a private duel and copies its invite, F8 joins from the clipboard, F9 leaves.
-F10 plays the trailer. Space skips it. M mutes the sound. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
+Tab on the hero screen switches between Arena and Twin Gates. Use Y in Twin Gates to change your opponent, then pick a hero to play. U opens the tactical map in a match.
+F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
+F1-F6 choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
+Arena supports four-player free-for-all. Twin Gates supports 2v2. Click an east player to team up. Both also support 1v1.
+The host can return the group to the lobby with F8 during a match.
+Esc opens audio settings, hero selection and exit. F1-F6 also switch heroes during play. M toggles mute.
+F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
-K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. F toggles the HUD. Z/X rotate, V tilts, +/- zoom, Esc exits.
+K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. F toggles the HUD. Z/X rotate, V tilts, +/- zoom.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
+Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames 4878 --wav FILE records all 49 casts.
+--scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
+--bench --scene audio|music|siege-menu|siege-switch|siege-mix includes music. Other benchmarks isolate the effects.
+--bench --scene siege-push --frames 15000 previews an undefended lane up to the final scorecard.
 --bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|combat|impact|breach|strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
 const MOBILITY: f32 = 1.30;
 // Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
@@ -56,6 +66,12 @@ fn ground_speed(keys: &Keys) -> f32 {
         RUN
     }
 }
+// Twin Gates has two enemy heroes, seven buildings, 24 soldiers,
+// eight recruited fighters and eight shared neutral creatures.
+// The second hero uses the last slot so no projectile changes targets.
+const MAX_TARGETS: usize = 49;
+type HitMask = u64;
+const _: () = assert!(MAX_TARGETS <= HitMask::BITS as usize);
 const RADIUS: f32 = 10.0;
 const HEIGHT: V = [0., 77.];
 const TILT: f32 = 33.0;
@@ -239,6 +255,7 @@ impl Field {
         let keys = if was_flying { &empty } else { keys };
         let cover = self.cover_mask();
         let (old, z) = (self.position, self.roster.height());
+        let before = self.cast_trace();
         if self.roster.hero().new_kit() {
             self.extra_step(keys);
         } else if self.roster.hero() == Hero::Kumbaba {
@@ -262,6 +279,7 @@ impl Field {
         if self.cover_mask() != cover {
             self.sync_cover()
         }
+        self.decorate_cast(before, old);
         self.finish_response(was_flying);
         self.roster.check_impact(old, z);
         self.roster.follow_motion();
@@ -849,7 +867,7 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
                 if forest(args) {
                     include_str!("valley.wgsl")
                 } else {
-                    include_str!("arena.wgsl")
+                    concat!(include_str!("siege.wgsl"), include_str!("arena.wgsl"))
                 },
                 include_str!("field_light.wgsl"),
             ]

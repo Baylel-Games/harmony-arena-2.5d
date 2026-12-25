@@ -85,6 +85,90 @@ fn single_eruption_and_locked_five_strike_flurry() {
     }
 }
 
+fn flurry_at(f: &mut Field, t: f32) {
+    f.ward.time = t;
+    f.ward.flurry(&mut f.combat, &mut f.position, &f.world, t);
+}
+
+#[test]
+fn flurry_has_a_hard_cast_range_and_ignores_troops_and_towers_on_every_cut() {
+    let range = tempo::court(975.) * 1.30;
+    let hero = MAX_TARGETS - 1;
+    for inside in [true, false] {
+        let (_, mut f) = practice();
+        let at = |distance| add(HOME, [distance, 0.]);
+        f.ward.targets.resize(MAX_TARGETS, at(600.));
+        f.ward.hero_targets = 1 | (1 << hero);
+        f.ward.hidden_targets = 1;
+        // A hidden hero, tower and minion all lie closer than the visible
+        // hero in the final 2v2 slot. All three are inside the cut radius.
+        f.ward.targets[0] = at(224.);
+        f.ward.targets[1] = at(238.);
+        f.ward.targets[8] = at(250.);
+        f.ward.targets[hero] = at(range + if inside { -1. } else { 1. });
+        f.ward.start(Flurry, HOME, [1., 0.]);
+        assert_eq!(f.ward.flurry_holds(), 0);
+        flurry_at(&mut f, 0.5);
+        let expected = if inside { 1 << hero } else { 0 };
+        assert_eq!(f.ward.flurry_holds(), expected);
+        for i in 0..5 {
+            flurry_at(&mut f, ghost_at(i) + GHOST_LEAD);
+            assert_eq!(f.ward.flurry_holds(), if i < 4 { expected } else { 0 });
+        }
+        for (i, contact) in f.combat.fire.contacts.iter().enumerate() {
+            let hit = i == hero && inside;
+            assert_eq!(contact.damage, if hit { 54. } else { 0. });
+            assert_eq!(f.ward.stunned[i] > 0., hit);
+        }
+    }
+}
+
+#[test]
+fn flurry_holds_each_entrant_from_their_first_cut_until_the_final_impact() {
+    let (_, mut f) = practice();
+    f.ward.targets = vec![add(HOME, [166., 0.]), add(HOME, [-200., 0.])];
+    f.ward.start(Flurry, HOME, [1., 0.]);
+    flurry_at(&mut f, 0.5);
+    assert_eq!(f.ward.flurry_holds(), 1);
+    flurry_at(&mut f, ghost_at(0) + GHOST_LEAD);
+    f.ward.targets[1] = add(HOME, [198., 0.]);
+    assert_eq!(f.ward.flurry_holds(), 1);
+    for i in 1..4 {
+        flurry_at(&mut f, ghost_at(i) + GHOST_LEAD);
+        assert_eq!(f.ward.flurry_holds(), 3);
+    }
+    flurry_at(&mut f, ghost_at(4));
+    assert_eq!(f.ward.flurry_holds(), 3);
+    flurry_at(&mut f, ghost_at(4) + GHOST_LEAD);
+    assert_eq!(f.ward.flurry_holds(), 0);
+    assert_eq!(f.combat.hits, [5, 4]);
+}
+
+#[test]
+fn missed_flurry_cannot_recapture_a_defender_and_interruption_drops_all_holds() {
+    let (_, mut f) = practice();
+    f.ward.targets = vec![add(HOME, [162., 0.]), add(HOME, [190., 0.])];
+    f.ward.start(Flurry, HOME, [1., 0.]);
+    flurry_at(&mut f, 0.5);
+    f.ward.miss_flurry(0);
+    assert_eq!(f.ward.flurry_holds(), 0);
+    flurry_at(&mut f, ghost_at(0) + GHOST_LEAD);
+    assert_eq!(f.ward.flurry_holds(), 2);
+    f.ward.miss_flurry(1);
+    for i in 1..5 {
+        flurry_at(&mut f, ghost_at(i) + GHOST_LEAD);
+        assert_eq!(f.ward.flurry_holds(), 0);
+    }
+    assert_eq!(f.combat.hits, [0, 1]);
+    assert_eq!(&f.ward.stunned[..2], &[0., 0.]);
+    f.ward.finish();
+    f.ward.start(Flurry, HOME, [1., 0.]);
+    flurry_at(&mut f, 0.5);
+    assert_eq!(f.ward.flurry_holds(), 1);
+    f.ward.interrupt();
+    assert_eq!(f.ward.flurry_holds(), 0);
+}
+
 #[test]
 fn separate_ground_and_aerial_cooldowns_and_smooth_leap() {
     let (mut s, mut f) = practice();
@@ -98,7 +182,10 @@ fn separate_ground_and_aerial_cooldowns_and_smooth_leap() {
         k.hero.giant = n == 40 || n == 70;
         k.primary = n == 132;
         step(&mut f, &mut s, k, 60);
-        assert!((f.ward.height - h).abs() < 6., "frame {n}");
+        // Bound each update by the fastest point of the current parabola.
+        // Cyclone now covers a taller arc in the same time as before.
+        let max_delta = (4. * f.ward.arc + f.ward.air_start) / (60. * f.ward.air_span);
+        assert!((f.ward.height - h).abs() <= max_delta + 0.001, "frame {n}");
         h = f.ward.height;
     }
     assert_eq!(f.ward.casts[1], 1);
@@ -107,12 +194,86 @@ fn separate_ground_and_aerial_cooldowns_and_smooth_leap() {
     assert!(f.combat.hits[1] >= 3)
 }
 #[test]
-fn sandwhirl_charges_then_crosses_opponents_but_never_a_wall() {
+fn sandwhirl_ignores_bolts_from_windup_until_the_action_finishes() {
+    let (mut s, mut f) = practice();
+    // No hero in the path. Exercise the maximum duration.
+    f.ward.hero_targets = 0;
+    for n in 0..116 {
+        let mut k = Keys::default();
+        k.hero.giant = n == 0;
+        if matches!(n, 0 | 44 | 101) {
+            f.ward.spawn(Bolt(0, false), f.position, UNIT, 0.3);
+        }
+        step(&mut f, &mut s, k, 120);
+        if n <= 101 {
+            assert!(f.ward.whirling());
+            assert!(!f.ward.phasing());
+        }
+        assert_eq!(f.ward.flash, 0.);
+    }
+    assert!(!f.ward.whirling());
+    f.ward.spawn(Bolt(0, false), f.position, UNIT, 0.3);
+    step(&mut f, &mut s, Keys::default(), 120);
+    assert!(f.ward.flash > 0.);
+}
+
+#[test]
+fn opposing_sandwhirls_stop_at_first_contact_without_pushing_each_other() {
+    use crate::roster::duel::{Command, Duel, Phase, LIMIT};
+    let (mut d, mut boards) = Duel::new(art(), [Hero::Kumbaba; 2]).unwrap();
+    let starts = [add(HOME, [-200., 0.]), add(HOME, [200., 0.])];
+    d.stage(starts);
+    d.phase = Phase::Live(LIMIT);
+    for frame in 0..60 {
+        let mut keys = Keys::default();
+        keys.hero.giant = frame == 0;
+        let c = Command::from_keys(&keys, 0., None, None, true);
+        d.step(&mut boards, art(), [c; 2]);
+    }
+    for (i, player) in d.players.iter().enumerate() {
+        // Both offensive sweeps made contact. Neither hero was displaced.
+        assert_eq!(player.combat.hits[0], 1);
+        assert!(!player.roster.tumbling() && !player.ward.whirling());
+        let direction = unit(sub(starts[1 - i], starts[i]));
+        let advance = dot(sub(player.position, starts[i]), direction);
+        assert!((170.0..183.0).contains(&advance), "{advance}");
+    }
+}
+
+#[test]
+fn air_blades_reach_three_times_the_old_limit_and_keep_the_original_spread() {
+    let start = add(HOME, [-745., 310.]);
+    let axis = [1., 0.];
+    let edge = along(start, axis, tempo::court(2100.) * 3.);
+    let beyond = along(edge, axis, 100.);
+    // Both the locked target and the manual ground point lie outside
+    // the new range. The six swords should land on the near dummy.
+    for (lock, ground) in [(Some(1), None), (None, Some(beyond)), (None, None)] {
+        let (mut s, mut f) = practice();
+        f.position = start;
+        f.ward.targets = vec![edge, beyond];
+        f.combat.target = lock;
+        f.combat.skills.ground = ground;
+        f.combat.aim = Some(axis);
+        for n in 0..300 {
+            let mut k = Keys::default();
+            k.hero.jump = n == 0;
+            k.primary = n == 20;
+            step(&mut f, &mut s, k, 120);
+        }
+        assert_eq!(f.ward.casts[7], 1);
+        assert_eq!(f.combat.hits, [6, 0]);
+    }
+}
+#[test]
+fn sandwhirl_ignores_troops_but_stops_at_the_first_hero_or_wall() {
     use susuki::{assets::Solid, collide::Collider};
     for wall in [false, true] {
         let (mut s, mut f) = practice();
         let origin = along(TARGETS[0], [-1., 0.], 170.);
         f.position = origin;
+        f.combat.aim = Some([1., 0.]);
+        f.ward.hero_targets = 0b10;
         if wall {
             let mut list = f.ward.terrain.colliders.clone();
             list.push(Collider::new(
@@ -138,7 +299,7 @@ fn sandwhirl_charges_then_crosses_opponents_but_never_a_wall() {
         }
         assert_eq!(f.combat.hits, if wall { [1, 0] } else { [1, 1] });
         if !wall {
-            assert!((f.position[0] - origin[0] - tempo::court(3250.)).abs() < 0.1);
+            assert!((TARGETS[1][0] - f.position[0] - tempo::court(204.)).abs() < 0.1);
         }
         assert_eq!(f.ward.act, Free);
     }
@@ -234,6 +395,7 @@ fn vertical_and_moving_cyclones_keep_the_high_guard() {
         let lift = art().def("kum-silk").unwrap();
         let pose = art().def("kum-cyclone").unwrap();
         let ticks = (CYCLONE_DURATION / (MOBILITY * STEP)).ceil() as usize;
+        let mut peak = 0_f32;
         for n in 0..(18 + ticks) {
             let mut k = Keys::default();
             k.hero.jump = n == 0 || n == 18;
@@ -241,6 +403,10 @@ fn vertical_and_moving_cyclones_keep_the_high_guard() {
                 k.mv = movement;
             }
             step(&mut f, &mut s, k, 120);
+            if n == 17 {
+                assert!((30.0..32.0).contains(&f.ward.height));
+            }
+            peak = peak.max(f.ward.height);
             if (19..(18 + ticks - 2)).contains(&n) {
                 assert_eq!(f.ward.act, Cyclone);
                 assert_eq!(s.objects[f.hero].def, pose);
@@ -254,7 +420,8 @@ fn vertical_and_moving_cyclones_keep_the_high_guard() {
             }
         }
         assert_eq!(f.ward.act, Free);
-        let distance = tempo::body(1180. * CYCLONE_DURATION * 0.48 / 1_f32.hypot(0.48));
+        assert!((112.0..115.0).contains(&peak));
+        let distance = 1.5 * tempo::body(1180. * CYCLONE_DURATION * 0.48 / 1_f32.hypot(0.48));
         let expected = along(HOME, movement, distance);
         assert!(len(sub(f.position, expected)) < 0.03);
     }
@@ -353,4 +520,61 @@ fn the_flurry_finisher_relights_the_same_four_strokes_without_extra_hits() {
     assert_eq!(f.combat.hits, [0, 5]);
     assert!(f.framing_shift == [0.; 2]);
     assert!((f.court_zoom - 1.).abs() < 0.014);
+}
+
+#[test]
+fn sandwhirl_contacts_nearer_hero_even_if_both_enter_in_the_same_tick() {
+    let (mut s, mut f) = practice();
+    let start = add(HOME, [-300., 200.]);
+    f.position = start;
+    f.ward.targets = vec![along(start, UNIT, 171.), along(start, UNIT, 170.)];
+    f.combat.aim = Some(UNIT);
+    for n in 0..122 {
+        let mut k = Keys::default();
+        k.hero.giant = n == 0;
+        step(&mut f, &mut s, k, 120);
+    }
+    assert_eq!(f.combat.hits, [0, 1]);
+    assert!((len(sub(f.position, start)) - 170. + tempo::court(204.)).abs() < 0.1);
+}
+
+#[test]
+fn mirage_bends_toward_a_visible_forward_hero_and_ignores_troops() {
+    let origin = add(HOME, [-300., 200.]);
+    for (offset, hidden, expected) in [(86., false, 1), (86., true, 0), (316., false, 0)] {
+        let (mut s, mut f) = practice();
+        f.ward.targets = vec![add(origin, [96., 0.]), add(origin, [332., offset])];
+        f.ward.hero_targets = 2;
+        f.ward.hidden_targets = if hidden { 2 } else { 0 };
+        f.ward.spawn(Double, origin, [1., 0.], MIRAGE_LIFE / E_RATE);
+        for n in 0..222 {
+            step(&mut f, &mut s, Keys::default(), 120);
+            if n == 11 {
+                let p = f.ward.decoy().unwrap();
+                assert!(
+                    (p[1] - origin[1]).abs() < 7.,
+                    "must curve instead of snapping"
+                );
+            }
+        }
+        assert_eq!(f.combat.hits, [0, expected], "{offset} hidden={hidden}");
+    }
+}
+
+#[test]
+fn eruption_increases_ground_radius_by_a_quarter_and_hits_once_per_foe() {
+    let (mut s, mut f) = practice();
+    let origin = add(HOME, [-300., 220.]);
+    let first = along(origin, [1., 0.], tempo::court(135.));
+    let previous_radius = tempo::court(103.) * 1.30;
+    let radius = 15. + previous_radius * 1.25;
+    f.ward.targets = vec![
+        add(first, [0., radius - 0.1]),
+        add(first, [0., radius + 0.1]),
+    ];
+    f.ward.spawn(Ridge, origin, [1., 0.], 1.47);
+    for _ in 0..180 {
+        step(&mut f, &mut s, Keys::default(), 120);
+    }
+    assert_eq!(f.combat.hits, [1, 0]);
 }

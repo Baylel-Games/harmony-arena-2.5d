@@ -1,12 +1,14 @@
 use super::*;
+mod four;
+mod lobby;
 use susuki::ui::{width, Colour};
 
-const INK: Colour = [9, 14, 25, 244];
-const GOLDEN: Colour = [252, 195, 112, 255];
-const BONE: Colour = [251, 240, 217, 255];
-const COOL: Colour = [157, 185, 208, 255];
-const CYAN: Colour = [103, 234, 216, 255];
-const ROSE: Colour = [255, 133, 110, 255];
+pub(super) const INK: Colour = [9, 14, 25, 244];
+pub(super) const GOLDEN: Colour = [252, 195, 112, 255];
+pub(super) const BONE: Colour = [251, 240, 217, 255];
+pub(super) const COOL: Colour = [157, 185, 208, 255];
+pub(super) const CYAN: Colour = [103, 234, 216, 255];
+pub(super) const ROSE: Colour = [255, 133, 110, 255];
 
 fn network_label(route: crate::net::Route) -> (String, Colour) {
     let path = if route.direct {
@@ -29,7 +31,7 @@ fn network_label(route: crate::net::Route) -> (String, Colour) {
     (format!("{path} {ms}"), color)
 }
 
-fn label(ui: &mut Ui, x: f32, y: f32, size: f32, c: Colour, name: &str) {
+pub(super) fn label(ui: &mut Ui, x: f32, y: f32, size: f32, c: Colour, name: &str) {
     ui.text(
         (x - width(name, size) * 0.5).round(),
         y.round(),
@@ -38,7 +40,15 @@ fn label(ui: &mut Ui, x: f32, y: f32, size: f32, c: Colour, name: &str) {
         name,
     );
 }
-fn button(ui: &mut Ui, input: &UiInput, x: f32, y: f32, size: V, c: Colour, name: &str) -> bool {
+pub(super) fn button(
+    ui: &mut Ui,
+    input: &UiInput,
+    x: f32,
+    y: f32,
+    size: V,
+    c: Colour,
+    name: &str,
+) -> bool {
     let [w, h] = size;
     let hover = input
         .pointer
@@ -67,45 +77,80 @@ impl Game {
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         if self.solo.roster.picking {
-            let bw = ((w - 26.) / 4.).min(139.).floor();
+            let trailer = !self.twin || w >= 488.;
+            let n = 3. + (trailer as u8 + self.twin as u8) as f32;
+            let bw = ((w - 10.) / n).floor().min(143.) - 4.;
             let bh = if h < 315. { 15. } else { 21. };
             let y = h - bh - if h < 315. { 5. } else { 9. };
             let tight = bw < 102.;
             let dx = bw + 4.;
+            let first = x - (n - 1.) * dx * 0.5;
             if button(
                 ui,
                 input,
-                x - 1.5 * dx,
+                first,
                 y,
                 [bw, bh],
                 GOLDEN,
-                if tight { "1-6 PLAY" } else { "1-6  PRACTICE" },
+                if self.twin {
+                    if tight {
+                        "1-6 BOT"
+                    } else {
+                        "1-6  PLAY VS BOT"
+                    }
+                } else if tight {
+                    "1-6 PLAY"
+                } else {
+                    "1-6  PRACTICE"
+                },
             ) {
                 self.solo.roster.queued = Some(self.solo.roster.cursor);
             }
+            if self.twin {
+                let rival = self.bot_hero;
+                let text = if tight {
+                    format!("Y {}", rival.name())
+                } else {
+                    format!("Y  BOT  {}", rival.name())
+                };
+                if button(ui, input, first + dx, y, [bw, bh], ROSE, &text) {
+                    self.cycle_bot();
+                }
+            }
+            let host = first + dx * if self.twin { 2. } else { 1. };
             if button(
                 ui,
                 input,
-                x - 0.5 * dx,
+                host,
                 y,
                 [bw, bh],
                 CYAN,
-                if tight { "F7 HOST" } else { "F7  HOST DUEL" },
+                if tight { "F7 HOST" } else { "F7  CREATE LOBBY" },
             ) {
                 self.action = 1;
             }
             if button(
                 ui,
                 input,
-                x + 0.5 * dx,
+                host + dx,
                 y,
                 [bw, bh],
                 CYAN,
-                if tight { "F8 JOIN" } else { "F8  JOIN DUEL" },
+                if tight { "F8 JOIN" } else { "F8  JOIN CODE" },
             ) {
                 self.action = 2;
             }
-            if button(ui, input, x + 1.5 * dx, y, [bw, bh], BONE, "F10  TRAILER") {
+            if trailer
+                && button(
+                    ui,
+                    input,
+                    host + 2. * dx,
+                    y,
+                    [bw, bh],
+                    BONE,
+                    if tight { "F10 REEL" } else { "F10  TRAILER" },
+                )
+            {
                 self.action = 4;
             }
         } else if w > 390. {
@@ -117,6 +162,10 @@ impl Game {
         }
     }
     pub(super) fn room_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        if self.room.as_ref().is_some_and(|r| r.party.is_some()) {
+            self.lobby_ui(ui, input);
+            return;
+        }
         let r = self.room.as_ref().unwrap();
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
@@ -134,7 +183,11 @@ impl Game {
             y - 77.,
             1.,
             GOLDEN,
-            "HARMONY ARENA   /   ONLINE  1V1",
+            if r.siege {
+                "TWIN GATES   /   ONLINE  1V1"
+            } else {
+                "HARMONY ARENA   /   ONLINE  1V1"
+            },
         );
         ui.image(
             [x - 21., y - 62., 42., 42.],
@@ -196,7 +249,7 @@ impl Game {
     pub(super) fn battle_ui(&mut self, ui: &mut Ui, input: &UiInput) {
         let m = self.battle.as_mut().unwrap();
         let local = m.local;
-        let waiting = m.waiting();
+        let waiting = m.stalled_for > 0.1;
         let d = &mut m.view;
         let (me, them) = d.players.split_at_mut(1);
         let (me, them) = if local == 0 {
@@ -208,7 +261,9 @@ impl Game {
         ui.zoom *= self.camera.zoom;
         let [w, h] = ui.size;
         let enemy = &them.roster.a;
-        let hidden = them.ward.concealed() || them.ward.phasing();
+        let hidden = them.ward.concealed()
+            || them.ward.phasing()
+            || d.siege.as_ref().is_some_and(|s| s.down(1 - local));
         let elevation = enemy.z + 42. * (enemy.scale - 1.).max(0.);
         let chest = (elevation + 42.) / susuki::scene::SLICE_THICK;
         let over = ui.over(enemy.p, chest);
@@ -235,201 +290,256 @@ impl Game {
             if hidden {
                 me.combat.target = None
             }
+            if let Some(map) = &d.siege {
+                if !self.aim.lock {
+                    if let Some(p) = map.hover(ui, input.pointer, local) {
+                        self.aim.point = Some(p);
+                        self.aim.heading = Some(towards(me.position, p));
+                    }
+                }
+            }
         }
         let x = (w * 0.5).round();
         let y = (h * 0.5).round();
-        if self.hud {
-            me.roster_ui(ui);
-            let tight = h < 295. || w < 490.;
-            let l = if tight { 6. } else { 12. };
-            let bh = if tight { 36. } else { 46. };
-            let bw = if w < 400. { 104. } else { 156. };
-            let left = w - l - bw;
-            let col = enemy.hero.color();
-            let c = [col[0], col[1], col[2], 255];
-            ui.rect(left, l, bw, bh, INK);
-            let portrait = if bw > 140. { bh } else { 0. };
-            if portrait > 0. {
-                ui.image(
-                    [w - l - bh + 2., l + 2., bh - 4., bh - 4.],
-                    [enemy.hero as u8 as f32 * 144., 232., 40., 40.],
-                    [255; 4],
-                );
-            }
-            let hp = format!("{} HP", enemy.hp.ceil() as u32);
-            ui.text(left + 6., l + 5., 1., c, enemy.hero.name());
-            ui.text(
-                w - l - portrait - 6. - width(&hp, 1.),
-                l + 5.,
-                1.,
-                BONE,
-                &hp,
-            );
-            ui.bar(
-                left + 5.,
-                l + if tight { 14. } else { 17. },
-                bw - portrait - 10.,
-                if tight { 7. } else { 9. },
-                enemy.hp / enemy.hero.hp(),
-                if enemy.hurt > 0.05 { ROSE } else { c },
-                [65, 79, 99, 245],
-            );
-            if enemy.shield > 0. {
-                ui.rect(
-                    left + 5.,
-                    l + 15.,
-                    (bw - portrait - 10.) * sat(enemy.shield / 60.),
-                    2.,
-                    [232, 204, 255, 255],
-                );
-            }
-            let (info, color) = if self.preview {
-                ("DUEL PREVIEW".to_string(), COOL)
-            } else if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
-                network_label(route)
-            } else {
-                ("CONNECTING".into(), COOL)
-            };
-            ui.text(left + 6., l + bh - 13., 1., color, &info);
-            // A relay can be used briefly while UDP paths are negotiated.
-            // Only warn during active play, after the opening countdown.
-            let high_ping = color == ROSE && matches!(d.phase, Phase::Live(_));
-            if high_ping {
-                let edge = w - l;
-                ui.rect(edge - 66., l + bh + 2., 66., 13., INK);
-                label(ui, edge - 33., l + bh + 5., 1., ROSE, "HIGH PING");
-            }
-            let seconds = match d.phase {
-                Phase::Live(t) => t.div_ceil(60),
-                Phase::Ready(_) => 75,
-                _ => 0,
-            };
-            let score = if w < 464. {
-                format!("{} {:02} {}", d.score[local], seconds, d.score[1 - local])
-            } else {
-                format!(
-                    "{}  -  {:02}  -  {}",
-                    d.score[local],
-                    seconds,
-                    d.score[1 - local]
-                )
-            };
-            let sw = width(&score, if w < 530. { 1. } else { 2. }) + 18.;
-            let sy = if w < 421. { l + bh + 3. } else { l };
-            let sx = if w < 421. { x } else { (l + 156. + left) / 2. };
-            ui.rect(sx - sw / 2., sy, sw, if w < 530. { 18. } else { 29. }, INK);
-            label(
-                ui,
-                sx,
-                sy + if w < 530. { 5. } else { 7. },
-                if w < 530. { 1. } else { 2. },
-                BONE,
-                &score,
-            );
-            if w >= 530. {
-                label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
-            }
-            for (p, index, color) in [(&**me, local, CYAN), (&**them, 1 - local, ROSE)] {
-                if (index != local && p.ward.concealed())
-                    || p.ward.phasing()
-                    || p.roster.knocked_out()
-                {
-                    continue;
-                }
-                let a = &p.roster.a;
-                let [px, py] = ui.over(
-                    p.position,
-                    (a.z + a.scale * 103.) / susuki::scene::SLICE_THICK,
-                );
-                let top = if high_ping && px > w - l - 100. {
-                    l + bh + 17.
-                } else if px < l + 162. || px > left - 6. {
-                    l + bh + 3.
-                } else if w < 421. {
-                    l + bh + 23.
-                } else if w < 530. {
-                    l + 22.
+        if self.hud && !(d.siege.is_some() && matches!(d.phase, Phase::Finish(..) | Phase::Won(_)))
+        {
+            if let Some(map) = &d.siege {
+                let link = if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
+                    network_label(route).0
+                } else if self.preview {
+                    "PREVIEW".to_owned()
                 } else {
-                    l + 45.
+                    "VS BOT".to_owned()
                 };
-                let py = py.max(top + 5.);
-                for i in 0..4 {
-                    let n = i as f32;
-                    ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                let players = if local == 0 {
+                    [&**me, &**them]
+                } else {
+                    [&**them, &**me]
+                };
+                let view = siege::TeamView {
+                    players,
+                    local,
+                    ids: [0, 1],
+                };
+                if self.tactical && matches!(d.phase, Phase::Live(_)) {
+                    map.tactics(ui, view);
+                } else {
+                    map.hud(ui, view, d.frame, d.labels, &link);
+                    me.kit_ui(ui, Some((map.progress[local], map.time)));
                 }
-                let hit = d.labels[index];
-                let age = d.frame.saturating_sub(hit.at);
-                if matches!(d.phase, Phase::Ready(_)) {
-                    let name = if index == local { "YOU" } else { "RIVAL" };
-                    let len = width(name, 1.) + 8.;
-                    let y = (py - 19.).max(top);
-                    ui.rect(px - len * 0.5, y, len, 12., INK);
-                    label(ui, px, y + 2., 1., color, name);
-                } else if age < 34 && hit.at != 0 {
-                    let (msg, mut tint) = if !hit.hint.is_empty() {
-                        (hit.hint.to_owned(), GOLDEN)
-                    } else if hit.hp > 0. {
-                        (
-                            format!("-{}", hit.hp.ceil() as u32),
-                            if index == local { ROSE } else { BONE },
-                        )
-                    } else {
-                        (
-                            format!("BLOCK {}", hit.absorbed.ceil() as u32),
-                            [208, 180, 255, 255],
-                        )
-                    };
-                    tint[3] = (255. * sat((34 - age) as f32 / 10.)) as u8;
-                    let sz = if tight || msg.len() > 5 { 1. } else { 2. };
-                    let len = width(&msg, sz);
-                    let ox = if index == local { -1. } else { 1. } * 12.;
-                    let x = (px + ox - len / 2.).clamp(2., (w - len - 2.).max(2.));
-                    let y = (py - 9. - sz * 7. - age as f32 * 0.48).max(top);
-                    ui.rect(
-                        x.round() - 3.,
-                        y.round() - 2.,
-                        len + 6.,
-                        7. * sz + 5.,
-                        [9, 15, 23, (tint[3] as f32 * 0.78) as u8],
+            } else {
+                me.roster_ui(ui);
+                let tight = h < 295. || w < 490.;
+                let l = if tight { 6. } else { 12. };
+                let bh = if tight { 36. } else { 46. };
+                let bw = if w < 400. { 104. } else { 156. };
+                let left = w - l - bw;
+                let col = enemy.hero.color();
+                let c = [col[0], col[1], col[2], 255];
+                ui.rect(left, l, bw, bh, INK);
+                let portrait = if bw > 140. { bh } else { 0. };
+                if portrait > 0. {
+                    ui.image(
+                        [w - l - bh + 2., l + 2., bh - 4., bh - 4.],
+                        [enemy.hero as u8 as f32 * 144., 232., 40., 40.],
+                        [255; 4],
                     );
-                    ui.label(x.round(), y.round(), sz, tint, &msg);
+                }
+                let hp = format!("{} HP", enemy.hp.ceil() as u32);
+                ui.text(left + 6., l + 5., 1., c, enemy.hero.name());
+                ui.text(
+                    w - l - portrait - 6. - width(&hp, 1.),
+                    l + 5.,
+                    1.,
+                    BONE,
+                    &hp,
+                );
+                ui.bar(
+                    left + 5.,
+                    l + if tight { 14. } else { 17. },
+                    bw - portrait - 10.,
+                    if tight { 7. } else { 9. },
+                    enemy.hp / enemy.hero.hp(),
+                    if enemy.hurt > 0.05 { ROSE } else { c },
+                    [65, 79, 99, 245],
+                );
+                if enemy.shield > 0. {
+                    ui.rect(
+                        left + 5.,
+                        l + 15.,
+                        (bw - portrait - 10.) * sat(enemy.shield / 60.),
+                        2.,
+                        [232, 204, 255, 255],
+                    );
+                }
+                let (info, color) = if self.preview {
+                    ("DUEL PREVIEW".to_string(), COOL)
+                } else if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
+                    network_label(route)
+                } else {
+                    ("CONNECTING".into(), COOL)
+                };
+                ui.text(left + 6., l + bh - 13., 1., color, &info);
+                // A relay can be used briefly while UDP paths are negotiated.
+                // Only warn during active play, after the opening countdown.
+                let high_ping = color == ROSE && matches!(d.phase, Phase::Live(_));
+                if high_ping {
+                    let edge = w - l;
+                    ui.rect(edge - 66., l + bh + 2., 66., 13., INK);
+                    label(ui, edge - 33., l + bh + 5., 1., ROSE, "HIGH PING");
+                }
+                let seconds = match d.phase {
+                    Phase::Live(t) => t.div_ceil(60),
+                    Phase::Ready(_) => 75,
+                    _ => 0,
+                };
+                let score = if w < 464. {
+                    format!("{} {:02} {}", d.score[local], seconds, d.score[1 - local])
+                } else {
+                    format!(
+                        "{}  -  {:02}  -  {}",
+                        d.score[local],
+                        seconds,
+                        d.score[1 - local]
+                    )
+                };
+                let sw = width(&score, if w < 530. { 1. } else { 2. }) + 18.;
+                let sy = if w < 421. { l + bh + 3. } else { l };
+                let sx = if w < 421. { x } else { (l + 156. + left) / 2. };
+                ui.rect(sx - sw / 2., sy, sw, if w < 530. { 18. } else { 29. }, INK);
+                label(
+                    ui,
+                    sx,
+                    sy + if w < 530. { 5. } else { 7. },
+                    if w < 530. { 1. } else { 2. },
+                    BONE,
+                    &score,
+                );
+                if w >= 530. {
+                    label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
+                }
+                for (p, index, color) in [(&**me, local, CYAN), (&**them, 1 - local, ROSE)] {
+                    if (index != local && p.ward.concealed())
+                        || p.ward.phasing()
+                        || p.roster.knocked_out()
+                    {
+                        continue;
+                    }
+                    let a = &p.roster.a;
+                    let [px, py] = ui.over(
+                        p.position,
+                        (a.z + a.scale * 103.) / susuki::scene::SLICE_THICK,
+                    );
+                    let top = if high_ping && px > w - l - 100. {
+                        l + bh + 17.
+                    } else if px < l + 162. || px > left - 6. {
+                        l + bh + 3.
+                    } else if w < 421. {
+                        l + bh + 23.
+                    } else if w < 530. {
+                        l + 22.
+                    } else {
+                        l + 45.
+                    };
+                    let py = py.max(top + 5.);
+                    for i in 0..4 {
+                        let n = i as f32;
+                        ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                    }
+                    let hit = d.labels[index];
+                    let age = d.frame.saturating_sub(hit.at);
+                    if matches!(d.phase, Phase::Ready(_)) {
+                        let name = if index == local { "YOU" } else { "RIVAL" };
+                        let len = width(name, 1.) + 8.;
+                        let y = (py - 19.).max(top);
+                        ui.rect(px - len * 0.5, y, len, 12., INK);
+                        label(ui, px, y + 2., 1., color, name);
+                    } else if age < 34 && hit.at != 0 {
+                        let (msg, mut tint) = if !hit.hint.is_empty() {
+                            (hit.hint.to_owned(), GOLDEN)
+                        } else if hit.hp > 0. {
+                            (
+                                format!("-{}", hit.hp.ceil() as u32),
+                                if index == local { ROSE } else { BONE },
+                            )
+                        } else {
+                            (
+                                format!("BLOCK {}", hit.absorbed.ceil() as u32),
+                                [208, 180, 255, 255],
+                            )
+                        };
+                        tint[3] = (255. * sat((34 - age) as f32 / 10.)) as u8;
+                        let sz = if tight || msg.len() > 5 { 1. } else { 2. };
+                        let len = width(&msg, sz);
+                        let ox = if index == local { -1. } else { 1. } * 12.;
+                        let x = (px + ox - len / 2.).clamp(2., (w - len - 2.).max(2.));
+                        let y = (py - 9. - sz * 7. - age as f32 * 0.48).max(top);
+                        ui.rect(
+                            x.round() - 3.,
+                            y.round() - 2.,
+                            len + 6.,
+                            7. * sz + 5.,
+                            [9, 15, 23, (tint[3] as f32 * 0.78) as u8],
+                        );
+                        ui.label(x.round(), y.round(), sz, tint, &msg);
+                    }
+                }
+                let status = enemy.foes[0];
+                if matches!(d.phase, Phase::Live(_)) && (status.held() || status.slow > 0.) {
+                    let cc = if status.freeze > 0. {
+                        "FROZEN"
+                    } else if status.stun > 0. {
+                        "STUNNED"
+                    } else if status.net > 0. {
+                        "ROOTED"
+                    } else {
+                        "SLOWED"
+                    };
+                    let len = width(cc, 1.) + 10.;
+                    ui.rect(l, l + bh + 2., len, 13., INK);
+                    label(ui, l + len * 0.5, l + bh + 5., 1., ROSE, cc);
+                }
+                if !hidden && me.combat.target == Some(0) {
+                    me.combat.highlight(ui, marks);
+                }
+                if !hidden && enemy.hurt > 0. && !tight {
+                    let [px, py] = over;
+                    ui.rect(
+                        px - 16.,
+                        py - 49.,
+                        32. * sat(enemy.hp / enemy.hero.hp()),
+                        2.,
+                        ROSE,
+                    );
+                }
+                if w > 665. {
+                    ui.label(w - 82., h - 21., 1., COOL, "F9  LEAVE");
                 }
             }
-            let status = enemy.foes[0];
-            if matches!(d.phase, Phase::Live(_)) && (status.held() || status.slow > 0.) {
-                let cc = if status.freeze > 0. {
-                    "FROZEN"
-                } else if status.stun > 0. {
-                    "STUNNED"
-                } else if status.net > 0. {
-                    "ROOTED"
-                } else {
-                    "SLOWED"
-                };
-                let len = width(cc, 1.) + 10.;
-                ui.rect(l, l + bh + 2., len, 13., INK);
-                label(ui, l + len * 0.5, l + bh + 5., 1., ROSE, cc);
-            }
-            if !hidden && me.combat.target == Some(0) {
-                me.combat.highlight(ui, marks);
-            }
-            if !hidden && enemy.hurt > 0. && !tight {
-                let [px, py] = over;
-                ui.rect(
-                    px - 16.,
-                    py - 49.,
-                    32. * sat(enemy.hp / enemy.hero.hp()),
-                    2.,
-                    ROSE,
-                );
-            }
-            if w > 665. {
-                ui.label(w - 82., h - 21., 1., COOL, "F9  LEAVE");
+        }
+        if self.hud
+            && !self.tactical
+            && w > 610.
+            && matches!(d.phase, Phase::Ready(_) | Phase::Live(_))
+        {
+            ui.label(17., h - 20., 1., COOL, "ESC  MENU");
+            if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
+                ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
+            } else if w > 750. {
+                ui.label(88., h - 20., 1., BONE, "F1-F6  HERO");
             }
         }
         ui.zoom = saved;
         let (title, sub) = match d.phase {
             _ if waiting => ("SYNCING".into(), "WAITING FOR RIVAL"),
+            Phase::Ready(t) if d.siege.is_some() => (
+                format!("TWIN GATES   {}", t.div_ceil(60)),
+                if w < 440. {
+                    "DESTROY THE ENEMY CORE"
+                } else {
+                    "ESCORT MINIONS   /   BREAK THE ENEMY CORE"
+                },
+            ),
             Phase::Ready(t) => (
                 if w < 610. || h < 315. {
                     format!("ROUND  {}", d.round)
@@ -445,6 +555,17 @@ impl Game {
                 },
             ),
             Phase::Live(_) => return,
+            Phase::Finish(_, n) if d.siege.is_some() => (
+                if n as usize == local {
+                    "ENEMY CORE DOWN"
+                } else if n == DRAW {
+                    "BOTH CORES DOWN"
+                } else {
+                    "CORE LOST"
+                }
+                .to_owned(),
+                "",
+            ),
             Phase::Finish(_, n) => (
                 if n == DRAW {
                     "DRAW"
@@ -460,14 +581,29 @@ impl Game {
                 let win = n as usize == local;
                 let ready = d.votes[local];
                 let tint = if win { GOLDEN } else { ROSE };
-                let title = if win { "VICTORY" } else { "DEFEAT" };
+                let title = if n == DRAW {
+                    "DRAW"
+                } else if win {
+                    "VICTORY"
+                } else {
+                    "DEFEAT"
+                };
                 let tight = w < 440. || h < 266.;
                 let step: f32 = if tight { 39. } else { 48. };
                 let card = step - 6.;
                 let ww = (6. * step + 36.).min(w - 6.);
-                let hh = if tight { 138. } else { 159. };
+                let extra = if d.siege.is_some() {
+                    if tight {
+                        17.
+                    } else {
+                        23.
+                    }
+                } else {
+                    0.
+                };
+                let hh = if tight { 138. } else { 159. } + extra;
                 let top = (y - hh / 2.).round();
-                let row = top + if tight { 41. } else { 48. };
+                let row = top + if tight { 41. } else { 48. } + extra;
                 ui.rect(0., 0., w, h, [3, 7, 14, 145]);
                 ui.rect(x - ww / 2., top, ww, hh, INK);
                 ui.frame(x - ww / 2., top, ww, hh, [78, 91, 113, 255]);
@@ -478,9 +614,15 @@ impl Game {
                     top + 9.,
                     2.,
                     tint,
-                    &format!("{title}   {} - {}", d.score[local], d.score[1 - local]),
+                    &if d.siege.is_some() {
+                        title.to_owned()
+                    } else {
+                        format!("{title}   {} - {}", d.score[local], d.score[1 - local])
+                    },
                 );
-                let hint = if ready {
+                let hint = if d.siege.is_some() && self.room.as_ref().is_some_and(|r| r.offline) {
+                    "TWIN GATES   /   PLAY AGAIN"
+                } else if ready {
                     "WAITING FOR RIVAL"
                 } else if d.votes[1 - local] {
                     "RIVAL WANTS A REMATCH"
@@ -488,6 +630,26 @@ impl Game {
                     "CHOOSE A HERO TO PLAY AGAIN"
                 };
                 label(ui, x, top + if tight { 29. } else { 32. }, 1., COOL, hint);
+                if let Some(map) = &d.siege {
+                    let seconds = map.time.saturating_sub(FINISH as u32) / 60;
+                    let structures = map
+                        .posts
+                        .iter()
+                        .filter(|p| p.team != local && !p.core() && !p.alive())
+                        .count();
+                    let line = format!(
+                        "{:02}:{:02}   {}-{} KO   {} CS   {} TOWERS",
+                        seconds / 60,
+                        seconds % 60,
+                        map.deaths[1 - local],
+                        map.deaths[local],
+                        map.kills[local],
+                        structures
+                    );
+                    let ly = row - extra + if tight { 0. } else { 1. };
+                    ui.rect(x - ww / 2. + 8., ly, ww - 16., 14., [20, 34, 48, 248]);
+                    label(ui, x, ly + 3., 1., BONE, &line);
+                }
                 let mut selected = if ready {
                     d.next_heroes[local]
                 } else {

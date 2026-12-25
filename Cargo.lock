@@ -1370,9 +1370,10 @@ dependencies = [
 
 [[package]]
 name = "harmony-arena-25d"
-version = "0.2.0"
+version = "0.6.1"
 dependencies = [
  "base64 0.22.1",
+ "blake3",
  "clipboard-win",
  "getrandom 0.4.4",
  "iroh",

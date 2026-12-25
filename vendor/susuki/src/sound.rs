@@ -37,6 +37,7 @@ struct Dials {
     gust: Dial,
     rain: Dial,
     master: Dial,
+    effects: Dial,
     /// Samples mixed since the last frame was drawn.
     since: AtomicU32,
 }
@@ -64,6 +65,7 @@ pub struct Sound {
     volume: f32,
     /// The piece of music asked for, the player it runs in, and how loud it is and should be.
     music: Option<(PathBuf, Option<Player>)>,
+    music_volume: f32,
     level: f32,
     want: f32,
     /// One clone for every clip playing.
@@ -76,9 +78,10 @@ impl Default for Sound {
         let (mixer, inner) = mixer(STEREO, HZ);
         let dials = Arc::new(Dials::default());
         dials.master.set(1.0);
+        dials.effects.set(1.0);
         mixer.add(Weather::new(dials.clone()));
         let out = Master { inner, dials: dials.clone(), gain: 0.0, n: 0, held: None };
-        Sound { mixer, dials, out: Some(out), device: None, failed: false, muted: false, volume: 1.0, music: None, level: 0.0, want: 0.0, voices: Arc::new(()), score: None }
+        Sound { mixer, dials, out: Some(out), device: None, failed: false, muted: false, volume: 1.0, music: None, music_volume: 1.0, level: 0.0, want: 0.0, voices: Arc::new(()), score: None }
     }
 }
 
@@ -114,7 +117,10 @@ impl Sound {
         }
         let turn = (pan.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
         let gains = [turn.cos() * gain * 1.2, turn.sin() * gain * 1.2];
-        self.mixer.add(Voice { clip: clip.clone(), at: 0.0, speed: speed.max(0.05) as f64, gains, right: false, _count: self.voices.clone() });
+        self.mixer.add(Voice {
+            clip: clip.clone(), at: 0.0, speed: speed.max(0.05) as f64, gains, right: false,
+            dials: self.dials.clone(), level: self.dials.effects.get(), _count: self.voices.clone(),
+        });
     }
 
     /// One score follows the active sequence. Disconnect it on exit, pause or
@@ -201,12 +207,24 @@ impl Sound {
         self.mute(self.muted);
     }
 
+    /// Volume of short clips, including ones already playing. The master,
+    /// weather, looping music and cinematic score have independent levels.
+    pub fn effects_volume(&self, volume: f32) {
+        self.dials.effects.set(volume.clamp(0.0, 1.0));
+    }
+
+    /// User gain for looping music, separate from the game's track fades.
+    /// Keep playback position even when this slider reaches zero.
+    pub fn music_volume(&mut self, volume: f32) {
+        self.music_volume = volume.clamp(0.0, 1.0);
+    }
+
     /// Called once for every frame drawn.
     pub fn tick(&mut self, dt: f32) {
         self.dials.since.store(0, Relaxed);
         self.level += (self.want - self.level) * (dt * 1.5).min(1.0);
         if let Some((_, Some(player))) = &self.music {
-            player.set_volume(self.level);
+            player.set_volume(self.level * self.music_volume);
         }
     }
 
@@ -302,6 +320,8 @@ struct Voice {
     at: f64,
     speed: f64,
     gains: [f32; 2],
+    dials: Arc<Dials>,
+    level: f32,
     right: bool,
     _count: Arc<()>,
 }
@@ -312,7 +332,11 @@ impl Iterator for Voice {
         let (i, part) = (self.at as usize, self.at.fract() as f32);
         let a = *self.clip.get(i)?;
         let b = self.clip.get(i + 1).copied().unwrap_or(0.0);
-        let out = (a + (b - a) * part) * self.gains[self.right as usize];
+        if !self.right {
+            // Dezipper both channels together (about 13 ms to -40 dB).
+            self.level += (self.dials.effects.get() - self.level) * 0.008;
+        }
+        let out = (a + (b - a) * part) * self.gains[self.right as usize] * self.level;
         if self.right {
             self.at += self.speed;
         }

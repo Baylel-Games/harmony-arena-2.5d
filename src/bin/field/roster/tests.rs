@@ -192,8 +192,10 @@ fn sand_rain_locks_six_paths_and_holds_the_caster_until_release() {
     let z = f.ward.height;
     repeat(&mut s, &mut f, press(L), 1);
     f.combat.target = Some(0);
-    let mut k = Keys::default();
-    k.mv = [1., 0.];
+    let k = Keys {
+        mv: [1., 0.],
+        ..Default::default()
+    };
     repeat(&mut s, &mut f, k, 66);
     close(f.ward.height, z);
     close(dist(HOME, f.position), 0.);
@@ -221,7 +223,7 @@ fn inferno_fist_pierces_both_fighters_once() {
     f.combat.target = Some(1);
     repeat(&mut s, &mut f, press(R), 355);
     assert_eq!(f.combat.hits, [1, 1]);
-    for t in f.roster.a.foes {
+    for t in &f.roster.a.foes {
         close(t.damage, 80.)
     }
 }
@@ -286,7 +288,7 @@ fn bekonto_nine_bolts_then_reload() {
     // The ninth bolt has left the bow. Let it finish travelling from the
     // muzzle after the 110 ms raise, independently of the reload.
     idle(&mut s, &mut f, 26);
-    close(f.roster.a.foes[1].damage, 9. * 32. * 0.52);
+    close(f.roster.a.foes[1].damage, 9. * 32. * 0.52 * 0.85);
     idle(&mut s, &mut f, 160);
     assert!(f.roster.hunter.info().starts_with("9 / 9"));
     repeat(&mut s, &mut f, press(L), 14);
@@ -316,7 +318,7 @@ fn bekonto_poison_ticks_after_the_last_arrow() {
     let mut k = press(L);
     k.hero.number = 1;
     repeat(&mut s, &mut f, k, 435);
-    close(f.roster.a.foes[1].damage, (26. + 6. * 3.) * 0.52);
+    close(f.roster.a.foes[1].damage, (26. + 6. * 3.) * 0.52 * 0.85);
     assert_eq!(f.combat.hits, [0, 7]);
 }
 #[test]
@@ -333,7 +335,7 @@ fn sky_volley_selects_both_dummies_for_each_of_five_clicks() {
     idle(&mut s, &mut f, 146);
     close(f.roster.height(), 0.);
     assert_eq!(f.combat.hits, [5, 5]);
-    for t in f.roster.a.foes {
+    for t in &f.roster.a.foes {
         close(t.damage, 5. * 38. * 0.65)
     }
 }
@@ -443,11 +445,12 @@ fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     let (mut s, mut f) = practice(Abaraku);
     f.combat.target = Some(1);
     repeat(&mut s, &mut f, press(R), 214);
+    close(f.roster.a.reduction, 0.5);
     close(f.roster.height(), 170.);
     idle(&mut s, &mut f, 221);
     close(f.roster.height(), 0.);
     close(f.roster.a.scale, 3.);
-    close(f.roster.a.reduction, 0.5);
+    close(f.roster.a.reduction, 0.7);
     let mut k = Keys::default();
     k.hero.attack_held = true;
     repeat(&mut s, &mut f, k, 120);
@@ -676,8 +679,10 @@ fn fatal_bolt_during_jump_inherits_air_motion() {
 #[test]
 fn reactive_camera_is_optional_without_disabling_sky_framing() {
     let (mut s, mut f) = practice(Colossus);
-    let mut k = Keys::default();
-    k.mv = [1., 0.];
+    let mut k = Keys {
+        mv: [1., 0.],
+        ..Default::default()
+    };
     repeat(&mut s, &mut f, k, 55);
     assert!(f.court_zoom < 0.992);
     let standard = f.court_zoom;
@@ -940,8 +945,10 @@ fn colossus_marker_matches_short_medium_and_full_leaps_with_or_without_steering(
             k.mv = mv;
             repeat(&mut s, &mut f, k, ticks);
             let mark = f.roster.ice.landing_preview.unwrap();
-            let mut k = Keys::default();
-            k.mv = mv;
+            let k = Keys {
+                mv,
+                ..Default::default()
+            };
             repeat(&mut s, &mut f, k, 1);
             for _ in 0..220 {
                 repeat(&mut s, &mut f, k, 1);
@@ -1008,8 +1015,10 @@ fn cover_single_punch_and_shoulder_open_a_passable_gap() {
         if slot == B {
             assert!(f.position[0] > HOME[0] + 300.)
         }
-        let mut k = Keys::default();
-        k.mv = [1., 0.];
+        let k = Keys {
+            mv: [1., 0.],
+            ..Default::default()
+        };
         repeat(&mut s, &mut f, k, 48);
         assert!(f.position[0] > HOME[0] + 110.);
         toggle_wall(&mut s, &mut f);
@@ -1301,14 +1310,28 @@ fn replacing_a_hero_mid_cast_clears_the_old_projectiles_and_hit_ledger() {
             assert_eq!(f.roster.a.uses, [0; 8]);
             close(f.roster.height(), 0.);
             close(f.roster.a.scale, 1.);
-            assert_eq!(f.roster.a.foes.map(|t| t.hit_count), [0, 0]);
-            assert_eq!(f.roster.a.foes.map(|t| t.p), TARGETS);
+            assert_eq!(
+                f.roster
+                    .a
+                    .foes
+                    .iter()
+                    .map(|t| t.hit_count)
+                    .collect::<Vec<_>>(),
+                [0, 0]
+            );
+            assert_eq!(
+                f.roster.a.foes.iter().map(|t| t.p).collect::<Vec<_>>(),
+                TARGETS
+            );
             assert_eq!(f.cover_mask(), 0);
             idle(&mut scene, &mut f, 182);
             assert_eq!(f.combat.hits, [0, 0], "{from:?} -> {to:?}");
             close(f.roster.a.hp, to.hp());
             assert!(f.roster.a.cd.iter().all(|t| *t <= 0.));
-            assert_eq!(f.roster.a.foes.map(|t| t.damage), [0.; 2]);
+            assert_eq!(
+                f.roster.a.foes.iter().map(|t| t.damage).collect::<Vec<_>>(),
+                [0.; 2]
+            );
             assert_eq!(scene.objects[f.hero].layer_range, [0, u16::MAX]);
         }
     }

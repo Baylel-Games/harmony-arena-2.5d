@@ -67,7 +67,7 @@ struct InfernoFront {
     dir: V,
     distance: f32,
     fade: Option<f32>,
-    mask: u8,
+    mask: crate::HitMask,
 }
 #[derive(Clone)]
 struct LavaFront {
@@ -556,9 +556,13 @@ fn visible(terrain: &World, from: V, to: V) -> bool {
 
 impl Skills {
     fn effects(&mut self, terrain: &World, fire: &mut Fire, hits: &mut [u32; 2]) {
-        let targets = fire.targets;
+        let mut snapshot = [[0.; 2]; MAX_TARGETS];
+        let targets = &mut snapshot[..fire.targets.len()];
+        targets.copy_from_slice(&fire.targets);
         let mut hit = |i: usize, fire: &mut Fire, damage: f32, strike: Strike| {
-            hits[i] += 1;
+            if let Some(n) = hits.get_mut(i) {
+                *n += 1;
+            }
             fire.contacts[i].add(damage, strike);
             fire.ignite(i);
         };
@@ -580,6 +584,7 @@ impl Skills {
                     let p = ahead(f.start, f.dir, station);
                     if terrain.depth(p, 2., [20., 53.]) > 0. {
                         fire.cover_hit = Some((p, f.dir));
+                        fire.surface.burst(p, HitSound::Heavy);
                         end = true;
                         break;
                     }
@@ -621,15 +626,22 @@ impl Skills {
                 return true;
             }
             if m.time >= m.delay {
+                let mut landed = false;
                 for (i, p) in targets.iter().enumerate() {
                     if distance(m.goal, *p) < METEOR_RADIUS + 15. {
+                        landed = true;
                         hit(
                             i,
                             fire,
                             6.,
-                            Strike::blow(delta(*p, m.goal), 2, 95., 1380.).once(Group::Firestorm),
+                            Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
+                                .once(Group::Firestorm)
+                                .sounding(HitSound::Meteor),
                         )
                     }
+                }
+                if !landed {
+                    fire.surface.burst(m.goal, HitSound::Meteor);
                 }
                 self.landed += 1;
                 fire.crater(m.goal, METEOR_RADIUS / 42.);
@@ -691,6 +703,7 @@ impl Skills {
                 lava.dist = end;
                 if let Some((shift, direct)) = impact {
                     let p = ahead(ahead(lava.start, lava.dir, end), side, shift);
+                    let mut landed = false;
                     for (i, &target) in targets.iter().enumerate() {
                         let [x, y] = delta(target, p);
                         let along = x * lava.dir[0] + y * lava.dir[1];
@@ -700,8 +713,14 @@ impl Skills {
                                 && across.abs() <= lava::SPIKE[1] + 15.
                                 && visible(terrain, p, target))
                         {
-                            hit(i, fire, 25., Strike::blow(lava.dir, 2, 115., 1540.));
+                            landed = true;
+                            let strike =
+                                Strike::blow(lava.dir, 2, 115., 1540.).sounding(HitSound::Lava);
+                            hit(i, fire, 25., strike);
                         }
+                    }
+                    if !landed {
+                        fire.surface.burst(p, HitSound::Lava);
                     }
                     lava.stop = Some(p);
                     fire.crater(p, 1.54)
@@ -732,17 +751,32 @@ impl Skills {
 }
 
 impl Skills {
+    pub(crate) fn jet_active(&self) -> bool {
+        self.air.as_ref().is_some_and(|a| a.active)
+    }
     pub(crate) fn fist_view(&self) -> Option<(V, f32, f32)> {
         let front = self.fist.as_ref()?;
         let flying = front.distance.max(0.) / inferno::SPEED;
         Some((front.dir, flying, front.fade.unwrap_or(0.)))
     }
 
+    pub(crate) fn refuel_time(&self) -> f32 {
+        5. * (1. - self.fuel / FUEL)
+    }
+    pub(crate) fn refuel_in(&mut self, time: f32) {
+        self.fuel = FUEL * (1. - time / 5.).clamp(0., 1.);
+    }
+    pub(crate) fn inherit_recharge(&mut self, slot: usize, time: f32) {
+        self.cooldown[Self::cooldown_index(slot)] = time;
+    }
+    fn cooldown_index(slot: usize) -> usize {
+        [0, 3, 4, 0, 1, 2, 5, 6][slot]
+    }
     pub(crate) fn recharge(&self, slot: usize) -> (f32, f32) {
         if slot == 0 {
             return (0., 0.);
         }
-        let i = [0, 3, 4, 0, 1, 2, 5, 6][slot];
+        let i = Self::cooldown_index(slot);
         (self.cooldown[i], self.total[i])
     }
     pub(super) fn status(&self, powered: Option<(Spell, f32)>) -> (&'static str, f32, f32) {

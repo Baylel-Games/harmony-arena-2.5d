@@ -105,7 +105,7 @@ fn all_six_fly_land_rise_and_resume_control_without_resetting_hp() {
             k.mv = [-127, 0];
             d.step(&mut b, art(), [IDLE, k]);
             let f = &mut d.players[1];
-            assert_eq!(sfx::counts(f)[R], 0, "accepted buffered R for {h:?}");
+            assert_eq!(f.action_counts()[R], 0, "accepted buffered R for {h:?}");
             assert!((f.position[0] - start[0]).abs() < 0.1);
             let z = f.roster.height();
             peak = peak.max(z);

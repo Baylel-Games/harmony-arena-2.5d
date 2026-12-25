@@ -2,6 +2,7 @@ use super::{
     fire::{Fire, Point},
     *,
 };
+use crate::strike::HitSound;
 use serde::Deserialize;
 #[path = "skills.rs"]
 mod skills;
@@ -116,6 +117,7 @@ pub struct Combat {
     pub aim: Option<V>,
     buffer: f32,
     pub counts: [u32; 3],
+    // The two practice score counters. Every real contact lives in Fire.
     pub hits: [u32; 2],
     pub crown: Option<Point>,
     shots: Vec<Shot>,
@@ -154,6 +156,9 @@ impl Combat {
         self.crown = None;
         self.skills.interrupt();
         self.fire.end_ribbon();
+    }
+    pub(super) fn combo_step(&self) -> usize {
+        self.current.map_or(0, |s| s.hit)
     }
     pub fn press(&mut self) {
         self.buffer = 0.25;
@@ -196,7 +201,9 @@ impl Combat {
                     .iter()
                     .position(|q| (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius)
                 {
-                    self.hits[i] += 1;
+                    if let Some(n) = self.hits.get_mut(i) {
+                        *n += 1;
+                    }
                     let d = [p[0] - prev[0], p[1] - prev[1]];
                     let strike = if shot.giant {
                         Strike::blow(d, 3, 145., 2040.)
@@ -207,6 +214,15 @@ impl Combat {
                     };
                     self.fire.contacts[i].add(if shot.giant { 32. } else { 13. }, strike);
                     self.fire.ignite(i);
+                } else {
+                    self.fire.surface.burst(
+                        [p[0], p[1]],
+                        if shot.giant {
+                            HitSound::Heavy
+                        } else {
+                            HitSound::Normal
+                        },
+                    );
                 }
                 self.fire.impact(p);
                 if shot.giant {
@@ -365,12 +381,12 @@ impl Combat {
             }),
         );
     }
-    pub fn pointer_at(
+    pub fn pointer_at<const N: usize>(
         &mut self,
         ui: &mut Ui,
         input: &UiInput,
         pos: V,
-        targets: [V; 2],
+        targets: [V; N],
         tracking: bool,
     ) {
         let Some(p) = input.pointer else {
@@ -405,16 +421,23 @@ impl Combat {
             || input.click
             || (!tracking && (self.target.is_none() || (!self.held && self.current.is_none())))
         {
-            self.target = targets.iter().position(|&at| {
-                let q = over(at);
-                (q[0] - p[0]).abs() < 23. * zoom.max(0.65)
-                    && (q[1] - p[1] + 4. * zoom).abs() < 35. * zoom.max(0.65)
-            });
+            self.target = targets
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &at)| {
+                    let q = over(at);
+                    let dx = (q[0] - p[0]).abs();
+                    let dy = (q[1] - p[1] + 4. * zoom).abs();
+                    (dx < 23. * zoom.max(0.65) && dy < 35. * zoom.max(0.65))
+                        .then_some((i, dx * dx + dy * dy * 0.55))
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(i, _)| i);
         }
         self.held = input.held;
     }
 
-    pub fn highlight(&self, ui: &mut Ui, targets: [V; 2]) {
+    pub fn highlight<const N: usize>(&self, ui: &mut Ui, targets: [V; N]) {
         if let Some(i) = self.target {
             let [x, y] = ui.over(targets[i], 42. / susuki::scene::SLICE_THICK);
             for side in [-1., 1.] {

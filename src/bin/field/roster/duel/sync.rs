@@ -1,58 +1,110 @@
 //! Ordered reliable input stream. Only confirmed frames advance the
-//! checkpoint. The local view can be at most a third of a second ahead.
+//! checkpoint. A guest-to-guest path via the host can need two network hops.
 use super::*;
 use std::collections::VecDeque;
 
 pub const WINDOW: usize = 20;
-const BUFFER: usize = WINDOW * 3;
-pub struct Match {
-    pub confirmed: Duel,
-    pub view: Duel,
-    pub boards: Boards,
+// The extra room covers two relayed legs and jitter. On a short path
+// there is no added input delay: available commands are consumed at once.
+const FOUR_WINDOW: usize = 32;
+const BUFFER: usize = FOUR_WINDOW * 3;
+pub type Match = Simulation<2>;
+pub struct Simulation<const N: usize> {
+    pub confirmed: Contest<N>,
+    pub view: Contest<N>,
+    pub boards: Stages<N>,
     pub local: usize,
-    sent: u32,
-    received: u32,
-    own: VecDeque<Command>,
-    other: VecDeque<Command>,
-    last: Command,
+    received: [u32; N],
+    pending: [VecDeque<Command>; N],
+    last: [Command; N],
     checks: VecDeque<(u32, u32)>,
-    deferred: VecDeque<(u32, u32)>,
+    deferred: [VecDeque<(u32, u32)>; N],
     predicted: usize,
+    correction: bool,
+    clock_offset: Option<f32>,
+    pub stalled_for: f32,
 }
 
 impl Match {
     pub fn new(assets: &Assets, heroes: [Hero; 2], local: usize) -> Result<Self, String> {
-        let (confirmed, boards) = Duel::new(assets, heroes)?;
+        Self::on_map(assets, heroes, local, false)
+    }
+    pub fn ingest(&mut self, data: Packet) -> Result<(), &'static str> {
+        self.receive(1 - self.local, data)
+    }
+}
+impl<const N: usize> Simulation<N> {
+    pub fn on_map(
+        assets: &Assets,
+        heroes: [Hero; N],
+        local: usize,
+        siege: bool,
+    ) -> Result<Self, String> {
+        if local >= N {
+            return Err("Unknown local player".into());
+        }
+        let (mut confirmed, boards) = Contest::new(assets, heroes)?;
+        if siege {
+            confirmed.set_siege();
+        }
         let checks = VecDeque::from([(0, confirmed.signature())]);
         Ok(Self {
             view: confirmed.clone(),
             confirmed,
             boards,
             local,
-            sent: 0,
-            received: 0,
-            own: VecDeque::new(),
-            other: VecDeque::new(),
-            last: Command::default(),
+            received: [0; N],
+            pending: std::array::from_fn(|_| VecDeque::new()),
+            last: [Command::default(); N],
             checks,
-            deferred: VecDeque::new(),
+            deferred: std::array::from_fn(|_| VecDeque::new()),
             predicted: 0,
+            correction: false,
+            clock_offset: None,
+            stalled_for: 0.,
         })
     }
     pub fn waiting(&self) -> bool {
-        self.own.len() >= WINDOW
+        self.pending[self.local].len() >= if N == 4 { FOUR_WINDOW } else { WINDOW }
+    }
+    // Average what each endpoint sees of the other's sequence. Opposite
+    // one-way delays then cancel instead of looking like simulation lag.
+    // The correction changes how often we produce a command, never its dt.
+    pub fn pace(&mut self, host_lead: i16) {
+        let local_lead = i64::from(self.received[self.local]) - i64::from(self.received[0]);
+        let sample = ((host_lead as f32 - local_lead as f32) * 0.5).clamp(-20., 20.);
+        let estimate = self.clock_offset.get_or_insert(sample);
+        *estimate += (sample - *estimate) * 0.085;
+    }
+    pub fn speed(&self) -> f32 {
+        if let Some(offset) = self.clock_offset {
+            let error = offset.signum() * (offset.abs() - 0.95).max(0.);
+            return 1. + (error * 0.026).clamp(-0.085, 0.18);
+        }
+        if self.backlog() > 2 {
+            1.12
+        } else {
+            1.
+        }
     }
     pub fn backlog(&self) -> usize {
-        self.other.len()
+        // A fast guest cannot force everyone else to run ahead of the slowest.
+        self.pending
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != self.local)
+            .map(|(_, q)| q.len())
+            .min()
+            .unwrap_or(0)
     }
     pub fn submit(&mut self, c: Command) -> Result<Packet, &'static str> {
         if self.waiting() {
             return Err("PEER NOT READY");
         }
         let (verified, digest) = self.checks.back().copied().unwrap();
-        let data = c.encode(self.sent, verified, digest);
-        self.own.push_back(c);
-        self.sent += 1;
+        let data = c.encode(self.received[self.local], verified, digest);
+        self.pending[self.local].push_back(c);
+        self.received[self.local] += 1;
         Ok(data)
     }
     fn check(&self, id: u32, h: u32) -> Result<(), &'static str> {
@@ -62,61 +114,82 @@ impl Match {
             Err("STATE MISMATCH")
         }
     }
-    pub fn ingest(&mut self, data: Packet) -> Result<(), &'static str> {
-        if self.other.len() >= BUFFER {
+    pub fn receive(&mut self, seat: usize, data: Packet) -> Result<(), &'static str> {
+        if seat >= N || seat == self.local {
+            return Err("INVALID PLAYER");
+        }
+        if self.pending[seat].len() >= BUFFER {
             return Err("PEER TOO FAR AHEAD");
         }
-        let (c, id, h) = Command::decode(data, self.received)?;
-        if id > self.sent || id.saturating_add(BUFFER as u32) < self.received {
+        let (c, id, h) = Command::decode(data, self.received[seat])?;
+        if id > self.received[self.local] || id.saturating_add(BUFFER as u32) < self.received[seat]
+        {
             return Err("BAD CONFIRMATION");
         }
         if id <= self.confirmed.frame {
             self.check(id, h)?
         } else {
-            self.deferred.push_back((id, h));
+            self.deferred[seat].push_back((id, h));
         }
-        self.other.push_back(c);
-        self.received += 1;
+        if N > 2 && self.pending[seat].len() < self.predicted {
+            let previous = self.pending[seat]
+                .back()
+                .copied()
+                .map(Command::hold)
+                .unwrap_or(self.last[seat]);
+            self.correction |= previous != c;
+        }
+        self.pending[seat].push_back(c);
+        self.received[seat] += 1;
         Ok(())
     }
     pub fn reconcile(&mut self, assets: &Assets) -> Result<(), &'static str> {
-        let order = |a, b| if self.local == 0 { [a, b] } else { [b, a] };
-        let mut rewind = false;
-        while !self.own.is_empty() && !self.other.is_empty() {
-            let own = self.own.pop_front().unwrap();
-            let peer = self.other.pop_front().unwrap();
-            self.confirmed
-                .step(&mut self.boards, assets, order(own, peer));
+        let mut rewind = std::mem::take(&mut self.correction);
+        while self.pending.iter().all(|q| !q.is_empty()) {
+            let frame = std::array::from_fn(|i| self.pending[i].pop_front().unwrap());
+            self.confirmed.step(&mut self.boards, assets, frame);
             self.checks
                 .push_back((self.confirmed.frame, self.confirmed.signature()));
             if self.checks.len() > BUFFER * 2 {
                 self.checks.pop_front();
             }
-            self.last = peer.hold();
+            self.last = frame.map(Command::hold);
             rewind = true;
         }
-        while let Some(&(id, h)) = self.deferred.front() {
-            if id > self.confirmed.frame {
-                break;
+        for i in 0..N {
+            while let Some(&(id, h)) = self.deferred[i].front() {
+                if id > self.confirmed.frame {
+                    break;
+                }
+                self.check(id, h)?;
+                self.deferred[i].pop_front();
             }
-            self.check(id, h)?;
-            self.deferred.pop_front();
         }
         if rewind {
             self.view = self.confirmed.clone();
             self.predicted = 0;
         }
-        for &c in self.own.iter().skip(self.predicted) {
-            self.view
-                .step(&mut self.boards, assets, order(c, self.last));
+        // Never block a local action on a slower third or fourth player.
+        // Confirm only complete input sets. Remote button edges are not held.
+        for n in self.predicted..self.pending[self.local].len() {
+            // One high-latency connection must not hide a second guest's
+            // already received movement or skill. Extrapolate only missing seats.
+            let frame = std::array::from_fn(|i| {
+                self.pending[i]
+                    .get(n)
+                    .copied()
+                    .or_else(|| self.pending[i].back().copied().map(Command::hold))
+                    .unwrap_or(self.last[i])
+            });
+            self.view.step(&mut self.boards, assets, frame);
         }
-        self.predicted = self.own.len();
+        self.predicted = self.pending[self.local].len();
         Ok(())
     }
 }
 
 #[cfg(test)]
-impl Match {
+impl<const N: usize> Simulation<N> {
     pub(super) fn digest_at(&self, n: u32) -> Option<u32> {
         self.checks.iter().find(|(i, _)| *i == n).map(|p| p.1)
     }

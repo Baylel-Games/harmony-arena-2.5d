@@ -105,7 +105,12 @@ impl Net {
                 time: self.time,
                 feet: a.foes[i].p,
             });
-            a.strike(i, 9., GOLD, Strike::touch(self.axis));
+            a.strike(
+                i,
+                9.,
+                GOLD,
+                Strike::touch(self.axis).sounding(HitSound::Net),
+            );
             a.foes[i].net = HOLD;
             a.foes[i].tag("NETTED", HOLD);
         }

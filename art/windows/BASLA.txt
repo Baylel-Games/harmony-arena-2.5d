@@ -1,54 +1,129 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.2.0    /    Windows x64    /    Özel düello ve antrenman
+2.5D    /    v0.6.1    /    Windows x64
 
-ZIP’i bir klasöre çıkarıp Harmony-Arena.exe dosyasını aç.
-Tanıtımı izlemek için F10’a, atlamak için boşluk tuşuna bas.
+Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 
-İNTERNETTE BİRLİKTE OYNA
+ARKADAŞLARINLA OYNA
 
-1. İkiniz de aynı paketi açıp ok tuşlarıyla birer kahraman seçin.
-   Karta tıklayınca antrenmana girersiniz. Oradan da bağlanabilirsiniz.
+Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
 
-2. Odayı kuran oyuncu F7’ye bassın. INVITE COPIED yazınca davet
-   panodadır. Kodu özel mesaja Ctrl+V ile yapıştırıp arkadaşına gönder.
-   Kod 10 dakika geçerli. F7 tekrar kopyalar.
+1. Kurucu ana ekranda Tab ile haritayı seçip F7’ye basar.
+   Kod görünce F7’ye tekrar basarak kopyalar. CODE COPIED yazısını
+   gördüğünde kodu özel mesajla arkadaşlarına gönderebilir.
+2. Arkadaşları F8’e basar. Kodu yazar veya Ctrl+V ile yapıştırır,
+   ardından Enter’a basarlar. Kod 12 karakterdir.
+   Tireler ve büyük harfler isteğe bağlı.
+3. Lobide F1–F6 veya portrelerle kahramanınızı seçin.
+   Herkes kendi kartında YOU işaretini görür. Kurucu P1’dir.
+4. Kurucu Tab ile haritayı değiştirebilir. Twin Gates’te EAST
+   tarafındaki bir oyuncunun kartına tıklayıp onu yanına alabilir.
+   Aynı kod iki haritada da çalışır.
+5. Misafirler Enter ile hazır olur. Herkes hazır olduğunda kurucu
+   Enter ile maçı başlatır. Harita veya takım değişirse yeniden
+   hazır olun. Kahramanını değiştiren misafir de tekrar onay verir.
 
-3. Katılacak oyuncu HA2- ile başlayan kodun tamamını kopyalayıp
-   oyunda F8’e bassın. İki oyuncu bağlanınca maç başlar.
-   Turkuaz halka seni, mercan renkli halka rakibini gösterir.
+ARENA / FFA   Dört kişi herkes herkese oynar. Raundu hayatta kalan
+              son kahraman kazanır. 75 saniye dolarsa kalan can
+              oranı belirleyicidir. İki raund kazanan maçı alır.
+TWIN GATES    Dört kişi iki takıma ayrılır. Takım arkadaşına zarar
+              veremezsin. Rakip core’u yıkan takım kazanır.
+              Takımın turkuaz, rakipler mercan rengindedir.
+              Çift halka seni gösterir. P1–P4 numaraları sabit kalır.
+1V1           İki kişi oynamak için kurucu SET 1V1 düğmesine basar.
+              4 PLAYERS ile dört kişilik düzene geri dönebilir.
 
-4. İki raund kazanan maçı alır. 75 saniye sonunda kalan can oranı
-   yüksek olan kazanır. Beraberlikte puan verilmez.
+Sonuçta F1–F6 ile kahraman seç. Herkes Backspace ile onaylayınca
+rövanş başlar. Kurucu F8 ile grubu aynı lobiye döndürebilir.
+Bu işlem için Esc menüsündeki F8 LOBBY düğmesi de kullanılabilir.
+F9 lobiden veya maçtan çıkar. Misafir ayrılırsa maç durur ve kalan
+oyuncular lobiye döner. Boş yere aynı kodla tekrar girilebilir.
+Kurucu çıkarsa lobi kapanır. Kurucunun tek başına beklediği lobi
+30 dakika hareketsiz kalırsa kapanır.
 
-5. Rövanşta portreye tıkla veya F1–F6 ile kahramanını değiştir.
-   İki oyuncu da Backspace ile onaylayınca aynı odada tekrar oynarsınız.
-   F9 ile odadan ayrılabilirsin. Bağlantı koparsa yeni oda açın.
+DIRECT doğrudan, RELAY aktarmalı bağlantıyı gösterir. MS bağlantının
+gidiş dönüş süresidir. Bağlantı için iroh ağına erişim gerekir.
+Kodunu yalnızca oynamak istediğin arkadaşlarınla paylaş.
+
+ÇEVRİMDIŞI İLK MAÇ
+
+Seçim ekranında Tab ile haritayı değiştir veya üstteki sekmeye tıkla.
+Bir kahramanın kartına fareyle gel. Altındaki yetenek simgesine
+tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
+
+  ARENA        Karta tıkla ya da 1–6 ile antrenmana gir.
+               Y ile karşı ateşi aç. 0 ile seçim ekranına dön.
+  TWIN GATES   Y veya BOT düğmesiyle rakibini seç. 1–6 ile kendi
+               kahramanını seçince çevrimdışı 1’e 1 maç başlar.
+               İstersen oklarla kartlara göz atıp Enter’a bas.
+
+TWIN GATES   /   İKİ KORİDOR
+
+• Kazanmak için aynı koridorda dıştan içe üç kuleyi yık.
+  Böylece rakibin core’u açılır. Core’u yok eden taraf kazanır.
+  Her takımın her koridorda üçer kulesi var. Toplam 12 kule.
+  Dış kule 500, orta kule 550, iç kule 600 canla başlar.
+  Kılıçlı 66, okçu 46, yüzbaşı 150 cana sahiptir.
+• Sol tık ve normal zıplama hep açık. İlk puanını geri sayımda
+  harcayabilirsin. Alttaki + işaretli simgeye tıkla veya Ctrl ile
+  birlikte istediğin yeteneğin tuşuna bas. Örneğin Ctrl+Q.
+  Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
+  R’yi 4. seviyeden itibaren bir puanla aç. Kumbaba’nın Tab
+  yeteneği R ile açılır. Her seviye bir puan verir. Son seviye 7.
+• XP kişiseldir. Saniyede 2 XP kazanırsın. Son vuruşu yaparsan
+  minyondan 12, kahramandan 75, kuleden 90 XP alırsın.
+  Kahraman değişince seviyen ve açtığın tuşlar korunur.
+• İlk birlik sahada başlar. Sonraki gruplar yaklaşık 18 saniye
+  arayla cepheye ulaşır. Üç kılıçlı ve bir okçu aynı hat üzerinden
+  ilerler. Altın başlıklı yüzbaşılar kuşatmada daha dayanıklıdır.
+• Minyonlarla ilerle. GUARDED yazan yapı, yalnız saldırırsan
+  daha az hasar alır. LOCKED yazan yapı için önce dıştakini yık.
+  Bir kule seni hedef alınca uyarı sesi gelir. Kule altındaki
+  rakibe vurursan kule odağını sana çevirebilir.
+• U ile büyük haritayı aç veya kapat. Sarı ok sıradaki kuleyi
+  gösterir. Üstteki küçük çubuklardan kulelerin canını izle.
+  Vurulan kule haritada parıldar. Nişan aldığın hedefin canını
+  küçük haritanın altında görürsün. İki yol arasında üç köprü var.
+• Köprü başlarında dört kamp bulunur. Küçük muhafız 25, taş dev
+  40 XP verir. Kamptaki son yaratığı kesersen ikisi de o taraftaki
+  koridora katılır. Başka koridora geçsen de senin için savaşırlar.
+• Her dalgada yeşil küre taşıyan minyonu izle. Ölünce kürenin
+  üzerinden geç. İlk 3 saniye rakip minyonun düşürdüğü küreyi
+  sadece senin takımın alabilir. Dört saniye daha yerde kalır.
+  Küre sana ve yakındaki takım arkadaşına 5 saniyede azami
+  canınızın %8’ini geri verir. Yeni küre süreyi yeniler.
+• Canın azalınca kendi core’unun gerisindeki artı işaretli alana
+  dön. Düşersen 12 saniye sonra doğarsın. Bekleme süreleri
+  işlemeye devam eder. XP kazanmayı sürdürürsün.
 
 KONTROLLER
 
-WASD koşar, Ctrl yürür. Fareyle nişan al.
-Normal saldırı için sol tık veya J kullan. Diğer yetenekler sağ tık,
-C, Q, E, R, Shift ve boşluk tuşunda. M sesi açar veya kapatır.
-Z ve X kamerayı döndürür. V eğimi, F arayüzü değiştirir. Esc çıkar.
+WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
+saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
+tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
+V eğimi, F arayüzü değiştirir.
 
-F1  Kumbaba    Sağ tıkla önden gelen mermileri savuştur.
-F2  Scorch     E ile lav dalgası, R ile alev yumruğu gönder.
-F3  Abar’aku   Boşluğa doğru nişan alıp sağ tıkla patlat.
-F4  Colossus   Boşluk tuşuna basılı tutup bırak. Havada sol tıkla dal.
-F5  Bekonto    C ile av köpeklerini yolla. Q ile ağ at. 1–3 mühimmatı değiştirir.
-F6  Star Boy   Q ile yüksel, havada kalmak için sağ tıkı basılı tut.
+Esc ile ses menüsünü aç. MASTER ana sesi, MUSIC müziği, EFFECTS
+efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
+TEST SFX seçili kahramanın Q sesini çalar. DEFAULTS ilk ayarlara
+döner. Seviyeler otomatik kaydedilir. Esc ile oyuna dön.
 
-Y antrenmanda karşı ateşi açar. Darbe alan kahraman geldiği yöne göre
-sarsılır. Güçlü bir vuruşla savrulunca yere düşer ve ayağa kalkar.
-Bekonto ile Q ağını atıp sağ tıkı tam doldurduktan sonra bırakmayı dene.
-Ağ isabette gövdeye sarılır. Hedef savrulursa ipler çözülür.
+Maç sırasında F1–F6 ile veya Esc menüsündeki portrelerden kahraman
+değiştir. Can oranın, konumun ve yetenek sürelerin korunur.
+Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
+maç devam eder. Bot maçı ve antrenman duraklar.
 
-Bu sürümün davetleri HA2- ile başlar. İki oyuncu da aynı sürümü açmalı.
-Antrenmanda 0 kahraman seçimine döner. Backspace antrenmanı sıfırlar.
-İnternette DIRECT doğrudan, RELAY aktarmalı bağlantıyı gösterir.
-EU Avrupa, US Amerika, AP Asya-Pasifik bölgesini belirtir. Yandaki MS
-değeri iki oyuncu arasındaki gidiş dönüş süresidir. İlk geri sayımda
-bağlantı yolu değişebilir. Maç sırasında 120 ms ve üzerinde HIGH PING
-uyarısı görünür. Oda için iroh ağına erişim gerekir.
-Kodu yalnızca arkadaşınla paylaş.
-Antrenman ve tanıtım çevrimdışı çalışır.
+1  Kumbaba    Çift Boşluk ile yüksel. Havadayken sol tıkla altı kılıç
+              gönder. C ilk rakip kahramanda durur. Q daha geniş
+              vurur. E kopyası öndeki kahramana doğru kıvrılır.
+2  Scorch     E ile lav dalgası, R ile alev yumruğu gönder.
+3  Abar’aku   Boşluğa doğru nişan alıp sağ tıkla patlat.
+              R dönüşürken %50, sonrasında %30 hasar azaltır.
+              Lazerle aynı hizada birden fazla hedefe vurabilirsin.
+4  Colossus   Boşluk tuşunu basılı tutup bırak. Yalnızca şarjlı
+              sıçramada sol tıkla hasarlı dalış yapabilirsin.
+5  Bekonto    C ile av köpeklerini 6,2 saniyeliğine yolla.
+              Q ile ağ at. 1–3 oku değiştirir.
+6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
+
+F10 seçim ekranında ve antrenmanda tanıtımı açar. Boşlukla atla.
+Antrenman, bot maçı ve tanıtım çevrimdışı çalışır.

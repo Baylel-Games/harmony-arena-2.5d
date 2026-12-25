@@ -62,7 +62,12 @@ impl Effects {
             .defs
             .iter()
             .enumerate()
-            .filter_map(|(i, d)| Some((d.id.strip_prefix("fx-")?.to_owned(), i)))
+            .filter_map(|(i, d)| {
+                let key =
+                    d.id.strip_prefix("fx-")
+                        .or_else(|| d.id.starts_with("tg-").then_some(d.id.as_str()))?;
+                Some((key.to_owned(), i))
+            })
             .collect();
         Ok(Self {
             clips: Arc::new(clips),
