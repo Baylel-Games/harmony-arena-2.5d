@@ -1069,6 +1069,26 @@ impl Held {
     }
 }
 
+impl UiInput {
+    // Keep window pixels until both the game and UI have their own transforms.
+    fn pointer_press(&mut self, cursor: Option<[f32; 2]>) {
+        self.click = true;
+        self.pointer = cursor;
+    }
+
+    fn take_for_frame(&mut self, cursor: Option<[f32; 2]>, hero_mode: bool) -> Self {
+        let mut frame = std::mem::take(self);
+        if hero_mode && frame.click {
+            // A fast move before redraw must not pick the neighbouring hero or skill.
+            // Deliver the new hover/drag position on the following frame.
+            self.moved = frame.pointer != cursor;
+        } else {
+            frame.pointer = cursor;
+        }
+        frame
+    }
+}
+
 struct Demo {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -1291,7 +1311,8 @@ impl Demo {
         for (skill, pad) in skills.iter_mut().zip(pad.skills) {
             *skill |= pad;
         }
-        let mut ui_in = std::mem::take(&mut self.ui_in);
+        let mut ui_in = self.ui_in.take_for_frame(self.cursor, hero_mode);
+        let cursor = ui_in.pointer;
         ui_in.up |= pad.up;
         ui_in.down |= pad.down;
         ui_in.left |= pad.left;
@@ -1299,7 +1320,7 @@ impl Demo {
         ui_in.held = self.held.mouse_down;
         ui_in.pan_held = hero_mode && self.held.middle_down && self.cursor.is_some();
         if hero_mode && ui_in.click {
-            if let (Some([x, y]), Some([left, top, w, h])) = (self.cursor, self.renderer.blit_area) {
+            if let (Some([x, y]), Some([left, top, w, h])) = (cursor, self.renderer.blit_area) {
                 let (pw, ph) = self.renderer.size();
                 if w > 0. && h > 0. {
                     hero.click_at = Some([(x - left) * pw as f32 / w, (y - top) * ph as f32 / h]);
@@ -1419,10 +1440,10 @@ impl Demo {
             let hud = play.hud_scale(window, scale).filter(|k| k.is_finite() && *k > 0.0);
             if let Some(k) = hud {
                 // a UI at the window's resolution: it covers the whole window, and the mouse is given in its px
-                ui_in.pointer = self.cursor.map(|c| [c[0] / k, c[1] / k]);
+                ui_in.pointer = cursor.map(|c| [c[0] / k, c[1] / k]);
                 self.ui.clear_screen(window, k, [corner[0], corner[1], on_screen[0], on_screen[1]], scale);
             } else {
-                ui_in.pointer = self.cursor.map(|c| [(c[0] - corner[0]) / scale, (c[1] - corner[1]) / scale]).filter(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] < w as f32 && p[1] < h as f32);
+                ui_in.pointer = cursor.map(|c| [(c[0] - corner[0]) / scale, (c[1] - corner[1]) / scale]).filter(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] < w as f32 && p[1] < h as f32);
                 self.ui.clear([w as f32, h as f32]);
             }
             self.ui.view = View { center, angle, squash, rise: spacing };
@@ -1574,7 +1595,7 @@ impl ApplicationHandler for App<'_> {
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
                 demo.pressed[0] = true;
-                demo.ui_in.click = true;
+                demo.ui_in.pointer_press(demo.cursor);
                 demo.held.mouse_down = true;
             }
             WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => demo.held.mouse_down = false,
@@ -1605,7 +1626,7 @@ impl ApplicationHandler for App<'_> {
                 match touch.phase {
                     winit::event::TouchPhase::Started => {
                         demo.pressed[0] = true;
-                        demo.ui_in.click = true;
+                        demo.ui_in.pointer_press(demo.cursor);
                         demo.held.mouse_down = true;
                     }
                     winit::event::TouchPhase::Moved => {}
@@ -1942,6 +1963,29 @@ pub fn main_with(dirs: &[&str], title: &str, help: &str, needs_sprites: &dyn Fn(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hero_press_keeps_the_clicked_card_then_restores_live_hover() {
+        let mut pending = UiInput::default();
+        let elder = Some([1145., 319.]);
+        let star = Some([1050., 319.]);
+        pending.pointer_press(elder);
+        pending.moved = true;
+        let press = pending.take_for_frame(star, true);
+        assert!(press.click);
+        assert_eq!(press.pointer, elder);
+        let hover = pending.take_for_frame(star, true);
+        assert!(hover.moved && !hover.click);
+        assert_eq!(hover.pointer, star);
+        assert!(!pending.take_for_frame(star, true).moved);
+
+        pending.pointer_press(elder);
+        assert_eq!(pending.take_for_frame(None, true).pointer, elder);
+        assert_eq!(pending.take_for_frame(None, true).pointer, None);
+
+        pending.pointer_press(elder);
+        assert_eq!(pending.take_for_frame(star, false).pointer, star);
+    }
 
     #[test]
     fn held_controls_do_not_block_new_actions_after_a_shot() {
