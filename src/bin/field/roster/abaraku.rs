@@ -8,9 +8,11 @@ const LASER_WIDTH: f32 = 34.;
 const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
 const PHASE_DURATION: f32 = 0.85;
+const PHASE_COOLDOWN: f32 = 5.;
 const PULL_TIME: f32 = 2.;
 const PULL_WARNING: f32 = 0.30;
 const VOID_SHIELD_HP: f32 = 30.;
+const VOID_LEVEL_BUDGET: u8 = 4;
 const ECLIPSE_RISE: f32 = 3.4;
 const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + 12.;
 
@@ -65,7 +67,7 @@ struct Mark {
 #[derive(Clone, Default)]
 pub(super) struct Shadow {
     voids: Vec<Portal>,
-    shades: Vec<Shade>,
+    shade: Option<Shade>,
     rays: Vec<Ray>,
     marks: Vec<Mark>,
     pub(super) renew: Vec<f32>,
@@ -87,6 +89,9 @@ impl Shadow {
     fn pose(&mut self, clip: &'static str, span: f32) {
         self.pose = Some((clip, 0., span))
     }
+    fn void_levels(&self) -> u8 {
+        self.voids.iter().map(|v| v.level).sum()
+    }
     fn feed(&mut self, a: &mut Arena, p: V, echo: bool) {
         let near = self
             .voids
@@ -98,15 +103,14 @@ impl Shadow {
         if near.is_none() && echo {
             return;
         }
-        if near.is_none() && self.voids.len() >= 5 {
-            self.voids.remove(0);
-        }
-        let total: u8 = self.voids.iter().map(|v| v.level).sum();
-        if total >= 9 && near.is_none_or(|i| self.voids[i].level < 4) {
+        // Move one level from the strongest other portal, oldest first on ties.
+        // A single full-strength portal only refreshes its lifetime.
+        if self.void_levels() >= VOID_LEVEL_BUDGET {
             if let Some((_, other)) = self
                 .voids
                 .iter_mut()
                 .enumerate()
+                .rev()
                 .filter(|(i, _)| Some(*i) != near)
                 .max_by_key(|(_, v)| v.level)
             {
@@ -115,7 +119,7 @@ impl Shadow {
         }
         if let Some(i) = near {
             let v = &mut self.voids[i];
-            v.level = (v.level + 1).min(4);
+            v.level = (v.level + 1).min(VOID_LEVEL_BUDGET);
             v.life = 25.;
             a.fx.shock(v.p, v.rim() * 1.75, LILAC, 0.22);
         } else {
@@ -197,12 +201,12 @@ impl Shadow {
             echo: false,
         });
         a.fx.flash(hand, 23., LILAC);
-        for n in 0..self.shades.len() {
-            let at = self.shades[n].p;
+        if let Some(shade) = &mut self.shade {
+            let at = shade.p;
             let d = towards(at, xy(end));
             let l = dist(at, xy(end));
-            self.shades[n].aim = facing(d);
-            self.shades[n].cast = 0.46;
+            shade.aim = facing(d);
+            shade.cast = 0.46;
             let max = l.min(BEAM_RANGE);
             let stop = a.reach(at, d, max, 2.);
             let hit = a.first(at, d, max, 3.);
@@ -406,7 +410,7 @@ impl Shadow {
                 }
             }
         }
-        self.shades.retain_mut(|s| {
+        if let Some(s) = &mut self.shade {
             s.age += STEP;
             dec(&mut s.cast);
             let (id, t) = if s.cast > 0. {
@@ -420,8 +424,10 @@ impl Shadow {
             ghost.opacity = 0.65 * sat((10. - s.age) * 3.);
             a.fx.still.push(ghost);
             a.fx.piece("seal", pt(s.p, 1.), 0.44, -s.age, LILAC, 0.72);
-            s.age < 10.
-        });
+            if s.age >= 10. {
+                self.shade = None;
+            }
+        }
         self.rays.retain_mut(|b| {
             b.t += STEP;
             let fade = 1. - smooth((b.t - 0.065) / 0.145);
@@ -692,8 +698,8 @@ impl Shadow {
                 a.walk(1., true);
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
                 if a.z <= 0. && self.spent {
-                    a.cd[JUMP] = 2.5;
-                    a.total[JUMP] = 2.5;
+                    a.cd[JUMP] = PHASE_COOLDOWN;
+                    a.total[JUMP] = PHASE_COOLDOWN;
                     self.spent = false;
                     self.hold = 0.;
                 }
@@ -703,10 +709,7 @@ impl Shadow {
                     a.start(Q, 12., "VOID SHIELD");
                     self.pose("shadow-ward", 0.68)
                 } else if a.want(E) {
-                    if self.shades.len() >= 2 {
-                        self.shades.remove(0);
-                    }
-                    self.shades.push(Shade {
+                    self.shade = Some(Shade {
                         p: a.p,
                         age: 0.,
                         aim: facing(a.aim),
@@ -745,8 +748,9 @@ impl Shadow {
         a.charges[B] = Some(3 - self.renew.len());
     }
     pub(super) fn info(&self) -> String {
-        let levels: u8 = self.voids.iter().map(|v| v.level).sum();
-        format!("VOID {levels}/9  SHADE {}/2", self.shades.len())
+        let levels = self.void_levels();
+        let shade = u8::from(self.shade.is_some());
+        format!("VOID {levels}/{VOID_LEVEL_BUDGET}  SHADE {shade}/1")
     }
     pub(super) fn dark(&self) -> f32 {
         smooth((ECLIPSE_DURATION - self.eclipse) / 2.) * sat(self.eclipse)
@@ -758,6 +762,30 @@ mod tests {
     use super::*;
     use crate::tests::{art, start};
     use susuki::{assets::Solid, collide::Collider};
+
+    #[test]
+    fn void_levels_transfer_between_portals_even_for_a_shade_echo() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Abaraku, true);
+        let a = &mut f.roster.a;
+        let shadow = &mut f.roster.voids;
+        let other = add(HOME, [150., 0.]);
+        for _ in 0..5 {
+            shadow.feed(a, HOME, false);
+        }
+        assert_eq!(shadow.void_levels(), 4);
+        shadow.feed(a, other, true);
+        assert_eq!(shadow.voids.len(), 1);
+        shadow.feed(a, other, false);
+        assert_eq!([shadow.voids[0].level, shadow.voids[1].level], [3, 1]);
+        shadow.feed(a, other, true);
+        assert_eq!([shadow.voids[0].level, shadow.voids[1].level], [2, 2]);
+        shadow.feed(a, other, false);
+        shadow.feed(a, other, true);
+        assert_eq!(shadow.voids.len(), 1);
+        assert_eq!(shadow.voids[0].p, other);
+        assert_eq!(shadow.void_levels(), 4);
+    }
 
     #[test]
     fn practice_eclipse_expires_on_time_even_mid_throw() {

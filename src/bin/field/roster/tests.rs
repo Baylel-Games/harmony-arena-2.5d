@@ -93,7 +93,7 @@ fn star_boy_rebounds_through_one_target_hovers_and_releases_at_full_power() {
     }
 }
 #[test]
-fn star_boy_transfer_keeps_charge_and_all_eight_photons() {
+fn star_boy_transfer_keeps_charge_and_all_ten_photons() {
     let (mut s, mut f) = practice(StarBoy);
     f.combat.target = Some(1);
     let mut k = press(E);
@@ -105,10 +105,11 @@ fn star_boy_transfer_keeps_charge_and_all_eight_photons() {
     repeat(&mut s, &mut f, k, 245);
     close(dist(f.position, HOME), dist(HOME, TARGETS[1]) - 25.);
     assert_eq!(f.roster.a.charges[SHIFT], Some(2));
-    assert_eq!(f.roster.light.orbs, 8);
+    assert_eq!(f.roster.light.orbs, 10);
+    close(f.roster.a.foes[1].damage, 50.);
     idle(&mut s, &mut f, 77);
     assert_eq!(f.roster.light.cannon_level, 4);
-    close(f.roster.a.foes[1].damage, 100.);
+    close(f.roster.a.foes[1].damage, 110.);
 }
 #[test]
 fn star_boy_volley_cancels_the_cannon_until_a_new_press() {
@@ -211,7 +212,7 @@ fn kumbaba_prefers_a_nearer_opponent_behind_him() {
     f.combat.target = Some(1);
     repeat(&mut s, &mut f, press(R), 216);
     assert_eq!(f.combat.hits, [5, 0]);
-    close(f.roster.a.foes[0].damage, 54.);
+    close(f.roster.a.foes[0].damage, 62.1);
     assert!(f.roster.a.foes[0].stun > 0.);
     idle(&mut s, &mut f, 72);
     assert!(f.position[0] < TARGETS[0][0]);
@@ -373,9 +374,9 @@ fn abaraku_shades_feed_a_void_pull_and_detonate_at_its_center() {
     repeat(&mut s, &mut f, press(L), 61);
     repeat(&mut s, &mut f, press(E), 58);
     repeat(&mut s, &mut f, press(L), 60);
-    assert!(f.roster.voids.info().starts_with("VOID 3/9"));
+    assert!(f.roster.voids.info().starts_with("VOID 3/4"));
     repeat(&mut s, &mut f, press(L), 55);
-    assert!(f.roster.voids.info().starts_with("VOID 4/9"));
+    assert!(f.roster.voids.info().starts_with("VOID 4/4"));
     assert_eq!(f.roster.voids.echoes, 2);
     repeat(&mut s, &mut f, press(SHIFT), 4);
     close(dist(p, f.position), 0.);
@@ -385,18 +386,18 @@ fn abaraku_shades_feed_a_void_pull_and_detonate_at_its_center() {
     close(f.roster.a.foes[1].damage, 18. * 2.8);
     assert_eq!(f.roster.voids.pops, 1);
     assert_eq!(f.roster.a.charges[B], Some(2));
-    assert!(f.roster.voids.info().starts_with("VOID 0/9"));
+    assert!(f.roster.voids.info().starts_with("VOID 0/4"));
 }
 #[test]
-fn abaraku_shared_void_budget_is_nine_not_nine_per_placement() {
+fn abaraku_all_portals_share_four_levels() {
     let (mut s, mut f) = practice(Abaraku);
     for n in 0..4 {
         f.combat.skills.ground = Some(add(HOME, [-125. + 80. * n as f32, 200.]));
         for _ in 0..4 {
             repeat(&mut s, &mut f, press(L), 56)
         }
+        assert!(f.roster.voids.info().starts_with("VOID 4/4"));
     }
-    assert!(f.roster.voids.info().starts_with("VOID 9/9"));
 }
 #[test]
 fn seven_direct_beams_stun_and_echoes_do_not_add_marks() {
@@ -414,7 +415,7 @@ fn seven_direct_beams_stun_and_echoes_do_not_add_marks() {
     close(f.roster.a.foes[1].damage, 7. * 9.75);
 }
 #[test]
-fn abaraku_mirror_shade_can_be_recast_at_six_seconds() {
+fn abaraku_mirror_shade_replaces_the_previous_echo_at_six_seconds() {
     let (mut s, mut f) = practice(Abaraku);
     repeat(&mut s, &mut f, press(E), 600);
     close(f.roster.a.total[E], 6.);
@@ -422,6 +423,16 @@ fn abaraku_mirror_shade_can_be_recast_at_six_seconds() {
     assert_eq!(f.roster.a.uses[E], 1);
     repeat(&mut s, &mut f, press(E), 1);
     assert_eq!(f.roster.a.uses[E], 2);
+    assert!(f.roster.voids.info().ends_with("SHADE 1/1"));
+    f.combat.target = Some(1);
+    repeat(&mut s, &mut f, press(L), 1);
+    assert_eq!(f.roster.voids.echoes, 1);
+    close(f.roster.a.foes[1].damage, 9.75);
+    // The replacement has a fresh ten-second lifetime.
+    idle(&mut s, &mut f, 500);
+    assert!(f.roster.voids.info().ends_with("SHADE 1/1"));
+    idle(&mut s, &mut f, 720);
+    assert!(f.roster.voids.info().ends_with("SHADE 0/1"));
 }
 #[test]
 fn abaraku_shield_absorbs_damage_then_expires() {
@@ -449,10 +460,31 @@ fn abaraku_phase_is_limited_and_returns_to_ground() {
     repeat(&mut s, &mut f, k, 70);
     assert!(f.roster.a.immune && f.roster.a.alpha < 0.5);
     assert_eq!(f.roster.voids.phase_count, 1);
-    idle(&mut s, &mut f, 147);
+    for _ in 0..147 {
+        idle(&mut s, &mut f, 1);
+        if !f.roster.a.ready(JUMP) {
+            break;
+        }
+    }
     assert!(!f.roster.a.immune);
     close(f.roster.height(), 0.);
-    assert!(f.roster.a.cd[JUMP] > 0.);
+    close(f.roster.a.cd[JUMP], 5.);
+    close(f.roster.a.total[JUMP], 5.);
+
+    // Normal jumps still work but cannot trigger another phase until 5s after landing.
+    let mut jump = press(JUMP);
+    jump.hero.space_held = true;
+    repeat(&mut s, &mut f, jump, 36);
+    assert!(f.roster.height() > 0.);
+    assert_eq!(f.roster.voids.phase_count, 1);
+    idle(&mut s, &mut f, 599 - 36);
+    assert!(!f.roster.a.ready(JUMP));
+    idle(&mut s, &mut f, 1);
+    assert!(f.roster.a.ready(JUMP));
+    let mut jump = press(JUMP);
+    jump.hero.space_held = true;
+    repeat(&mut s, &mut f, jump, 36);
+    assert_eq!(f.roster.voids.phase_count, 2);
 }
 #[test]
 fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
@@ -539,7 +571,7 @@ fn fixed_clock_preserves_shot_count_at_different_refresh_rates() {
         }
         idle(&mut s, &mut f, 64);
         assert_eq!(f.roster.light.pulses, 8, "{hz} Hz");
-        close(f.roster.a.foes[1].damage, 8. * 7.5);
+        close(f.roster.a.foes[1].damage, 8. * 8.);
     }
 }
 #[test]

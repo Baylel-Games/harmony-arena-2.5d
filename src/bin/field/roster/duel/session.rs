@@ -91,8 +91,10 @@ pub(crate) struct Game {
     pub(super) solo: Box<Field>,
     pub(super) room: Option<Room>,
     pub(super) battle: Option<Box<Match>>,
+    three: Option<Box<sync::Simulation<3>>>,
     pub(super) four: Option<Box<sync::Simulation<4>>>,
     pub(super) camera: View,
+    free_camera: camera::FreeCamera,
     pub(super) action: u8,
     pub(super) twin: bool,
     pub(super) tactical: bool,
@@ -136,6 +138,7 @@ impl Game {
                 || mirage
                 || matches!(args.scene.as_deref(), Some("duel" | "rematch")));
         let mut game = Self {
+            free_camera: Default::default(),
             camera: View {
                 angle: field.angle,
                 tilt: field.tilt,
@@ -144,6 +147,7 @@ impl Game {
             solo: Box::new(field),
             room: None,
             battle: None,
+            three: None,
             four: None,
             action: 0,
             twin,
@@ -234,14 +238,23 @@ impl Game {
         }
         Ok(game)
     }
+    fn in_match(&self) -> bool {
+        self.battle.is_some() || self.three.is_some() || self.four.is_some()
+    }
+    fn local_match(&self) -> Option<(Hero, Phase)> {
+        fn hero_and_phase<const N: usize>(m: &sync::Simulation<N>) -> (Hero, Phase) {
+            (m.view.players[m.local].roster.hero(), m.view.phase)
+        }
+        self.battle
+            .as_deref()
+            .map(hero_and_phase)
+            .or_else(|| self.three.as_deref().map(hero_and_phase))
+            .or_else(|| self.four.as_deref().map(hero_and_phase))
+    }
     fn options(&self) -> settings::Context {
         let picker = self.room.is_none() && self.solo.roster.picking;
-        let hero = if let Some(b) = &self.four {
-            matches!(b.view.phase, Phase::Ready(_) | Phase::Live(_))
-                .then(|| b.view.players[b.local].roster.hero())
-        } else if let Some(b) = &self.battle {
-            matches!(b.view.phase, Phase::Ready(_) | Phase::Live(_))
-                .then(|| b.view.players[b.local].roster.hero())
+        let hero = if let Some((hero, phase)) = self.local_match() {
+            matches!(phase, Phase::Ready(_) | Phase::Live(_)).then_some(hero)
         } else {
             (self.room.is_none() && !picker).then(|| self.solo.roster.hero())
         };
@@ -343,10 +356,12 @@ impl Game {
         dt: f32,
     ) -> Result<(), &'static str> {
         self.poll(scene, assets)?;
-        if let Some(mut m) = self.four.take() {
-            self.gather(&m, k, angle);
-            let result = self.online_frame(&mut m, assets, dt);
-            self.draw_match(&mut m, scene, assets, angle, dt);
+        if let Some(mut m) = self.three.take() {
+            let result = self.group_frame(&mut m, scene, assets, k, angle, dt);
+            self.three = Some(m);
+            result
+        } else if let Some(mut m) = self.four.take() {
+            let result = self.group_frame(&mut m, scene, assets, k, angle, dt);
             self.four = Some(m);
             result
         } else if let Some(mut m) = self.battle.take() {
@@ -363,13 +378,27 @@ impl Game {
             } else {
                 self.online_frame(&mut m, assets, dt)
             };
-            self.draw_match(&mut m, scene, assets, angle, dt);
+            self.draw_match(&mut m, scene, assets, angle);
             self.battle = Some(m);
             result
         } else {
             self.lobby_keys(k);
             Ok(())
         }
+    }
+    fn group_frame<const N: usize>(
+        &mut self,
+        m: &mut sync::Simulation<N>,
+        scene: &mut Scene,
+        assets: &Assets,
+        keys: &Keys,
+        angle: f32,
+        dt: f32,
+    ) -> Result<(), &'static str> {
+        self.gather(m, keys, angle);
+        self.online_frame(m, assets, dt)?;
+        self.draw_match(m, scene, assets, angle);
+        Ok(())
     }
     fn gather<const N: usize>(&mut self, m: &sync::Simulation<N>, k: &Keys, angle: f32) {
         if let Some(map) = m
@@ -503,13 +532,40 @@ impl Game {
         scene: &mut Scene,
         assets: &Assets,
         angle: f32,
-        dt: f32,
     ) {
         self.camera.angle = angle;
-        self.camera.fit(&m.view, self.size, dt, false);
+        self.free_camera.place(
+            &mut self.camera,
+            self.size,
+            &m.view.players[m.local],
+            m.view.siege.is_some(),
+            m.view.round,
+        );
         self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
         // Use the rendered simulation tick, independent of local frame rate or lobby wait.
         self.weather.apply(scene, m.view.frame as f32 / 60.);
+    }
+}
+impl sfx::Bus {
+    fn match_sound<const N: usize>(
+        &mut self,
+        m: &sync::Simulation<N>,
+        online: bool,
+        observer: Option<(V, V)>,
+        angle: f32,
+        sound: &mut susuki::sound::Sound,
+    ) {
+        let listener = if let Some((at, _)) = observer {
+            sfx::Listener::Camera(at)
+        } else {
+            sfx::Listener::Hero(m.local, online.then_some(&m.view))
+        };
+        self.duel(
+            if online { &m.confirmed } else { &m.view },
+            listener,
+            angle,
+            sound,
+        );
     }
 }
 impl Play for Game {
@@ -524,9 +580,7 @@ impl Play for Game {
     }
     fn sound(&mut self, _scene: &Scene, sound: &mut susuki::sound::Sound, angle: f32) {
         let preview = self.audition.pending.take();
-        let playing = self.four.is_some()
-            || self.battle.is_some()
-            || (self.room.is_none() && !self.solo.roster.picking);
+        let playing = self.in_match() || (self.room.is_none() && !self.solo.roster.picking);
         let sample = self.settings.mix(
             sound,
             self.music,
@@ -544,26 +598,16 @@ impl Play for Game {
         if self.settings.open && !self.options().online {
             return;
         }
+        let online = !self.preview && !self.room.as_ref().is_some_and(|r| r.offline);
         if let Some(m) = &self.four {
-            self.audio.duel(
-                if self.preview { &m.view } else { &m.confirmed },
-                sfx::Listener::Hero(m.local, (!self.preview).then_some(&m.view)),
-                angle,
-                sound,
-            );
+            self.audio
+                .match_sound(m, online, self.observer, angle, sound);
+        } else if let Some(m) = &self.three {
+            self.audio
+                .match_sound(m, online, self.observer, angle, sound);
         } else if let Some(m) = &self.battle {
-            let online = !self.preview && !self.room.as_ref().is_some_and(|r| r.offline);
-            let listener = if let Some((at, _)) = self.observer {
-                sfx::Listener::Camera(at)
-            } else {
-                sfx::Listener::Hero(m.local, online.then_some(&m.view))
-            };
-            self.audio.duel(
-                if online { &m.confirmed } else { &m.view },
-                listener,
-                angle,
-                sound,
-            );
+            self.audio
+                .match_sound(m, online, self.observer, angle, sound);
         } else if self.room.is_none() {
             if !self.solo.roster.picking {
                 self.audio.practice(&self.solo, sound);
@@ -598,10 +642,8 @@ impl Play for Game {
         true
     }
     fn hero_digits(&self) -> bool {
-        if let Some(m) = &self.four {
-            m.view.players[m.local].roster.hero() == Bekonto
-        } else if let Some(m) = &self.battle {
-            m.view.players[m.local].roster.hero() == Bekonto
+        if let Some((hero, _)) = self.local_match() {
+            hero == Bekonto
         } else {
             self.room.is_none() && self.solo.hero_digits()
         }
@@ -687,6 +729,22 @@ impl Play for Game {
                     }
                     return;
                 }
+            }
+            if self.solo.hero == 0 && !self.solo.scripted {
+                if self.solo.roster.picking {
+                    self.free_camera = Default::default();
+                }
+                self.camera.angle = angle;
+                self.camera.tilt = self.solo.tilt;
+                self.free_camera
+                    .place(&mut self.camera, self.size, &self.solo, false, 0);
+                if k.hero.reset {
+                    self.free_camera = Default::default();
+                    self.camera.center = HOME;
+                }
+                self.solo.free_center = Some(self.camera.center);
+                self.solo.picture_width = self.size[0];
+                self.solo.picture_height = self.size[1];
             }
             self.solo.update(scene, assets, k, angle, dt);
             if !self.solo.roster.picking {
@@ -896,21 +954,21 @@ impl Play for Game {
             || self.solo.report(cut)
     }
     fn focus(&self) -> V {
-        if self.battle.is_some() || self.four.is_some() {
+        if self.in_match() {
             self.camera.center
         } else {
             self.solo.focus()
         }
     }
     fn camera(&self) -> Option<(V, f32)> {
-        if self.battle.is_some() || self.four.is_some() {
+        if self.in_match() {
             Some((self.camera.center, self.camera.angle))
         } else {
             self.solo.camera()
         }
     }
     fn tilt(&self) -> Option<f32> {
-        if self.battle.is_some() || self.four.is_some() {
+        if self.in_match() {
             Some(self.camera.tilt)
         } else {
             self.solo.tilt()
@@ -920,7 +978,7 @@ impl Play for Game {
         if self.settings.open {
             return;
         }
-        if self.battle.is_some() || self.four.is_some() {
+        if self.in_match() {
             self.camera.tilt = if self.twin {
                 if self.camera.tilt > 37. {
                     30.
@@ -942,18 +1000,20 @@ impl Play for Game {
             r.light(frame);
             return;
         }
-        if let Some(m) = &self.four {
+        let local = if let Some(m) = &self.four {
             self.camera.lights(&m.view, frame);
-            if self.hud {
-                frame.globals.shadow[1] = -1. - (m.local & 1) as f32;
-            }
+            m.local
+        } else if let Some(m) = &self.three {
+            self.camera.lights(&m.view, frame);
+            m.local
         } else if let Some(m) = &self.battle {
             self.camera.lights(&m.view, frame);
-            if self.hud {
-                frame.globals.shadow[1] = -1. - m.local as f32;
-            }
+            m.local
         } else {
-            self.solo.frame(frame)
+            return self.solo.frame(frame);
+        };
+        if self.hud {
+            frame.globals.shadow[1] = -1. - (local & 1) as f32;
         }
     }
     fn ui(&mut self, ui: &mut Ui, input: &UiInput) -> app::Ask {
@@ -973,9 +1033,24 @@ impl Play for Game {
             ..Default::default()
         };
         let input = if was_open || raw.back { &passive } else { raw };
-        if self.four.is_some() {
-            self.four_ui(ui, input);
-            self.kill_feed(ui, self.four.as_ref().unwrap());
+        // Apply pointer motion on the next update, before projecting actors,
+        // so hit testing and rendering always use the same camera.
+        let live = |phase| matches!(phase, Phase::Ready(_) | Phase::Live(_));
+        let playing = self.local_match().is_some_and(|(_, phase)| live(phase))
+            || (self.room.is_none() && !self.solo.roster.picking);
+        self.free_camera.input = if playing && !self.preview && !self.tactical {
+            *input
+        } else {
+            UiInput::default()
+        };
+        if let Some(mut m) = self.three.take() {
+            self.group_ui(ui, input, &mut m);
+            self.kill_feed(ui, &m);
+            self.three = Some(m);
+        } else if let Some(mut m) = self.four.take() {
+            self.group_ui(ui, input, &mut m);
+            self.kill_feed(ui, &m);
+            self.four = Some(m);
         } else if self.battle.is_some() {
             self.battle_ui(ui, input);
             self.kill_feed(ui, self.battle.as_ref().unwrap());
@@ -1062,6 +1137,8 @@ fn learn_input(slot: usize) -> Keys {
     keys
 }
 
+#[cfg(test)]
+mod camera_tests;
 #[cfg(test)]
 mod lobby_tests;
 

@@ -4,16 +4,16 @@
 
 ## Kodu paylaş ve katıl
 
-Tüm oyuncular aynı **v0.6.8** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Kumbaba’nın saldırı menzili ve ölüm sonrası kahraman değiştirme kuralları değiştiği için önceki sürümün lobisiyle bağlantı kurulmaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
+Tüm oyuncular aynı **v0.6.9** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
 
 | Lobide | İşlem |
 |---|---|
 | Herkes | **F1–F6** veya portreler ile kahraman seçer. **YOU** kendi kartını işaretler. |
-| Kurucu | **Tab** haritayı, **SET 1V1** ve **4 PLAYERS** kapasiteyi değiştirir. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
+| Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **4 PLAYERS** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
 
-**Arena FFA** dört oyuncunun tek başına mücadele ettiği moddur. Bir raundun süresi 75 saniyedir. Tek kişi kaldığında veya süre dolduğunda raund biter. Süre dolunca en yüksek can oranı kazanır. Liderlerin oranı eşitse puan verilmez. İki raund alan kazanır. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Bir koridoru açıp rakip core’u yok eden takım kazanır.
+**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazır olduğunda kurucu **Enter** ile başlatabilir veya dördüncü kişiyi bekleyebilir. Üçlü maçta kahramanlar birbirine eşit mesafede başlar. Bir raundun süresi 75 saniyedir. Tek kişi kaldığında veya süre dolduğunda raund biter. Süre dolunca en yüksek can oranı kazanır. Liderlerin oranı eşitse puan verilmez. İki raund alan kazanır. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Bir koridoru açıp rakip core’u yok eden takım kazanır.
 
 Twin Gates’te [seviye, XP ve yetenek seçimi](twin-gates.md#kişisel-xp-ve-yetenekler) oyuncuya aittir. Aynı takımdaki iki oyuncunun seviyeleri farklı olabilir. Öldürdüğün orman yaratığının XP’sini sen alırsın. Kampı bitirince iki yaratık da takımın için savaşır. Yeşil küreyi aldığında yakınındaki takım arkadaşın da iyileşir.
 
@@ -45,9 +45,9 @@ Kod bir özel davettir. Yalnızca katılmasını istediğin kişilerle paylaş. 
 
 Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyuncu yalnızca kendi komutlarını gönderir. Paketler oyuncunun sahadaki konumunu veya canını taşımaz. Kurucu, alıcıya kendi komutunu geri göndermez. Aktarmalı bağlantıda ardışık komutlar yaklaşık 25 ms aralıklarla birleştirilebilir. Doğrudan bağlantıda bu bekleme uygulanmaz. Her maçta ve lobiye dönüşte oturum sayacı değişir. Önceki maçtan geciken tuşlar yeni maça uygulanmaz.
 
-Tahmin sınırı 1’e 1 için 20, dört kişilik maçta 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
+Tahmin sınırı 1’e 1 için 20, üç ve dört kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/13`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/14`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 
@@ -68,9 +68,9 @@ Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–6 ar
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
 
-## Dört kişilik testler
+## Grup maçlarının testleri
 
-İlk üç test çevrimdışı çalışır. İnternet testleri dahili iroh aktarmalarını kullanır. `four_process_lobby` kurucuyla birlikte dört ayrı oyun süreci çalıştırır. Kodu standart girişten iletir ve sistem panosunu değiştirmez. İstemciler 45, 60, 75 ve 90 Hz hızlarındadır. Birinin 410 ms duraklamasının ardından Arena ve Twin Gates’te onaylı durumlar karşılaştırılır. İki kişi ayrıldıktan sonra aynı lobide P1 ve P4 düellosu da oynanır.
+İlk üç test çevrimdışı çalışır. İnternet testleri dahili iroh aktarmalarını kullanır. `four_process_lobby` kurucuyla birlikte dört ayrı oyun süreci çalıştırır. Kodu standart girişten iletir ve sistem panosunu değiştirmez. İstemciler 45, 60, 75 ve 90 Hz hızlarındadır. Birinin 410 ms duraklamasının ardından Arena ve Twin Gates’te onaylı durumlar karşılaştırılır. P2 ayrılınca aynı lobide P1, P3 ve P4 üç kişilik FFA oynar. P3 de ayrılınca P1 ve P4 düelloya geçer.
 
 ```powershell
 cargo test --release --locked --bin field four_tests

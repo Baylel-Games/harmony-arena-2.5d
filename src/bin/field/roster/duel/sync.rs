@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 pub const WINDOW: usize = 20;
 // The extra room covers two relayed legs and jitter. On a short path
 // there is no added input delay: available commands are consumed at once.
-const FOUR_WINDOW: usize = 32;
-const BUFFER: usize = FOUR_WINDOW * 3;
+const GROUP_WINDOW: usize = 32;
+const BUFFER: usize = GROUP_WINDOW * 3;
 pub type Match = Simulation<2>;
 pub struct Simulation<const N: usize> {
     pub confirmed: Contest<N>,
@@ -43,6 +43,9 @@ impl<const N: usize> Simulation<N> {
         if local >= N {
             return Err("Unknown local player".into());
         }
+        if siege && N == 3 {
+            return Err("Twin Gates requires two or four players".into());
+        }
         let (mut confirmed, boards) = Contest::new(assets, heroes)?;
         if siege {
             confirmed.set_siege();
@@ -65,7 +68,7 @@ impl<const N: usize> Simulation<N> {
         })
     }
     pub fn waiting(&self) -> bool {
-        self.pending[self.local].len() >= if N == 4 { FOUR_WINDOW } else { WINDOW }
+        self.pending[self.local].len() >= if N > 2 { GROUP_WINDOW } else { WINDOW }
     }
     // Average what each endpoint sees of the other's sequence. Opposite
     // one-way delays then cancel instead of looking like simulation lag.

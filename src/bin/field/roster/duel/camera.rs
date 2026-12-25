@@ -1,5 +1,77 @@
 use super::*;
 
+// Camera input belongs to the local player. Never include it in a command,
+// rollback snapshot or the shared simulation. Window resizing keeps the same
+// field of view at a given aspect ratio, independently of native pixel density.
+#[derive(Default)]
+pub(super) struct FreeCamera {
+    pub input: UiInput,
+    center: Option<V>,
+    drag: Option<V>,
+    down: bool,
+    round: u16,
+}
+
+impl FreeCamera {
+    fn pan(&mut self, size: V, input: UiInput) -> V {
+        let drag = self.drag.take();
+        let Some(p) = input.pointer else { return O };
+        if input.pan_held {
+            self.drag = Some(p);
+            return drag.map_or(O, |last| sub(last, p));
+        }
+        // Don't continue scrolling on the frame the mouse is released.
+        if drag.is_some() {
+            return O;
+        }
+        let edge = (size[0].min(size[1]) * 0.028).clamp(6., 24.);
+        let direction: V = std::array::from_fn(|i| {
+            smooth(1. - (size[i] - p[i]) / edge) - smooth(1. - p[i] / edge)
+        });
+        let speed = size[0].min(size[1] * 16. / 9.) * 1.12;
+        mul(limited(O, direction, 1.), speed * input.dt.clamp(0., 0.05))
+    }
+
+    pub fn place(&mut self, view: &mut View, size: V, player: &Field, twin: bool, round: u16) {
+        let input = std::mem::take(&mut self.input);
+        let down = player.roster.a.hp <= 0.;
+        let reset = input.recenter || round != self.round || (self.down && !down);
+        self.round = round;
+        self.down = down;
+        view.viewport = size;
+        view.zoom = play_zoom(size);
+        let (squash, rise) = view.tilt.to_radians().sin_cos();
+        let squash = squash.max(0.1);
+        let at = if let Some(center) = self.center.filter(|_| !reset) {
+            let [x, y] = self.pan(size, input);
+            let delta = screen_to_world([x / view.zoom, y / (squash * view.zoom)], view.angle);
+            add(center, delta)
+        } else {
+            self.drag = None;
+            let lift = (35. + player.roster.height()) * rise / squash;
+            add(player.position, screen_to_world([0., -lift], view.angle))
+        };
+
+        // Let the player inspect the boundary without losing the map outside
+        // the window. Project the four viewport corners onto both world axes.
+        let half = if twin {
+            siege::HALF
+        } else {
+            [meadow::LIMIT; 2]
+        };
+        let (s, c) = view.angle.sin_cos();
+        let x = 0.5 * size[0] / view.zoom;
+        let y = 0.5 * size[1] / (squash * view.zoom);
+        let extent = [c.abs() * x + s.abs() * y, s.abs() * x + c.abs() * y];
+        view.center = std::array::from_fn(|i| {
+            let margin = (0.62 * extent[i]).min(half[i] * 0.68);
+            let limit = half[i] - margin;
+            at[i].clamp(HOME[i] - limit, HOME[i] + limit)
+        });
+        self.center = Some(view.center);
+    }
+}
+
 /// A local presentation transform only. It never feeds viewport-dependent
 /// positions back into the authoritative states.
 #[derive(Clone, Copy)]
@@ -10,6 +82,7 @@ pub(super) struct View {
     pub tilt: f32,
     pub zoom: f32,
     pub viewer: Option<usize>,
+    pub ids: [usize; 4],
 }
 impl Default for View {
     fn default() -> Self {
@@ -20,6 +93,7 @@ impl Default for View {
             tilt: TILT,
             zoom: 1.,
             viewer: None,
+            ids: [0, 1, 2, 3],
         }
     }
 }
@@ -232,7 +306,7 @@ impl View {
                 p.position
             }
         });
-        if N == 4 || duel.siege.is_some() {
+        if N > 2 || duel.siege.is_some() {
             // The larger valley crosses zero on both axes. Preserve full
             // positions for both 1v1 and 2v2 instead of packing two unsigned
             // coordinates into a float.
@@ -246,7 +320,7 @@ impl View {
                 let tint = if duel.siege.is_some() {
                     (i ^ self.viewer.unwrap_or(0)) & 1
                 } else {
-                    i
+                    self.ids[i]
                 };
                 g.pushers[12 + i] = [
                     p[0],

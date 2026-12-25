@@ -282,7 +282,7 @@ impl ImpactLabel {
         };
     }
 }
-// The normal two-player path and the four-player lobby share one
+// Duels and three- or four-player lobbies share one
 // deterministic simulation, including respawns, hero switching and replay.
 pub type Duel = Contest<2>;
 pub type Boards = Stages<2>;
@@ -306,7 +306,7 @@ pub struct Contest<const N: usize> {
 }
 impl<const N: usize> Contest<N> {
     pub fn new(assets: &Assets, heroes: [Hero; N]) -> Result<(Self, Stages<N>), String> {
-        assert!(N == 2 || N == 4);
+        assert!((2..=4).contains(&N));
         let args = app::parse_with(DIRS, std::iter::empty(), HELP)?;
         let build = |i: usize| -> Result<_, String> {
             let (mut scene, mut f) = setup(assets, &args)?;
@@ -319,7 +319,9 @@ impl<const N: usize> Contest<N> {
             f.position = start;
             f.yaw = facing(towards(start, HOME));
             f.roster.a.yaw = f.yaw;
-            let slots = (N - 1).max(2);
+            // FFA target slots are XOR offsets, independent of deaths. A
+            // trio still uses offsets 1, 2 and 3, with one absent per caster.
+            let slots = if N == 2 { 2 } else { 3 };
             f.ward.targets.resize(slots, ABSENT);
             f.combat.fire.targets.resize(slots, ABSENT);
             f.roster.a.foes.resize(slots, Dummy::default());
@@ -333,7 +335,7 @@ impl<const N: usize> Contest<N> {
             f.scripted = false;
             f.demo = "duel".to_owned();
             f.display_keys = true;
-            f.combat.target = Some(0);
+            f.combat.target = f.roster.a.foes.iter().position(|foe| !foe.hidden);
             Ok((Box::new(f), scene))
         };
         let built: Vec<_> = (0..N).map(build).collect::<Result<_, _>>()?;
@@ -371,7 +373,12 @@ impl<const N: usize> Contest<N> {
         for (i, f) in self.players.iter_mut().enumerate() {
             f.position = positions[i];
             f.roster.a.p = f.position;
-            f.yaw = facing(towards(positions[i], positions[i ^ 1]));
+            let look = if N == 3 {
+                mul(positions.iter().copied().fold(O, add), 1. / 3.)
+            } else {
+                positions[i ^ 1]
+            };
+            f.yaw = facing(towards(positions[i], look));
             f.roster.a.yaw = f.yaw;
             for (j, &p) in positions.iter().enumerate() {
                 if let Some(slot) = enemy_slot(i, j, self.siege.is_some()) {
@@ -547,8 +554,8 @@ impl<const N: usize> Contest<N> {
                         .enumerate()
                         .filter(|(_, hp)| (top - **hp).abs() < 0.0001);
                     let first = leaders.next().map_or(N, |(i, _)| i);
-                    // In a four-way free-for-all seats 2 and 3 are real
-                    // winners. The draw marker is outside the roster.
+                    // The draw marker is outside the active roster, so the
+                    // third player can win an FFA even though DRAW is 2 in a duel.
                     let winner = if leaders.next().is_some() {
                         N as u8
                     } else {

@@ -3,6 +3,14 @@
 use super::*;
 
 pub(super) fn arena_spawn<const N: usize>(seat: usize) -> V {
+    if N == 3 {
+        // Equilateral triangle with the same distance to the centre for everyone.
+        let half_side = 90. * 3_f32.sqrt();
+        return add(
+            HOME,
+            [[-half_side, 90.], [half_side, 90.], [0., -180.]][seat],
+        );
+    }
     let x = if seat & 1 == 0 { -1. } else { 1. };
     let y = if seat < 2 { -1. } else { 1. };
     add(
@@ -230,8 +238,12 @@ impl<const N: usize> Contest<N> {
             let keys = f.input;
             f.tick(&mut boards.boards[i], &keys);
             let a = &mut f.roster.a;
-            let primary = if siege { 1 - (i & 1) } else { i ^ 1 };
-            outgoing[i][primary] = std::mem::take(&mut a.dealt);
+            // A trio's third player has no slot-zero opponent. Both of
+            // their hits travel through the secondary contact list below.
+            let primary = std::mem::take(&mut a.dealt);
+            if let Some(victim) = slots[i].iter().position(|slot| *slot == Some(0)) {
+                outgoing[i][victim] = primary;
+            }
             // The lane simulation consumes only non-player contacts.
             a.collateral.retain(|&(slot, damage, strike)| {
                 if let Some(victim) = slots[i].iter().position(|v| *v == Some(slot)) {
@@ -392,6 +404,11 @@ impl<const N: usize> Contest<N> {
             let slow = self.control(i);
             let pinned = self.captured(i);
             let f = &mut self.players[i];
+            // Rolling drives itself even with neutral input, so stun and
+            // freeze must actually end it after evades and blocks resolve.
+            if f.roster.ice.rolling() && (slow.stun > 0. || slow.freeze > 0.) {
+                f.interrupt_launch();
+            }
             let a = &mut f.roster.a;
             if a.knock.is_some() || !old[i].alive {
                 continue;
@@ -466,7 +483,9 @@ impl<const N: usize> Contest<N> {
             let a = &f.roster.a;
             let (p, z, scale, hero) = (a.p, a.z, a.scale, a.hero);
             let down = a.tumbling() || a.knock.is_some();
-            let snare_blocked = down || a.armored;
+            // Roll protects against hit reactions only. Keep the existing
+            // net immunity specific to Shoulder Charge.
+            let snare_blocked = down || f.roster.ice.shoulder_charging();
             let (hips, chest) = if self.control(j).net > 0. && hero.new_kit() && !down {
                 let hips = limited(O, sub(xy(a.socket(5)), p), 7. * scale);
                 let head = limited(O, sub(xy(a.socket(4)), p), 12. * scale);

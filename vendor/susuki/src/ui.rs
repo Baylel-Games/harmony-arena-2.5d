@@ -118,8 +118,12 @@ pub struct UiInput {
     /// The mouse was moved this frame, so it and not the keys says what is chosen.
     pub moved: bool,
     pub click: bool,
-    /// The mouse button is down.
+    /// The left mouse button is down.
     pub held: bool,
+    /// Middle mouse is held for camera dragging, independently of attack buttons.
+    pub pan_held: bool,
+    /// F was pressed to return the camera to the local hero.
+    pub recenter: bool,
     /// Seconds since the last frame, for whatever moves in the UI.
     pub dt: f32,
 }

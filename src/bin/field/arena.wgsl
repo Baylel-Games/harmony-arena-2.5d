@@ -2,9 +2,9 @@
 // on the floor, so there is no foreground geometry to hide a fighter.
 const forest_canopy = false;
 
-// Four-player games carry individual feet and ring colours. The same
+// Group games carry individual feet and ring colours. The same
 // world-space distance works for wide arena shots and the lane camera.
-fn four_markers(world:vec2<f32>, base:vec3<f32>) -> vec3<f32> {
+fn group_markers(world:vec2<f32>, base:vec3<f32>) -> vec3<f32> {
   var tile=base;
   for (var i=0u; i<4u; i++) {
     let actor=g.pushers[12u+i];
@@ -32,7 +32,7 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   let world = court_position(p);
   let u = world - vec2<f32>(1000.);
   if(g.ground2.z<=-4194304.) {
-    return four_markers(world,twin_floor(world));
+    return group_markers(world,twin_floor(world));
   }
   let r = length(u);
   let v = abs(u);
@@ -100,7 +100,7 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
     if(abs(edge-11.)+abs(slice-.5)*24.<6.){colour=jade;}
     if(abs(edge+30.)<2.){colour=slate*.65;}
   }
-  if(duel && g.world.z==4.){ return four_markers(world,colour); }
+  if(duel && g.world.z>=3.){ return group_markers(world,colour); }
   let foot=length((world-g.ground2.xy)/vec2<f32>(23.,14.));
   if(foot<1.){colour*=select(.72,.49,foot<.73);}
   if(duel) {

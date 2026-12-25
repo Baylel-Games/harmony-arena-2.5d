@@ -86,15 +86,15 @@ fn match_weather_follows_the_rendered_tick_even_after_a_long_lobby_wait() {
     game.preview = false;
     let mut m = game.four.take().unwrap();
     m.view.frame = 15 * 60;
-    for (time, dt) in [(0., 1. / 30.), (123., 1. / 144.)] {
+    for time in [0., 123.] {
         scene.time = time;
-        game.draw_match(&mut m, &mut scene, art(), 0., dt);
+        game.draw_match(&mut m, &mut scene, art(), 0.);
         assert_eq!(scene.day, Some(0.765));
         assert_eq!(scene.weather.rain, 0.55);
         assert_eq!(scene.weather.fog, 0.);
     }
     m.view.frame = 30 * 60;
-    game.draw_match(&mut m, &mut scene, art(), 0., 1. / 60.);
+    game.draw_match(&mut m, &mut scene, art(), 0.);
     assert_eq!(scene.weather.rain, 0.);
     assert_eq!(scene.weather.fog, 0.22);
 }
@@ -401,7 +401,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
         );
     };
     let mut overlay = Ui::default();
-    while g.four.is_none() && g.battle.is_none() {
+    while !g.in_match() {
         g.poll(scene, art()).unwrap();
         if let Some((s, id)) = state(g) {
             assert_eq!(id, player_id);
@@ -409,15 +409,22 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                 break;
             }
             let correct = match stage {
-                0 => !s.siege && s.four,
+                0 => !s.siege && s.four && s.count() == 4,
                 1 => s.siege && s.partner == 1 && s.four,
+                2 => !s.siege && s.four && s.count() == 3,
                 _ => !s.siege && !s.four,
             };
             if host && !correct {
                 // Exercise the real map, teammate and capacity controls.
                 // Only act once per snapshot, even on a delayed connection.
-                if changed != Some(s.generation) && (stage == 1 || s.count() == 2) {
-                    if stage == 1 && !s.siege {
+                let change = match stage {
+                    1 => true,
+                    2 => s.count() == 3,
+                    3 => s.count() == 2,
+                    _ => false,
+                };
+                if change && changed != Some(s.generation) {
+                    if stage == 2 || (stage == 1 && !s.siege) {
                         let mut keys = Keys::default();
                         keys.hero.harmony = true;
                         g.update(scene, art(), &keys, 0., 1. / 60.);
@@ -475,6 +482,16 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
     if stage == 1 {
         assert_eq!(s.seat(1), 2);
     }
+    if stage == 2 {
+        let m = g.three.as_ref().unwrap();
+        assert_eq!(s.order()[..3], [0, 2, 3]);
+        assert_eq!(m.local, local);
+        assert!(m.view.siege.is_none());
+        assert_eq!(
+            m.confirmed.players.each_ref().map(|p| p.roster.hero()),
+            [Scorch, Colossus, Abaraku]
+        );
+    }
     if let Some(m) = &g.four {
         assert_eq!(m.local, local);
         assert_eq!(
@@ -505,8 +522,10 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
     let mut waits = 0;
     let mut last_wait = None;
     let mut recruited = false;
-    while g.four.is_some() || g.battle.is_some() {
+    while g.in_match() {
         let (frame, confirmed) = if let Some(m) = &g.four {
+            (m.view.frame, m.confirmed.frame)
+        } else if let Some(m) = &g.three {
             (m.view.frame, m.confirmed.frame)
         } else {
             let m = g.battle.as_ref().unwrap();
@@ -596,6 +615,9 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
         if g.four
             .as_ref()
             .is_some_and(|m| m.waiting() && m.view.frame == frame)
+            || g.three
+                .as_ref()
+                .is_some_and(|m| m.waiting() && m.view.frame == frame)
         {
             // Account for consecutive presentation frames separately from
             // the total number of ticks held across this entire match.
@@ -651,6 +673,14 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                         map.progress.map(|p| p.xp)
                     );
                 }
+                digest = m.digest_at(check);
+                elapsed = Some(start.elapsed());
+            }
+        } else if let Some(m) = &g.three {
+            if m.waiting() {
+                waiting += 1;
+            }
+            if m.confirmed.frame >= check && digest.is_none() {
                 digest = m.digest_at(check);
                 elapsed = Some(start.elapsed());
             }
@@ -716,7 +746,9 @@ fn four_process_lobby() {
         children = spawn_clients(g.room.as_ref().unwrap().invite.as_ref().unwrap());
     }
     let mut checkpoints = Vec::new();
-    for stage in 0..if id == 0 || id == 3 { 3 } else { 2 } {
+    // P2 leaves after Twin Gates. The other three start FFA with a gap in
+    // the lobby IDs, then P3 leaves so P1 and P4 can finish with a duel.
+    for stage in 0..[4, 2, 3, 4][id] {
         checkpoints.push(run_match(&mut g, &mut scene, id, stage));
     }
     if !guest {
@@ -731,8 +763,8 @@ fn four_process_lobby() {
         }
     }
     g.select_room(&mut scene, 3);
-    assert!(g.room.is_none() && g.four.is_none() && g.battle.is_none() && g.solo.roster.picking);
-    let mut totals = [0; 3];
+    assert!(g.room.is_none() && !g.in_match() && g.solo.roster.picking);
+    let mut totals = [0; 4];
     for child in children {
         let output = child.wait_with_output().unwrap();
         let log = String::from_utf8_lossy(&output.stdout);
@@ -752,6 +784,6 @@ fn four_process_lobby() {
         }
     }
     if !guest {
-        assert_eq!(totals, [3, 3, 1]);
+        assert_eq!(totals, [3, 3, 2, 1]);
     }
 }

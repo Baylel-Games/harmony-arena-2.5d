@@ -444,16 +444,6 @@ impl<const N: usize> Battlefield<N> {
             p.focus = focus;
             if let Some(target) = focus.filter(|_| p.cooldown == 0) {
                 let to = self.destination(players, target).unwrap();
-                let hero = matches!(target, Target::Hero(_));
-                let force = if hero {
-                    if p.core() {
-                        27.
-                    } else {
-                        23.
-                    }
-                } else {
-                    25.
-                };
                 p.cooldown = if p.core() { 57 } else { 68 };
                 p.shot = 16;
                 self.shots.push(Missile {
@@ -465,7 +455,7 @@ impl<const N: usize> Battlefield<N> {
                     kind: EventKind::Tower,
                     age: 0,
                     travel: (dist(p.p, to) / 9. + 7.).round() as u16,
-                    force,
+                    force: p.shot_damage(target),
                 });
                 self.event(p.p, EventKind::Tower, p.team, 0.);
             }

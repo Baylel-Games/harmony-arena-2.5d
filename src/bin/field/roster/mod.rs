@@ -20,6 +20,10 @@ use progression::Progress;
 mod star_boy;
 mod stride;
 pub(crate) use camera::MotionLevel;
+
+fn play_zoom(size: V) -> f32 {
+    0.85 * (size[0] / 800.).min(size[1] / 450.).max(0.01)
+}
 #[cfg(test)]
 mod tests;
 
@@ -1202,7 +1206,7 @@ impl Field {
         if keys.hero.attack_held || self.input.hero.attack_held {
             self.combat.held = keys.hero.attack_held;
         }
-        if keys.hero.camera_preset {
+        if keys.hero.camera_preset && self.free_center.is_none() {
             self.camera_motion = self.camera_motion.next();
             self.roster.a.lens.notice = 1.6;
         }
@@ -1309,24 +1313,30 @@ impl Field {
         if self.hero != 0 {
             return;
         }
-        let rise = self.tilt.to_radians().cos();
-        let spare = if self.display_keys {
-            if self.picture_height < 295. {
-                81.
-            } else {
-                104.
-            }
+        let zoom = if self.free_center.is_some() {
+            play_zoom([self.picture_width, self.picture_height])
         } else {
-            31.
+            // Scripted captures keep their original cinematic framing.
+            let rise = self.tilt.to_radians().cos();
+            let spare = if self.display_keys {
+                if self.picture_height < 295. {
+                    81.
+                } else {
+                    104.
+                }
+            } else {
+                31.
+            };
+            let room = (self.picture_height - spare).max(145.);
+            let span = (a.z + 105. * a.scale) * rise + 14.;
+            let framing = (room / span).clamp(0.35, 1.035);
+            let base = framing.min(a.lens.zoom(self.camera_motion));
+            self.framing_shift = self.edge_pan();
+            let (zoom, shift) = self.aerial_frame(base);
+            let (zoom, shift) = self.attack_frame(zoom, shift);
+            self.framing_shift = add(self.framing_shift, shift);
+            zoom
         };
-        let room = (self.picture_height - spare).max(145.);
-        let span = (a.z + 105. * a.scale) * rise + 14.;
-        let framing = (room / span).clamp(0.35, 1.035);
-        let base = framing.min(a.lens.zoom(self.camera_motion));
-        self.framing_shift = self.edge_pan();
-        let (zoom, shift) = self.aerial_frame(base);
-        let (zoom, shift) = self.attack_frame(zoom, shift);
-        self.framing_shift = add(self.framing_shift, shift);
         if (zoom - 1.).abs() < 0.0002 {
             return;
         }

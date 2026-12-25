@@ -1376,7 +1376,7 @@ mod tests {
             m.selected[local] = Some(Target::Post(post_id(enemy, 1, 1)));
             assert_eq!(
                 m.inspection(players, local),
-                Some(("S TOWER 2", 550., 550.))
+                Some(("S TOWER 2", 605., 605.))
             );
             m.spawn(0);
             let id = enemy * TROOPS + 3;

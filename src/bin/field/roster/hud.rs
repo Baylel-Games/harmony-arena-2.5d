@@ -169,7 +169,7 @@ impl Hero {
                 "Invulnerable. Pass troops and stop at the first hero.",
                 "Raise a line of sand pillars toward the cursor.",
                 "Vanish. Your double curves toward heroes ahead and ignores troops.",
-                "Commit to five cuts on the nearest hero. Only heroes take damage.",
+                "Lock onto the nearest hero. Five cuts deal 62.1 damage to heroes only.",
                 "Steer with WASD. Attack or jump to break out.",
                 "Jump again to rise. Hold a direction to surge.",
             ],
@@ -184,14 +184,14 @@ impl Hero {
                 "Jump, then hold Space again to burn fuel and fly.",
             ],
             Abaraku => [
-                "Shoot the floor to grow a void. Seven direct hits stun.",
+                "Voids share 4 levels. Seven direct beam hits stun.",
                 "Aim at a void to detonate it. Three charges.",
                 "Draw nearby enemies into the voids you placed.",
                 "Gain a 30-point shield for up to four seconds.",
-                "Leave a shade that echoes your beam. Up to two.",
+                "Leave one shade that echoes your beam. Recast to replace it.",
                 "50% armor while rising, then 30%. Hold LMB for an AoE beam.",
                 "Aim at one of your voids and teleport to it.",
-                "Hold in the air to phase. Jump from a void for height.",
+                "Hold to phase in air. 5s after landing. Voids boost jumps.",
             ],
             Colossus => [
                 "Hold for a combo. Punch an ice block to launch it.",
@@ -200,7 +200,7 @@ impl Hero {
                 "Raise cover. Face the block and punch it to launch.",
                 "Carry a blizzard that chills nearby enemies.",
                 "Send an advancing line of ice through the arena.",
-                "Steer with WASD. Press Shift again to stop.",
+                "WASD steers. Hits cannot stop the roll. Stuns or Shift can.",
                 "Only a charged leap lets you dive with LMB.",
             ],
             Bekonto => [
@@ -218,7 +218,7 @@ impl Hero {
                 "Hold to charge or hover. Aim locks 125 ms before firing.",
                 "The beam holds the target until your kick lands.",
                 "Aim at the ground to rebound, then hold RMB to hover.",
-                "Send eight photons. Flicker preserves the remaining shots.",
+                "Send ten photons. Flicker preserves the remaining shots.",
                 "Land the beam to hold your target through four hits.",
                 "Blink with WASD. Keeps your current cannon charge.",
                 "Jump again to blink upward using a Flicker charge.",
@@ -1301,7 +1301,7 @@ impl Field {
             return "Select a hero    1-6".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   V view   K camera   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }

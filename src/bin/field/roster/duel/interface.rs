@@ -159,6 +159,10 @@ impl Game {
             let l = w - dx - 127.;
             ui.rect(l, y, 127., 15., INK);
             label(ui, l + 63., y + 4., 1., CYAN, "F7 HOST   F8 JOIN");
+            if h >= 295. && w >= 490. {
+                ui.rect(l, y + 18., 127., 15., INK);
+                label(ui, l + 63., y + 22., 1., BONE, "MMB PAN   F CENTER");
+            }
         }
     }
     pub(super) fn room_ui(&mut self, ui: &mut Ui, input: &UiInput) {

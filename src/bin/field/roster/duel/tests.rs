@@ -21,6 +21,113 @@ const IDLE: Command = Command {
     point: [0; 2],
     heading: [0; 2],
 };
+
+#[test]
+fn three_player_arena_has_equal_spacing_and_each_hero_can_damage_both_opponents() {
+    let (mut d, mut boards) = Contest::new(art(), [Abaraku; 3]).unwrap();
+    d.phase = Phase::Live(LIMIT);
+    let side = dist(d.players[0].position, d.players[1].position);
+    for (i, player) in d.players.iter().enumerate() {
+        assert!((dist(player.position, HOME) - 180.).abs() < 0.01);
+        assert!((dist(player.position, d.players[(i + 1) % 3].position) - side).abs() < 0.01);
+        assert_eq!(player.roster.a.foes.iter().filter(|f| !f.hidden).count(), 2);
+    }
+
+    // Both attack directions include P3, whose primary XOR slot is absent.
+    for offset in [1, 2] {
+        let bodies = d.snapshot();
+        let shots = std::array::from_fn(|i| {
+            let j = (i + offset) % 3;
+            let keys = Keys {
+                primary: true,
+                ..Default::default()
+            };
+            let cmd = Command::from_keys(&keys, 0., None, Some(bodies[j].p), true);
+            assert_eq!(
+                cmd.lock(i, bodies[i].p, &bodies, false),
+                enemy_slot(i, j, false)
+            );
+            cmd
+        });
+        d.step(&mut boards, art(), shots);
+        for i in 0..3 {
+            let j = (i + offset) % 3;
+            assert_eq!(d.labels[j].source, Some(i));
+            assert_eq!(d.players[j].roster.a.hp, Abaraku.hp() - 6.5 * offset as f32);
+        }
+        for _ in 0..30 {
+            d.step(&mut boards, art(), [IDLE; 3]);
+        }
+    }
+}
+
+#[test]
+fn trio_elimination_draw_and_third_player_victory_use_only_three_votes() {
+    let heroes = [Abaraku, Bekonto, Colossus];
+    let (mut d, mut boards) = Contest::new(art(), heroes).unwrap();
+    d.phase = Phase::Live(1);
+    d.step(&mut boards, art(), [IDLE; 3]);
+    assert_eq!(d.phase, Phase::Finish(FINISH, 3));
+    assert_eq!(d.score, [0; 3]);
+    for round in 1..=2 {
+        d.phase = Phase::Live(LIMIT);
+        d.players[0].roster.a.hp = 0.;
+        d.step(&mut boards, art(), [attack(L), IDLE, IDLE]);
+        assert!(matches!(d.phase, Phase::Live(_)));
+        assert!(!d.snapshot()[0].alive);
+        assert_eq!(d.players[0].action_counts()[L], 0);
+        let p3 = &d.players[2];
+        let lock = attack(L).lock(2, p3.position, &d.snapshot(), false);
+        assert_eq!(lock, enemy_slot(2, 1, false));
+        d.players[1].roster.a.hp = 0.;
+        d.step(&mut boards, art(), [IDLE; 3]);
+        assert_eq!(d.phase, Phase::Finish(FINISH, 2));
+        assert_eq!(d.score, [0, 0, round]);
+        for _ in 0..FINISH {
+            d.step(&mut boards, art(), [IDLE; 3]);
+        }
+        if round == 1 {
+            assert_eq!(d.players[2].position, arena_spawn::<3>(0));
+        }
+    }
+    assert_eq!(d.phase, Phase::Won(2));
+    d.step(&mut boards, art(), heroes.map(Command::vote));
+    assert_eq!(d.phase, Phase::Ready(READY));
+    assert_eq!(d.score, [0; 3]);
+}
+
+#[test]
+fn trio_prediction_corrects_a_late_guest_without_waiting_for_a_fourth() {
+    let heroes = [StarBoy, Bekonto, Kumbaba];
+    assert!(sync::Simulation::on_map(art(), heroes, 0, true).is_err());
+    let mut peers = [0, 1, 2].map(|seat| {
+        let mut sim = sync::Simulation::on_map(art(), heroes, seat, false).unwrap();
+        sim.confirmed.phase = Phase::Live(LIMIT);
+        sim.view.phase = Phase::Live(LIMIT);
+        Box::new(sim)
+    });
+    let packets = peers.each_mut().map(|sim| {
+        let mv = [[127, 0], [-127, 0], [0, 127]][sim.local];
+        sim.submit(Command { mv, ..IDLE }).unwrap()
+    });
+    for sim in &mut peers {
+        let first = (sim.local + 1) % 3;
+        let late = (sim.local + 2) % 3;
+        sim.receive(first, packets[first]).unwrap();
+        sim.reconcile(art()).unwrap();
+        assert_eq!((sim.view.frame, sim.confirmed.frame), (1, 0));
+        let prediction = sim.view.signature();
+        sim.receive(late, packets[late]).unwrap();
+        sim.reconcile(art()).unwrap();
+        assert_eq!(sim.confirmed.frame, 1);
+        assert_ne!(sim.view.signature(), prediction);
+        assert_eq!(sim.view.signature(), sim.confirmed.signature());
+        assert!(sim.receive(3, packets[0]).is_err());
+    }
+    let digest = peers[0].confirmed.signature();
+    assert!(peers.iter().all(|sim| sim.confirmed.signature() == digest));
+}
+
 #[test]
 fn cannon_needs_a_lead_to_hit_a_strafing_hero_directly() {
     for lead in [false, true] {

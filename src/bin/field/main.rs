@@ -43,13 +43,14 @@ const HELP: &str = "0 opens hero select. F1-F6 select Kumbaba, Scorch, Abar'aku,
 Tab on the hero screen switches between Arena and Twin Gates. Use Y in Twin Gates to change your opponent, then pick a hero to play. U opens the tactical map in a match.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
 F1-F6 choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
-Arena supports four-player free-for-all. Twin Gates supports 2v2. Click an east player to team up. Both also support 1v1.
+Arena supports free-for-all with three or four players. Twin Gates supports 2v2. Click an east player to team up. Both also support 1v1.
 The host can return the group to the lobby with F8 during a match.
 Esc opens audio settings, hero selection and exit. F1-F6 also switch heroes during play. M toggles mute.
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
-K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. Z/X rotate, V tilts, +/- zoom.
+Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
+Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames 4878 --wav FILE records all 49 casts.
@@ -125,6 +126,7 @@ struct Field {
     picture_width: f32,
     framing_shift: V,
     court_zoom: f32,
+    free_center: Option<V>,
     camera_motion: roster::MotionLevel,
     input: Keys,
     scripted: bool,
@@ -687,6 +689,9 @@ impl Play for Field {
         ok
     }
     fn focus(&self) -> V {
+        if let Some(center) = self.free_center {
+            return center;
+        }
         if self.scripted && self.demo.starts_with("measure-") && self.drill().is_some() {
             return [HOME[0], HOME[1] - 86.];
         }
@@ -841,6 +846,7 @@ fn setup(assets: &Assets, args: &Args) -> Result<(Scene, Field), String> {
         picture_width: 800.,
         framing_shift: [0.; 2],
         court_zoom: 1.,
+        free_center: None,
         camera_motion: Default::default(),
         input: Keys::default(),
         scripted: args.bench,

@@ -109,13 +109,13 @@ impl KillFeed {
         local: usize,
         ids: [usize; 4],
         siege: bool,
-        four: bool,
+        group: bool,
     ) {
         let [w, h] = ui.size;
         let small = w < 526. || h < 304.;
         let gap = if small { 6. } else { 12. };
         // Clear the minimap and inspected target in Twin Gates, or the opponent cards in Arena.
-        let mut y = match (siege, four, small) {
+        let mut y = match (siege, group, small) {
             (true, _, true) => 56.,
             (true, _, _) if w < 720. => 98.,
             (true, _, _) => 113.,
@@ -186,7 +186,7 @@ impl Game {
             .and_then(|r| r.party.as_ref()?.roster)
             .map_or([0, 1, 2, 3], |state| state.order());
         d.feed
-            .draw(ui, d.frame, m.local, ids, d.siege.is_some(), N == 4);
+            .draw(ui, d.frame, m.local, ids, d.siege.is_some(), N > 2);
     }
 }
 

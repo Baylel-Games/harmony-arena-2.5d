@@ -6,7 +6,7 @@
 
 **Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–6** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
-**Arena FFA** dört oyuncuyla başlar. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
+**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
 
 Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
@@ -61,8 +61,9 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
 | Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
 | U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
-| K | Kamera tepkisini standart, azaltılmış veya kapalı olarak değiştir. Havada otomatik kadraj devam eder. |
-| Z / X, V, − / + | Kamerayı döndür, eğimi değiştir, uzaklaştır veya yakınlaştır. |
+| Fare | İmleci ekranın kenarına getir veya orta tuşu basılı tutup sürükle. Kamera bıraktığın yerde kalır. |
+| F | Kamerayı kahramana getir. Basılı tuttuğun sürece onu takip eder. |
+| Z / X, V | Kamerayı döndür veya eğimi değiştir. Yakınlaştırma sabittir. |
 | Esc | Menüyü aç veya kapat. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
 
 Oyun arayüzü açık kalır. Işık, yağmur ve sis 90 saniyelik bir döngüde otomatik değişir. Bu değişiklikler yalnızca görseldir.
@@ -82,7 +83,7 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 - **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Dalganın dairesel hasar alanı %40 büyüdü. Yarıçapı yaklaşık 54,3 birim. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
 - **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Her sütunun zemin halkası ve isabet yarıçapı %20 büyüyerek yaklaşık 45,2 birime çıktı. Bekleme süresi 6 saniyedir.
 - **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
-- **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık 0,15 saniye sürer. Ulti başladıktan sonra hareket, saldırı, başka bir yetenek veya kahraman değişimiyle iptal edemezsin. Ulti sırasında ölürsen yeniden doğmayı beklerken kahraman değiştirebilirsin. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
+- **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık 0,15 saniye sürer. Ulti başladıktan sonra hareket, saldırı, başka bir yetenek veya kahraman değişimiyle iptal edemezsin. Ulti sırasında ölürsen yeniden doğmayı beklerken kahraman değiştirebilirsin. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. İlk dört kesiğin her biri 10,35 hasar, son kesik ise 20,7 hasar verir. Beşi de isabet ederse toplam hasar 62,1 olur. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
 - **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel. İkinci sıçramanın yatay itişi ve dikey yay yüksekliği %50 arttı. İleri atılmak için yön tuşunu basılı tut.
 
 ### Scorch
@@ -97,16 +98,16 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 ### Abar’aku
 
-- **Sol tık** Void Beam hedefe denk geldiğinde işaret bırakır. Yedi doğrudan isabet sersemletir. Zemine ateş etmek boşluk açar veya mevcut boşluğu büyütür. Tüm boşluklar dokuz seviye paylaşır.
-- **Sağ tık** işaretlenen boşluğu patlatır. **C** Gravity Pull ile rakipleri boşluklara çeker. **Q** dört saniyeliğine 30 puanlık kalkan verir. **E** ışını tekrarlayan bir gölge bırakır. İki gölge aynı anda kalabilir. E’nin bekleme süresi 6 saniyedir.
-- **R** Eclipse dönüşümü sırasında gelen hasar %50, tam formda %30 azalır. Hasar almak, sersemlemek, yakalanmak veya savrulmak Eclipse’i kesmez. Kontrolü kaybettiğin sırada lazer ateşleyemezsin ve ulti süresi işlemeye devam eder. Dönüşüm 3,4 saniye, tam form 12 saniye sürer. Ölürsen form sona erer. Büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. Lazer hattındakiler ve ilk isabet noktasının çevresindekiler hasar alır. İki alanda da kalan hedef aynı anda tek kez vurulur. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır.
+- **Sol tık** Void Beam hedefe denk geldiğinde işaret bırakır. Yedi doğrudan isabet sersemletir. Zemine ateş etmek boşluk açar veya mevcut boşluğu büyütür. Tüm boşluklar toplam 4 seviye paylaşır. Sınır dolduğunda yeni veya büyüyen boşluk, diğerlerinin en güçlüsünden bir seviye alır.
+- **Sağ tık** işaretlenen boşluğu patlatır. **C** Gravity Pull ile rakipleri boşluklara çeker. **Q** dört saniyeliğine 30 puanlık kalkan verir. **E** ışını tekrarlayan bir gölge bırakır. Aynı anda tek gölge olabilir. E’yi yeniden kullanırsan önceki gölgenin yerini yenisi alır. E’nin bekleme süresi 6 saniyedir.
+- **R** Eclipse dönüşümü sırasında gelen hasar %50, tam formda %30 azalır. Hasar almak, sersemlemek, yakalanmak veya savrulmak Eclipse’i kesmez. Kontrolü kaybettiğin sırada lazer ateşleyemezsin ve ulti süresi işlemeye devam eder. Dönüşüm 3,4 saniye, tam form 12 saniye sürer. Ölürsen form sona erer. Büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. Lazer hattındakiler ve ilk isabet noktasının çevresindekiler hasar alır. İki alanda da kalan hedef aynı anda tek kez vurulur. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır. Yere indiğinde Phase için 5 saniyelik bekleme başlar. Bu sürede normal zıplayabilirsin.
 
 ### Colossus
 
 - **Sol tık** ileri adımlı üç saldırıyı zincirler. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
 - **C** Glacier Bomb çarpınca parçalanır. **Q** Ice Block ile önünde koruma oluştur. Bloğa dönüp yumruk atarak fırlatabilirsin. **E** kar fırtınasını başlatır. Fırtına altı saniyede yedi kez etki eder. Aynı alanda kalan rakibin yavaşlaması %20’den %60’a çıkar.
 - **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
-- **Shift** ile yuvarlanırken WASD ile yön ver. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
+- **Shift** ile yuvarlanırken WASD ile yön ver. Hasar alırsın ama darbe veya savrulma yuvarlanmayı kesmez. Sersemletme, donma veya yakalanma keser. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
 
 ### Bekonto
 
@@ -118,10 +119,10 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 7,5 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
 - **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
-- **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar.
+- **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
 - **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
 
@@ -133,7 +134,7 @@ Star Boy’un C veya R ışını ya da Kumbaba’nın R’si seni yakaladığın
 
 Avlunun ortasında **F4** ile Colossus’u seç. Soldaki mankenin biraz altından dolaşarak iki mankeni sağında aynı hizaya getir. Uzaktaki mankene nişan alıp **R**’ye bas. Buz yükselirken iki mankene de birer kez isabet etmeli. Aynı noktada **F2** ile Scorch’a geçip tekrar **R**’ye bas. Yumruğun ön yüzü hasar verir. Arkada kalan iki alev izi görseldir.
 
-Bu iki saldırıyı sabit ölçekte karşılaştırmak için standart kamera ayarındayken **K**’ye iki kez bas. Ekranda **OFF** görünecek. Bir kez daha basarak standart kameraya dönebilirsin. **Backspace** kahramanı ortaya alır ve yetenekleri yeniden hazırlar.
+İki saldırıyı karşılaştırırken kamerayı fareyle iki mankenin arasına getir. **Backspace** kahramanı ortaya alır ve yetenekleri yeniden hazırlar.
 
 | Ölçüm | İlk prototip | Hız ayarı sonrası |
 |---|---:|---:|

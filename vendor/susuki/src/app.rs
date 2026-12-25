@@ -1028,6 +1028,7 @@ struct Held {
     keys: HashSet<KeyCode>,
     mouse_down: bool,
     right_down: bool,
+    middle_down: bool,
     blocked: [f32; 4],
 }
 
@@ -1051,6 +1052,7 @@ impl Held {
             self.keys.clear();
             self.mouse_down = false;
             self.right_down = false;
+            self.middle_down = false;
         }
         let [x, y] = &mut pad.mv;
         for (axis, blocked) in [x, y, &mut pad.spin, &mut pad.tilt].into_iter().zip(&mut self.blocked) {
@@ -1170,11 +1172,15 @@ impl App<'_> {
         let info = adapter.get_info();
         println!("adapter: {} ({:?}), window format {:?}", info.name, info.backend, config.format);
         let Setup { mut scene, play, tour, keep_in, scale, tilt, lighting, size } = (self.make)(&self.args, &self.assets)?;
+        // Arena zoom is part of gameplay. Keep the requested render pixel
+        // scale intact even if a command-line or web argument sets --scale.
+        let hero_mode = play.as_ref().is_some_and(|p| p.hero_controls());
+        let scale = if hero_mode { scale } else { self.args.scale.unwrap_or(scale) };
         // Windows cascades new windows and can leave the bottom skill row
         // below the visible desktop. Centre the initial outer frame on its
         // own monitor, letting Windows handle the work area on small screens.
         #[cfg(target_os = "windows")]
-        if !self.args.hidden && !window.is_maximized() && play.as_ref().is_some_and(|p| p.hero_controls()) {
+        if !self.args.hidden && !window.is_maximized() && hero_mode {
             if let Some(monitor) = window.current_monitor() {
                 let origin = monitor.position();
                 let screen = monitor.size();
@@ -1231,7 +1237,7 @@ impl App<'_> {
             auto: tour,
             lit: self.args.lit,
             outline: true,
-            scale: self.args.scale.unwrap_or(scale).max(0.1),
+            scale: scale.max(0.1),
             last: now,
             frame: 0,
             tally: (0, 0.0, now),
@@ -1289,6 +1295,8 @@ impl Demo {
         ui_in.left |= pad.left;
         ui_in.right |= pad.right;
         ui_in.held = self.held.mouse_down;
+        ui_in.recenter |= hero_mode && self.held.keys.contains(&KeyCode::KeyF);
+        ui_in.pan_held = hero_mode && self.held.middle_down && self.cursor.is_some();
         if hero_mode && ui_in.click {
             if let (Some([x, y]), Some([left, top, w, h])) = (self.cursor, self.renderer.blit_area) {
                 let (pw, ph) = self.renderer.size();
@@ -1554,6 +1562,9 @@ impl ApplicationHandler for App<'_> {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Focused(false) => {
+                if demo.play.as_ref().is_some_and(|p| p.hero_controls()) {
+                    demo.cursor = None;
+                }
                 demo.held = Held::default();
                 demo.hero_keys = HeroKeys::default();
                 demo.pressed = [false; 3];
@@ -1570,11 +1581,21 @@ impl ApplicationHandler for App<'_> {
                 demo.held.right_down = state == ElementState::Pressed;
                 demo.skills[2] |= demo.held.right_down;
             }
+            WindowEvent::MouseInput { state, button: MouseButton::Middle, .. } => {
+                demo.held.middle_down = state == ElementState::Pressed && demo.window.has_focus();
+            }
             WindowEvent::CursorMoved { position, .. } => {
+                // Some platforms still deliver mouse movement over an inactive window.
+                if demo.play.as_ref().is_some_and(|p| p.hero_controls()) && !demo.window.has_focus() {
+                    return;
+                }
                 demo.cursor = Some([position.x as f32, position.y as f32]);
                 demo.ui_in.moved = true;
             }
-            WindowEvent::CursorLeft { .. } => demo.cursor = None,
+            WindowEvent::CursorLeft { .. } => {
+                demo.cursor = None;
+                demo.held.middle_down = false;
+            }
             // a finger is the pointer with the left button held. The pointer stays where the finger left the screen:
             // a tap can start and end between two frames, and the UI must still find it over what was tapped
             WindowEvent::Touch(touch) => {
@@ -1651,14 +1672,13 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyK => { demo.hero_keys.camera_preset = true; return; }
                         KeyCode::Tab => { demo.hero_keys.harmony = true; return; }
                         // The arena owns its HUD and weather. Lobby text is handled above.
-                        KeyCode::KeyF | KeyCode::KeyB => return,
+                        KeyCode::KeyF => { demo.ui_in.recenter = true; return; }
+                        KeyCode::KeyB => return,
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }
                         KeyCode::Backspace => { demo.hero_keys.reset = true; return; }
                         KeyCode::Digit0 => { demo.hero_keys.selector = true; return; }
-                        KeyCode::Minus | KeyCode::NumpadSubtract => { demo.scale = (demo.scale*0.8).max(0.5); return; }
-                        KeyCode::Equal | KeyCode::NumpadAdd => { demo.scale = (demo.scale*1.25).min(5.); return; }
                         _ if [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6].contains(&code) => {
                             demo.hero_keys.choose = match code {
                                 KeyCode::F1 => 1, KeyCode::F2 => 2, KeyCode::F3 => 3,
@@ -1666,13 +1686,15 @@ impl ApplicationHandler for App<'_> {
                             };
                             return;
                         }
-                        _ if demo.play.as_ref().is_some_and(|p| p.hero_digits()) => {
+                        _ => {
+                            // Never let an unused arena shortcut reach the demo pixel-size bindings.
                             if let Some(i) = [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6].iter().position(|k| code == *k) {
-                                demo.hero_keys.number = i as u8 + 1;
+                                if demo.play.as_ref().is_some_and(|p| p.hero_digits()) {
+                                    demo.hero_keys.number = i as u8 + 1;
+                                }
                                 return;
                             }
                         }
-                        _ => {}
                     }
                 }
                 let fixed = demo.play.as_ref().is_some_and(|play| play.fixed_camera());
@@ -1925,12 +1947,13 @@ mod tests {
         let mut ui = UiInput::default();
         assert!(held.press(KeyCode::KeyA, false, &mut ui));
         held.mouse_down = true;
+        held.middle_down = true;
         let pad = PadState { mv: [0., -1.], spin: 1., ..PadState::default() };
         held.filter(pad, true);
 
         let mut ui = UiInput::default();
         assert!(!held.press(KeyCode::KeyA, true, &mut ui));
-        assert!(!ui.left && !held.mouse_down);
+        assert!(!ui.left && !held.mouse_down && !held.middle_down);
         assert!(held.press(KeyCode::KeyJ, false, &mut ui));
         let fresh = held.filter(PadState { primary: true, mv: [1., -0.8], ..pad }, false);
         assert!(fresh.primary);

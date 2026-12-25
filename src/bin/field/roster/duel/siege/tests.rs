@@ -117,6 +117,27 @@ fn fault_line_runs_under_groves_and_through_towers_without_opening_a_path_for_wa
 }
 
 #[test]
+fn each_lane_has_stronger_towers_but_cores_keep_their_own_stats() {
+    let m = Siege::default();
+    for team in 0..2 {
+        let hero = Target::Hero(1 - team);
+        let minion = Target::Unit((1 - team) * TROOPS);
+        let core = m.posts[core_id(team)];
+        assert_eq!((core.hp, core.max), (656., 656.));
+        assert_eq!(core.shot_damage(hero), 27.);
+        assert_eq!(core.shot_damage(minion), 25.);
+        for lane in 0..2 {
+            for (tier, hp) in [550., 605., 660.].into_iter().enumerate() {
+                let tower = m.posts[post_id(team, lane, tier)];
+                assert_eq!((tower.hp, tower.max), (hp, hp));
+                assert_eq!(tower.shot_damage(hero), 28.75);
+                assert_eq!(tower.shot_damage(minion), 31.25);
+            }
+        }
+    }
+}
+
+#[test]
 fn three_towers_on_each_side_of_each_road_have_an_order() {
     let mut m = Siege::default();
     assert_eq!(m.posts.iter().filter(|p| !p.core()).count(), 12);
@@ -1606,7 +1627,7 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
     let m = game.siege.as_ref().unwrap();
     assert_eq!(m.posts[fort].hp, tower.hp);
     assert_eq!(m.units[TROOPS].hp, MAX_SWORD_HP);
-    assert_eq!(game.players[3].roster.a.hp, Bekonto.hp() - 54.);
+    assert!((Bekonto.hp() - game.players[3].roster.a.hp - 62.1).abs() < 0.001);
     assert_eq!(game.players[0].roster.a.foes[MAX_TARGETS - 1].hit_count, 5);
     assert!(!game.captured(3));
 }
