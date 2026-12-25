@@ -434,6 +434,59 @@ fn armed_traps(victim: Hero, axis: V) -> (Duel, Boards) {
 }
 
 #[test]
+fn boulder_roll_takes_full_damage_without_losing_speed_or_being_launched() {
+    let (mut d, mut b) = fight([Scorch, Colossus], 550.);
+    let mut clean = d.clone();
+    let heavy = Strike::blow(RIGHT, 3, 165., 1840.);
+    for frame in 0..42 {
+        let input = [IDLE, if frame == 0 { attack(SHIFT) } else { IDLE }];
+        if matches!(frame, 0 | 15 | 27) {
+            d.players[0].roster.a.dealt.add(30., heavy);
+        }
+        d.step(&mut b, art(), input);
+        clean.step(&mut b, art(), input);
+        assert!(d.players[1].roster.ice.rolling());
+        assert!(!d.players[1].roster.tumbling());
+        assert_eq!(d.players[1].position, clean.players[1].position);
+    }
+    assert_eq!(d.players[1].roster.a.hp, Colossus.hp() - 90.);
+
+    // A voluntary stop restores ordinary knockback immediately.
+    d.step(&mut b, art(), [IDLE, attack(SHIFT)]);
+    assert!(!d.players[1].roster.ice.rolling());
+    contact(&mut d, &mut b, 30., heavy);
+    assert!(d.players[1].roster.tumbling());
+
+    contact(&mut clean, &mut b, Colossus.hp(), heavy);
+    assert!(clean.players[1].roster.knocked_out());
+    assert!(!clean.players[1].roster.ice.rolling());
+}
+
+#[test]
+fn boulder_roll_stops_on_a_trap_stun_or_freeze_and_does_not_resume() {
+    let (mut d, mut b) = armed_traps(Colossus, RIGHT);
+    d.step(&mut b, art(), [IDLE, attack(SHIFT)]);
+    assert!(d.players[1].roster.ice.rolling());
+    let mut frozen = d.clone();
+    frozen.players[0].roster.a.foes[0].freeze = 0.5;
+    frozen.step(&mut b, art(), [IDLE; 2]);
+    assert!(!frozen.players[1].roster.ice.rolling());
+    for _ in 0..40 {
+        d.step(&mut b, art(), [IDLE; 2]);
+        if d.control(1).stun > 0. {
+            break;
+        }
+    }
+    assert!(d.control(1).stun > 0.);
+    assert_eq!(d.players[1].roster.a.hp, Colossus.hp() - 29.);
+    assert!(!d.players[1].roster.ice.rolling());
+    let stopped = d.players[1].position;
+    frames(&mut d, &mut b, 70);
+    assert_eq!(d.control(1).stun, 0.);
+    assert_eq!(d.players[1].position, stopped);
+}
+
+#[test]
 fn active_sandwhirl_immunity_still_blocks_the_trap() {
     let (mut d, mut b) = armed_traps(Kumbaba, RIGHT);
     d.step(&mut b, art(), [IDLE, attack(C)]);

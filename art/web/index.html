@@ -33,6 +33,10 @@
   canvas.addEventListener("keydown", event => {
     if (!event.metaKey && !event.altKey && !event.ctrlKey && /^(F[1-9]|F10|Tab|Space)$/.test(event.code)) event.preventDefault();
   });
+  // Reserve middle drag for the camera, including on browsers with auto-scroll.
+  canvas.addEventListener("mousedown", event => {
+    if (event.button === 1) event.preventDefault();
+  });
   // Never interpret marketing query parameters as Susuki command-line flags.
   if (location.search) history.replaceState(null, "", location.pathname + location.hash);
 

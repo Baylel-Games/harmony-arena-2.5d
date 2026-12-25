@@ -67,6 +67,7 @@ const NAMES: [&str; 9] = [
 // Distances from AM_Kumbaba_FlurryCast. The five impacts use montage time.
 pub(crate) const FLURRY_RANGE: f32 = tempo::court(975.) * 1.30;
 const FLURRY_RADIUS: f32 = tempo::court(330.);
+const FLURRY_CUT_DAMAGE: f32 = 10.35;
 // Only the windup runs faster. The dash, five cuts, camera and recovery
 // continue on the baked animation clock after its launch marker.
 const FLURRY_LAUNCH: f32 = 0.50;
@@ -887,7 +888,7 @@ impl Ward {
                             self.hit(
                                 c,
                                 i,
-                                if j == 4 { 18. } else { 9. },
+                                FLURRY_CUT_DAMAGE * if j == 4 { 2. } else { 1. },
                                 Strike::blow(d, 1, 0., if j == 4 { 1800. } else { 0. }),
                             );
                         }

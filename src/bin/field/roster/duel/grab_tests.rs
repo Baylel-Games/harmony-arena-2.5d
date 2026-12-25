@@ -31,6 +31,11 @@ fn escape(t: usize) -> Command {
     Command::from_keys(&keys, 0., Some([0., 1.]), None, false)
 }
 
+// Subtracting fractional cuts from a hero's HP rounds each hit separately.
+fn assert_damage(actual: f32, expected: f32) {
+    assert!((actual - expected).abs() < 0.001, "{actual} != {expected}");
+}
+
 fn captured<const N: usize>(
     heroes: [Hero; N],
     spawn: [V; N],
@@ -89,10 +94,13 @@ fn captured<const N: usize>(
             }
         }
     }
-    assert_eq!(damage, hits);
-    assert_eq!(
-        game.players[victim].roster.a.hp,
-        Bekonto.hp() - hits.iter().sum::<f32>()
+    assert_eq!(damage.len(), hits.len());
+    for (actual, &expected) in damage.into_iter().zip(hits) {
+        assert_damage(actual, expected);
+    }
+    assert_damage(
+        Bekonto.hp() - game.players[victim].roster.a.hp,
+        hits.iter().sum(),
     );
     if N == 4 {
         assert_eq!(game.players[1].action_counts()[SHIFT], 1);
@@ -276,7 +284,7 @@ fn flurry_holds_from_target_acquisition_through_the_fifth_cut() {
         positions(),
         R,
         9,
-        &[9., 9., 9., 9., 18.],
+        &[10.35, 10.35, 10.35, 10.35, 20.7],
         false,
     );
 }
@@ -332,11 +340,11 @@ fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
             assert_eq!(held, !early, "{hero:?} {slot} early={early}");
             let expected = match (hero, slot) {
                 _ if early => 0.,
-                (Kumbaba, R) => 54.,
+                (Kumbaba, R) => 62.1,
                 (StarBoy, C) => 35.,
                 _ => 90.,
             };
-            assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, expected);
+            assert_damage(Bekonto.hp() - game.players[1].roster.a.hp, expected);
             assert!(!game.captured(1));
         }
     }
@@ -362,7 +370,7 @@ fn flurry_commits_through_windup_cuts_and_recovery_even_when_the_caster_tries_to
         }
     }
     assert_eq!(hits.len(), 5);
-    assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, 54.);
+    assert_damage(Bekonto.hp() - game.players[1].roster.a.hp, 62.1);
     assert_eq!(game.players[0].action_counts(), [0, 0, 0, 0, 0, 1, 0, 0]);
     assert!(!game.players[0].ward.flurry_active());
     game.step(&mut boards, art(), [escape(2), Command::default()]);
@@ -392,7 +400,7 @@ fn switching_out_star_boy_releases_the_target_immediately() {
 #[test]
 fn every_hero_loses_control_during_a_confirmed_combo() {
     for victim in HEROES {
-        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 90.), (Kumbaba, R, 54.)] {
+        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 90.), (Kumbaba, R, 62.1)] {
             let (mut game, mut boards) = Duel::new(art(), [hero, victim]).unwrap();
             game.stage(positions());
             game.phase = Phase::Live(LIMIT);
@@ -415,11 +423,7 @@ fn every_hero_loses_control_during_a_confirmed_combo() {
             let fighter = &game.players[1];
             assert_eq!(fighter.roster.hero(), victim);
             assert_eq!(fighter.action_counts(), [0; 8]);
-            assert_eq!(
-                fighter.roster.a.hp,
-                victim.hp() - hits,
-                "{hero:?} {slot} vs {victim:?}"
-            );
+            assert_damage(victim.hp() - fighter.roster.a.hp, hits);
         }
     }
 }

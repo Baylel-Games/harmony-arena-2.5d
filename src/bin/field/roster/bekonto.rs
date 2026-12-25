@@ -4,6 +4,7 @@ mod web;
 use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
 const HOUND_LIFETIME: f32 = 9.25 * 0.67;
+const HOUND_RUN_SCALE: f32 = 1.15;
 const BOLT_RANGE: f32 = tempo::court(12000.);
 const ROLL_RANGE: f32 = tempo::court(850.);
 const NET_RANGE: f32 = tempo::court(3600.);
@@ -105,7 +106,7 @@ impl Dog {
         let normal = side(towards(xy(chest), xy(neck)));
         let pins = [-1., 1.].map(|sign| pt(offset(xy(neck), normal, sign * 8.3), neck[2] + 2.));
         let chase = if id == "hound-run" {
-            sat(self.pace / tempo::body(620.))
+            sat(self.pace / (tempo::body(620.) * HOUND_RUN_SCALE))
         } else if self.bite > 0. {
             let t = 0.60 - self.bite;
             smooth((t - 0.045) / 0.145) * (1. - smooth((t - 0.29) / 0.21))
@@ -208,14 +209,15 @@ impl Dog {
         };
         let delta = (facing(aim) - self.axis + PI).rem_euclid(TAU) - PI;
         self.axis += delta.clamp(-11. * STEP, 11. * STEP);
-        let cruise = tempo::body(815. + self.slot as f32 * 24.);
-        let near = tempo::body(410.);
+        let cruise = tempo::body(815. + self.slot as f32 * 24.) * HOUND_RUN_SCALE;
+        let near = tempo::body(410.) * HOUND_RUN_SCALE;
         let speed = if self.detour {
             cruise
         } else {
             near + (cruise - near) * smooth((gap - 55.) / 45.)
         };
-        let accel = tempo::body(7900.) * STEP;
+        // Keep the time to reach full speed and the braking time unchanged.
+        let accel = tempo::body(7900.) * HOUND_RUN_SCALE * STEP;
         self.pace += (speed - self.pace).clamp(-accel, accel);
         let step = mul(self.heading, (STEP * self.pace).min(remaining));
         let p = a.walls.move_circle(self.p, step, 10., HEIGHT).pos;
@@ -1211,6 +1213,25 @@ mod tests {
                 }
             }
             assert!((a.foes[1].damage - (impact + 6. * tick)).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn all_three_hounds_run_fifteen_percent_faster_on_an_open_path() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.target = Some(1);
+        a.foes[1].p = add(a.p, [420., 0.]);
+        hunter.hunt(a);
+        for _ in 0..24 {
+            a.fx.tick();
+            hunter.hounds(a);
+        }
+        assert_eq!(hunter.pack.len(), 3);
+        for (dog, speed) in hunter.pack.iter().zip([374.9, 385.94, 396.98]) {
+            assert!((dog.pace - speed).abs() < 0.001);
         }
     }
 

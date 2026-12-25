@@ -78,12 +78,12 @@ Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil k
 
 Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulelerin merkezleri yaklaşık **768 ve 791 birim** aralıklı. Kule menzili 302 birim. İki menzil arasında en az 164 birimlik geçiş alanı var. Toplam **12 kule ve 2 core** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
 
-| Yapı | Can | Kahramana tek atış hasarı |
-|---|---:|---:|
-| Dış kule | 500 | 23 |
-| Orta kule | 550 | 23 |
-| İç kule | 600 | 23 |
-| Core | 656 | 27 |
+| Yapı | Can | Kahramana tek atış hasarı | Minyona tek atış hasarı |
+|---|---:|---:|---:|
+| Dış kule | 550 | 28,75 | 31,25 |
+| Orta kule | 605 | 28,75 | 31,25 |
+| İç kule | 660 | 28,75 | 31,25 |
+| Core | 656 | 27 | 25 |
 
 - **LOCKED** yazan yapı hasar almaz. Önündeki kuleyi yık. Core için iki iç kuleden birinin yıkılması yeterli.
 - **GUARDED** yazan açık yapıya minyonsuz saldırdığında hasarın azalır. Yakın dövüşçülerin daha çok risk alması ve menzilli saldırıların uzaktan kuşatma yapabilmesi hasar hesabına dahil edildi. Son minyon düştükten sonra iki saniyen daha var.

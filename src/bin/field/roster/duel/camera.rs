@@ -1,5 +1,130 @@
 use super::*;
 
+// Camera input belongs to the local player. Never include it in a command,
+// rollback snapshot or the shared simulation. Window resizing keeps the same
+// field of view at a given aspect ratio, independently of native pixel density.
+#[derive(Default)]
+pub(super) struct FreeCamera {
+    pub input: UiInput,
+    center: Option<V>,
+    drag: Option<V>,
+    down: bool,
+    round: u16,
+}
+
+impl FreeCamera {
+    fn pan(&mut self, size: V, input: UiInput) -> V {
+        let drag = self.drag.take();
+        let Some(p) = input.pointer else { return O };
+        if input.pan_held {
+            self.drag = Some(p);
+            return drag.map_or(O, |last| sub(last, p));
+        }
+        // Don't continue scrolling on the frame the mouse is released.
+        if drag.is_some() {
+            return O;
+        }
+        let edge = (size[0].min(size[1]) * 0.028).clamp(6., 24.);
+        let direction: V = std::array::from_fn(|i| {
+            smooth(1. - (size[i] - p[i]) / edge) - smooth(1. - p[i] / edge)
+        });
+        let speed = size[0].min(size[1] * 16. / 9.) * 1.12;
+        mul(limited(O, direction, 1.), speed * input.dt.clamp(0., 0.05))
+    }
+
+    pub fn place(&mut self, view: &mut View, size: V, player: &Field, twin: bool, round: u16) {
+        let input = std::mem::take(&mut self.input);
+        let down = player.roster.a.hp <= 0.;
+        let reset = input.recenter || round != self.round || (self.down && !down);
+        self.round = round;
+        self.down = down;
+        view.viewport = size;
+        view.zoom = play_zoom(size);
+        let (squash, rise) = view.tilt.to_radians().sin_cos();
+        let squash = squash.max(0.1);
+        let Some(center) = self.center.filter(|_| !reset) else {
+            // Follow the hero's chest even above a corner of the map.
+            self.drag = None;
+            let lift = (35. + player.roster.height()) * rise / squash;
+            view.center = add(player.position, screen_to_world([0., -lift], view.angle));
+            self.center = Some(view.center);
+            return;
+        };
+        let [dx, dy] = self.pan(size, input);
+        let delta = screen_to_world([dx / view.zoom, dy / (squash * view.zoom)], view.angle);
+        let at = add(center, delta);
+
+        // A rotated corner combines both world margins along a screen axis.
+        // Project them back and fit the pair inside 62% of each half-screen.
+        let half = if twin {
+            siege::HALF
+        } else {
+            [meadow::LIMIT; 2]
+        };
+        let (s, c) = view.angle.sin_cos();
+        let (s, c) = (s.abs(), c.abs());
+        let x = 0.5 * size[0] / view.zoom;
+        let y = 0.5 * size[1] / (squash * view.zoom);
+        let extent = [c * x + s * y, s * x + c * y];
+        let fit_x = x / (c * extent[0] + s * extent[1]).max(1.);
+        let fit_y = y / (s * extent[0] + c * extent[1]).max(1.);
+        view.center = std::array::from_fn(|i| {
+            let margin = (0.62 * fit_x.min(fit_y) * extent[i]).min(half[i] * 0.68);
+            let limit = half[i] - margin;
+            // After releasing F outside the pan bounds, allow motion back
+            // in without snapping the camera or scrolling farther out.
+            at[i].clamp(
+                (HOME[i] - limit).min(center[i]),
+                (HOME[i] + limit).max(center[i]),
+            )
+        });
+        self.center = Some(view.center);
+    }
+
+    pub fn place_match<const N: usize>(
+        &mut self,
+        view: &mut View,
+        size: V,
+        duel: &Contest<N>,
+        local: usize,
+    ) {
+        let (map, left, winner) = match (&duel.siege, duel.phase) {
+            (Some(map), Phase::Finish(left, winner)) => (map, left, winner),
+            (Some(map), Phase::Won(winner)) => (map, 0, winner),
+            _ => {
+                return self.place(
+                    view,
+                    size,
+                    &duel.players[local],
+                    duel.siege.is_some(),
+                    duel.round,
+                )
+            }
+        };
+        // Both cores fall on a draw. Show the local team's in that case.
+        let side = match winner {
+            0 => 1,
+            1 => 0,
+            _ => local & 1,
+        };
+        let core = map.posts[side * siege::PER_SIDE + siege::CORE].p;
+        self.input = UiInput::default();
+        self.drag = None;
+        view.viewport = size;
+        view.zoom = play_zoom(size);
+        let lift = 50. / view.tilt.to_radians().tan();
+        let goal = add(core, screen_to_world([0., -lift], view.angle));
+        // Cut across distant lanes before the short burst is gone. For a
+        // nearby core, ease from the last live view on the simulation clock.
+        let from = self.center.unwrap_or(goal);
+        view.center = if dist(from, goal) * view.zoom > size[0].min(size[1]) * 0.35 {
+            goal
+        } else {
+            mix(from, goal, smooth((FINISH - left) as f32 / 12.))
+        };
+    }
+}
+
 /// A local presentation transform only. It never feeds viewport-dependent
 /// positions back into the authoritative states.
 #[derive(Clone, Copy)]
@@ -10,6 +135,7 @@ pub(super) struct View {
     pub tilt: f32,
     pub zoom: f32,
     pub viewer: Option<usize>,
+    pub ids: [usize; 4],
 }
 impl Default for View {
     fn default() -> Self {
@@ -20,6 +146,7 @@ impl Default for View {
             tilt: TILT,
             zoom: 1.,
             viewer: None,
+            ids: [0, 1, 2, 3],
         }
     }
 }
@@ -232,7 +359,7 @@ impl View {
                 p.position
             }
         });
-        if N == 4 || duel.siege.is_some() {
+        if N > 2 || duel.siege.is_some() {
             // The larger valley crosses zero on both axes. Preserve full
             // positions for both 1v1 and 2v2 instead of packing two unsigned
             // coordinates into a float.
@@ -246,7 +373,7 @@ impl View {
                 let tint = if duel.siege.is_some() {
                     (i ^ self.viewer.unwrap_or(0)) & 1
                 } else {
-                    i
+                    self.ids[i]
                 };
                 g.pushers[12 + i] = [
                     p[0],

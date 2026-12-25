@@ -777,8 +777,13 @@ impl Ice {
     pub(super) fn rolling(&self) -> bool {
         self.action == Rolling
     }
-    pub(super) fn armored(&self) -> bool {
+    pub(super) fn shoulder_charging(&self) -> bool {
         self.action == Shoulder && (0.25..1.29).contains(&self.time)
+    }
+    pub(super) fn armored(&self) -> bool {
+        // Damage still reaches HP. Suppress the flinch, push and launch
+        // response for the full roll, including its initial acceleration.
+        self.rolling() || self.shoulder_charging()
     }
     pub(super) fn interrupt(&mut self) {
         self.action = Free;

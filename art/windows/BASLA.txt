@@ -1,5 +1,5 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.6.8    /    Windows x64
+2.5D    /    v0.6.9    /    Windows x64
 
 Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 
@@ -22,7 +22,8 @@ Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
    Enter ile maçı başlatır. Harita veya takım değişirse yeniden
    hazır olun. Kahramanını değiştiren misafir de tekrar onay verir.
 
-ARENA / FFA   Dört kişi herkes herkese oynar. Raundu hayatta kalan
+ARENA / FFA   Üç kişi hazırsa kurucu Enter ile başlatabilir veya
+              dördüncü kişiyi bekleyebilir. Raundu hayatta kalan
               son kahraman kazanır. 75 saniye dolarsa kalan can
               oranı belirleyicidir. İki raund kazanan maçı alır.
 TWIN GATES    Dört kişi iki takıma ayrılır. Takım arkadaşına zarar
@@ -30,7 +31,7 @@ TWIN GATES    Dört kişi iki takıma ayrılır. Takım arkadaşına zarar
               Takımın turkuaz, rakipler mercan rengindedir.
               Çift halka seni gösterir. P1–P4 numaraları sabit kalır.
 1V1           İki kişi oynamak için kurucu SET 1V1 düğmesine basar.
-              4 PLAYERS ile dört kişilik düzene geri dönebilir.
+              Arena’da 3-4 FFA, Twin Gates’te 4 PLAYERS grup modunu açar.
 
 Sonuçta F1–F6 ile kahraman seç. Herkes Backspace ile onaylayınca
 rövanş başlar. Kurucu F8 ile grubu aynı lobiye döndürebilir.
@@ -101,7 +102,9 @@ KONTROLLER
 WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
 saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
 tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
-V kameranın eğimini değiştirir. Işık, yağmur ve sis otomatik değişir.
+V kameranın eğimini değiştirir. Yakınlaştırma sabittir.
+Kamerayı kaydırmak için imleci ekranın kenarına götür veya orta fare
+tuşuyla sürükle. F ile kahramana dön, takip için F tuşunu basılı tut. Işık, yağmur ve sis otomatik değişir.
 
 Esc ile ses menüsünü aç. MASTER ana sesi, MUSIC müziği, EFFECTS
 efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.

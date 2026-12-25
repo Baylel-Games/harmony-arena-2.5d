@@ -1,4 +1,4 @@
-//! Code rooms for two or four players. Guests dial only the host. The host
+//! Code rooms for two to four players. Guests dial only the host. The host
 //! assigns stable player ids, commits the roster before forwarding controls,
 //! and sends an ordered, sender-tagged copy of each input to every other peer.
 use super::*;
@@ -10,7 +10,7 @@ pub use code::Code;
 pub use state::{Action, Member, State};
 use wire::Wire;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/13";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/14";
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";
@@ -142,7 +142,7 @@ async fn transport<T>(
                     None => continue,
                 },
             };
-            // A host has three independent input sources for each guest.
+            // A host has up to three independent input sources for each guest.
             // Combine short relay writes to avoid building a queue of tiny
             // QUIC packets. Direct paths and lobby controls need no timer.
             if data[0] == wire::INPUT && relayed.load(Relaxed) && next > Instant::now() {

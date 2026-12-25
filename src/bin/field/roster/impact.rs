@@ -82,6 +82,9 @@ impl Roster {
         if a.hero == Abaraku {
             self.voids.end_eclipse();
         }
+        if self.ice.rolling() {
+            self.ice.interrupt();
+        }
         a.hostile.clear();
         a.vel = O;
         a.immune = true;

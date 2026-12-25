@@ -184,7 +184,7 @@ impl Room {
         if p.id == 0 {
             if s.can_start() {
                 self.signal(Action::Start);
-            } else if !s.complete() {
+            } else if !s.lineup_ready() {
                 self.alert("WAITING FOR PLAYERS");
             } else {
                 self.alert("WAITING FOR READY");
@@ -192,6 +192,21 @@ impl Room {
         } else if let Some(member) = s.players[p.id] {
             self.signal(Action::Ready(!member.ready));
         }
+    }
+}
+
+impl<const N: usize> sync::Simulation<N> {
+    fn party_input(
+        &mut self,
+        seat: usize,
+        data: Packet,
+        host_lead: i16,
+    ) -> Result<(), &'static str> {
+        self.receive(seat, data)?;
+        if seat == 0 {
+            self.pace(host_lead);
+        }
+        Ok(())
     }
 }
 
@@ -342,8 +357,8 @@ impl Game {
         r.side = local;
         r.note = "LOBBY";
         if !s.playing {
-            if old.is_some_and(|b| b.playing) {
-                r.alert(if s.complete() {
+            if let Some(previous) = old.filter(|b| b.playing) {
+                r.alert(if s.count() == previous.count() {
                     "BACK IN LOBBY"
                 } else {
                     "PLAYER LEFT THE MATCH"
@@ -357,17 +372,30 @@ impl Game {
         if old.is_some_and(|b| b.playing && b.generation == s.generation) {
             return Ok(());
         }
-        if self.battle.is_some() || self.four.is_some() {
+        if self.in_match() {
             return Err("ROOM OCCUPIED");
         }
-        let heroes = s
-            .order()
-            .map(|n| s.players[n].map_or(Scorch, |m| HEROES[m.hero as usize]));
-        if s.four {
-            self.enter_four(scene, assets, heroes, local, s.siege)
-        } else {
-            self.enter(scene, assets, heroes[1 - local])
+        let order = s.order();
+        let hero = |seat: usize| {
+            let member = s.players[order[seat]].ok_or("MISSING PLAYER")?;
+            HEROES
+                .get(member.hero as usize)
+                .copied()
+                .ok_or("UNKNOWN HERO")
+        };
+        match s.count() {
+            2 if !s.four => self.enter(scene, assets, hero(1 - local)?)?,
+            3 if s.four && !s.siege => {
+                let heroes = [hero(0)?, hero(1)?, hero(2)?];
+                self.three = Some(self.enter_group(scene, assets, heroes, local)?);
+            }
+            4 if s.four => {
+                let heroes = [hero(0)?, hero(1)?, hero(2)?, hero(3)?];
+                self.four = Some(self.enter_group(scene, assets, heroes, local)?);
+            }
+            _ => return Err("INVALID LINEUP"),
         }
+        Ok(())
     }
 
     pub(super) fn poll_party(
@@ -401,15 +429,11 @@ impl Game {
                         .is_some_and(|s| s.playing && s.generation == generation)
                     {
                         if let Some(m) = &mut self.four {
-                            m.receive(seat, data)?;
-                            if seat == 0 {
-                                m.pace(host_lead);
-                            }
+                            m.party_input(seat, data, host_lead)?;
+                        } else if let Some(m) = &mut self.three {
+                            m.party_input(seat, data, host_lead)?;
                         } else if let Some(m) = &mut self.battle {
-                            m.receive(seat, data)?;
-                            if seat == 0 {
-                                m.pace(host_lead);
-                            }
+                            m.party_input(seat, data, host_lead)?;
                         }
                     }
                 }
@@ -420,22 +444,19 @@ impl Game {
         Ok(())
     }
 
-    fn enter_four(
+    fn enter_group<const N: usize>(
         &mut self,
         scene: &mut Scene,
         assets: &Assets,
-        heroes: [Hero; 4],
+        heroes: [Hero; N],
         local: usize,
-        siege: bool,
-    ) -> Result<(), &'static str> {
+    ) -> Result<Box<sync::Simulation<N>>, &'static str> {
         let mut m = Box::new(
-            sync::Simulation::on_map(assets, heroes, local, siege)
+            sync::Simulation::on_map(assets, heroes, local, self.twin)
                 .map_err(|_| "CANNOT LOAD HEROES")?,
         );
-        self.twin = siege;
         self.prepare(scene, assets, &mut m);
-        self.four = Some(m);
-        Ok(())
+        Ok(m)
     }
 
     pub(super) fn prepare<const N: usize>(
@@ -448,8 +469,24 @@ impl Game {
             self.camera.tilt = 40.;
         }
         self.camera.viewer = Some(m.local);
+        self.camera.ids = self
+            .room
+            .as_ref()
+            .and_then(|r| r.party.as_ref()?.roster)
+            .map_or([0, 1, 2, 3], |s| s.order());
         self.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
-        self.camera.fit(&m.view, self.size, 0., true);
+        self.free_camera = Default::default();
+        if self.preview {
+            self.camera.fit(&m.view, self.size, 0., true);
+        } else {
+            self.free_camera.place(
+                &mut self.camera,
+                self.size,
+                &m.view.players[m.local],
+                self.twin,
+                m.view.round,
+            );
+        }
         self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
         self.input = Command::default();
         self.aim = Cursor::default();
@@ -463,11 +500,13 @@ impl Game {
     }
     pub(super) fn clear_battle(&mut self, scene: &mut Scene) {
         self.battle = None;
+        self.three = None;
         self.four = None;
         if let Some(old) = self.saved.take() {
             *scene = *old;
         }
         self.tactical = false;
+        self.free_camera = Default::default();
         self.camera.viewer = None;
         self.camera.tilt = self.solo.tilt;
         self.audio = sfx::Bus::default();

@@ -751,7 +751,9 @@ impl Bus {
             {
                 let repeated = self.last_hit[i] != 0 && gap <= 12;
                 let sound = hit.sound;
-                let attacker = hit.source.unwrap_or(i ^ 1);
+                let attacker = hit
+                    .source
+                    .unwrap_or(if N == 3 { (i + 1) % N } else { i ^ 1 });
                 let fx = match hit.hint {
                     "EVADE" => Evade,
                     "ICE BLOCK" => Wall,

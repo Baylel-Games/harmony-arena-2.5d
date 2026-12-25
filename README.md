@@ -2,7 +2,7 @@
 
 [Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
 
-AFOR, Harmony Arena 2.5D projesinin v0.6.8 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
+AFOR, Harmony Arena 2.5D projesinin v0.6.9 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
@@ -30,7 +30,7 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş ay
 
 ## Arkadaşlarınla oyna
 
-Herkes aynı **v0.6.8** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
+Herkes aynı **v0.6.9** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
 
 1. Kurucu ana ekranda **Tab** ile haritayı seçip **F7** ile lobi açar. Kod görününce **F7**’ye tekrar basıp 12 karakterlik kodu kopyalar. Kodu özel mesajla arkadaşlarına gönderir.
 2. Arkadaşları ana ekranda **F8**’e basar. Kodu elle yazar veya **Ctrl+V** ile yapıştırıp **Enter**’a basar. Tireler isteğe bağlıdır. Her oyuncunun kartında P1–P4 arasında bir numara ve kendi ekranında **YOU** işareti görünür.
@@ -41,9 +41,9 @@ Herkes aynı **v0.6.8** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe
 
 | Mod | Oyuncular | Nasıl kazanılır? |
 |---|---|---|
-| Arena FFA | 4 kişi, herkes herkese | Son hayatta kalan raundu alır. 75 saniye dolarsa kalan can oranı en yüksek oyuncu kazanır. İki raund kazanan maçı alır. |
+| Arena FFA | 3 veya 4 kişi, herkes herkese | Kurucu üç kişi hazırken **Enter** ile başlayabilir veya dördüncüyü bekleyebilir. Son hayatta kalan raundu alır. 75 saniye dolarsa kalan can oranı en yüksek oyuncu kazanır. İki raund kazanan maçı alır. |
 | Twin Gates 2v2 | 2 kişilik 2 takım | Bir koridorda üç kuleyi yıkıp rakip core’u kır. Takım arkadaşına zarar veremezsin. Düşen kahraman 12 saniye sonra yeniden doğar. |
-| 1v1 | Kurucu ve 1 arkadaş | Kurucu **SET 1V1**’i seçer. Haritanın aynı kazanma koşulları geçerlidir. **4 PLAYERS** dört kişilik düzene döndürür. |
+| 1v1 | Kurucu ve 1 arkadaş | Kurucu **SET 1V1**’i seçer. Haritanın aynı kazanma koşulları geçerlidir. Serbest arenaya **3-4 FFA**, Twin Gates 2v2’ye **4 PLAYERS** ile dönülür. |
 
 Sonuç ekranında **F1–F6** ile kahramanını seç. Herkes **Backspace** ile onaylayınca rövanş başlar. Kurucu maçta **F8** veya **Esc** menüsündeki **LOBBY** düğmesiyle grubu aynı lobiye döndürebilir. **F9** lobiden çıkar. Bir misafir ayrılırsa maç sona erer ve kalanlar lobiye döner. Boş yere aynı kodla tekrar girilebilir. Kurucu çıkınca lobi kapanır.
 

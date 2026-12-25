@@ -50,9 +50,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
     while let Some(Some(_)) = n0_future::future::poll_once(tasks.join_next()).await {}
 }
 
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/15";
-pub(crate) const PREFIX: &str = "HA15-";
-pub(crate) const TWIN_PREFIX: &str = "TG14-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/16";
+pub(crate) const PREFIX: &str = "HA16-";
+pub(crate) const TWIN_PREFIX: &str = "TG15-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 // Siege is negotiated once, never inferred from the guest's menu. A duel
 // invite and its handshake remain byte-compatible with the arena release.
@@ -220,8 +220,8 @@ impl Invite {
         // mismatch before attempting to open a room with an old invite.
         if [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
-            "HA11-", "HA12-", "HA13-", "HA14-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-",
-            "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-",
+            "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -441,8 +441,8 @@ mod tests {
     fn old_room_codes_require_the_updated_game_on_both_sides() {
         for prefix in [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
-            "HA11-", "HA12-", "HA13-", "HA14-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-",
-            "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-",
+            "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -456,14 +456,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA15-",
-            "TG14-",
-            "TG14-0123456789",
+            "HA16-",
+            "TG15-",
+            "TG15-0123456789",
             "http://localhost/",
-            "HA15-0123456789",
+            "HA16-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA15-{}", B64.encode([255u8; 49])),
+            &format!("HA16-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -497,8 +497,8 @@ mod tests {
         let invite = Invite::parse(&code).unwrap();
         for old in [
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
-            "HA11-", "HA12-", "HA13-", "HA14-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-",
-            "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-",
+            "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

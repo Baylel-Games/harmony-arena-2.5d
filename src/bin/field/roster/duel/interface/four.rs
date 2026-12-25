@@ -2,11 +2,11 @@ use super::super::session::Cursor;
 use super::*;
 use lobby::TINT;
 
-fn aim(
+fn aim<const N: usize>(
     ui: &mut Ui,
     input: &UiInput,
     view: &camera::View,
-    d: &mut Contest<4>,
+    d: &mut Contest<N>,
     local: usize,
     cursor: &mut Cursor,
     show: bool,
@@ -52,7 +52,13 @@ fn aim(
     }
 }
 
-fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
+fn arena_hud<const N: usize>(
+    ui: &mut Ui,
+    d: &Contest<N>,
+    local: usize,
+    ids: [usize; N],
+    net: &str,
+) {
     let [w, h] = ui.size;
     let tiny = w < 445. || h < 270.;
     let tight = w < 564. || h < 303.;
@@ -80,7 +86,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
         let hero = p.roster.hero();
         let a = &p.roster.a;
         let alive = a.hp > 0.;
-        let c = if !alive { COOL } else { TINT[i] };
+        let c = if !alive { COOL } else { TINT[ids[i]] };
         ui.rect(lx, row, bw, bh, INK);
         ui.rect(lx, row, 2., bh, c);
         let mut start = lx + 6.;
@@ -99,7 +105,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
         } else {
             format!("{}  /  2", d.score[i])
         };
-        let name = format!("P{} {}", i + 1, hero.name());
+        let name = format!("P{} {}", ids[i] + 1, hero.name());
         ui.label(start, row + if tiny { 1. } else { 3. }, 1., c, &name);
         ui.label(
             lx + bw - width(&status, 1.) - 4.,
@@ -143,13 +149,13 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
     let status = if d.players[local].roster.a.hp <= 0. {
         "OUT".to_string()
     } else if tiny {
-        format!("P{} {}", local + 1, d.score[local])
+        format!("P{} {}", ids[local] + 1, d.score[local])
     } else {
-        format!("P{}  /  YOU  {} OF 2", local + 1, d.score[local])
+        format!("P{}  /  YOU  {} OF 2", ids[local] + 1, d.score[local])
     };
     let width = width(&status, 1.) + 8.;
     ui.rect(tx - width * 0.5, ty + 10. + 7. * size, width, 13., INK);
-    label(ui, tx, ty + 13. + 7. * size, 1., TINT[local], &status);
+    label(ui, tx, ty + 13. + 7. * size, 1., TINT[ids[local]], &status);
     if !tight && !net.is_empty() {
         label(ui, lx + bw * 0.5, row + 3., 1., COOL, net);
     }
@@ -177,7 +183,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
             f.position,
             (a.z + a.scale * 98.) / susuki::scene::SLICE_THICK,
         );
-        let c = TINT[i];
+        let c = TINT[ids[i]];
         let span = if tight { 30. } else { 42. };
         let top = if px > lx - 23. {
             row + if tight || net.is_empty() { 14. } else { 27. }
@@ -209,7 +215,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
         } else if i == local {
             "YOU".into()
         } else {
-            format!("P{}", i + 1)
+            format!("P{}", ids[i] + 1)
         };
         ui.rect(px - span * 0.5 - 1., y - 13., span + 2., 16., INK);
         label(
@@ -256,8 +262,13 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
 }
 
 impl Game {
-    pub(in crate::roster::duel) fn four_ui(&mut self, ui: &mut Ui, input: &UiInput) {
-        let m = self.four.as_mut().unwrap();
+    pub(in crate::roster::duel) fn group_ui<const N: usize>(
+        &mut self,
+        ui: &mut Ui,
+        input: &UiInput,
+        m: &mut sync::Simulation<N>,
+    ) {
+        let ids = std::array::from_fn(|seat| self.camera.ids[seat]);
         let waiting = m.stalled_for > 0.1;
         let local = m.local;
         let d = &mut m.view;
@@ -287,11 +298,6 @@ impl Game {
                 .map_or_else(String::new, |path| network_label(path).0);
             let players = d.players.each_ref().map(Box::as_ref);
             if let Some(map) = &d.siege {
-                let ids = self
-                    .room
-                    .as_ref()
-                    .and_then(|r| r.party.as_ref()?.roster)
-                    .map_or([0, 1, 2, 3], |s| s.order());
                 let view = siege::TeamView {
                     players,
                     local,
@@ -305,7 +311,7 @@ impl Game {
                 }
             } else {
                 players[local].roster_ui(ui);
-                arena_hud(ui, d, local, &net);
+                arena_hud(ui, d, local, ids, &net);
                 if w > 610. {
                     ui.label(w - 78., h - 20., 1., COOL, "F9  LEAVE");
                 }
@@ -353,17 +359,17 @@ impl Game {
                 "",
             ),
             Phase::Finish(_, n) => (
-                if n >= 4 {
+                if n as usize >= N {
                     "DRAW".into()
                 } else if winner(n) {
                     "ROUND WON".into()
                 } else {
-                    format!("P{} WINS ROUND", n + 1)
+                    format!("P{} WINS ROUND", ids[n as usize] + 1)
                 },
                 "",
             ),
             Phase::Won(n) => {
-                let draw = if siege { n == DRAW } else { n >= 4 };
+                let draw = if siege { n == DRAW } else { n as usize >= N };
                 let title = if draw {
                     "DRAW"
                 } else if winner(n) {
@@ -399,10 +405,11 @@ impl Game {
                         map.kills[local]
                     )
                 } else {
-                    format!(
-                        "P1 {}    P2 {}    P3 {}    P4 {}",
-                        d.score[0], d.score[1], d.score[2], d.score[3]
-                    )
+                    ids.iter()
+                        .zip(d.score)
+                        .map(|(id, score)| format!("P{} {score}", id + 1))
+                        .collect::<Vec<_>>()
+                        .join("    ")
                 };
                 label(ui, x, top + 33., 1., BONE, &result);
                 let votes = d.votes.iter().filter(|&&v| v).count();
@@ -418,7 +425,7 @@ impl Game {
                     top + if tight { 50. } else { 59. },
                     1.,
                     COOL,
-                    &format!("REMATCH  {votes}/4   /   {}", selected.name()),
+                    &format!("REMATCH  {votes}/{N}   /   {}", selected.name()),
                 );
                 let row = top + if tight { 65. } else { 79. };
                 let passive = UiInput::default();

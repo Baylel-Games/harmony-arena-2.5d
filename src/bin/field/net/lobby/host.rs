@@ -139,6 +139,46 @@ impl Host<'_> {
     }
 }
 
+#[test]
+fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
+    let mut state = State::new(0, false);
+    for hero in 1..4 {
+        state.add(hero).unwrap();
+    }
+    state.remove(1);
+    for id in [2, 3] {
+        assert!(state.apply(id, Action::Ready(true)));
+    }
+    assert!(state.apply(0, Action::Start));
+    let (tx, events) = mpsc::sync_channel(4);
+    let (out, mut listener) = async_channel::channel(4);
+    let (source, mut sender) = async_channel::channel(4);
+    let mut host = Host {
+        state,
+        tx: &tx,
+        peers: [
+            None,
+            None,
+            Some(Peer { serial: 2, out }),
+            Some(Peer {
+                serial: 3,
+                out: source,
+            }),
+        ],
+        serial: 3,
+        frames: [0; 4],
+        activity: Instant::now(),
+    };
+    let epoch = state.generation;
+    host.mail(Mail::Action(3, 3, epoch, Action::Input([0; 24])))
+        .unwrap();
+    assert!(sender.try_recv().is_err());
+    let forwarded = wire::event(listener.try_recv().unwrap()).unwrap();
+    for event in [events.try_recv().unwrap(), forwarded] {
+        assert!(matches!(event, Event::Input(g, 2, _, _) if g == epoch));
+    }
+}
+
 async fn peer(
     incoming: iroh::endpoint::Incoming,
     secret: [u8; 16],

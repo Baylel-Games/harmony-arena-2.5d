@@ -421,7 +421,13 @@ impl Game {
                 by,
                 [bw, bh],
                 if two_ok { CYAN } else { COOL },
-                if s.four { "SET 1V1" } else { "4 PLAYERS" },
+                if s.four {
+                    "SET 1V1"
+                } else if s.siege {
+                    "4 PLAYERS"
+                } else {
+                    "3-4 FFA"
+                },
             ) {
                 if two_ok {
                     action = Some(Action::Rules {
@@ -454,7 +460,11 @@ impl Game {
             format!(
                 "{} OF {} READY",
                 s.players.iter().flatten().filter(|m| m.ready).count(),
-                s.capacity()
+                if s.lineup_ready() {
+                    s.count()
+                } else {
+                    s.capacity()
+                }
             )
         };
         ui.text(
@@ -497,7 +507,11 @@ impl Game {
         } else if s.siege {
             "PUSH A LANE  /  BREAK THE ENEMY CORE"
         } else if s.four {
-            "LAST HERO STANDING  /  WIN TWO ROUNDS"
+            if s.count() == 3 && host {
+                "START WITH 3 OR WAIT FOR A FOURTH"
+            } else {
+                "3-4 PLAYERS  /  WIN TWO ROUNDS"
+            }
         } else {
             "WIN TWO ROUNDS"
         };
@@ -551,7 +565,7 @@ impl Game {
         let (text, color) = if host {
             if s.can_start() {
                 ("ENTER START", GOLDEN)
-            } else if s.complete() {
+            } else if s.lineup_ready() {
                 ("WAITING FOR READY", COOL)
             } else {
                 ("WAITING FOR MORE", COOL)

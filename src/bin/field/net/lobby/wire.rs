@@ -89,7 +89,8 @@ pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
             if s.count() > s.capacity()
                 || s.players[id].is_none()
                 || !s.players[0].is_some_and(|p| p.ready)
-                || (s.playing && (!s.complete() || s.players.iter().flatten().any(|m| !m.ready)))
+                || (s.playing
+                    && (!s.lineup_ready() || s.players.iter().flatten().any(|m| !m.ready)))
             {
                 return Err(BAD);
             }

@@ -235,7 +235,8 @@ fn flurry_has_a_hard_cast_range_and_ignores_troops_and_towers_on_every_cut() {
         }
         for (i, contact) in f.combat.fire.contacts.iter().enumerate() {
             let hit = i == hero && inside;
-            assert_eq!(contact.damage, if hit { 54. } else { 0. });
+            let expected = if hit { 62.1 } else { 0. };
+            assert!((contact.damage - expected).abs() < 0.001);
             assert_eq!(f.ward.stunned[i] > 0., hit);
         }
     }

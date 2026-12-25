@@ -19,6 +19,7 @@ fn splash_radius(level: usize) -> f32 {
 }
 const TRANSFER: f32 = 0.1;
 const TWIN: f32 = 7. / 30. / 0.9;
+const BARRAGE_COUNT: usize = 10;
 const CHARGE: [f32; 5] = [35., 41., 47., 53., 60.];
 
 #[derive(Clone)]
@@ -186,7 +187,7 @@ impl Light {
             if let Some(i) = hit {
                 a.strike(
                     i,
-                    if s.pair { 7.5 } else { 5. },
+                    if s.pair { 8. } else { 5. },
                     hue,
                     Strike::touch(sub(xy(p), xy(b))),
                 );
@@ -258,7 +259,7 @@ impl Light {
             let p = a.socket(0);
             a.fx.star(p, age * 48., SUN, 0.96)
         }
-        for i in emitted..8 {
+        for i in emitted..BARRAGE_COUNT {
             let p = self.orbit(a, i);
             let u = smooth((age - 0.005 * i as f32) / 0.27);
             a.fx.orb(p, 6. * u, GOLD, 0.96);
@@ -269,7 +270,7 @@ impl Light {
             self.shoot(a, self.orbit(a, emitted), false);
             emitted += 1;
         }
-        self.barrage = (emitted < 8).then_some((age, emitted))
+        self.barrage = (emitted < BARRAGE_COUNT).then_some((age, emitted))
     }
     fn warp(&mut self, a: &mut Arena, up: bool) {
         if self.spent == 3 || !a.ready(SHIFT) || self.warp.is_some() {
@@ -1180,7 +1181,7 @@ mod tests {
             }
             let hits = if held { 2 } else { 1 };
             assert_eq!(f.roster.a.foes[1].hit_count, hits);
-            assert_eq!(f.roster.a.foes[1].damage, 7.5 * hits as f32);
+            assert_eq!(f.roster.a.foes[1].damage, 8. * hits as f32);
         }
     }
 

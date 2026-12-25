@@ -43,7 +43,7 @@ const FIRST_WAVE: u32 = 48;
 // normal cadence, so two waves meet around mid every 18 seconds.
 const OPENING_LEAD: u32 = 15 * 60;
 const RESPAWN: u32 = 12 * 60;
-const TOWER_HP: [f32; 3] = [500., 550., 600.];
+const TOWER_HP: [f32; 3] = [550., 605., 660.];
 const PACK: usize = 4;
 const TURRET_RANGE: f32 = 302.;
 const MINION_XP_RADIUS: f32 = 550.;
@@ -186,6 +186,14 @@ impl Post {
     }
     pub fn core(self) -> bool {
         self.index == CORE
+    }
+    fn shot_damage(self, target: Target) -> f32 {
+        match (self.core(), target) {
+            (true, Target::Hero(_)) => 27.,
+            (true, _) => 25.,
+            (false, Target::Hero(_)) => 28.75,
+            (false, _) => 31.25,
+        }
     }
     fn footprint(self) -> f32 {
         if self.core() {
