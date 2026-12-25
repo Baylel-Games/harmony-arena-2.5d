@@ -946,6 +946,49 @@ fn choosing_a_hero_keeps_health_fraction_control_and_recharge_through_all_six_ki
 }
 
 #[test]
+fn abaraku_cannot_refresh_phase_by_switching_in_the_air_or_on_landing() {
+    // Delay the hold so Phase is still active on the landing frame.
+    let phase_input = |i| {
+        let mut keys = Keys::default();
+        keys.hero.jump = i == 0;
+        keys.hero.space_held = i == 0 || i >= 6;
+        Command::from_keys(&keys, 0., None, None, false)
+    };
+    for grounded in [false, true] {
+        let (mut d, mut boards) = fight([Abaraku, Scorch], 360.);
+        for i in 0..110 {
+            d.step(&mut boards, art(), [phase_input(i), IDLE]);
+            let r = &d.players[0].roster;
+            if r.voids.phase_count > 0 && (!grounded || r.a.z == 0.) {
+                break;
+            }
+        }
+        let r = &d.players[0].roster;
+        assert_eq!(r.voids.phase_count, 1);
+        assert_eq!(r.a.z == 0., grounded);
+        if grounded {
+            assert!((4.98..=5.).contains(&r.a.cd[JUMP]));
+        } else {
+            assert_eq!(r.a.cd[JUMP], 0.);
+        }
+        d.step(&mut boards, art(), [pick_live(StarBoy), IDLE]);
+        assert_eq!(d.players[0].roster.hero(), StarBoy);
+        assert_eq!(d.players[0].roster.a.z, 0.);
+        d.step(&mut boards, art(), [pick_live(Abaraku), IDLE]);
+        assert_eq!(d.players[0].roster.hero(), Abaraku);
+        assert!((4.9..5.).contains(&d.players[0].recharge(JUMP).0));
+        for i in 0..24 {
+            d.step(&mut boards, art(), [phase_input(i), IDLE]);
+        }
+        assert!(
+            d.players[0].roster.a.z > 0.,
+            "basic jump should remain available"
+        );
+        assert_eq!(d.players[0].roster.voids.phase_count, 0);
+    }
+}
+
+#[test]
 fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
     let (mut d, mut boards) = fight([Bekonto, Abaraku], 300.);
     d.players[0].roster.hunter.rolls = 1;

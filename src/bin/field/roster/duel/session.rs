@@ -534,13 +534,8 @@ impl Game {
         angle: f32,
     ) {
         self.camera.angle = angle;
-        self.free_camera.place(
-            &mut self.camera,
-            self.size,
-            &m.view.players[m.local],
-            m.view.siege.is_some(),
-            m.view.round,
-        );
+        self.free_camera
+            .place_match(&mut self.camera, self.size, &m.view, m.local);
         self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
         // Use the rendered simulation tick, independent of local frame rate or lobby wait.
         self.weather.apply(scene, m.view.frame as f32 / 60.);

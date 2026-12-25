@@ -594,6 +594,15 @@ impl Shadow {
         self.eclipse = 0.;
         self.laser = 0.;
     }
+    pub(super) fn finish_phase(&mut self, a: &mut Arena) {
+        if self.spent {
+            a.cd[JUMP] = PHASE_COOLDOWN;
+            a.total[JUMP] = PHASE_COOLDOWN;
+            self.spent = false;
+            self.hold = 0.;
+            self.phase = 0.;
+        }
+    }
     pub(super) fn step(&mut self, a: &mut Arena) {
         self.marks.resize_with(a.foes.len(), Mark::default);
         self.renew.retain_mut(|t| {
@@ -604,12 +613,23 @@ impl Shadow {
             a.cd[B] = self.renew[0];
             a.total[B] = 7.
         }
+        self.move_and_cast(a);
+        // Settle on the landing tick, even during Phase or Eclipse. The next
+        // input can change heroes or jump again before we get another step.
+        if a.z <= 0. {
+            self.finish_phase(a);
+        }
+        self.portals(a);
+        self.effects(a);
+        if !a.tumbling() {
+            a.charges[B] = Some(3 - self.renew.len());
+        }
+    }
+    fn move_and_cast(&mut self, a: &mut Arena) {
         if a.tumbling() {
             if self.eclipse > 0. {
                 self.eclipse(a);
             }
-            self.portals(a);
-            self.effects(a);
             return;
         }
         self.selected = self.pick(a);
@@ -680,9 +700,6 @@ impl Shadow {
                 a.move_by(mul(d, speed * STEP));
                 a.vel = mul(d, RUN);
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
-                if a.z == 0. {
-                    self.phase = 0.;
-                }
                 if pulse(a.time, 0.042) {
                     a.trail(VOID, 0.58, 0.29)
                 }
@@ -697,12 +714,6 @@ impl Shadow {
             } else {
                 a.walk(1., true);
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
-                if a.z <= 0. && self.spent {
-                    a.cd[JUMP] = PHASE_COOLDOWN;
-                    a.total[JUMP] = PHASE_COOLDOWN;
-                    self.spent = false;
-                    self.hold = 0.;
-                }
                 if a.want(Q) {
                     self.shield = 4.;
                     a.shield = VOID_SHIELD_HP;
@@ -743,9 +754,6 @@ impl Shadow {
                 }
             }
         }
-        self.portals(a);
-        self.effects(a);
-        a.charges[B] = Some(3 - self.renew.len());
     }
     pub(super) fn info(&self) -> String {
         let levels = self.void_levels();

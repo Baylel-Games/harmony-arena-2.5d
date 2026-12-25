@@ -487,6 +487,20 @@ fn abaraku_phase_is_limited_and_returns_to_ground() {
     assert_eq!(f.roster.voids.phase_count, 2);
 }
 #[test]
+fn eclipse_grounding_an_airborne_phase_starts_recharge_immediately() {
+    let (mut s, mut f) = practice(Abaraku);
+    let mut jump = press(JUMP);
+    jump.hero.space_held = true;
+    repeat(&mut s, &mut f, jump, 70);
+    assert!(f.roster.height() > 0. && f.roster.a.immune);
+    repeat(&mut s, &mut f, press(R), 1);
+    close(f.roster.height(), 0.);
+    close(f.roster.a.cd[JUMP], 5.);
+    idle(&mut s, &mut f, 120);
+    assert!(f.roster.height() > 0.);
+    close(f.roster.a.cd[JUMP], 4.);
+}
+#[test]
 fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     let (mut s, mut f) = practice(Abaraku);
     f.combat.target = Some(1);

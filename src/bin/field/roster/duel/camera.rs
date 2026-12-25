@@ -42,33 +42,86 @@ impl FreeCamera {
         view.zoom = play_zoom(size);
         let (squash, rise) = view.tilt.to_radians().sin_cos();
         let squash = squash.max(0.1);
-        let at = if let Some(center) = self.center.filter(|_| !reset) {
-            let [x, y] = self.pan(size, input);
-            let delta = screen_to_world([x / view.zoom, y / (squash * view.zoom)], view.angle);
-            add(center, delta)
-        } else {
+        let Some(center) = self.center.filter(|_| !reset) else {
+            // Follow the hero's chest even above a corner of the map.
             self.drag = None;
             let lift = (35. + player.roster.height()) * rise / squash;
-            add(player.position, screen_to_world([0., -lift], view.angle))
+            view.center = add(player.position, screen_to_world([0., -lift], view.angle));
+            self.center = Some(view.center);
+            return;
         };
+        let [dx, dy] = self.pan(size, input);
+        let delta = screen_to_world([dx / view.zoom, dy / (squash * view.zoom)], view.angle);
+        let at = add(center, delta);
 
-        // Let the player inspect the boundary without losing the map outside
-        // the window. Project the four viewport corners onto both world axes.
+        // A rotated corner combines both world margins along a screen axis.
+        // Project them back and fit the pair inside 62% of each half-screen.
         let half = if twin {
             siege::HALF
         } else {
             [meadow::LIMIT; 2]
         };
         let (s, c) = view.angle.sin_cos();
+        let (s, c) = (s.abs(), c.abs());
         let x = 0.5 * size[0] / view.zoom;
         let y = 0.5 * size[1] / (squash * view.zoom);
-        let extent = [c.abs() * x + s.abs() * y, s.abs() * x + c.abs() * y];
+        let extent = [c * x + s * y, s * x + c * y];
+        let fit_x = x / (c * extent[0] + s * extent[1]).max(1.);
+        let fit_y = y / (s * extent[0] + c * extent[1]).max(1.);
         view.center = std::array::from_fn(|i| {
-            let margin = (0.62 * extent[i]).min(half[i] * 0.68);
+            let margin = (0.62 * fit_x.min(fit_y) * extent[i]).min(half[i] * 0.68);
             let limit = half[i] - margin;
-            at[i].clamp(HOME[i] - limit, HOME[i] + limit)
+            // After releasing F outside the pan bounds, allow motion back
+            // in without snapping the camera or scrolling farther out.
+            at[i].clamp(
+                (HOME[i] - limit).min(center[i]),
+                (HOME[i] + limit).max(center[i]),
+            )
         });
         self.center = Some(view.center);
+    }
+
+    pub fn place_match<const N: usize>(
+        &mut self,
+        view: &mut View,
+        size: V,
+        duel: &Contest<N>,
+        local: usize,
+    ) {
+        let (map, left, winner) = match (&duel.siege, duel.phase) {
+            (Some(map), Phase::Finish(left, winner)) => (map, left, winner),
+            (Some(map), Phase::Won(winner)) => (map, 0, winner),
+            _ => {
+                return self.place(
+                    view,
+                    size,
+                    &duel.players[local],
+                    duel.siege.is_some(),
+                    duel.round,
+                )
+            }
+        };
+        // Both cores fall on a draw. Show the local team's in that case.
+        let side = match winner {
+            0 => 1,
+            1 => 0,
+            _ => local & 1,
+        };
+        let core = map.posts[side * siege::PER_SIDE + siege::CORE].p;
+        self.input = UiInput::default();
+        self.drag = None;
+        view.viewport = size;
+        view.zoom = play_zoom(size);
+        let lift = 50. / view.tilt.to_radians().tan();
+        let goal = add(core, screen_to_world([0., -lift], view.angle));
+        // Cut across distant lanes before the short burst is gone. For a
+        // nearby core, ease from the last live view on the simulation clock.
+        let from = self.center.unwrap_or(goal);
+        view.center = if dist(from, goal) * view.zoom > size[0].min(size[1]) * 0.35 {
+            goal
+        } else {
+            mix(from, goal, smooth((FINISH - left) as f32 / 12.))
+        };
     }
 }
 

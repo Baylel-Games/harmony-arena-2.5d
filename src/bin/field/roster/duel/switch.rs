@@ -140,7 +140,12 @@ impl<const N: usize> Contest<N> {
         self.choose_starter(i, hero);
         self.next_heroes[i] = hero;
         let mut next = self.initial[i].clone();
-        let old = &self.players[i];
+        let old = &mut self.players[i];
+        // A live swap ends airborne Phase before its normal landing.
+        if old.roster.hero() == Abaraku {
+            let roster = &mut old.roster;
+            roster.voids.finish_phase(&mut roster.a);
+        }
         self.switches[i].transfer(self.frame, old, &mut next);
         next.position = old.position;
         next.yaw = old.yaw;
