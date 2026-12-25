@@ -8,7 +8,7 @@ Bir koridorda rakibin üç kulesini dıştan içe yık. Ardından iki yolun birl
 
 ## 2’ye 2 lobi
 
-Kurucu **Tab** ile Twin Gates’i seçip **F7** ile lobi açar. **F7**’ye tekrar basarak kodu kopyalar. Diğer üç oyuncu **F8** ile kodu girer ve **Enter**’a basar. Kurucu **WEST** tarafındadır. **EAST** tarafındaki bir oyuncunun kartına tıklayarak onu yanına alabilir. **F1–F6** ile kahraman seçin. Üç misafir **Enter** ile hazır olduktan sonra kurucu **Enter** ile maçı başlatır.
+Kurucu **Tab** ile Twin Gates’i seçip **F7** ile lobi açar. **F7**’ye tekrar basarak kodu kopyalar. Diğer üç oyuncu **F8** ile kodu girer ve **Enter**’a basar. Kurucu **WEST** tarafındadır. **EAST** tarafındaki bir oyuncunun kartına tıklayarak onu yanına alabilir. **F1–F6** veya **7** ile kahraman seçin. Üç misafir **Enter** ile hazır olduktan sonra kurucu **Enter** ile maçı başlatır.
 
 Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka kendi kahramanını gösterir. Takım değiştirsen bile lobideki P1–P4 numaran sabit kalır. Takım arkadaşına saldıramazsın. **U** haritası iki takımdaki dört kahramanı ve yeniden doğma sürelerini gösterir. Görünmez rakiplerin konumu gizlenir. Kurucu **F8** ile maçı bitirip grubu lobiye döndürebilir.
 
@@ -16,7 +16,7 @@ Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka ke
 
 ## İlk dakika
 
-1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına tıkla veya **1–6**’ya bas. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
+1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına tıkla veya **1–7**’ya bas. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
 2. Geri sayımda açmak istediğin ilk yeteneğe tıkla. Üzerinde **+** olan simgelerden birini seçebilirsin.
 3. **WASD** ile kuzey veya güney yoluna çık. İlk dalga önden başlar. İlk minyonlar maç saatinin yaklaşık yedinci saniyesinde ortada karşılaşır.
 4. Rakibin minyonlarını temizle, kendi birliğinle kuleye yaklaş. Önce rakip kahramana vurursan kule odağını sana çevirebilir. Kırmızı menzil çemberini ve hedef uyarısını takip et.
@@ -58,7 +58,7 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 
 Kuzeyde çamlar ve mor çiçekler, güneyde bakır renkli ağaçlar var. İki koridoru üç köprü birbirine bağlar. İki yan köprünün her iki ucunda birer kamp bulunur. Takımın koridoru itiyorsa karşı kıyıya geçip rakibin tarafındaki kampı da alabilirsin.
 
-Her kampta 112 canlı bir taş dev ve 68 canlı bir menzilli muhafız bekler. İlk saldırında kamp karşılık verir. Yaratıkları ayrı ayrı kestiğinde XP alırsın. Son yaratığı kim keserse iki yaratık da onun takımına katılır. Rakip son yaratığı alırsa ilk yaratıktan kazandığın XP sende kalır.
+Her kampta 112 canlı bir taş dev (**Warden**) ve 68 canlı bir menzilli muhafız (**Sprout**) bekler. İlk saldırında kamp karşılık verir. Yaratıkları ayrı ayrı kestiğinde XP alırsın. Son yaratığı kim keserse iki yaratık da onun takımına katılır. Rakip son yaratığı alırsa ilk yaratıktan kazandığın XP sende kalır.
 
 Taş dev ve muhafız, kampın bulunduğu kuzey veya güney koridoruna çıkar. İlk açık kuleye ilerleyip minyonlarınla savaşırlar. Ele geçirilen kampın yenilenmesi **80 saniye** sürer. İki muhafızdan biri hâlâ savaşıyorsa kamp onun da düşmesini bekler.
 
@@ -89,8 +89,8 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 - **GUARDED** yazan açık yapıya minyonsuz saldırdığında hasarın azalır. Yakın dövüşçülerin daha çok risk alması ve menzilli saldırıların uzaktan kuşatma yapabilmesi hasar hesabına dahil edildi. Son minyon düştükten sonra iki saniyen daha var.
 - İlk iç kule düştüğünde iki taraf da core’un açıldığını görür ve duyar. Rakip core’una saldırdığında ayrı bir uyarı alırsın.
 - Düşersen **12 saniye** sonra üssünde yeniden doğarsın. Maç uzadıkça süre değişmez. Bekleme süreleri bu sırada işler. Üsten çıkarken 1,4 saniye korunursun. Saldırmak bu korumayı erken bitirir.
-- Maç sırasında veya yeniden doğmayı beklerken **F1–F6** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
-- Sonuç ekranında **F1–F6** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
+- Maç sırasında veya yeniden doğmayı beklerken **F1–F6** veya **7** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
+- Sonuç ekranında **F1–F6** veya **7** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
 
 ## Minyonlar
 
@@ -161,7 +161,7 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 <details>
 <summary>72 maçı yeniden çalıştırma</summary>
 
-`lane_report` bir seferde altı kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok.
+`lane_report` bir seferde yedi kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok.
 
 ~~~powershell
 $env:DUAL_BOTS = '1'

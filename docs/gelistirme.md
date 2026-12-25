@@ -45,7 +45,7 @@ python art/windows/package.py
 
 v0.4.0 Windows paketinde varsayılan seviyelerle kaydettiğimiz 150 saniyelik `siege-mix` sahnesinin tümleşik ses yüksekliği −23,9 LUFS, en yüksek gerçek tepe değeri −4,4 dBTP oldu. Müzik 136. saniyede başa döner. Aşağıdaki `music` kaydı bu geçişi de içerir.
 
-`--bench` kişisel tercih dosyasını kullanmaz. `music` parça döngüsünü, `siege-mix` maç seslerini müzikle, `siege-switch` aynı karakter yuvasında altı kahramanı sırayla kaydeder. `audio` menüdeki ses panelini gösterir. `siege-menu` 600. karede bot maçını durdurup paneli açar. Efekt karşılaştırmaları için `soundcheck`, `siege` ve kahraman sahnelerinde müzik kapalıdır.
+`--bench` kişisel tercih dosyasını kullanmaz. `music` parça döngüsünü, `siege-mix` maç seslerini müzikle, `siege-switch` aynı karakter yuvasında yedi kahramanı sırayla kaydeder. `audio` menüdeki ses panelini gösterir. `siege-menu` 600. karede bot maçını durdurup paneli açar. Efekt karşılaştırmaları için `soundcheck`, `siege` ve kahraman sahnelerinde müzik kapalıdır.
 
 ~~~powershell
 .\Harmony-Arena.exe --bench --scene music --frames 8620 --size 480x270 --wav out/music.wav
@@ -58,25 +58,25 @@ cargo test --release --locked --bin field local_and_remote_switches_reconcile_ac
 
 ### Oyun içi sesler ve görsel efektler
 
-Seçim ekranında yetenek simgesine tıkla. Aynı yeteneğin varyasyonlarını doğrudan oyun içindeki ses bankasından dinleyebilirsin. `--bench --scene soundcheck --frames 4878` ile bu ekranı kaydedersen altı kahramanın sekizer temel eylemi ve Kumbaba’nın ek Tab yeteneği sırayla çalar. Tam kayıt 81,3 saniyedir. Susuki’nin varsayılan 3.000 karelik ölçümünde kayıt yarıda kesilir. Bekleme, bırakma, isabet ve düşme sesleri oyunda gerçekleşen olaya göre devreye girer.
+Seçim ekranında yetenek simgesine tıkla. Aynı yeteneğin varyasyonlarını doğrudan oyun içindeki ses bankasından dinleyebilirsin. `--bench --scene soundcheck --frames 5673` ile bu ekranı kaydedersen yedi kahramanın sekizer temel eylemi ve Kumbaba’nın ek Tab yeteneği sırayla çalar. Tam kayıt 94,55 saniyedir. Susuki’nin varsayılan 3.000 karelik ölçümünde kayıt yarıda kesilir. Bekleme, bırakma, isabet ve düşme sesleri oyunda gerçekleşen olaya göre devreye girer.
 
 ~~~powershell
-.\Harmony-Arena.exe --bench --scene soundcheck --frames 4878 --ui keys --size 800x450 --wav out/soundcheck.wav
-.\Harmony-Arena.exe --bench --scene flow --ui keys --size 960x540 --frames 3000 --wav out/combat.wav
+.\Harmony-Arena.exe --bench --scene soundcheck --frames 5673 --ui keys --size 800x450 --wav out/soundcheck.wav
+.\Harmony-Arena.exe --bench --scene flow --ui keys --size 960x540 --frames 3500 --wav out/combat.wav
 cargo test --release --locked --bin field duel::sfx::
 ~~~
 
-Altı kahramanın saldırılarını ve isabetlerini peş peşe karşılaştırmak için [maç simülasyonunu kullanan ses testini](../src/bin/field/roster/duel/sfx/feedback_tests.rs) çalıştır. Yaklaşık 21 saniyelik stereo kayıtta sırasıyla Star Boy (Radiant), Scorch, Abar’aku, Kumbaba, Colossus ve Bekonto var. Test ses kartına ihtiyaç duymaz.
+Yedi kahramanın saldırılarını ve isabetlerini peş peşe karşılaştırmak için [maç simülasyonunu kullanan ses testini](../src/bin/field/roster/duel/sfx/feedback_tests.rs) çalıştır. Yaklaşık 25 saniyelik stereo kayıtta sırasıyla Star Boy (Radiant), Scorch, Abar’aku, Kumbaba, Colossus, Bekonto ve Elder var. Test ses kartına ihtiyaç duymaz.
 
 ~~~powershell
 New-Item -ItemType Directory -Force out | Out-Null
 $env:HARMONY_SFX_WAV = "$PWD\out\hero-sfx.wav"
-cargo test --release --locked --bin field six_hero_sound_reel
+cargo test --release --locked --bin field roster_sound_reel
 Remove-Item Env:HARMONY_SFX_WAV
 ~~~
 
-- Sound ile hazırlanmış 34 özgün kayıttan kesilen 214 parça, 44,1 kHz tek kanallı PCM olarak [field.pcm](../assets/audio/field.pcm) içinde. [trim.py](../art/audio/trim.py) ses bankasıyla birlikte [parça dizinini](../src/bin/field/roster/duel/sfx/stems.rs) üretir. Oyunu derlemek için ham WAV dosyalarına gerek yok. Kaynak kayıtlarla yeniden düzenleme yapacaksan NumPy ve `python art/audio/trim.py <WAV-klasörü>` kullan. Betikteki `CUTS` anahtarları dosya adlarıdır.
-- [patches.rs](../src/bin/field/roster/duel/sfx/patches.rs) içinde 147 ses efekti var. Her satır süreyi milisaniye olarak belirtir. Katmanlar seçenekler, seviye yüzdesi, hız yüzdesi ve gecikme sırasını izler. Her efekt için iki ila beş katman tek sese karıştırılır. Dört varyasyon karışık sırayla çalar. Art arda aynı varyasyon seçilemez.
+- Sound ile hazırlanmış 38 özgün kayıttan kesilen 219 parça, 44,1 kHz tek kanallı PCM olarak [field.pcm](../assets/audio/field.pcm) içinde. [trim.py](../art/audio/trim.py) ses bankasıyla birlikte [parça dizinini](../src/bin/field/roster/duel/sfx/stems.rs) üretir. Oyunu derlemek için ham WAV dosyalarına gerek yok. Kaynak kayıtlarla yeniden düzenleme yapacaksan NumPy ve `python art/audio/trim.py <WAV-klasörü>` kullan. Betikteki `CUTS` anahtarları dosya adlarıdır.
+- [patches.rs](../src/bin/field/roster/duel/sfx/patches.rs) içinde 161 ses efekti var. Her satır süreyi milisaniye olarak belirtir. Katmanlar seçenekler, seviye yüzdesi, hız yüzdesi ve gecikme sırasını izler. Her efekt için iki ila beş katman tek sese karıştırılır. Dört varyasyon karışık sırayla çalar. Art arda aynı varyasyon seçilemez.
 - [sfx.rs](../src/bin/field/roster/duel/sfx.rs) basılı tutulan hareketlerde 500 ms’lik farklı kayıt parçalarını 250 ms aralıkla üst üste bindirir. Aynı saldırı kahramana ve yanındaki minyonlara birden isabet ederse kahramanın darbe sesi öncelik alır. Simülasyonun aynı karesini yeniden oynatmak sesi tekrarlamaz. Kule hedefi, core kilidinin açılması ve core’a saldırı uyarıları mesafeden bağımsızdır. Taş ve kristalin çatlama sesleri yapıya yaklaştıkça güçlenir.
 - `fast_attacks_have_a_clear_lead_in_every_take` testi, 44 hızlı eylem ve isabet sesinin 176 varyasyonunda belirgin sesin başladığı anı ölçer. İlk 50 ms içinde, en az bir milisaniyelik dilimin RMS seviyesi en güçlü 50 ms’lik bölümün RMS seviyesinin %12’sini aşmalı. Ses kartı ve ağ gecikmesi bu ölçüme dahil değildir.
 - [accents.rs](../src/bin/field/roster/accents.rs) ve sesler, simülasyonun başarılı eylem sayaçlarını okur. Yeni efekt çizimleri için `node art/roster_fx.mjs` çalıştır. Hasar, hedef seçimi, mermi süresi ve oyun içi tanıtım bu sunum katmanından bağımsızdır.
@@ -202,7 +202,7 @@ node art/trailer.mjs .\Harmony-Arena.exe --snare
 node art/tempo.mjs .\Harmony-Arena.exe --mobile
 ```
 
-Altı kahramanın kesintisiz kaydı için `--bench --scene flow` kullan. Her kahramanın 500 karelik bölümü kendi başlangıç konumundan oynatılır. `art/tempo.mjs` kaydı 1600 × 900 olarak hazırlar. `--mobile` ile 800 × 450 boyutunda ikinci bir video üretir. Her iki kopyada da kahramanların başlangıçlarına bölüm işaretleri eklenir.
+Yedi kahramanın kesintisiz kaydı için `--bench --scene flow --frames 3500` kullan. Her kahramanın 500 karelik bölümü kendi başlangıç konumundan oynatılır. `art/tempo.mjs` kaydı 1600 × 900 olarak hazırlar. `--mobile` ile 800 × 450 boyutunda ikinci bir video üretir. Her iki kopyada da kahramanların başlangıçlarına bölüm işaretleri eklenir.
 
 `--scene fault` ve `--scene inferno` aynı başlangıç konumunda iki R’yi tek başına gösterir. `measure-fault`, `measure-inferno`, `measure-run`, `measure-lava` ve `measure-mirage` sabit kamera ile karşılaştırma sahneleridir. Bu beş kaydın her birinde ilk komut 18. karede verilir.
 
@@ -213,10 +213,11 @@ Altı kahramanın kesintisiz kaydı için `--bench --scene flow` kullan. Her kah
 ### Model ve hareket kaynakları
 
 - `art/sample_roster.py`, Unreal Editor 5.8 içinde Python ve Geometry Scripting ile okunan model, iskelet, doku, yetenek ve hareket verilerini `out/roster` altına yazar. Dosyaları yeniden örneklerken ilgili eski `.pose.json` kayıtlarını arşivle. Yalnızca güncel üç yumruğu almak için `-RosterPunchesOnly` seçeneği kullanılabilir.
-- `node art/voxelize.mjs` hareketli kemiklerin ağırlıklarını ve dokuları kullanarak Abaraku, Colossus, Bekonto, Star Boy, av köpekleri ve altı savrulma animasyonu için hacimsel piksel katmanlarını üretir. `--punches`, `--hunter`, `--hounds` ve `--fall` seçenekleri ilgili grubu yeniler.
+- `node art/voxelize.mjs` hareketli kemiklerin ağırlıklarını ve dokuları kullanarak Abaraku, Colossus, Bekonto, Star Boy, Elder, ağaç devi, av köpekleri ve yedi savrulma animasyonu için hacimsel piksel katmanlarını üretir. `--punches`, `--hunter`, `--hounds` ve `--fall` seçenekleri ilgili grubu yeniler.
 - `node art/roster_fx.mjs` yeni efektleri ve siperi, `node art/crest.mjs <HarmonyArena-dizini>` portreleri ve yetenek simgelerini üretir.
 - Kumbaba ve Scorch’un mevcut piksel modelleri korundu. `art/sample_kumbaba.py`, `art/sample_combo.py` ve `art/sample_skills.py` eklem yollarını sağlar. Inferno Fist için `node art/fire_takes.mjs` ardından `node art/scorch.mjs --skills` çalışır. Kumbaba için `node art/scorch.mjs --kumbaba` ve `node art/sand_fx.mjs` kullanılır.
-- Tepki animasyonlarını kaynak projeden güncellemek için `sample_roster.py` betiğini `-RosterReactionsOnly` ile Unreal Editor içinde çalıştır. Ardından `node art/recoil.mjs` ve `node art/voxelize.mjs --reactions` komutları yönlü gövde eğrilerini ve altı kalkış animasyonunu yeniler. Ağ, `art/roster_fx.mjs` içindeki ip, düğüm ve ağırlık katmanlarını oyun sırasında birleştirir.
+- Elder ve ağaç devini ayrı yenilemek için Unreal Editor içinde `sample_roster.py` betiğini `-RosterElderOnly` ile çalıştır. Sonra `node art/voxelize.mjs --elder` ile hareketleri, `node art/elder_fx.mjs` ile bitkiler ve dalları üret. Koşu kaydının 10–24. kareleri tam bir adımı kapsar. İki modelde de adım evresi sahada alınan yola bağlıdır. `--bench --scene elder --frames 1280 --ui keys` ile yeteneklerin tamamını antrenmanda inceleyebilirsin.
+- Tepki animasyonlarını kaynak projeden güncellemek için `sample_roster.py` betiğini `-RosterReactionsOnly` ile Unreal Editor içinde çalıştır. Ardından `node art/recoil.mjs` ve `node art/voxelize.mjs --reactions` komutları yönlü gövde eğrilerini ve yedi kalkış animasyonunu yeniler. Ağ, `art/roster_fx.mjs` içindeki ip, düğüm ve ağırlık katmanlarını oyun sırasında birleştirir.
 - Ana projedeki eski varlık adları dışa aktarma betiklerinde korunur. Kullanıcıya görünen ad **Star Boy**. Kaynak Unreal projesine yalnızca görselleri baştan üretmek için ihtiyaç var.
 
 ## Önceki ölçümler

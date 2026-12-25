@@ -4,15 +4,15 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–6** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–7** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** veya **7** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
 **Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
 
-Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** veya **7** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
 ## Maçta kahraman değiştir
 
-Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken **F1–F6** tuşlarını kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
+Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
 
 Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te düştükten **12 saniye** sonra son seçtiğin kahramanla üssünde doğarsın.
 
@@ -46,6 +46,7 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 | F4 | Colossus | 300 | Boşluk tuşunu basılı tut. İniş noktasını görüp bırak. Zirveye yakınken hedefe nişan alıp sol tıkla dal. |
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
+| 7 | Elder | 225 | Sağ tıkla duvar kur. Q’yu basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -55,7 +56,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6 veya H | F1–F6 ile maçta veya antrenmanda kahraman seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7, H | İlk altı kahramanı F1–F6 ile, Elder’ı rakam tuşu 7 ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
@@ -126,9 +127,24 @@ C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakını
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
 - **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
 
+### Elder
+
+![Elder, ağaç devi ve üç etçil bitkisi Kadim Orman içinde](../preview/AFOR-Elder.png)
+
+**E ile siperin etrafından yakala.** Sarmaşık 0,3 saniyede filizlenir. İmleci önde tutup yavaşça yana kaydırarak ucu döndür. Sarmaşık zeminde en çok 840 birim ilerler. Takım arkadaşlarını, bitkileri ve minyonları geçer. İlk rakip kahramana değdiğinde onu tutar ve Elder aynı yolu yer altından izler. Tutulan rakip her yarım saniyede 3 hasar alır. Yerden çıkış çevreye 20 hasar verir ve yakalanan kahramanı 1 saniye sersemletir.
+
+Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin bekleme süresi 6 saniye.
+
+- **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
+- **Sağ tık** ile önünde en fazla dokuz daldan bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Rakipler ve atışları sağlam dallarda durur. **Q**’yu basılı tutarak dalları ortadan başlayıp birer birer fırlat. Her dal 12 hasar verir, duvarda da bir boşluk açar. Q’yu bırakıp duvar kaybolmadan devam edebilirsin. Twin Gates’te önce Q’yu açarsan duvar olmadan da tek mızrak atabilirsin.
+- **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitki 10 saniye yaşar. Isırık 10 hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
+- **R** ile 15 saniyeliğine üç bitki ve bir ağaç devi çağırırsın. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 30 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
+- **Shift** ile bir sıçrama yaprağı yerleştir. Üzerine basıp yükseldikten sonra **sol tık** ile işaretlediğin yere dal ve çevreye 25 hasar ver.
+- **Boşluk** ile zıpla. Havada ikinci kez yön vermeden basarsan bir daldan güç alıp yükselirsin. Yön vererek basarsan köklerin üzerinde ileri atılırsın.
+
 ### Yakalanınca ne olur?
 
-Star Boy’un C veya R ışını ya da Kumbaba’nın R’si seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
+Star Boy’un C veya R ışını, Kumbaba’nın R’si ya da Elder’ın E sarmaşığı seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
 
 ## Hareketi ve etki alanını dene
 

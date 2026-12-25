@@ -79,6 +79,7 @@ fn ultimate(hero: Hero) -> &'static str {
         Bekonto => "SKY VOLLEY",
         Abaraku => "ECLIPSE",
         StarBoy => "DIVINE PUNISHMENT",
+        Elder => "ANCIENT FOREST",
     }
 }
 fn hero_card(ui: &mut Ui, hero: Hero, dir: f32, f: f32) {

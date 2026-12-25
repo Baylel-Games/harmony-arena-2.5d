@@ -94,14 +94,14 @@ impl Game {
                 GOLDEN,
                 if self.twin {
                     if tight {
-                        "1-6 BOT"
+                        "1-7 BOT"
                     } else {
-                        "1-6  PLAY VS BOT"
+                        "1-7  PLAY VS BOT"
                     }
                 } else if tight {
-                    "1-6 PLAY"
+                    "1-7 PLAY"
                 } else {
-                    "1-6  PRACTICE"
+                    "1-7  PRACTICE"
                 },
             ) {
                 self.solo.roster.queued = Some(self.solo.roster.cursor);
@@ -307,6 +307,10 @@ impl Game {
         let y = (h * 0.5).round();
         if self.hud && !(d.siege.is_some() && matches!(d.phase, Phase::Finish(..) | Phase::Won(_)))
         {
+            if !self.tactical {
+                me.grove_bars(ui, true);
+                them.grove_bars(ui, false);
+            }
             if let Some(map) = &d.siege {
                 let link = if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
                     network_label(route).0
@@ -530,7 +534,7 @@ impl Game {
             if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
                 ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
             } else if w > 750. {
-                ui.label(88., h - 20., 1., BONE, "F1-F6  HERO");
+                ui.label(88., h - 20., 1., BONE, "F1-F6/7  HERO");
             }
         }
         ui.zoom = saved;

@@ -2,7 +2,7 @@
 
 [Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
 
-AFOR, Harmony Arena 2.5D projesinin v0.6.9 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
+AFOR, Harmony Arena 2.5D projesinin v0.7.0 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
@@ -22,7 +22,7 @@ node art/web/serve.mjs
 
 ## Oyun
 
-Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş aynı kodla lobiye girip **Arena’da herkes herkese** veya **Twin Gates’te 2’ye 2** oynayabilir. İki haritada da çevrim içi 1’e 1 seçeneği var. Altı kahramanı antrenmanda veya Twin Gates’te bota karşı deneyebilirsin.
+Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş aynı kodla lobiye girip **Arena’da herkes herkese** veya **Twin Gates’te 2’ye 2** oynayabilir. İki haritada da çevrim içi 1’e 1 seçeneği var. Yedi kahramanı antrenmanda veya Twin Gates’te bota karşı deneyebilirsin.
 
 [Hızlı başlangıç](art/windows/BASLA.txt) · [Kahramanlar ve kontroller](docs/oynanis.md) · [Twin Gates](docs/twin-gates.md) · [Çevrim içi oyun](docs/multiplayer.md)
 
@@ -30,11 +30,11 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş ay
 
 ## Arkadaşlarınla oyna
 
-Herkes aynı **v0.6.9** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
+Herkes aynı **v0.7.0** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
 
 1. Kurucu ana ekranda **Tab** ile haritayı seçip **F7** ile lobi açar. Kod görününce **F7**’ye tekrar basıp 12 karakterlik kodu kopyalar. Kodu özel mesajla arkadaşlarına gönderir.
 2. Arkadaşları ana ekranda **F8**’e basar. Kodu elle yazar veya **Ctrl+V** ile yapıştırıp **Enter**’a basar. Tireler isteğe bağlıdır. Her oyuncunun kartında P1–P4 arasında bir numara ve kendi ekranında **YOU** işareti görünür.
-3. **F1–F6** veya portrelerden kahramanınızı seçin. Kurucu **Tab** ile lobi içinde haritayı değiştirebilir. Twin Gates’te **EAST** tarafındaki bir karta tıklayıp o oyuncuyu kendi takımına alabilir.
+3. Kahramanını portresinden seç. İlk altı kahraman için **F1–F6**, Elder için **7** tuşunu da kullanabilirsin. Kurucu **Tab** ile lobi içinde haritayı değiştirebilir. Twin Gates’te **EAST** tarafındaki bir karta tıklayıp o oyuncuyu kendi takımına alabilir.
 4. Misafirler **Enter** ile hazır olur. Gerekli sayıda oyuncu hazır olunca kurucu **Enter** ile maçı başlatır. Harita veya takımlar değişirse yeniden onay verin. Kahramanını değiştiren misafirin de tekrar hazır olması gerekir.
 
 ![Dört arkadaşın özel Twin Gates lobisi](preview/Harmony-Arena-Lobby.png)
@@ -45,19 +45,19 @@ Herkes aynı **v0.6.9** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe
 | Twin Gates 2v2 | 2 kişilik 2 takım | Bir koridorda üç kuleyi yıkıp rakip core’u kır. Takım arkadaşına zarar veremezsin. Düşen kahraman 12 saniye sonra yeniden doğar. |
 | 1v1 | Kurucu ve 1 arkadaş | Kurucu **SET 1V1**’i seçer. Haritanın aynı kazanma koşulları geçerlidir. Serbest arenaya **3-4 FFA**, Twin Gates 2v2’ye **4 PLAYERS** ile dönülür. |
 
-Sonuç ekranında **F1–F6** ile kahramanını seç. Herkes **Backspace** ile onaylayınca rövanş başlar. Kurucu maçta **F8** veya **Esc** menüsündeki **LOBBY** düğmesiyle grubu aynı lobiye döndürebilir. **F9** lobiden çıkar. Bir misafir ayrılırsa maç sona erer ve kalanlar lobiye döner. Boş yere aynı kodla tekrar girilebilir. Kurucu çıkınca lobi kapanır.
+Sonuç ekranında **F1–F6** veya **7** ile kahramanını seç. Herkes **Backspace** ile onaylayınca rövanş başlar. Kurucu maçta **F8** veya **Esc** menüsündeki **LOBBY** düğmesiyle grubu aynı lobiye döndürebilir. **F9** lobiden çıkar. Bir misafir ayrılırsa maç sona erer ve kalanlar lobiye döner. Boş yere aynı kodla tekrar girilebilir. Kurucu çıkınca lobi kapanır.
 
 Lobi kurmak ve katılmak için internet bağlantısı ve iroh ağına erişim gerekir. **DIRECT** kurucu ile doğrudan bağlantıyı, **RELAY** sunucu üzerinden aktarmayı gösterir. **MS** tahmini gidiş dönüş süresidir. Kurucu en yüksek gecikmeyi görür. Kurucu tek başına hareketsiz beklerse lobi 30 dakika sonra kapanır.
 
 ## Bota karşı ilk maç
 
-1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartına tıkla veya **1–6** ile maçı başlat. Oklarla gezip Enter’a da basabilirsin.
+1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartına tıkla veya **1–7** ile maçı başlat. Oklarla gezip Enter’a da basabilirsin.
 2. Sol tık ve normal zıplama hazır. İlk yeteneğini alttaki **+** işaretli simgelerden seç. **Ctrl** ile yetenek tuşuna birlikte de basabilirsin. XP her oyuncuya ayrı yazılır. 550 birim yakınında ölen rakip minyondan 8 XP, son vuruşu yaparsan toplam 12 XP alırsın. 7 seviyenin her biri bir puan verir. 4. seviyeden itibaren **R** seçilebilir.
 3. **WASD** ile koş, fareyle nişan al. Minyonlarının yanında ilerle. Bir koridorun üç kulesini sırayla yıktığında rakibin core’u savunmasız kalır. Core’u yok eden kazanır.
 4. Her dalgada bir minyonun taşıdığı yeşil küreyi alıp kendini ve yakınındaki takım arkadaşını iyileştir. Köprü başlarındaki dört kamptan birini temizlediğinde iki muhafız senin tarafında koridora katılır.
 5. **U** ile taktik haritayı aç. Birlikleri, kuleleri ve sıradaki hedefi takip et. Maç sürerken tekrar U’ya basarak oyuna dön. **F9** seçim ekranına döndürür.
 
-Twin Gates’te düştüğünde **12 saniye** sonra üssünde yeniden doğarsın. Beklerken de çatışırken de **F1–F6** ile kahramanını değiştirebilirsin. Aynı tuşlar Arena’da da çalışır. Kalan can oranı, konum ve yeteneklerin bekleme süreleri korunur.
+Twin Gates’te düştüğünde **12 saniye** sonra üssünde yeniden doğarsın. Beklerken de çatışırken de **F1–F6** veya **7** ile kahramanını değiştirebilirsin. Aynı tuşlar Arena’da da çalışır. Kalan can oranı, konum ve yeteneklerin bekleme süreleri korunur.
 
 **Esc** ile ses menüsünü aç. Ana ses, müzik ve efektleri ayrı ayrı ayarlayabilir, **Test SFX** ile seçili kahramanın Q sesini dinleyebilirsin. Maç sırasında aynı menüdeki portreler kahraman değiştirir. Menü bot maçını ve antrenmanı duraklatır. İnternet maçı devam eder.
 
@@ -72,6 +72,7 @@ Seçim ekranında kartların altındaki **yetenek simgelerine tıkla**. Maç aç
 - **Kumbaba** ve **Colossus** ile üçlü yakın dövüş kombosunu tamamla. Son darbede ses ve vuruş vurgusu değişir.
 - **Scorch** ile koşarken alev topu at. **Star Boy** ile Q’ya basıp sağ tıkı basılı tut. Yükselişi, havada beklemeyi ve atışı ayrı ayrı duyabilirsin.
 - **Bekonto** ile 1–3 tuşlarını kullanarak ok tipini değiştir. C ile köpekleri yolla, ardından Q ile ağ at. **Abar’aku** ile boşluk açıp sağ tıkla patlat.
+- **[Elder](docs/oynanis.md#elder)** için **7**’ye bas. Sağ tıkla dal duvarı ör, **Q**’yu basılı tutup dalları tek tek fırlat. **E** ile sarmaşığı farenle yönlendir. Bir rakip kahraman yakalarsan yanına çıkarsın. Iskalarsan tekrar **E** ile sarmaşığın ucuna gidebilirsin.
 
 ![Bekonto’nun av köpekleri ve Abar’aku’nun etrafında kapanan ağ](preview/Harmony-Arena-Bekonto.png)
 

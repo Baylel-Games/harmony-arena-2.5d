@@ -292,11 +292,20 @@ impl View {
         if !scene.lights.is_empty() && scene.lights.len() < N {
             scene.lights.resize(N, scene.lights[0]);
         }
+        // Never reveal invisible opponents by fading a plant around them.
+        let subjects = duel.players.each_ref().map(|p| {
+            if p.ward.concealed() || p.ward.phasing() || p.roster.knocked_out() {
+                (ABSENT, 0.)
+            } else {
+                (p.position, p.roster.height() + 44.)
+            }
+        });
         for (i, p) in duel.players.iter_mut().enumerate() {
             let src = &mut boards.boards[i];
             p.tilt = self.tilt;
             p.paint(src, assets);
             p.reveal_fighters(src, self.angle);
+            p.reveal_grove(src, assets, self.angle, &subjects);
             p.tilt = TILT;
             let vanished = p.ward.concealed() && !p.roster.knocked_out();
             let hidden = vanished

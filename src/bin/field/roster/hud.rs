@@ -83,6 +83,7 @@ impl Hero {
             Colossus => "FROST",
             Bekonto => "HUNT",
             StarBoy => "LIGHT",
+            Elder => "GROVE",
         }
     }
     fn tip(self) -> &'static str {
@@ -92,6 +93,7 @@ impl Hero {
             Abaraku => "Fire at the ground to open a void. Aim at it and press Shift or RMB.",
             Colossus => "Hold Space to charge. Release to leap, then aim and click to dive.",
             Bekonto => "1 Venom   2 Frost   3 Blast      R then click for each volley.",
+            Elder => "Steer E with the mouse. Hit a hero to burrow or press E again.",
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
         }
     }
@@ -146,6 +148,16 @@ impl Hero {
                 "Sky Volley",
                 "Dodge Roll",
                 "Double Jump",
+            ],
+            Elder => [
+                "Briar Volley",
+                "Branch Wall",
+                "Carnivorous Bloom",
+                "Branch Spear",
+                "Burrowing Vine",
+                "Ancient Forest",
+                "Leaf Spring",
+                "Root Rush",
             ],
             StarBoy => [
                 "Twin Pulse",
@@ -212,6 +224,16 @@ impl Hero {
                 "Click five times in the air. Each volley seeks all targets.",
                 "Roll with WASD. Three charges and a short speed boost.",
                 "Press Space again in the air for a second jump.",
+            ],
+            Elder => [
+                "Third hit plants a parasite. A dash triggers a root.",
+                "Raise nine branches for 8s. Hold Q to throw them.",
+                "Plant two biting blooms. Both recharge together.",
+                "Hold to throw wall branches. Cast alone for one spear.",
+                "Steer with mouse. Catch a hero or recast to burrow.",
+                "Summon a Treant and three blooms. Punish jumps inside.",
+                "Bounce on the leaf. Click in the air to dive.",
+                "Jump again to spring up. Add WASD to rush forward.",
             ],
             StarBoy => [
                 "Hold to fire alternating pulses from both hands.",
@@ -312,8 +334,12 @@ impl Field {
         // Use the full width in low windows. On a tall screen, put
         // the audition strip between the two rows. A pointer can reach
         // it from either row without passing over a different portrait.
-        let columns = if w < 515. && h >= 410. { 3 } else { 6 };
-        let rows = 6 / columns;
+        let columns = if w < 515. && h >= 410. {
+            4
+        } else {
+            HEROES.len()
+        };
+        let rows = HEROES.len().div_ceil(columns);
         let gap = if w < 610. { 4. } else { 7. };
         let pad = if short { 12. } else { 24. };
         let row_gap = if rows == 2 { 60. } else { gap };
@@ -335,7 +361,9 @@ impl Field {
         let start = (cx - ((ww + gap) * columns as f32 - gap) * 0.5).round();
         let rect = |i: usize| {
             [
-                start + (ww + gap) * (i % columns) as f32,
+                start
+                    + (ww + gap)
+                        * ((i % columns) as f32 + if rows == 2 && i >= columns { 0.5 } else { 0. }),
                 top + (hh + row_gap) * (i / columns) as f32,
             ]
         };
@@ -351,7 +379,7 @@ impl Field {
         } else {
             0
         };
-        r.cursor = HEROES[(r.cursor as i32 + delta).rem_euclid(6) as usize];
+        r.cursor = HEROES[(r.cursor as i32 + delta).rem_euclid(HEROES.len() as i32) as usize];
         if let Some([px, py]) = input.pointer {
             if input.moved || input.click {
                 for (i, &hero) in HEROES.iter().enumerate() {
@@ -725,6 +753,32 @@ impl Field {
             mid(ui, cx, tip_y, 1., MILK, hint)
         }
     }
+    pub(super) fn grove_bars(&self, ui: &mut Ui, ally: bool) {
+        let g = &self.roster.grove;
+        if !g.pets_alive() {
+            return;
+        }
+        let color = if ally {
+            [129, 224, 129, 255]
+        } else {
+            [251, 98, 106, 255]
+        };
+        for index in 0..elder::PETS {
+            if let Some((p, health, scale)) = g.pet(index) {
+                let w = if scale > 1. { 36. } else { 22. };
+                let [x, y] = ui
+                    .over(p, (scale * 94.) / susuki::scene::SLICE_THICK)
+                    .map(f32::round);
+                if x < -w || x > ui.size[0] + w || y < 0. || y > ui.size[1] {
+                    continue;
+                }
+                let left = x - w * 0.5;
+                ui.rect(left - 1., y - 1., w + 2., 5., INK);
+                ui.rect(left, y, w, 3., EDGE);
+                ui.rect(left, y, (w * health).round(), 3., color);
+            }
+        }
+    }
     pub(crate) fn roster_ui(&self, ui: &mut Ui) {
         self.kit_ui(ui, None);
     }
@@ -733,6 +787,9 @@ impl Field {
         let r = &self.roster;
         let a = &r.a;
         let hero = a.hero;
+        if !a.dueling {
+            self.grove_bars(ui, true);
+        }
         let tight = h < 295. || w < 490.;
         // Project after the final camera fit. Each spark stays at least one
         // physical pixel wide at a steep angle or during a wide rebound.
@@ -800,6 +857,7 @@ impl Field {
                 format!("FUEL       {:>3}%", (fuel * 100.).round() as i32)
             }
             Bekonto => r.hunter.info(),
+            Elder => r.grove.info(a),
             Abaraku => r.voids.info(),
             Colossus => if level.is_some_and(|(p, _)| !p.has(JUMP)) {
                 "SPACE   JUMP"
@@ -1041,7 +1099,11 @@ impl Field {
         for (i, &key) in KEYS.iter().take(n).enumerate() {
             let xx = x0 + i as f32 * span;
             let cx = xx + span * 0.5;
-            let (remaining, duration) = self.recharge(i);
+            let (remaining, duration) = if hero == Elder && r.grove.recast(i) {
+                (0., 0.)
+            } else {
+                self.recharge(i)
+            };
             let hot = self.roster.hover.is_some_and(|p| {
                 (xx..xx + span).contains(&p[0]) && (row..row + h0).contains(&p[1])
             });
@@ -1298,10 +1360,10 @@ impl Field {
     }
     pub(crate) fn controls(&self) -> String {
         if self.roster.picking {
-            return "Select a hero    1-6".into();
+            return "Select a hero    1-7".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7 heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }

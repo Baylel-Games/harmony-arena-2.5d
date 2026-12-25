@@ -183,7 +183,7 @@ impl Net {
                         Some(Kumbaba) => (18., 51.),
                         Some(Bekonto) => (18., 54.),
                         Some(StarBoy) => (17.5, 54.),
-                        Some(Scorch) => (18.5, 54.),
+                        Some(Scorch | Elder) => (18.5, 54.),
                         Some(Abaraku) => (17.5, 60.),
                         None => (17., 42.),
                     };

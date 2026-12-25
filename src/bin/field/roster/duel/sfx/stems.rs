@@ -216,5 +216,10 @@ pub(super) enum Stem {
     LightAir,
     Aurora,
     Aura,
+    RootRise,
+    RootCrack,
+    VineLash,
+    BloomSnap,
+    LeafSpray,
 }
-pub(super) const N: usize = 214;
+pub(super) const N: usize = 219;

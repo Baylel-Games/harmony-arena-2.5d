@@ -4,11 +4,11 @@
 
 ## Kodu paylaş ve katıl
 
-Tüm oyuncular aynı **v0.6.9** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
+Tüm oyuncular aynı **v0.7.0** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
 
 | Lobide | İşlem |
 |---|---|
-| Herkes | **F1–F6** veya portreler ile kahraman seçer. **YOU** kendi kartını işaretler. |
+| Herkes | Portreden, **F1–F6** tuşlarıyla veya Elder için **7** ile kahraman seçer. **YOU** kendi kartını işaretler. |
 | Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **4 PLAYERS** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
@@ -47,11 +47,11 @@ Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyunc
 
 Tahmin sınırı 1’e 1 için 20, üç ve dört kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/14`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/15`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 
-Maçta **F1–F6** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Ölüyken yapılan seçim doğum zamanını değiştirmez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
+Maçta **F1–F6**, **7** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Ölüyken yapılan seçim doğum zamanını değiştirmez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
 
 Her misafir saniyede 60 komut üretir. Dört kişilik maçta, taşıma ek yükü hariç misafir başına yaklaşık 1.920 bayt/sn gönderim ve 5.760 bayt/sn alım gerekir. Aşağıdaki tablo 24 baytlık komut içeriğini gösterir.
 
@@ -64,9 +64,11 @@ Her misafir saniyede 60 komut üretir. Dört kişilik maçta, taşıma ek yükü
 | 14–15 | İki işaretli hareket bileşeni |
 | 16–19, 20–23 | Her eksen için çeyrek birim duyarlıkta zemin konumu ve nişan yönü. Konumların üst bitleri Bekonto’nun mühimmat seçimini taşır. |
 
-Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–6 aralığında kahraman numarasını taşır. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Rövanş oylamasında 14. bit açık, 6. ve 7. bitler kapalıdır. Üç seçim de tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
+Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–7 aralığında kahraman numarasını taşır. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Rövanş oylamasında 14. bit açık, 6. ve 7. bitler kapalıdır. Üç seçim de tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
+
+Elder’ın **E** sarmaşığı her adımda komuttaki zemin noktasına doğru döner. **Q** basılıyken aynı komut biti tekrar gönderilir. Bütün oyuncular dal duvarını, mermileri ve bitkileri kendi simülasyonlarında hesaplar. Twin Gates 2v2’de 49–54 ve 55–60 numaralı hedef yuvaları iki rakibin C bitkilerine ve R çağrılarına ayrılır. Bunlar kahraman veya koridor minyonu sayılmaz. Dallar sadece rakiplerin çarpışma haritasına eklenir.
 
 ## Grup maçlarının testleri
 
@@ -93,6 +95,8 @@ try {
 
 ### Dört kişilik Windows x64 denemesi · 25 Aralık 2026
 
+**v0.7.0** denemesinde kurucu ve üç misafir aynı Windows bilgisayarında ayrı süreçlerle kodlu lobiye girdi. Misafirlerden biri Elder’ı 7 ile seçti. Arena’da 493. karede, Twin Gates 2v2’de 813. karede bütün katılımcıların doğruladığı durumlar eşleşti. Sırasıyla üç kişilik Arena ve iki kişilik düelloya geçildi. Her iki maçta da 265. karede kalan oyuncuların durumları eşleşti. Tam maç denemesinde dört oyuncu hem Arena hem de Twin Gates için aynı kazananı gördü ve her iki rövanş da başladı.
+
 **v0.6.0** ile aynı Windows bilgisayarında kurucu ve üç misafir ayrı süreçlerde çalıştı. Arena’da 493. karede, Twin Gates 2v2’de 813. karede dört oyuncunun da onayladığı oyun durumları eşleşti. Lobi iki oyuncuya düştükten sonra 265. karede iki oyuncu aynı oyun durumunu gördü.
 
 Aktarmalı bağlantıdaki tam maç denemesinde dört oyuncu sırasıyla Q, C, E ve sağ tık yeteneklerini açtı. Batıdan bir oyuncu kuzeybatı kampını temizledi. Takım arkadaşı koridorda ilerledi. Kurucunun 1.112. karedeki kaydında aynı takımın iki oyuncusu 97 ve 68 XP’ye, diğer iki oyuncu 32’şer XP’ye sahipti. Dört istemci de kamp savaşçılarının katıldığını, oyuncuların farklı XP kazandığını ve maç sonunda aynı takımın kazandığını doğruladı. Dördü de yeni kahramanlarla rövanşa geçti. Bağlantı testi için savunmacılar açılıştan sonra yerlerinde bekledi.
@@ -114,7 +118,7 @@ Bu süreler test sırasındaki bağlantıya aittir. Dört ayrı evden oynandığ
 
 ## İki kişilik bağlantı testleri
 
-Önce ağ bağlantısı gerektirmeyen testleri çalıştır. Asimetrik gecikmede altı kahraman, 200 ms gidiş dönüşte yerel komut zamanı ve Bekonto’nun ağıyla başlayan savrulma ayrı ayrı kontrol edilebilir.
+Önce ağ bağlantısı gerektirmeyen testleri çalıştır. Asimetrik gecikmede yedi kahraman, 200 ms gidiş dönüşte yerel komut zamanı ve Bekonto’nun ağıyla başlayan savrulma ayrı ayrı kontrol edilebilir.
 
 ```powershell
 cargo test --release --locked --bin field asymmetric_jitter_resimulates_every_kit

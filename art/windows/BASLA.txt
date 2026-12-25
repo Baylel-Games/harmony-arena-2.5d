@@ -1,5 +1,5 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.6.9    /    Windows x64
+2.5D    /    v0.7.0    /    Windows x64
 
 Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 
@@ -13,7 +13,7 @@ Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
 2. Arkadaşları F8’e basar. Kodu yazar veya Ctrl+V ile yapıştırır,
    ardından Enter’a basarlar. Kod 12 karakterdir.
    Tireler ve büyük harfler isteğe bağlı.
-3. Lobide F1–F6 veya portrelerle kahramanınızı seçin.
+3. Lobide portreye tıkla. F1–F6 ilk altı kahramanı, 7 Elder’ı seçer.
    Herkes kendi kartında YOU işaretini görür. Kurucu P1’dir.
 4. Kurucu Tab ile haritayı değiştirebilir. Twin Gates’te EAST
    tarafındaki bir oyuncunun kartına tıklayıp onu yanına alabilir.
@@ -33,7 +33,7 @@ TWIN GATES    Dört kişi iki takıma ayrılır. Takım arkadaşına zarar
 1V1           İki kişi oynamak için kurucu SET 1V1 düğmesine basar.
               Arena’da 3-4 FFA, Twin Gates’te 4 PLAYERS grup modunu açar.
 
-Sonuçta F1–F6 ile kahraman seç. Herkes Backspace ile onaylayınca
+Sonuçta F1–F6 veya 7 ile kahraman seç. Herkes Backspace ile onaylayınca
 rövanş başlar. Kurucu F8 ile grubu aynı lobiye döndürebilir.
 Bu işlem için Esc menüsündeki F8 LOBBY düğmesi de kullanılabilir.
 F9 lobiden veya maçtan çıkar. Misafir ayrılırsa maç durur ve kalan
@@ -51,9 +51,9 @@ Seçim ekranında Tab ile haritayı değiştir veya üstteki sekmeye tıkla.
 Bir kahramanın kartına fareyle gel. Altındaki yetenek simgesine
 tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
 
-  ARENA        Karta tıkla ya da 1–6 ile antrenmana gir.
+  ARENA        Karta tıkla ya da 1–7 ile antrenmana gir.
                Y ile karşı ateşi aç. 0 ile seçim ekranına dön.
-  TWIN GATES   Y veya BOT düğmesiyle rakibini seç. 1–6 ile kendi
+  TWIN GATES   Y veya BOT düğmesiyle rakibini seç. 1–7 ile kendi
                kahramanını seçince çevrimdışı 1’e 1 maç başlar.
                İstersen oklarla kartlara göz atıp Enter’a bas.
 
@@ -113,7 +113,7 @@ efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
 TEST SFX seçili kahramanın Q sesini çalar. DEFAULTS ilk ayarlara
 döner. Seviyeler otomatik kaydedilir. Esc ile oyuna dön.
 
-Maç sırasında F1–F6 ile veya Esc menüsündeki portrelerden kahraman
+Maç sırasında F1–F6 veya 7 ile veya Esc menüsündeki portrelerden kahraman
 değiştir. Can oranın, konumun ve yetenek sürelerin korunur.
 Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
 maç devam eder. Bot maçı ve antrenman duraklar.
@@ -130,6 +130,10 @@ maç devam eder. Bot maçı ve antrenman duraklar.
 5  Bekonto    C ile av köpeklerini 6,2 saniyeliğine yolla.
               Q ile ağ at. 1–3 oku değiştirir.
 6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
+7  Elder      Sağ tıkla duvar kur, Q’yu basılı tutarak dalları at.
+              C ile bitki dik, R ile orman çağır. E ile sarmaşığı
+              farenle yönlendir. Rakip kahramana değince yanına
+              çıkarsın. Iskalarsan tekrar E ile ucuna gidebilirsin.
 
 F10 seçim ekranında ve antrenmanda tanıtımı açar. Boşlukla atla.
 Antrenman, bot maçı ve tanıtım çevrimdışı çalışır.

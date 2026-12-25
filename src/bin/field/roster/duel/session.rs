@@ -112,6 +112,7 @@ pub(crate) struct Game {
     saved: Option<Box<Scene>>,
     reel: Option<Box<reel::Reel>>,
     input: Command,
+    block_held_q: bool,
     elapsed: f32,
     audio: sfx::Bus,
     audition: hud::Audition,
@@ -173,6 +174,7 @@ impl Game {
             saved: None,
             reel: None,
             input: Command::default(),
+            block_held_q: false,
             elapsed: 0.,
             audio: sfx::Bus::default(),
             audition: hud::Audition::default(),
@@ -276,7 +278,7 @@ impl Game {
         match hero {
             Scorch | Abaraku | Bekonto => Colossus,
             Kumbaba => StarBoy,
-            Colossus | StarBoy => Scorch,
+            Colossus | StarBoy | Elder => Scorch,
         }
     }
     fn enter(
@@ -435,6 +437,9 @@ impl Game {
                 // A HUD click, including a disabled icon, consumes the mouse
                 // press until release and must never leak an auto attack.
                 self.settings.block_mouse |= k.hero.attack_held || k.hero.guard_held;
+                // Learning with Ctrl+Q consumes the whole key press, even
+                // if Ctrl is released first or a render frame sends no tick.
+                self.block_held_q |= slot == Q && k.hero.q_held;
                 let mut cmd = if progress.available(slot) {
                     Command::learn(slot)
                 } else {
@@ -651,6 +656,19 @@ impl Play for Game {
         // Freeze local play in the menu. A network client must continue
         // sending neutral ticks and reconciling its peer at the normal rate.
         let mut keys = *k;
+        // Repeat Q only for the local Elder, before networking and ability
+        // gates. Each held tick uses the existing Q bit in replay packets.
+        self.block_held_q &= k.hero.q_held;
+        if self.block_held_q {
+            keys.skills[0] = false;
+        } else if k.hero.q_held
+            && self.local_match().map_or_else(
+                || self.solo.roster.hero() == Elder,
+                |(hero, _)| hero == Elder,
+            )
+        {
+            keys.skills[0] = true;
+        }
         if self.settings.open {
             let ctx = self.options();
             keys = Keys::default();
@@ -809,7 +827,7 @@ impl Play for Game {
                     controls[0] = Command::default();
                 }
                 if self.solo.demo == "siege-switch"
-                    && (240..=1140).contains(&t)
+                    && (240..240 + HEROES.len() as u32 * 180).contains(&t)
                     && (t - 240).is_multiple_of(180)
                 {
                     let mut keys = Keys::default();
@@ -1538,7 +1556,7 @@ mod menu_tests {
                         assert_eq!(game.twin, twin);
                     }
                 }
-                assert_eq!(heard, 49);
+                assert_eq!(heard, HEROES.len() * 8 + 1);
             }
         }
     }
@@ -1556,7 +1574,7 @@ mod menu_tests {
     #[test]
     fn soundcheck_walks_the_entire_menu_once() {
         let mut preview = hud::Audition::default();
-        let mut seen = [[false; 9]; 6];
+        let mut seen = [[false; 9]; HEROES.len()];
         for frame in 1..=hud::Audition::check_frames() {
             let hero = preview.check(frame);
             if let Some((h, slot)) = preview.pending.take() {
@@ -1579,7 +1597,7 @@ mod menu_tests {
         g.solo.roster.cursor = Scorch;
         let mut k = Keys::default();
         k.hero.spar = true;
-        for rival in [Bekonto, StarBoy, Kumbaba, Scorch, Abaraku, Colossus] {
+        for rival in [Bekonto, StarBoy, Elder, Kumbaba, Scorch, Abaraku, Colossus] {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
             assert_eq!(g.bot_hero, rival);
             assert!(g.room.is_none());
@@ -1659,8 +1677,7 @@ mod menu_tests {
             .quads
             .iter()
             .rev()
-            .filter(|q| q.uv[2..] == [40., 40.])
-            .nth(1)
+            .find(|q| q.uv[0] == Bekonto as usize as f32 * 144. && q.uv[2..] == [40., 40.])
             .unwrap()
             .rect;
         ui.clear([800., 450.]);
@@ -1900,6 +1917,40 @@ mod menu_tests {
             assert!(d.siege.as_ref().unwrap().progress[0].has(R));
             assert_eq!(d.players[0].action_counts(), [0; 8]);
         }
+    }
+
+    #[test]
+    fn holding_q_to_learn_branch_spear_needs_a_fresh_press_to_throw() {
+        let (mut g, mut scene) = start_game();
+        let mut room = Room::new(Elder, 0);
+        room.siege = true;
+        room.offline = true;
+        g.room = Some(room);
+        g.enter(&mut scene, art(), Colossus).unwrap();
+        g.battle.as_mut().unwrap().view.phase = Phase::Live(LIMIT);
+        let mut k = Keys {
+            sprint: true,
+            ..Default::default()
+        };
+        k.skills[0] = true;
+        k.hero.q_held = true;
+        for t in 0..36 {
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+            k.skills[0] = false;
+            if t == 2 {
+                k.sprint = false;
+            }
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert!(d.siege.as_ref().unwrap().progress[0].has(Q));
+        assert_eq!(d.players[0].action_counts()[Q], 0);
+        g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        for _ in 0..49 {
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert_eq!(d.players[0].roster.grove.spears, 1);
+        assert!(d.players[0].roster.a.cd[Q] > 11.);
     }
 
     #[test]

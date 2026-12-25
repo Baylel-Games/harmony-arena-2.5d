@@ -198,6 +198,12 @@ CUTS = {
         "RadiantHigh": (4.132, 4.93), "LightAir": (6.439, 7.24),
         "Aurora": (10.616, 14.812), "Aura": (11.105, 13.622),
     },
+    # Elder one-shots. Keep growth, impact and travel separate so a
+    # missed bite or a cancelled descent never plays a hit by itself.
+    "roots": {"RootRise": (.24, 1.78), "RootCrack": (.265, .75)},
+    "vine": {"VineLash": (.133, .89)},
+    "snap": {"BloomSnap": (.236, .599)},
+    "leaves": {"LeafSpray": (.035, .699)},
 }
 
 

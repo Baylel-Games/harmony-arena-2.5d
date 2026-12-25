@@ -299,7 +299,7 @@ fn knockouts_respawn_without_resetting_structures_or_ending_match() {
 }
 
 #[test]
-#[ignore = "balance report, play six full deterministic sieges"]
+#[ignore = "balance report, play a full deterministic siege per hero"]
 fn lane_report() {
     let dual = std::env::var_os("DUAL_BOTS").is_some();
     let rivals = std::env::var_os("LANE_RIVALS").is_some();
@@ -1247,7 +1247,10 @@ fn towers_respond_to_the_actual_aggressor_on_either_team_in_two_vs_two() {
             d.siege.as_ref().unwrap().posts[id].focus,
             Some(Target::Unit(unit))
         );
-        d.players[enemy + 2].roster.a.hit(MAX_TARGETS - 1, 12., SUN);
+        d.players[enemy + 2]
+            .roster
+            .a
+            .hit(MATCH_TARGETS - 1, 12., SUN);
         d.step(&mut boards, art(), [Command::default(); 4]);
         let map = d.siege.as_ref().unwrap();
         assert_eq!(map.posts[id].focus, Some(Target::Hero(enemy + 2)));
@@ -1628,7 +1631,10 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
     assert_eq!(m.posts[fort].hp, tower.hp);
     assert_eq!(m.units[TROOPS].hp, MAX_SWORD_HP);
     assert!((Bekonto.hp() - game.players[3].roster.a.hp - 62.1).abs() < 0.001);
-    assert_eq!(game.players[0].roster.a.foes[MAX_TARGETS - 1].hit_count, 5);
+    assert_eq!(
+        game.players[0].roster.a.foes[MATCH_TARGETS - 1].hit_count,
+        5
+    );
     assert!(!game.captured(3));
 }
 

@@ -8,13 +8,22 @@ fn practice(hero: Hero) -> (Scene, Field) {
     (s, f)
 }
 #[test]
-fn four_complete_kits() {
+fn complete_stacked_kits() {
     let mut passing = vec![];
-    for h in [Abaraku, Colossus, Bekonto, StarBoy] {
+    for h in [Abaraku, Colossus, Bekonto, StarBoy, Elder] {
         let (mut s, mut f) = practice(h);
         while !f.done() {
             f.auto(&mut s, art(), 0., 1. / 60.);
             let a = &f.roster.a;
+            if h == Elder {
+                if f.frames == 691 {
+                    assert_eq!(f.roster.grove.held_target(), Some(1));
+                }
+                if f.frames == 1175 {
+                    assert!(f.roster.grove.recast(E));
+                    assert_eq!(f.roster.grove.held_target(), None);
+                }
+            }
             assert!(
                 a.z >= 0. && a.p.iter().all(|x| x.is_finite()) && a.free(a.p, RADIUS),
                 "{h:?} {} {:?} height {}",
@@ -27,11 +36,18 @@ fn four_complete_kits() {
                 .iter()
                 .all(|o| o.pos.iter().all(|x| x.is_finite()) && o.def < art().defs.len()));
         }
+        if h == Elder {
+            assert_eq!(f.roster.grove.spears, 9);
+            assert_eq!(
+                f.roster.grove.dives, 3,
+                "catch, leaf dive and unclaimed vine"
+            );
+        }
         if f.roster_report(false) {
             passing.push(h)
         }
     }
-    assert_eq!(passing, [Abaraku, Colossus, Bekonto, StarBoy])
+    assert_eq!(passing, [Abaraku, Colossus, Bekonto, StarBoy, Elder])
 }
 fn press(i: usize) -> Keys {
     let mut k = Keys::default();
@@ -533,7 +549,7 @@ fn hero_select_mouse_keyboard_and_held_click_are_isolated_from_combat() {
     f.ui(
         &mut ui,
         &UiInput {
-            pointer: Some([720., 212.]),
+            pointer: Some([617., 212.]),
             click: true,
             held: true,
             ..UiInput::default()

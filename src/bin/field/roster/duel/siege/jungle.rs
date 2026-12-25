@@ -163,7 +163,7 @@ impl<const N: usize> Battlefield<N> {
                             u.cooldown = if u.bow { 88 } else { 73 };
                             u.swing = if u.bow { 21 } else { 17 };
                             self.shots.push(Missile {
-                                source: Actor::Wild(if u.bow { "SPROUT" } else { "ELDER" }),
+                                source: Actor::Wild(if u.bow { "SPROUT" } else { "WARDEN" }),
                                 start: pt(u.p, 38.),
                                 to: p,
                                 team: NEUTRAL,

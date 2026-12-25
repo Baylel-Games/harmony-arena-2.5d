@@ -94,6 +94,7 @@ impl Progress {
             Colossus => [C, SHIFT, Q, R, E, B, JUMP],
             Bekonto => [C, Q, SHIFT, R, B, E, JUMP],
             StarBoy => [E, C, SHIFT, R, B, Q, JUMP],
+            Elder => [C, B, Q, R, E, SHIFT, JUMP],
         };
         order.into_iter().find(|&slot| self.available(slot))
     }

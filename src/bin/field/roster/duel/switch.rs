@@ -10,6 +10,7 @@ pub(super) struct PlayerSwitch {
     // Store absolute 60 Hz deadlines so they keep recharging off the field.
     glass: u32,
     fuel: u32,
+    blooms: (usize, u32),
     bolts: Option<(bekonto::Tip, usize, u32, u32)>,
     rolls: [u32; 3],
     flickers: [u32; 3],
@@ -21,6 +22,8 @@ impl PlayerSwitch {
         add(self.at);
         add(self.glass);
         add(self.fuel);
+        add(self.blooms.0 as u32);
+        add(self.blooms.1);
         if let Some((tip, ammo, swap, reload)) = self.bolts {
             add(tip as u32);
             add(ammo as u32);
@@ -52,6 +55,7 @@ impl PlayerSwitch {
         };
         match old.roster.hero() {
             Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
+            Elder => self.blooms = (old.roster.grove.spent, deadline(old.roster.grove.refill)),
             StarBoy => {
                 let light = &old.roster.light;
                 self.flickers = queue(light.spent, light.refill, 3.5);
@@ -73,6 +77,10 @@ impl PlayerSwitch {
         match hero {
             Kumbaba => next.ward.inherit_recharge(8, left(self.glass)),
             Scorch => next.combat.skills.refuel_in(left(self.fuel)),
+            Elder if self.blooms.1 > frame => {
+                next.roster.grove.spent = self.blooms.0;
+                next.roster.grove.refill = left(self.blooms.1);
+            }
             StarBoy => {
                 let light = &mut next.roster.light;
                 let mut pending = self.flickers.map(left).into_iter().filter(|&t| t > 0.);
@@ -162,6 +170,13 @@ impl<const N: usize> Contest<N> {
         // Keep catches, forced movement and KO, never the old kit's casts,
         // shields, minions summoned by a spell, or projectiles.
         a.foes.clone_from(&prev.foes);
+        if prev.hero == Elder {
+            // An untriggered seed belongs to this caster. It cannot pause
+            // while playing another hero and spring back after a swap.
+            for foe in &mut a.foes {
+                foe.parasite = Default::default();
+            }
+        }
         a.response.clone_from(&prev.response);
         a.knock.clone_from(&prev.knock);
         if a.tumbling() || a.knock.is_some() {

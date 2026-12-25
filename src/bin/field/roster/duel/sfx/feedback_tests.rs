@@ -297,7 +297,7 @@ fn a_void_shield_absorbs_a_fireball_without_a_flame_or_sword_hit() {
 }
 
 #[test]
-fn six_hero_sound_reel() {
+fn roster_sound_reel() {
     let mut sound = Sound::default();
     sound.record();
     for (hero, range, frames, expected) in [
@@ -312,6 +312,12 @@ fn six_hero_sound_reel() {
             &[Punch, IceHook, HammerEnd, FrostHit, Crush],
         ),
         (Bekonto, 180., 270, &[VenomTip, FrostTip, BlastTip]),
+        (
+            Elder,
+            186.,
+            208,
+            &[BriarCast, SeedStrike, PlantBud, BloomBite],
+        ),
     ] {
         let (mut d, mut b) = stage(hero, range);
         let mut bus = Bus {
@@ -327,7 +333,7 @@ fn six_hero_sound_reel() {
                 ..Default::default()
             };
             match hero {
-                StarBoy | Kumbaba | Colossus | Scorch => {
+                StarBoy | Kumbaba | Colossus | Scorch | Elder => {
                     let end = match hero {
                         StarBoy => 133,
                         Scorch => 94,
@@ -340,7 +346,7 @@ fn six_hero_sound_reel() {
                             cmd.buttons |= 1 << L;
                         }
                     }
-                    if t == 145 && matches!(hero, Colossus | Scorch) {
+                    if t == 145 && matches!(hero, Colossus | Scorch | Elder) {
                         cmd.buttons |= 1 << C;
                     }
                 }

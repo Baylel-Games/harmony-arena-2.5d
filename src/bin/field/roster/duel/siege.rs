@@ -35,7 +35,7 @@ const CAMPS: usize = 4;
 const WILD: usize = CAMPS * 2;
 const LINE_UNITS: usize = 24;
 pub(super) const TROOPS: usize = LINE_UNITS + WILD;
-const _: () = assert!(2 + PER_SIDE + TROOPS + WILD == MAX_TARGETS);
+const _: () = assert!(2 + PER_SIDE + TROOPS + WILD == MATCH_TARGETS);
 pub(super) const WAVE: u32 = 18 * 60;
 const FIRST_WAVE: u32 = 48;
 // The opening patrol is already between the two outer posts. Its lead
@@ -87,7 +87,7 @@ pub(super) enum Target {
 impl Target {
     pub(super) fn slot(self) -> usize {
         match self {
-            Self::Hero(i) if i >= 2 => MAX_TARGETS - 1,
+            Self::Hero(i) if i >= 2 => MATCH_TARGETS - 1,
             Self::Hero(_) => 0,
             Self::Post(id) => 1 + id % PER_SIDE,
             Self::Unit(id) => 1 + PER_SIDE + id % TROOPS,
@@ -97,7 +97,7 @@ impl Target {
     fn from_slot(team: usize, slot: usize) -> Self {
         if slot == 0 {
             Self::Hero(team)
-        } else if slot == MAX_TARGETS - 1 {
+        } else if slot == MATCH_TARGETS - 1 {
             Self::Hero(team + 2)
         } else if slot <= PER_SIDE {
             Self::Post(team * PER_SIDE + slot - 1)
@@ -493,6 +493,7 @@ impl<const N: usize> Battlefield<N> {
         f.combat.target = None;
         let a = &mut f.roster.a;
         a.dueling = true;
+        a.arena_duel = false;
         a.p = f.position;
         a.yaw = f.yaw;
         a.walls = terrain();
@@ -712,7 +713,7 @@ impl<const N: usize> Battlefield<N> {
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
-                            Scorch => 0.88 + near * 0.19,
+                            Scorch | Elder => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
                         let p = u.p;

@@ -47,6 +47,7 @@ impl Sight {
             Bekonto => distance / tempo::court(8200.),
             Scorch => distance / tempo::FIRE_SPEED,
             StarBoy => 0.11,
+            Elder => 0.17,
             _ => 0.,
         };
         let age = (time - self.at + SAMPLE + 1) as f32 / 60.;
@@ -212,7 +213,7 @@ impl Siege {
             match a.hero {
                 Scorch | StarBoy => keys.skills[1] = true,
                 Kumbaba => keys.skills[0] = true,
-                Colossus => keys.hero.giant = true,
+                Colossus | Elder => keys.hero.giant = true,
                 Abaraku => keys.skills[2] = true,
                 Bekonto => keys.hero.number = 3,
             }
@@ -592,6 +593,31 @@ impl Siege {
                         keys.primary |= period.is_multiple_of(28);
                         keys.hero.guard_held = period % 305 < 45;
                         keys.skills[2] = period % 305 == 1;
+                    }
+                    Elder => {
+                        let rival = kind == Focus::Rival;
+                        if f.roster.grove.branches() > 0
+                            && (a.ready(Q) || f.roster.grove.throwing())
+                            && d < 880.
+                        {
+                            keys.skills[0] = true;
+                        } else if a.ready(R) && rival && d < 550. && chance(period + 17) {
+                            keys.secondary = true;
+                        } else if a.ready(C) && d < 570. && chance(period + 7) {
+                            keys.hero.giant = true;
+                        } else if a.ready(E)
+                            && rival
+                            && d < 420.
+                            && !low
+                            && dist_to_post > 658.
+                            && chance(period + 22)
+                        {
+                            keys.skills[1] = true;
+                        } else if a.ready(B) && d > 156. && chance(period + 37) {
+                            keys.skills[2] = true;
+                        } else if rival && d < 128. && a.ready(SHIFT) && chance(period + 42) {
+                            keys.hero.dash = true;
+                        }
                     }
                     StarBoy => {
                         keys.skills[1] = chance(period);

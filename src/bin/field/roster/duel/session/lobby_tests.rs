@@ -379,6 +379,8 @@ fn full_matches_and_rematches_finish_from_only_gameplay_commands() {
     }
 }
 
+const OPENERS: [usize; 4] = [Q, C, E, C];
+
 fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) -> u32 {
     let host = player_id == 0;
     let begin = Instant::now();
@@ -439,10 +441,10 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                 }
             } else if correct && !host && last_ready != Some(s.generation) {
                 if id == 2 {
-                    click(g, [363., 277.]); // F4, Colossus
+                    click(g, [320., 277.]); // F4, Colossus
                 } else {
                     let mut keys = Keys::default();
-                    keys.hero.choose = [2, 6, 4, 3][id];
+                    keys.hero.choose = [2, 6, 4, 7][id];
                     g.update(scene, art(), &keys, 0., 1. / 60.);
                 }
                 overlay.clear([640., 360.]);
@@ -489,14 +491,14 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
         assert!(m.view.siege.is_none());
         assert_eq!(
             m.confirmed.players.each_ref().map(|p| p.roster.hero()),
-            [Scorch, Colossus, Abaraku]
+            [Scorch, Colossus, Elder]
         );
     }
     if let Some(m) = &g.four {
         assert_eq!(m.local, local);
         assert_eq!(
             m.confirmed.players[local].roster.hero(),
-            [Scorch, StarBoy, Colossus, Abaraku][id]
+            [Scorch, StarBoy, Colossus, Elder][id]
         );
     }
     let start = Instant::now();
@@ -580,7 +582,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
         if stage == 1 {
             let d = &g.four.as_ref().unwrap().view;
             let map = d.siege.as_ref().unwrap();
-            let start = [Q, C, E, B][local];
+            let start = OPENERS[local];
             if matches!(d.phase, Phase::Ready(_) | Phase::Live(_)) {
                 if map.progress[local].available(start) {
                     k = learn_input(start);
@@ -661,7 +663,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
             if m.confirmed.frame >= check && digest.is_none() {
                 if stage == 1 {
                     let map = m.confirmed.siege.as_ref().unwrap();
-                    for (seat, key) in [Q, C, E, B].into_iter().enumerate() {
+                    for (seat, key) in OPENERS.into_iter().enumerate() {
                         assert!(
                             map.progress[seat].has(key),
                             "client {id} missing skill on seat {seat}"

@@ -50,7 +50,9 @@ pub(super) fn input(seat: usize, generation: u32, packet: Packet) -> Wire {
 }
 pub(super) fn request(generation: u32, act: Action) -> Option<Wire> {
     match act {
-        Action::Hero(hero) if hero < 6 => Some(message(PICK, hero as usize, generation)),
+        Action::Hero(hero) if hero < crate::net::HERO_COUNT => {
+            Some(message(PICK, hero as usize, generation))
+        }
         Action::Ready(v) => Some(message(READY, v as usize, generation)),
         Action::Input(p) => Some(input(0, generation, p)),
         _ => None,
@@ -58,7 +60,7 @@ pub(super) fn request(generation: u32, act: Action) -> Option<Wire> {
 }
 pub(super) fn decode_action(data: Wire) -> Result<(u32, Action), &'static str> {
     let action = match data[0] {
-        PICK if data[1] < 6 => Action::Hero(data[1]),
+        PICK if data[1] < crate::net::HERO_COUNT => Action::Hero(data[1]),
         READY if data[1] <= 1 => Action::Ready(data[1] != 0),
         INPUT if data[1] == 0 => Action::Input(data[8..].try_into().unwrap()),
         _ => return Err(BAD),
@@ -77,7 +79,7 @@ pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
             for (i, &n) in data[8..12].iter().enumerate() {
                 if n == 255 {
                     s.players[i] = None;
-                } else if n & 127 < 6 {
+                } else if n & 127 < crate::net::HERO_COUNT {
                     s.players[i] = Some(Member {
                         hero: n & 127,
                         ready: n >= 128,
@@ -132,7 +134,7 @@ mod tests {
             (3, 0),
             (3, 4),
             (8, 255),
-            (9, 6),
+            (9, crate::net::HERO_COUNT),
             (11, 255),
         ] {
             let mut b = roster(state, 3);

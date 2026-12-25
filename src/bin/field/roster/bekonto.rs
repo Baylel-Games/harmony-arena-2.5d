@@ -866,7 +866,9 @@ impl Hunter {
                 // only receives its own arrow if the player points at it.
                 if !a.foes[i].hidden
                     && (!a.foes[i].structure || a.target == Some(i))
-                    && (a.foes.len() <= 2 || dist(a.p, p) < tempo::court(4000.))
+                    // A first pet increases the slot count, but cannot
+                    // permanently shorten a 1v1 opponent's mark range.
+                    && (a.arena_duel || !a.dueling || dist(a.p, p) < tempo::court(4000.))
                     && a.clear(a.p, p)
                 {
                     selected.push(i);

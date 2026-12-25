@@ -136,6 +136,16 @@ fn choreography(hero: Hero, slot: usize) -> Pattern {
             Wake(3, 18., 89.),
             Scatter(3, 79., 49.),
         ],
+        Elder => [
+            Volley(2, 0.63),
+            Fold(5, 38., 15.),
+            Halo(4, 25., 46.),
+            Volley(3, 0.83),
+            Fold(4, 32., 9.),
+            Scatter(9, 120., 91.),
+            Wake(4, 29., 39.),
+            Scatter(3, 75., 61.),
+        ],
         StarBoy => [
             Volley(2, 0.76),
             Volley(4, 0.65),
@@ -160,6 +170,7 @@ impl Arena {
             Colossus => "ice-fork",
             Bekonto => "quill",
             StarBoy => "sun-spear",
+            Elder => "grove-leaf",
         };
         let hand = if n.is_multiple_of(2) { -1. } else { 1. };
         let facing_dir = polar(self.yaw);

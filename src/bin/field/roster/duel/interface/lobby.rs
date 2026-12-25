@@ -154,8 +154,8 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
 }
 pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: Hero) -> Option<u8> {
     let [x, y, w, h] = rect;
-    let step = ((w + 4.) / 6.).floor().min(95.);
-    let start = x + (w - 6. * step + 4.) * 0.5;
+    let step = ((w + 4.) / HEROES.len() as f32).floor().min(95.);
+    let start = x + (w - HEROES.len() as f32 * step + 4.) * 0.5;
     let mut pick = None;
     for (i, &option) in HEROES.iter().enumerate() {
         let left = (start + i as f32 * step).round();
@@ -194,7 +194,7 @@ pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: He
             y + ((h - 7.) * 0.5).floor(),
             1.,
             if active { c } else { COOL },
-            &format!("F{}", i + 1),
+            option.shortcut(),
         );
         ui.frame(left, y, bw, h, c);
         if selected {
@@ -549,13 +549,13 @@ impl Game {
             27.
         };
         let foot = y + h - height - pad;
-        let bw = if tiny { 72. } else { 95. };
+        let back_width = if tiny { 72. } else { 95. };
         if button(
             ui,
             input,
-            l + bw * 0.5,
+            l + back_width * 0.5,
             foot,
-            [bw, height],
+            [back_width, height],
             COOL,
             "F9 LEAVE",
         ) {
@@ -577,18 +577,22 @@ impl Game {
         };
         let accept =
             button(ui, input, right - bw * 0.5, foot, [bw, height], color, text) || input.accept;
-        let details = if tiny {
-            r.hero.name().into()
+        // The extra shortcut must fit between the two lobby buttons,
+        // including on a narrow browser canvas with a long hero name.
+        let available = inner - back_width - bw;
+        let full = format!("F1-F6 / 7    {}", r.hero.name());
+        let details = if width(&full, 1.) + 12. <= available {
+            &full
         } else {
-            format!("F1-F6  /  {}", r.hero.name())
+            r.hero.name()
         };
         label(
             ui,
-            center - if tiny { 22. } else { 30. },
+            l + back_width + available * 0.5,
             foot + ((height - 7.) * 0.5).floor(),
             1.,
             BONE,
-            &details,
+            details,
         );
         if copy {
             self.action = 1;

@@ -211,7 +211,7 @@ impl<const N: usize> Battlefield<N> {
             }
             Target::Wild(id) => {
                 let u = self.wild[id];
-                (if u.bow { "SPROUT" } else { "ELDER" }, u.hp, u.max())
+                (if u.bow { "SPROUT" } else { "WARDEN" }, u.hp, u.max())
             }
             Target::Unit(id) if self.units[id].team == enemy => {
                 let u = self.units[id];
@@ -219,7 +219,7 @@ impl<const N: usize> Battlefield<N> {
                     if u.bow {
                         "SPROUT"
                     } else {
-                        "ELDER"
+                        "WARDEN"
                     }
                 } else if u.captain {
                     "CAPTAIN"

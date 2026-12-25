@@ -308,6 +308,7 @@ pub struct HeroKeys {
     pub giant: bool,
     pub jump: bool,
     pub space_held: bool,
+    pub q_held: bool,
     pub guard_held: bool,
     pub change: bool,
     pub harmony: bool,
@@ -1273,6 +1274,7 @@ impl Demo {
         let mut hero = std::mem::take(&mut self.hero_keys);
         hero.guard_held = hero_mode && self.held.right_down;
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
+        hero.q_held = hero_mode && self.held.keys.contains(&KeyCode::KeyQ);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
         let sprint = if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0
@@ -1678,6 +1680,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }
                         KeyCode::Backspace => { demo.hero_keys.reset = true; return; }
                         KeyCode::Digit0 => { demo.hero_keys.selector = true; return; }
+                        KeyCode::Digit7 => { demo.hero_keys.choose = 7; return; }
                         _ if [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6].contains(&code) => {
                             demo.hero_keys.choose = match code {
                                 KeyCode::F1 => 1, KeyCode::F2 => 2, KeyCode::F3 => 3,

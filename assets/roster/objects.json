@@ -4328,6 +4328,802 @@
      "parts": []
     }
    ]
+  },
+  {
+   "id": "elder-idle",
+   "w": 48,
+   "h": 40,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-idle-0.png",
+      "sheets/elder-idle-1.png",
+      "sheets/elder-idle-2.png",
+      "sheets/elder-idle-3.png",
+      "sheets/elder-idle-4.png",
+      "sheets/elder-idle-5.png",
+      "sheets/elder-idle-6.png",
+      "sheets/elder-idle-7.png",
+      "sheets/elder-idle-8.png",
+      "sheets/elder-idle-9.png",
+      "sheets/elder-idle-10.png",
+      "sheets/elder-idle-11.png",
+      "sheets/elder-idle-12.png",
+      "sheets/elder-idle-13.png",
+      "sheets/elder-idle-14.png",
+      "sheets/elder-idle-15.png",
+      "sheets/elder-idle-16.png",
+      "sheets/elder-idle-17.png",
+      "sheets/elder-idle-18.png",
+      "sheets/elder-idle-19.png",
+      "sheets/elder-idle-20.png",
+      "sheets/elder-idle-21.png",
+      "sheets/elder-idle-22.png",
+      "sheets/elder-idle-23.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-run",
+   "w": 50,
+   "h": 86,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-run-0.png",
+      "sheets/elder-run-1.png",
+      "sheets/elder-run-2.png",
+      "sheets/elder-run-3.png",
+      "sheets/elder-run-4.png",
+      "sheets/elder-run-5.png",
+      "sheets/elder-run-6.png",
+      "sheets/elder-run-7.png",
+      "sheets/elder-run-8.png",
+      "sheets/elder-run-9.png",
+      "sheets/elder-run-10.png",
+      "sheets/elder-run-11.png",
+      "sheets/elder-run-12.png",
+      "sheets/elder-run-13.png",
+      "sheets/elder-run-14.png",
+      "sheets/elder-run-15.png",
+      "sheets/elder-run-16.png",
+      "sheets/elder-run-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-jump",
+   "w": 66,
+   "h": 66,
+   "count": 68,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-jump-0.png",
+      "sheets/elder-jump-1.png",
+      "sheets/elder-jump-2.png",
+      "sheets/elder-jump-3.png",
+      "sheets/elder-jump-4.png",
+      "sheets/elder-jump-5.png",
+      "sheets/elder-jump-6.png",
+      "sheets/elder-jump-7.png",
+      "sheets/elder-jump-8.png",
+      "sheets/elder-jump-9.png",
+      "sheets/elder-jump-10.png",
+      "sheets/elder-jump-11.png",
+      "sheets/elder-jump-12.png",
+      "sheets/elder-jump-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-cast1",
+   "w": 74,
+   "h": 100,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-cast1-0.png",
+      "sheets/elder-cast1-1.png",
+      "sheets/elder-cast1-2.png",
+      "sheets/elder-cast1-3.png",
+      "sheets/elder-cast1-4.png",
+      "sheets/elder-cast1-5.png",
+      "sheets/elder-cast1-6.png",
+      "sheets/elder-cast1-7.png",
+      "sheets/elder-cast1-8.png",
+      "sheets/elder-cast1-9.png",
+      "sheets/elder-cast1-10.png",
+      "sheets/elder-cast1-11.png",
+      "sheets/elder-cast1-12.png",
+      "sheets/elder-cast1-13.png",
+      "sheets/elder-cast1-14.png",
+      "sheets/elder-cast1-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-cast2",
+   "w": 76,
+   "h": 106,
+   "count": 62,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-cast2-0.png",
+      "sheets/elder-cast2-1.png",
+      "sheets/elder-cast2-2.png",
+      "sheets/elder-cast2-3.png",
+      "sheets/elder-cast2-4.png",
+      "sheets/elder-cast2-5.png",
+      "sheets/elder-cast2-6.png",
+      "sheets/elder-cast2-7.png",
+      "sheets/elder-cast2-8.png",
+      "sheets/elder-cast2-9.png",
+      "sheets/elder-cast2-10.png",
+      "sheets/elder-cast2-11.png",
+      "sheets/elder-cast2-12.png",
+      "sheets/elder-cast2-13.png",
+      "sheets/elder-cast2-14.png",
+      "sheets/elder-cast2-15.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-cast3",
+   "w": 66,
+   "h": 110,
+   "count": 62,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-cast3-0.png",
+      "sheets/elder-cast3-1.png",
+      "sheets/elder-cast3-2.png",
+      "sheets/elder-cast3-3.png",
+      "sheets/elder-cast3-4.png",
+      "sheets/elder-cast3-5.png",
+      "sheets/elder-cast3-6.png",
+      "sheets/elder-cast3-7.png",
+      "sheets/elder-cast3-8.png",
+      "sheets/elder-cast3-9.png",
+      "sheets/elder-cast3-10.png",
+      "sheets/elder-cast3-11.png",
+      "sheets/elder-cast3-12.png",
+      "sheets/elder-cast3-13.png",
+      "sheets/elder-cast3-14.png",
+      "sheets/elder-cast3-15.png",
+      "sheets/elder-cast3-16.png",
+      "sheets/elder-cast3-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-wall",
+   "w": 102,
+   "h": 90,
+   "count": 63,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-wall-0.png",
+      "sheets/elder-wall-1.png",
+      "sheets/elder-wall-2.png",
+      "sheets/elder-wall-3.png",
+      "sheets/elder-wall-4.png",
+      "sheets/elder-wall-5.png",
+      "sheets/elder-wall-6.png",
+      "sheets/elder-wall-7.png",
+      "sheets/elder-wall-8.png",
+      "sheets/elder-wall-9.png",
+      "sheets/elder-wall-10.png",
+      "sheets/elder-wall-11.png",
+      "sheets/elder-wall-12.png",
+      "sheets/elder-wall-13.png",
+      "sheets/elder-wall-14.png",
+      "sheets/elder-wall-15.png",
+      "sheets/elder-wall-16.png",
+      "sheets/elder-wall-17.png",
+      "sheets/elder-wall-18.png",
+      "sheets/elder-wall-19.png",
+      "sheets/elder-wall-20.png",
+      "sheets/elder-wall-21.png",
+      "sheets/elder-wall-22.png",
+      "sheets/elder-wall-23.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-vine",
+   "w": 66,
+   "h": 48,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.75,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-vine-0.png",
+      "sheets/elder-vine-1.png",
+      "sheets/elder-vine-2.png",
+      "sheets/elder-vine-3.png",
+      "sheets/elder-vine-4.png",
+      "sheets/elder-vine-5.png",
+      "sheets/elder-vine-6.png",
+      "sheets/elder-vine-7.png",
+      "sheets/elder-vine-8.png",
+      "sheets/elder-vine-9.png",
+      "sheets/elder-vine-10.png",
+      "sheets/elder-vine-11.png",
+      "sheets/elder-vine-12.png",
+      "sheets/elder-vine-13.png",
+      "sheets/elder-vine-14.png",
+      "sheets/elder-vine-15.png",
+      "sheets/elder-vine-16.png",
+      "sheets/elder-vine-17.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-sink",
+   "w": 56,
+   "h": 94,
+   "count": 69,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-sink-0.png",
+      "sheets/elder-sink-1.png",
+      "sheets/elder-sink-2.png",
+      "sheets/elder-sink-3.png",
+      "sheets/elder-sink-4.png",
+      "sheets/elder-sink-5.png",
+      "sheets/elder-sink-6.png",
+      "sheets/elder-sink-7.png",
+      "sheets/elder-sink-8.png",
+      "sheets/elder-sink-9.png",
+      "sheets/elder-sink-10.png",
+      "sheets/elder-sink-11.png",
+      "sheets/elder-sink-12.png",
+      "sheets/elder-sink-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-emerge",
+   "w": 72,
+   "h": 90,
+   "count": 65,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-emerge-0.png",
+      "sheets/elder-emerge-1.png",
+      "sheets/elder-emerge-2.png",
+      "sheets/elder-emerge-3.png",
+      "sheets/elder-emerge-4.png",
+      "sheets/elder-emerge-5.png",
+      "sheets/elder-emerge-6.png",
+      "sheets/elder-emerge-7.png",
+      "sheets/elder-emerge-8.png",
+      "sheets/elder-emerge-9.png",
+      "sheets/elder-emerge-10.png",
+      "sheets/elder-emerge-11.png",
+      "sheets/elder-emerge-12.png",
+      "sheets/elder-emerge-13.png",
+      "sheets/elder-emerge-14.png",
+      "sheets/elder-emerge-15.png",
+      "sheets/elder-emerge-16.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-curl",
+   "w": 66,
+   "h": 86,
+   "count": 64,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-curl-0.png",
+      "sheets/elder-curl-1.png",
+      "sheets/elder-curl-2.png",
+      "sheets/elder-curl-3.png",
+      "sheets/elder-curl-4.png",
+      "sheets/elder-curl-5.png",
+      "sheets/elder-curl-6.png",
+      "sheets/elder-curl-7.png",
+      "sheets/elder-curl-8.png",
+      "sheets/elder-curl-9.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-forest",
+   "w": 92,
+   "h": 98,
+   "count": 70,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.875,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-forest-0.png",
+      "sheets/elder-forest-1.png",
+      "sheets/elder-forest-2.png",
+      "sheets/elder-forest-3.png",
+      "sheets/elder-forest-4.png",
+      "sheets/elder-forest-5.png",
+      "sheets/elder-forest-6.png",
+      "sheets/elder-forest-7.png",
+      "sheets/elder-forest-8.png",
+      "sheets/elder-forest-9.png",
+      "sheets/elder-forest-10.png",
+      "sheets/elder-forest-11.png",
+      "sheets/elder-forest-12.png",
+      "sheets/elder-forest-13.png",
+      "sheets/elder-forest-14.png",
+      "sheets/elder-forest-15.png",
+      "sheets/elder-forest-16.png",
+      "sheets/elder-forest-17.png",
+      "sheets/elder-forest-18.png",
+      "sheets/elder-forest-19.png",
+      "sheets/elder-forest-20.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "treant-idle",
+   "w": 82,
+   "h": 54,
+   "count": 64,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5833333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/treant-idle-0.png",
+      "sheets/treant-idle-1.png",
+      "sheets/treant-idle-2.png",
+      "sheets/treant-idle-3.png",
+      "sheets/treant-idle-4.png",
+      "sheets/treant-idle-5.png",
+      "sheets/treant-idle-6.png",
+      "sheets/treant-idle-7.png",
+      "sheets/treant-idle-8.png",
+      "sheets/treant-idle-9.png",
+      "sheets/treant-idle-10.png",
+      "sheets/treant-idle-11.png",
+      "sheets/treant-idle-12.png",
+      "sheets/treant-idle-13.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "treant-run",
+   "w": 86,
+   "h": 100,
+   "count": 66,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/treant-run-0.png",
+      "sheets/treant-run-1.png",
+      "sheets/treant-run-2.png",
+      "sheets/treant-run-3.png",
+      "sheets/treant-run-4.png",
+      "sheets/treant-run-5.png",
+      "sheets/treant-run-6.png",
+      "sheets/treant-run-7.png",
+      "sheets/treant-run-8.png",
+      "sheets/treant-run-9.png",
+      "sheets/treant-run-10.png",
+      "sheets/treant-run-11.png",
+      "sheets/treant-run-12.png",
+      "sheets/treant-run-13.png",
+      "sheets/treant-run-14.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "treant-rise",
+   "w": 138,
+   "h": 130,
+   "count": 71,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/treant-rise-0.png",
+      "sheets/treant-rise-1.png",
+      "sheets/treant-rise-2.png",
+      "sheets/treant-rise-3.png",
+      "sheets/treant-rise-4.png",
+      "sheets/treant-rise-5.png",
+      "sheets/treant-rise-6.png",
+      "sheets/treant-rise-7.png",
+      "sheets/treant-rise-8.png",
+      "sheets/treant-rise-9.png",
+      "sheets/treant-rise-10.png",
+      "sheets/treant-rise-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "treant-swing",
+   "w": 140,
+   "h": 98,
+   "count": 67,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/treant-swing-0.png",
+      "sheets/treant-swing-1.png",
+      "sheets/treant-swing-2.png",
+      "sheets/treant-swing-3.png",
+      "sheets/treant-swing-4.png",
+      "sheets/treant-swing-5.png",
+      "sheets/treant-swing-6.png",
+      "sheets/treant-swing-7.png",
+      "sheets/treant-swing-8.png",
+      "sheets/treant-swing-9.png",
+      "sheets/treant-swing-10.png",
+      "sheets/treant-swing-11.png",
+      "sheets/treant-swing-12.png",
+      "sheets/treant-swing-13.png",
+      "sheets/treant-swing-14.png",
+      "sheets/treant-swing-15.png",
+      "sheets/treant-swing-16.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-knock",
+   "w": 90,
+   "h": 100,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-knock-0.png",
+      "sheets/elder-knock-1.png",
+      "sheets/elder-knock-2.png",
+      "sheets/elder-knock-3.png",
+      "sheets/elder-knock-4.png",
+      "sheets/elder-knock-5.png",
+      "sheets/elder-knock-6.png",
+      "sheets/elder-knock-7.png",
+      "sheets/elder-knock-8.png",
+      "sheets/elder-knock-9.png",
+      "sheets/elder-knock-10.png",
+      "sheets/elder-knock-11.png"
+     ],
+     "parts": []
+    }
+   ]
+  },
+  {
+   "id": "elder-getup",
+   "w": 82,
+   "h": 92,
+   "count": 61,
+   "indexed": true,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [],
+     "blink": [],
+     "frames": [
+      "sheets/elder-getup-0.png",
+      "sheets/elder-getup-1.png",
+      "sheets/elder-getup-2.png",
+      "sheets/elder-getup-3.png",
+      "sheets/elder-getup-4.png",
+      "sheets/elder-getup-5.png",
+      "sheets/elder-getup-6.png",
+      "sheets/elder-getup-7.png",
+      "sheets/elder-getup-8.png",
+      "sheets/elder-getup-9.png",
+      "sheets/elder-getup-10.png",
+      "sheets/elder-getup-11.png"
+     ],
+     "parts": []
+    }
+   ]
   }
  ]
 }

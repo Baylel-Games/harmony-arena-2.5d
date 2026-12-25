@@ -23,6 +23,20 @@ macro_rules! cues {
 }
 
 cues! {
+    // Elder. A pod opens at the hand, then bark and soil answer on hit.
+    BriarCast 416 { [LeafSpray] 82 128 0; [Sheaf,Cord,GrassNorth,GrassSouth] 34 137 6; [BloomSnap] 36 142 47; }
+    BarkWall 1180 { [RootRise] 78 145 0; [GrassEast,GrassWest] 42 110 64; [RootCrack] 33 131 216; [LeafSpray] 46 86 415; }
+    PlantBud 518 { [LeafSpray] 66 128 0; [Dirt,GrassWest] 51 84 14; [BloomSnap] 46 101 81; }
+    SpearCast 528 { [VineLash] 72 135 0; [LeafSpray] 41 143 14; [Whip,Cord] 42 121 18; }
+    VineCast 930 { [VineLash] 83 92 0; [LeafSpray] 61 85 36; [RootCrack] 26 170 130; }
+    ForestCall 2110 { [RootRise] 90 83 0; [Boulder,Granite] 49 76 41; [VineLash] 48 73 253; [RootCrack] 59 98 483; [LeafSpray] 56 68 798; }
+    LeafLaunch 676 { [LeafSpray] 86 106 0; [GrassNorth,GrassEast] 57 113 8; [Cord,Sheaf] 38 85 29; }
+    RootRush 623 { [VineLash] 62 134 0; [GrassEast,GrassWest] 55 92 0; [RootCrack] 48 134 12; }
+    SeedStrike 390 { [BloomSnap] 76 116 0; [Thud,Body,Dirt] 52 128 4; [LeafSpray] 29 153 38; }
+    RootStrike 680 { [RootCrack] 69 102 0; [BloomSnap] 62 79 11; [Granite,Boulder] 42 128 19; }
+    BloomBite 355 { [BloomSnap] 86 102 0; [Tooth,Thud] 43 114 8; }
+    Burrow 865 { [Dirt,Rubble] 50 86 0; [RootRise] 66 112 6; [VineLash] 56 98 95; }
+    GroveStep 378 { [GrassNorth,GrassEast,GrassSouth,GrassWest] 84 113 0; [Dirt,HeelSoft] 47 102 8; }
     // Kumbaba · singing steel over a short spray of dry grains. The
     // flurry sweeps are triggered separately at each apparition.
     Cut 392 { [DrawSteel,ReverseCut,Arc,Sickle] 79 133 0; [Edge,SteelSong] 57 143 0; [Grit,Grains,Dust] 32 162 25; }

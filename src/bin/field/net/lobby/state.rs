@@ -92,7 +92,7 @@ impl State {
         if self.playing {
             return Err(IN_GAME);
         }
-        if hero >= 6 {
+        if hero >= crate::net::HERO_COUNT {
             return Err(BAD);
         }
         if self.complete() {
@@ -129,7 +129,7 @@ impl State {
         }
         let member = self.players[id].as_mut().unwrap();
         match action {
-            Action::Hero(hero) if hero < 6 && member.hero != hero => {
+            Action::Hero(hero) if hero < crate::net::HERO_COUNT && member.hero != hero => {
                 member.hero = hero;
                 member.ready = id == 0;
             }
