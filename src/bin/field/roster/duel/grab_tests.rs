@@ -140,9 +140,29 @@ fn divine_punishment_holds_for_all_four_hits() {
         positions(),
         R,
         12,
-        &[20., 25., 25., 40.],
+        &[15., 20., 20., 35.],
         false,
     );
+}
+
+#[test]
+fn divine_punishment_deals_ninety_damage_on_the_original_beats() {
+    let (mut game, mut boards) = Duel::new(art(), [StarBoy, Bekonto]).unwrap();
+    game.stage(positions());
+    game.phase = Phase::Live(LIMIT);
+    let cast = Command::from_keys(&skill(R), 0., Some([1., 0.]), None, false);
+    let mut hits = Vec::new();
+    for frame in 1..=150 {
+        let before = game.players[1].roster.a.hp;
+        let attack = if frame == 1 { cast } else { cast.hold() };
+        game.step(&mut boards, art(), [attack, Command::default()]);
+        let damage = before - game.players[1].roster.a.hp;
+        if damage > 0. {
+            hits.push((frame, damage));
+        }
+    }
+    assert_eq!(hits, [(30, 15.), (54, 20.), (81, 20.), (120, 35.)]);
+    assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, 90.);
 }
 
 #[test]
@@ -169,7 +189,7 @@ fn twin_gates_divine_punishment_holds_p4_but_not_p2_or_the_ally_in_its_path() {
         ],
         R,
         12,
-        &[20., 25., 25., 40.],
+        &[15., 20., 20., 35.],
         true,
     );
 }
@@ -206,7 +226,7 @@ fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
                 _ if early => 0.,
                 (Kumbaba, R) => 54.,
                 (StarBoy, C) => 35.,
-                _ => 110.,
+                _ => 90.,
             };
             assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, expected);
             assert!(!game.captured(1));
@@ -237,7 +257,7 @@ fn switching_out_the_attacker_releases_the_target_immediately() {
 #[test]
 fn every_hero_loses_control_during_a_confirmed_combo() {
     for victim in HEROES {
-        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 110.), (Kumbaba, R, 54.)] {
+        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 90.), (Kumbaba, R, 54.)] {
             let (mut game, mut boards) = Duel::new(art(), [hero, victim]).unwrap();
             game.stage(positions());
             game.phase = Phase::Live(LIMIT);

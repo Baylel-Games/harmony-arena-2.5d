@@ -77,9 +77,12 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 
 ### Scorch
 
-- **Sol tık** Fireball kombosunu başlatır. **Sağ tık** Triple Volley ile iki dış atışı hedefe doğru büker. **C** Giant Fireball ile büyük bir ateş topu yollar.
+- **Sol tık** Fireball kombosunu başlatır. Atış sırasında WASD ile normal hızının %45’iyle hareket edebilirsin. Ateş topları %30 daha hızlı ilerler. İsabet yarıçapı 7 birimden 10 birime çıktı.
+- **Sağ tık** Triple Volley ile üç ateş topu gönderir. İki dış atış hedefe doğru kıvrılır. Üçü de %25 daha hızlı ilerler. Her birinin isabet yarıçapı %30 artarak 9,1 birime çıktı.
+- **C** Giant Fireball ile büyük bir ateş topu fırlatır. Uçuş hızı %35 arttı.
 - **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Yanık her 0,45 saniyede 2 hasar verir. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
-- **Q** Bombardment seçilen alana her biri 9 hasar veren dört meteor indirir. Dördü de isabet ederse yanık hariç 36 hasar verir. Bekleme süresi 4,5 saniyedir. **E** Lava Wave çarpınca kaya dikenleri çıkarır.
+- **Q** Bombardment seçilen alana her biri 9 hasar veren dört meteor indirir. Her meteorun etki yarıçapı %20 artarak 81 birime çıktı. Dördü de isabet ederse yanık hariç 36 hasar verir. Bekleme süresi 4,5 saniyedir.
+- **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga %25 daha hızlı ilerler. Hazırlık süresi ve menzili aynı kaldı.
 - **R** Inferno Fist hedefleri delip geçer. Sipere çarptığında durur ve gedik açar. **Shift** Flame Dash ile atıl. **Boşluk** ile zıpla, ikinci basışta tuşu tutarak Rocket Flight’ı çalıştır. Yakıtı sol üstten izle.
 
 ### Abar’aku
@@ -102,10 +105,11 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 
 ### Star Boy
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 7,5 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
+- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar.
-- **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın.
+- **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
 - **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
 
 ### Yakalanınca ne olur?
@@ -126,8 +130,8 @@ Bu iki saldırıyı sabit ölçekte karşılaştırmak için standart kamera aya
 | Scorch R yumruğunun en geniş çapı | 84 birim | 189 birim |
 | Scorch R ilerleme hızı | 430 birim/sn | 967,5 birim/sn |
 | Scorch R engelsiz menzili | 468 birim | 1.053 birim |
-| Scorch E ilerleme hızı | 227,5 birim/sn | 310,8 birim/sn |
-| Scorch E ilk isabet | 1,017 sn | 0,742 sn |
+| Scorch E ilerleme hızı | 227,5 birim/sn | 388,5 birim/sn |
+| Scorch E ilk isabet | 1,017 sn | 0,658 sn |
 | Kumbaba E kopyasının koşu hızı | 254,8 birim/sn | 532,4 birim/sn |
 | Kumbaba E ilk isabet | 0,842 sn | 0,525 sn |
 

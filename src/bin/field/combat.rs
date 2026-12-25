@@ -4,6 +4,8 @@ use super::{
 };
 use crate::strike::HitSound;
 use serde::Deserialize;
+#[path = "footwork.rs"]
+mod footwork;
 #[path = "skills.rs"]
 mod skills;
 use skills::{Skills, Spell};
@@ -25,6 +27,10 @@ struct Track {
     samples: Vec<[f32; 10]>,
 }
 impl Track {
+    fn frame(&self, time: f32) -> usize {
+        // Sheets are every other UE sample. Never wrap the last pose to the first.
+        ((time * self.rate * 0.5).round() as usize).min((self.samples.len() - 1) / 2)
+    }
     fn sample(&self, t: f32) -> [f32; 10] {
         let at = (t * self.rate).clamp(0., (self.samples.len() - 1) as f32);
         let a = self.samples[at.floor() as usize];
@@ -37,7 +43,35 @@ struct Swing {
     hit: usize,
     time: f32,
     queued: bool,
+    // Once the player steers, don't add the stationary lunge back when
+    // they release WASD in the middle of a swing.
+    mobile: bool,
     power: Option<Spell>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fireball {
+    Basic,
+    Volley,
+    Giant,
+}
+
+impl Fireball {
+    fn speed(self) -> f32 {
+        match self {
+            Self::Basic => tempo::FIRE_SPEED,
+            Self::Volley => tempo::VOLLEY_SPEED,
+            Self::Giant => tempo::GIANT_SPEED,
+        }
+    }
+
+    pub(super) fn radius(self) -> f32 {
+        match self {
+            Self::Basic => 10.,
+            Self::Volley => 7. * 1.30,
+            Self::Giant => 26.,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -50,11 +84,10 @@ struct Shot {
     travel: f32,
     height: f32,
     aim_height: f32,
-    giant: bool,
-    volley: bool,
+    kind: Fireball,
 }
 impl Shot {
-    fn new(from: Point, goal: V, track: &Track) -> Self {
+    fn new(from: Point, goal: V, track: &Track, kind: Fireball) -> Self {
         let d = [goal[0] - from[0], goal[1] - from[1]];
         let len = d[0].hypot(d[1]).max(0.001);
         let length = len.min(205.);
@@ -71,8 +104,7 @@ impl Shot {
             travel: 0.,
             height: len.min(185.),
             aim_height: 42.,
-            giant: false,
-            volley: false,
+            kind,
         }
     }
     fn at(&self, s: f32) -> Point {
@@ -111,6 +143,7 @@ fn place(pos: V, yaw: f32, p: &[f32]) -> Point {
 pub struct Combat {
     tracks: Arc<[Track; 3]>,
     clips: [usize; 3],
+    feet: footwork::Footwork,
     current: Option<Swing>,
     pub held: bool,
     pub target: Option<usize>,
@@ -131,6 +164,7 @@ impl Combat {
             .map_err(|e| e.to_string())?;
         Ok(Self {
             tracks: Arc::new(tracks),
+            feet: footwork::Footwork::new(def)?,
             clips: [
                 def("scorch-punch")?,
                 def("scorch-kick")?,
@@ -167,27 +201,32 @@ impl Combat {
         let Some(s) = self.current else {
             return self.skills.pose();
         };
-        let t = &self.tracks[s.hit];
-        // Sheets are every other UE sample. Never wrap the last pose to the first.
-        let frame = (s.time * t.rate * 0.5)
-            .round()
-            .min(((t.samples.len() - 1) / 2) as f32);
-        Some((self.clips[s.hit], frame / 30.))
+        let frame = self.tracks[s.hit].frame(s.time);
+        let clips = if s.mobile {
+            self.feet.upper
+        } else {
+            self.clips
+        };
+        Some((clips[s.hit], frame as f32 / 30.))
+    }
+
+    pub(super) fn draw_footwork(&self, o: &mut Object, tilt: f32) -> Option<Object> {
+        let s = self.current.filter(|s| s.mobile)?;
+        self.feet.draw(s, self.tracks[s.hit].frame(s.time), o, tilt)
+    }
+
+    pub(super) fn ground_step(&self) -> Option<(f32, f32, bool)> {
+        let s = self.current.filter(|s| s.mobile)?;
+        let grounded = self.feet.grounded(s, self.tracks[s.hit].frame(s.time));
+        Some((self.feet.travel, self.feet.phase, grounded))
     }
     fn flights(&mut self, world: &World) {
         self.shots.retain_mut(|shot| {
             let prev = shot.at(shot.along);
             // Advance along the cubic in short steps. A single 120 Hz
             // step now covers more than the radius of a regular shot.
-            let rate = if shot.giant {
-                0.74
-            } else if shot.volley {
-                1.10
-            } else {
-                1.15
-            };
-            let travel = (tempo::FIRE_SPEED * rate * STEP).min(tempo::FIRE_RANGE - shot.travel);
-            let radius = if shot.giant { 26. } else { 7. };
+            let travel = (shot.kind.speed() * STEP).min(tempo::FIRE_RANGE - shot.travel);
+            let radius = shot.kind.radius();
             let steps = (travel / 3.).ceil().max(1.) as usize;
             let mut p = prev;
             for _ in 0..steps {
@@ -205,19 +244,19 @@ impl Combat {
                         *n += 1;
                     }
                     let d = [p[0] - prev[0], p[1] - prev[1]];
-                    let strike = if shot.giant {
-                        Strike::blow(d, 3, 145., 2040.)
-                    } else if shot.volley {
-                        Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot)
-                    } else {
-                        Strike::blow(d, 1, 34., 0.)
+                    let (damage, strike) = match shot.kind {
+                        Fireball::Giant => (32., Strike::blow(d, 3, 145., 2040.)),
+                        Fireball::Volley => {
+                            (13., Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot))
+                        }
+                        Fireball::Basic => (13., Strike::blow(d, 1, 34., 0.)),
                     };
-                    self.fire.contacts[i].add(if shot.giant { 32. } else { 13. }, strike);
-                    self.fire.ignite(i, shot.giant || shot.volley);
+                    self.fire.contacts[i].add(damage, strike);
+                    self.fire.ignite(i, shot.kind != Fireball::Basic);
                 } else {
                     self.fire.surface.burst(
                         [p[0], p[1]],
-                        if shot.giant {
+                        if shot.kind == Fireball::Giant {
                             HitSound::Heavy
                         } else {
                             HitSound::Normal
@@ -225,13 +264,13 @@ impl Combat {
                     );
                 }
                 self.fire.impact(p);
-                if shot.giant {
+                if shot.kind == Fireball::Giant {
                     self.fire.crater([p[0], p[1]], 1.65);
                 }
                 return false;
             }
             self.fire.trail(prev, p);
-            if shot.giant {
+            if shot.kind == Fireball::Giant {
                 self.fire.glow[3] = 1.65;
             }
             shot.travel + 0.001 < tempo::FIRE_RANGE
@@ -243,8 +282,10 @@ impl Combat {
         yaw: &mut f32,
         world: &World,
         terrain: &World,
-        moving: bool,
+        movement: V,
     ) -> bool {
+        let moving = movement != [0.; 2];
+        let airborne = self.skills.height > 0.;
         self.fire.tick();
         self.flights(world);
         self.crown = None;
@@ -283,19 +324,36 @@ impl Combat {
         }
         let axis = forward(*yaw);
         let row = track.sample(action.time);
-        let step = row[0] - track.sample(previous)[0];
-        *pos = world
-            .move_circle(*pos, axis.map(|x| x * step), RADIUS, HEIGHT)
-            .pos;
-        let alt = self.skills.height;
-        let raised = |mut p: Point| {
-            p[2] += alt;
-            p
+        // Walking replaces the attack's root translation, so forward,
+        // sideways and backward all cover the same distance. Flight and
+        // powered shots already have their own movement in skill_tick.
+        if !airborne && self.skills.height <= 0. && action.power.is_none() && moving {
+            action.mobile = true;
+        }
+        let offset = if action.mobile {
+            let from = *pos;
+            *pos = world
+                .move_circle(from, movement.map(|x| x * STEP * 0.45), RADIUS, HEIGHT)
+                .pos;
+            self.feet.step(from, *pos, *yaw);
+            self.feet.offset(action, track.frame(action.time), *yaw)
+        } else {
+            let step = row[0] - track.sample(previous)[0];
+            *pos = world
+                .move_circle(*pos, axis.map(|x| x * step), RADIUS, HEIGHT)
+                .pos;
+            [0.; 3]
         };
+        let alt = self.skills.height;
+        let raised = |p: Point| [p[0] + offset[0], p[1] + offset[1], p[2] + alt + offset[2]];
         let foot = raised(place(*pos, *yaw, &row[1..4]));
         let knee = raised(place(*pos, *yaw, &row[4..7]));
         self.crown = Some(raised(place(*pos, *yaw, &row[7..10])));
-        if hit > 0 && action.time >= track.ribbon[0] && action.time <= track.ribbon[1] {
+        if hit > 0
+            && action.time >= track.ribbon[0]
+            && action.time <= track.ribbon[1]
+            && (!action.mobile || !self.feet.grounded(action, track.frame(action.time)))
+        {
             self.fire.ribbon(foot, knee);
         } else {
             self.fire.end_ribbon();
@@ -324,26 +382,35 @@ impl Combat {
             self.fire.launch(source);
             // A point-blank kick may put the foot beyond the target. Check
             // the segment from Scorch's chest to the muzzle before launch.
+            let kind = match action.power {
+                Some(Spell::Giant) => Fireball::Giant,
+                Some(Spell::Volley) => Fireball::Volley,
+                _ => Fireball::Basic,
+            };
+            // The giant fireball still expands from its original core on launch.
+            let radius = if kind == Fireball::Giant {
+                7.
+            } else {
+                kind.radius()
+            };
             let chest = [pos[0], pos[1], 43. + alt];
             let mut muzzle = chest;
             for step in 1..=16 {
                 let p: Point =
                     std::array::from_fn(|i| chest[i] + (source[i] - chest[i]) * step as f32 / 16.);
-                if world.depth([p[0], p[1]], 7., [p[2] - 7., p[2] + 7.]) > 0. {
+                if world.depth([p[0], p[1]], radius, [p[2] - radius, p[2] + radius]) > 0. {
                     break;
                 }
                 muzzle = p;
             }
-            let mut shot = Shot::new(muzzle, to, track);
+            let mut shot = Shot::new(muzzle, to, track, kind);
             if let Some(i) = self.target {
                 shot.aim_height = self.fire.aim_height[i];
                 if shot.aim_height > 42. {
                     shot.height = (to[0] - muzzle[0]).hypot(to[1] - muzzle[1]).max(1.);
                 }
             }
-            shot.giant = action.power == Some(Spell::Giant);
-            if action.power == Some(Spell::Volley) {
-                shot.volley = true;
+            if kind == Fireball::Volley {
                 for lane in [-1., 1.] {
                     let k = shot.length * 0.222;
                     self.shots.push(Shot {
@@ -357,6 +424,7 @@ impl Combat {
         if action.queued && action.time >= track.chain {
             self.current = Some(Swing {
                 hit: hit + 1,
+                mobile: action.mobile,
                 ..Default::default()
             });
             self.fire.end_ribbon();
@@ -377,7 +445,7 @@ impl Combat {
             self.shots.iter().map(|shot| {
                 let p = shot.at(shot.along);
                 let q = shot.at(shot.along + 1.);
-                (p, facing([q[0] - p[0], q[1] - p[1]]), shot.giant)
+                (p, facing([q[0] - p[0], q[1] - p[1]]), shot.kind)
             }),
         );
     }
@@ -458,13 +526,49 @@ impl Combat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scorch_launches_each_fireball_with_its_own_radius_and_flight_speed() {
+        use crate::tests::{art, start};
+
+        let base = tempo::court(3500. * 1.35);
+        for (kind, count, radius, speed) in [
+            (Fireball::Basic, 1, 10., base * 1.15 * 1.30),
+            (Fireball::Volley, 3, 9.1, base * 1.10 * 1.25),
+            (Fireball::Giant, 1, 26., base * 0.74 * 1.35),
+        ] {
+            let (mut scene, mut f) = start();
+            f.combat.target = Some(1);
+            let mut keys = Keys {
+                primary: kind == Fireball::Basic,
+                ..Default::default()
+            };
+            keys.skills[2] = kind == Fireball::Volley;
+            keys.hero.giant = kind == Fireball::Giant;
+            f.update(&mut scene, art(), &keys, 0., STEP);
+            for _ in 0..120 {
+                if !f.combat.shots.is_empty() {
+                    break;
+                }
+                f.update(&mut scene, art(), &Keys::default(), 0., STEP);
+            }
+            f.update(&mut scene, art(), &Keys::default(), 0., STEP);
+            assert_eq!(f.combat.shots.len(), count);
+            for shot in &f.combat.shots {
+                assert!(shot.kind == kind);
+                assert!((shot.kind.radius() - radius).abs() < 0.001);
+                assert!((shot.travel - speed * STEP).abs() < 0.001);
+            }
+        }
+    }
+
     #[test]
     fn matching_montage_and_opposed_curves() {
         let tracks: [Track; 3] =
             serde_json::from_str(include_str!("../../../assets/attacks/tracks.json")).unwrap();
         for (i, t) in tracks.iter().enumerate() {
             assert!((t.release - [0.5 / 1.625, 0.66 / 1.5, 0.15 / 1.25][i]).abs() < 0.0001);
-            let shot = Shot::new([0., 0., 42.], [0., 180.], t);
+            let shot = Shot::new([0., 0., 42.], [0., 180.], t, Fireball::Basic);
             let p = shot.at(60.);
             match i {
                 0 => assert_eq!(p, [0., 60., 42.]),

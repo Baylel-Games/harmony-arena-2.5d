@@ -53,7 +53,7 @@ Click a skill icon on the roster to audition it. --bench --scene soundcheck --fr
 --scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
 --bench --scene audio|music|siege-menu|siege-switch|siege-mix includes music. Other benchmarks isolate the effects.
 --bench --scene siege-push --frames 15000 previews an undefended lane up to the final scorecard.
---bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|combat|impact|breach|strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
+--bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|combat|impact|breach|strafe|scorch-strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
 const MOBILITY: f32 = 1.30;
 // Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
 const E_RATE: f32 = 1.30;
@@ -265,11 +265,30 @@ impl Field {
             &mut self.yaw,
             &self.world,
             self.roster.terrain(),
-            keys.mv != [0.; 2],
+            {
+                let v = screen_to_world(keys.mv, self.angle);
+                let len = v[0].hypot(v[1]);
+                if len > 0.08 {
+                    v.map(|c| c * ground_speed(keys) / len)
+                } else {
+                    [0.; 2]
+                }
+            },
         ) {
-            self.gait = Gait::Idle;
-            self.pace = 0.;
-            self.phase = 0.;
+            if let Some((ds, phase, grounded)) = self.combat.ground_step() {
+                self.distance += ds;
+                self.pace = ds / STEP;
+                self.phase = phase;
+                self.gait = if grounded && self.pace > 1. {
+                    Gait::Walk
+                } else {
+                    Gait::Idle
+                };
+            } else {
+                self.gait = Gait::Idle;
+                self.pace = 0.;
+                self.phase = 0.;
+            }
         } else {
             self.locomotion(scene, keys);
         }
@@ -383,6 +402,7 @@ impl Field {
         o.roll = 0.0001;
         o.tilt_at = 0.;
         o.layer_range = [0, u16::MAX];
+        let mut stride = None;
         if hero.new_kit() {
             self.roster.draw(o, self.tilt)
         } else if hero == Hero::Kumbaba {
@@ -390,8 +410,11 @@ impl Field {
         } else if let Some((clip, time)) = self.combat.pose() {
             o.def = clip;
             o.phase = time;
+            if !self.roster.tumbling() && !self.roster.knocked_out() {
+                stride = self.combat.draw_footwork(o, self.tilt);
+            }
         }
-        let legs = self.roster.draw_impact(o, self.tilt);
+        let legs = self.roster.draw_impact(o, self.tilt).or(stride);
         for (f, o) in self.flecks.iter().zip(&mut scene.objects[self.hero + 1..]) {
             if self.roster.knocked_out() || f.life <= 0. {
                 o.opacity = 0.;
@@ -499,6 +522,10 @@ impl Play for Field {
             self.run_drill(scene, assets, drill, dt);
             return;
         }
+        if self.demo == "scorch-strafe" {
+            self.scorch_strafe_demo(scene, assets, dt);
+            return;
+        }
         if self.demo == "strafe" {
             self.strafe_demo(scene, assets, dt);
             return;
@@ -569,6 +596,9 @@ impl Play for Field {
         if self.drill().is_some() {
             return self.frames >= 180;
         }
+        if self.demo == "scorch-strafe" {
+            return self.frames >= 350;
+        }
         if self.demo == "strafe" {
             return self.frames >= 760;
         }
@@ -595,6 +625,9 @@ impl Play for Field {
         }
         if let Some(drill) = self.drill() {
             return self.drill_report(drill) || cut;
+        }
+        if self.demo == "scorch-strafe" {
+            return cut || (self.combat.counts == [3; 3] && self.distance > 500.);
         }
         if self.demo == "strafe" {
             return cut || (self.roster.hero() == Hero::StarBoy && self.combat.hits[1] >= 15);

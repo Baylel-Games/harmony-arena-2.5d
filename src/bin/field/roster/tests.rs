@@ -132,7 +132,7 @@ fn divine_punishment_lands_each_hit_once_and_returns_to_ground() {
     f.combat.target = Some(1);
     repeat(&mut s, &mut f, press(R), 360);
     assert_eq!(f.combat.hits, [0, 4]);
-    close(f.roster.a.foes[1].damage, 110.);
+    close(f.roster.a.foes[1].damage, 90.);
     close(f.roster.height(), 0.);
     assert!(!f.roster.a.immune);
 }
@@ -525,7 +525,7 @@ fn fixed_clock_preserves_shot_count_at_different_refresh_rates() {
         }
         idle(&mut s, &mut f, 64);
         assert_eq!(f.roster.light.pulses, 8, "{hz} Hz");
-        close(f.roster.a.foes[1].damage, 64.);
+        close(f.roster.a.foes[1].damage, 8. * 7.5);
     }
 }
 #[test]

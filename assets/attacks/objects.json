@@ -756,6 +756,670 @@
         }
       ],
       "indexed": true
+    },
+    {
+      "id": "scorch-moving-punch",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.4,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/moving-punch-00.png",
+            "sheets/moving-punch-01.png",
+            "sheets/moving-punch-02.png",
+            "sheets/moving-punch-03.png",
+            "sheets/moving-punch-04.png",
+            "sheets/moving-punch-05.png",
+            "sheets/moving-punch-06.png",
+            "sheets/moving-punch-07.png",
+            "sheets/moving-punch-08.png",
+            "sheets/moving-punch-09.png",
+            "sheets/moving-punch-10.png",
+            "sheets/moving-punch-11.png",
+            "sheets/moving-punch-12.png",
+            "sheets/moving-punch-13.png",
+            "sheets/moving-punch-14.png",
+            "sheets/moving-punch-15.png",
+            "sheets/moving-punch-16.png",
+            "sheets/moving-punch-17.png",
+            "sheets/moving-punch-18.png",
+            "sheets/moving-punch-19.png",
+            "sheets/moving-punch-20.png",
+            "sheets/moving-punch-21.png",
+            "sheets/moving-punch-22.png",
+            "sheets/moving-punch-23.png",
+            "sheets/moving-punch-24.png",
+            "sheets/moving-punch-25.png",
+            "sheets/moving-punch-26.png",
+            "sheets/moving-punch-27.png",
+            "sheets/moving-punch-28.png",
+            "sheets/moving-punch-29.png",
+            "sheets/moving-punch-30.png",
+            "sheets/moving-punch-31.png",
+            "sheets/moving-punch-32.png",
+            "sheets/moving-punch-33.png",
+            "sheets/moving-punch-34.png",
+            "sheets/moving-punch-35.png",
+            "sheets/moving-punch-36.png",
+            "sheets/moving-punch-37.png",
+            "sheets/moving-punch-38.png",
+            "sheets/moving-punch-39.png",
+            "sheets/moving-punch-40.png",
+            "sheets/moving-punch-41.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-moving-kick",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.7,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/moving-kick-00.png",
+            "sheets/moving-kick-01.png",
+            "sheets/moving-kick-02.png",
+            "sheets/moving-kick-03.png",
+            "sheets/moving-kick-04.png",
+            "sheets/moving-kick-05.png",
+            "sheets/moving-kick-06.png",
+            "sheets/moving-kick-07.png",
+            "sheets/moving-kick-08.png",
+            "sheets/moving-kick-09.png",
+            "sheets/moving-kick-10.png",
+            "sheets/moving-kick-11.png",
+            "sheets/moving-kick-12.png",
+            "sheets/moving-kick-13.png",
+            "sheets/moving-kick-14.png",
+            "sheets/moving-kick-15.png",
+            "sheets/moving-kick-16.png",
+            "sheets/kick-17.png",
+            "sheets/kick-18.png",
+            "sheets/kick-19.png",
+            "sheets/kick-20.png",
+            "sheets/kick-21.png",
+            "sheets/kick-22.png",
+            "sheets/kick-23.png",
+            "sheets/kick-24.png",
+            "sheets/kick-25.png",
+            "sheets/kick-26.png",
+            "sheets/kick-27.png",
+            "sheets/kick-28.png",
+            "sheets/kick-29.png",
+            "sheets/kick-30.png",
+            "sheets/kick-31.png",
+            "sheets/kick-32.png",
+            "sheets/kick-33.png",
+            "sheets/moving-kick-34.png",
+            "sheets/moving-kick-35.png",
+            "sheets/moving-kick-36.png",
+            "sheets/moving-kick-37.png",
+            "sheets/moving-kick-38.png",
+            "sheets/moving-kick-39.png",
+            "sheets/moving-kick-40.png",
+            "sheets/moving-kick-41.png",
+            "sheets/moving-kick-42.png",
+            "sheets/moving-kick-43.png",
+            "sheets/moving-kick-44.png",
+            "sheets/moving-kick-45.png",
+            "sheets/moving-kick-46.png",
+            "sheets/moving-kick-47.png",
+            "sheets/moving-kick-48.png",
+            "sheets/moving-kick-49.png",
+            "sheets/moving-kick-50.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-moving-leap",
+      "w": 136,
+      "h": 136,
+      "count": 76,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.9,
+      "fps": 30,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/leap-00.png",
+            "sheets/leap-01.png",
+            "sheets/leap-02.png",
+            "sheets/leap-03.png",
+            "sheets/leap-04.png",
+            "sheets/leap-05.png",
+            "sheets/leap-06.png",
+            "sheets/leap-07.png",
+            "sheets/leap-08.png",
+            "sheets/leap-09.png",
+            "sheets/leap-10.png",
+            "sheets/leap-11.png",
+            "sheets/leap-12.png",
+            "sheets/leap-13.png",
+            "sheets/leap-14.png",
+            "sheets/leap-15.png",
+            "sheets/leap-16.png",
+            "sheets/leap-17.png",
+            "sheets/leap-18.png",
+            "sheets/moving-leap-19.png",
+            "sheets/moving-leap-20.png",
+            "sheets/moving-leap-21.png",
+            "sheets/moving-leap-22.png",
+            "sheets/moving-leap-23.png",
+            "sheets/moving-leap-24.png",
+            "sheets/moving-leap-25.png",
+            "sheets/moving-leap-26.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-footwork-0",
+      "w": 88,
+      "h": 88,
+      "count": 29,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/footwork-0-00.png",
+            "sheets/footwork-0-01.png",
+            "sheets/footwork-0-02.png",
+            "sheets/footwork-0-03.png",
+            "sheets/footwork-0-04.png",
+            "sheets/footwork-0-05.png",
+            "sheets/footwork-0-06.png",
+            "sheets/footwork-0-07.png",
+            "sheets/footwork-0-08.png",
+            "sheets/footwork-0-09.png",
+            "sheets/footwork-0-10.png",
+            "sheets/footwork-0-11.png",
+            "sheets/footwork-0-12.png",
+            "sheets/footwork-0-13.png",
+            "sheets/footwork-0-14.png",
+            "sheets/footwork-0-15.png",
+            "sheets/footwork-0-16.png",
+            "sheets/footwork-0-17.png",
+            "sheets/footwork-0-18.png",
+            "sheets/footwork-0-19.png",
+            "sheets/footwork-0-20.png",
+            "sheets/footwork-0-21.png",
+            "sheets/footwork-0-22.png",
+            "sheets/footwork-0-23.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-footwork-1",
+      "w": 88,
+      "h": 88,
+      "count": 29,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/footwork-1-00.png",
+            "sheets/footwork-1-01.png",
+            "sheets/footwork-1-02.png",
+            "sheets/footwork-1-03.png",
+            "sheets/footwork-1-04.png",
+            "sheets/footwork-1-05.png",
+            "sheets/footwork-1-06.png",
+            "sheets/footwork-1-07.png",
+            "sheets/footwork-1-08.png",
+            "sheets/footwork-1-09.png",
+            "sheets/footwork-1-10.png",
+            "sheets/footwork-1-11.png",
+            "sheets/footwork-1-12.png",
+            "sheets/footwork-1-13.png",
+            "sheets/footwork-1-14.png",
+            "sheets/footwork-1-15.png",
+            "sheets/footwork-1-16.png",
+            "sheets/footwork-1-17.png",
+            "sheets/footwork-1-18.png",
+            "sheets/footwork-1-19.png",
+            "sheets/footwork-1-20.png",
+            "sheets/footwork-1-21.png",
+            "sheets/footwork-1-22.png",
+            "sheets/footwork-1-23.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-footwork-2",
+      "w": 88,
+      "h": 88,
+      "count": 29,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/footwork-2-00.png",
+            "sheets/footwork-2-01.png",
+            "sheets/footwork-2-02.png",
+            "sheets/footwork-2-03.png",
+            "sheets/footwork-2-04.png",
+            "sheets/footwork-2-05.png",
+            "sheets/footwork-2-06.png",
+            "sheets/footwork-2-07.png",
+            "sheets/footwork-2-08.png",
+            "sheets/footwork-2-09.png",
+            "sheets/footwork-2-10.png",
+            "sheets/footwork-2-11.png",
+            "sheets/footwork-2-12.png",
+            "sheets/footwork-2-13.png",
+            "sheets/footwork-2-14.png",
+            "sheets/footwork-2-15.png",
+            "sheets/footwork-2-16.png",
+            "sheets/footwork-2-17.png",
+            "sheets/footwork-2-18.png",
+            "sheets/footwork-2-19.png",
+            "sheets/footwork-2-20.png",
+            "sheets/footwork-2-21.png",
+            "sheets/footwork-2-22.png",
+            "sheets/footwork-2-23.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
+    },
+    {
+      "id": "scorch-footwork-3",
+      "w": 88,
+      "h": 88,
+      "count": 29,
+      "view": 288,
+      "pos": [
+        144,
+        212
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 24,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              255,
+              235,
+              98
+            ],
+            [
+              255,
+              64,
+              16
+            ],
+            [
+              255,
+              115,
+              16
+            ],
+            [
+              255,
+              164,
+              22
+            ],
+            [
+              255,
+              219,
+              50
+            ],
+            [
+              255,
+              245,
+              106
+            ],
+            [
+              255,
+              255,
+              198
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/footwork-3-00.png",
+            "sheets/footwork-3-01.png",
+            "sheets/footwork-3-02.png",
+            "sheets/footwork-3-03.png",
+            "sheets/footwork-3-04.png",
+            "sheets/footwork-3-05.png",
+            "sheets/footwork-3-06.png",
+            "sheets/footwork-3-07.png",
+            "sheets/footwork-3-08.png",
+            "sheets/footwork-3-09.png",
+            "sheets/footwork-3-10.png",
+            "sheets/footwork-3-11.png",
+            "sheets/footwork-3-12.png",
+            "sheets/footwork-3-13.png",
+            "sheets/footwork-3-14.png",
+            "sheets/footwork-3-15.png",
+            "sheets/footwork-3-16.png",
+            "sheets/footwork-3-17.png",
+            "sheets/footwork-3-18.png",
+            "sheets/footwork-3-19.png",
+            "sheets/footwork-3-20.png",
+            "sheets/footwork-3-21.png",
+            "sheets/footwork-3-22.png",
+            "sheets/footwork-3-23.png"
+          ],
+          "parts": []
+        }
+      ],
+      "indexed": true
     }
   ]
 }

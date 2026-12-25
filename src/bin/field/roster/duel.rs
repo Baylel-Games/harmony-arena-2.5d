@@ -605,6 +605,10 @@ impl<const N: usize> Contest<N> {
             add(f.combat.hits[0]);
             add(a.foes[0].hidden as u32);
             if a.hero == Scorch {
+                if let Some((_, phase, grounded)) = f.combat.ground_step() {
+                    add((phase * 1024.).round() as u32);
+                    add(grounded as u32);
+                }
                 for target in &a.foes {
                     add(target.burn.signature());
                 }

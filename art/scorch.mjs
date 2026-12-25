@@ -304,6 +304,8 @@ if(sand){
  })
  const {effects}=await import('./effects.mjs')
  manifest.objects.push(...effects(root).map(o=>({...o,indexed:true})))
+ const {footwork}=await import('./footwork.mjs')
+ footwork(root,manifest.objects,figure)
  writeFileSync(root+'/objects.json',JSON.stringify(manifest,null,2)+'\n')
  writeTracks(root+'/tracks.json')
 }else if(field){

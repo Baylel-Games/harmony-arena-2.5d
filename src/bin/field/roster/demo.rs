@@ -3,6 +3,27 @@
 use super::*;
 
 impl Field {
+    pub(crate) fn scorch_strafe_demo(&mut self, scene: &mut Scene, assets: &Assets, dt: f32) {
+        let n = self.frames;
+        if n == 0 {
+            self.select(scene, assets, Scorch, true);
+        }
+        self.combat.target = Some(1);
+        let mut keys = Keys {
+            mv: match n {
+                0..=48 => [0., -1.],
+                49..=136 => [0., 1.],
+                137..=188 => [-1., -1.],
+                189..=240 => [1., 0.],
+                241..=299 => [-1., 0.],
+                _ => O,
+            },
+            ..Default::default()
+        };
+        keys.hero.attack_held = n < 307;
+        self.advance(scene, assets, &keys, dt);
+    }
+
     pub(crate) fn strafe_demo(&mut self, scene: &mut Scene, assets: &Assets, dt: f32) {
         let n = self.frames % 380;
         let h = if self.frames < 380 { Bekonto } else { StarBoy };

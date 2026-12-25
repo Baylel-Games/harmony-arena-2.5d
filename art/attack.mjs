@@ -20,7 +20,7 @@ const world=p=>mul(p,scale)
 const stand=(x,y,z)=>[x,y,z]
 // Transform a limb in its bone frame. Keep the circular cross-section and
 // twist the armour along with the body even during the airborne turn.
-function segment(a,b,start,end,across){
+export function segment(a,b,start,end,across){
   const bind=sub(b,a), axis=unit(bind), axis2=unit(sub(end,start))
   const side=unit(cross(axis,[1,0,0])), right=cross(side,axis)
   const side2=unit(cross(axis2,across)), right2=cross(side2,axis2)

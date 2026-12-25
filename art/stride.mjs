@@ -108,6 +108,7 @@ export function rig(action,t,size=fieldSize, get=pose(action,t)) {
     col,size,
     bone(name,s){transform=get(name,s)},
     place(x,y,z,rgb){
+      if(!transform)return // A separately animated body part.
       const [a,b,c]=transform(x,y,z)
       const i=Math.floor(a*scale)+w/2,j=Math.floor(b*scale)+h/2,k=Math.round(c*scale/dz)
       if(k<0)return

@@ -61,6 +61,9 @@ impl Recoil {
         let hips = if split {
             let z = if a.hero == Colossus { 45. } else { 33. };
             (z / SLICE_THICK).round() as u16
+        } else if o.tilt_at > 0. {
+            // Scorch's moving torso includes a long sash below the belt.
+            o.tilt_at.round() as u16
         } else {
             o.layer_range[0]
         };

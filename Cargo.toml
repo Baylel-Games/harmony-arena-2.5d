@@ -2,7 +2,7 @@
 name = "harmony-arena-25d"
 description = "Harmony Arena 2.5D by Baylel Games"
 edition = "2021"
-version = "0.6.2"
+version = "0.6.3"
 publish = false
 default-run = "field"
 

@@ -410,6 +410,23 @@ fn cast_once(keys: Keys, target: usize, seconds: f32) -> Field {
 }
 
 #[test]
+fn bombardment_hits_just_inside_the_larger_meteor_radius() {
+    let [x, y] = meadow::TARGETS[1];
+    let edge = 81. + 15.; // Meteor radius plus target body.
+    for (offset, hits) in [(edge - 0.2, 4), (edge + 0.2, 0)] {
+        let (mut scene, mut f) = start();
+        f.combat.target = None;
+        f.combat.skills.ground = Some([x, y + offset]);
+        let mut keys = Keys::default();
+        keys.skills[0] = true;
+        f.update(&mut scene, art(), &keys, 0., STEP);
+        press(&mut f, &mut scene, [0.; 2], false, 120, 60.);
+        assert_eq!(f.combat.skills.landed, 4);
+        assert_eq!(f.combat.hits, [0, hits]);
+    }
+}
+
+#[test]
 fn targeted_skills_land_and_restore_control() {
     for (keys, target, expected) in [
         (
@@ -620,6 +637,80 @@ fn arena_is_clear_and_both_fighters_run_by_default() {
 }
 
 #[test]
+fn scorch_can_steer_the_entire_combo_at_forty_five_percent() {
+    for (mv, angle, walk) in [
+        ([0., -1.], 0., false),
+        ([-1., 0.], 0., false),
+        ([-1., -1.], 0.35, false),
+        ([1., 0.], -0.5, true),
+    ] {
+        let (mut scene, mut f) = start();
+        f.combat.target = Some(1);
+        let mut keys = Keys {
+            mv,
+            sprint: walk,
+            ..Default::default()
+        };
+        keys.hero.attack_held = true;
+        let dir = screen_to_world(mv, angle);
+        let per_tick = (if walk { WALK } else { RUN }) * 0.45 * STEP;
+        let delta = dir.map(|x| x * per_tick / dir[0].hypot(dir[1]));
+        let mut plants = [false; 3];
+        let mut kicks = [false; 3];
+        for i in 1..=200 {
+            f.update(&mut scene, art(), &keys, angle, STEP);
+            for axis in 0..2 {
+                let expected = HOME[axis] + delta[axis] * i as f32;
+                assert!(
+                    (f.position[axis] - expected).abs() < 0.02,
+                    "step {i}, {mv:?}, {:?}",
+                    f.position
+                );
+            }
+            let (ds, _, grounded) = f.combat.ground_step().unwrap();
+            assert!((ds - per_tick).abs() < 0.001);
+            let legs = &scene.objects[f.hero + POOL];
+            assert_eq!(legs.opacity > 0., grounded);
+            if grounded {
+                plants[f.combat.combo_step()] = true;
+                // Both the ground light and the feet follow the projected
+                // position after camera zoom, even while the torso leans.
+                assert_eq!(legs.pos, scene.lights.last().unwrap().pos);
+                assert_eq!(f.gait, Gait::Walk);
+            } else {
+                kicks[f.combat.combo_step()] = true;
+            }
+        }
+        assert_eq!(f.combat.counts, [1; 3]);
+        assert_eq!(plants, [true; 3]);
+        assert_eq!(kicks, [false, true, true]);
+    }
+}
+
+#[test]
+fn scorch_plants_both_feet_at_a_wall_while_firing() {
+    let (mut scene, mut f) = start();
+    let wall = HOME[1] - meadow::LIMIT + RADIUS;
+    f.position = [HOME[0], wall + 8.];
+    let mut keys = Keys {
+        mv: [0., -1.],
+        ..Default::default()
+    };
+    keys.hero.attack_held = true;
+    for _ in 0..40 {
+        f.update(&mut scene, art(), &keys, 0., STEP);
+    }
+    assert!((f.position[1] - wall).abs() < 0.1);
+    assert_eq!(f.combat.counts, [1, 0, 0]);
+    assert!(f.pace < 1.);
+    assert_eq!(f.gait, Gait::Idle);
+    let phase = scene.objects[f.hero + POOL].phase;
+    assert!(phase == 0. || phase == 0.5);
+    f.update(&mut scene, art(), &keys, 0., STEP);
+    assert_eq!(scene.objects[f.hero + POOL].phase, phase);
+}
+
+#[test]
 fn faster_dash_and_sandwhirl_keep_their_ranges() {
     for (sand, seconds, range) in [
         (false, 0.368, tempo::court(805.)),
@@ -710,8 +801,8 @@ fn e_cast_and_first_hit_at_practice_target() {
                 let flight = (180_f32.hypot(26.) - tempo::court(110.)) / tempo::court(1820.);
                 (0.30, 0.30 + flight)
             } else {
-                let flight =
-                    (180_f32.hypot(26.) - 15. - tempo::court(200.)) / tempo::court(850. * 1.25);
+                let flight = (180_f32.hypot(26.) - 15. - tempo::court(200.))
+                    / tempo::court(850. * 1.25 * 1.25);
                 (0.44615, 0.44615 + flight)
             };
             let tolerance = STEP + 1. / hz as f32;

@@ -173,7 +173,7 @@ impl Light {
             if let Some(i) = hit {
                 a.strike(
                     i,
-                    if s.pair { 8. } else { 5. },
+                    if s.pair { 7.5 } else { 5. },
                     hue,
                     Strike::touch(sub(xy(p), xy(b))),
                 );
@@ -707,10 +707,10 @@ impl Light {
             );
             let d = s.axis;
             for (j, (depart, contact, damage, dir, z)) in [
-                (17., 30., 20., d, 31.),
-                (42., 54., 25., side(d), 35.),
-                (66., 81., 25., mul(side(d), -1.), 79.),
-                (92., 120., 40., mul(d, -1.), 132.),
+                (17., 30., 15., d, 31.),
+                (42., 54., 20., side(d), 35.),
+                (66., 81., 20., mul(side(d), -1.), 79.),
+                (92., 120., 35., mul(d, -1.), 132.),
             ]
             .into_iter()
             .enumerate()
@@ -916,9 +916,18 @@ impl Light {
         } else {
             let active = self.transit(a);
             let charging = self.cannon.is_some();
-            let fire = (a.buttons.tap[L] || a.buttons.fire) && !charging && !active;
+            let fire = (a.buttons.tap[L] || a.buttons.fire) && !charging && !active && a.ready(L);
             if !active {
-                a.walk(if charging { 0.72 } else { 1. }, !fire && !charging);
+                // A tap and a held shot share the same movement window.
+                let firing = fire || self.twin > 0.;
+                let rate = if charging {
+                    0.72
+                } else if firing {
+                    0.85
+                } else {
+                    1.
+                };
+                a.walk(rate, !firing && !charging);
                 if charging && a.buttons.guard && a.z > 0. {
                     // Slow descent is only applied while charging. A previous
                     // jump or vertical Flicker can still carry us upwards.
@@ -933,7 +942,7 @@ impl Light {
                 }
             }
             self.charge(a, active);
-            if fire && a.ready(L) {
+            if fire {
                 self.hand ^= 1;
                 a.aimed();
                 a.start(L, TWIN, "TWIN PULSE");
@@ -958,5 +967,56 @@ impl Light {
             a.fx.rim(p, 7., t, 0.9, GOLD, 0.95);
             a.fx.rim(p, 8., -t * 1.3, -1.1, SUN, 0.93)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{art, start};
+
+    #[test]
+    fn twin_pulse_slow_follows_each_shot_even_on_a_tap() {
+        for held in [false, true] {
+            let (mut scene, mut f) = start();
+            f.select(&mut scene, art(), StarBoy, true);
+            f.combat.target = Some(1);
+            let mut k = Keys {
+                primary: true,
+                mv: [-1., 0.],
+                ..Default::default()
+            };
+            k.hero.attack_held = held;
+            for step in 0..56 {
+                f.update(&mut scene, art(), &k, 0., STEP);
+                k.primary = false;
+                if step == 20 || step == 55 {
+                    let rate = if held || step == 20 { 0.85 } else { 1. };
+                    assert!((len(f.roster.a.vel) - RUN * rate).abs() < 0.01);
+                }
+            }
+            let hits = if held { 2 } else { 1 };
+            assert_eq!(f.roster.a.foes[1].hit_count, hits);
+            assert_eq!(f.roster.a.foes[1].damage, 7.5 * hits as f32);
+        }
+    }
+
+    #[test]
+    fn cannon_charge_keeps_its_own_movement_rate_after_a_pulse() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let mut k = Keys {
+            primary: true,
+            mv: [-1., 0.],
+            ..Default::default()
+        };
+        f.update(&mut scene, art(), &k, 0., STEP);
+        k.primary = false;
+        k.hero.guard_held = true;
+        for _ in 0..20 {
+            f.update(&mut scene, art(), &k, 0., STEP);
+        }
+        assert!(f.roster.light.twin > 0.);
+        assert!((len(f.roster.a.vel) - RUN * 0.72).abs() < 0.01);
     }
 }

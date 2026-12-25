@@ -319,11 +319,11 @@ impl Fire {
         }
         self.shin = Some((foot, knee));
     }
-    pub fn draw(
+    pub(super) fn draw(
         &self,
         scene: &mut Scene,
         tilt: f32,
-        shots: impl Iterator<Item = (Point, f32, bool)>,
+        shots: impl Iterator<Item = (Point, f32, combat::Fireball)>,
     ) {
         let rise = tilt.to_radians().cos();
         for (i, t) in self.heat.iter().enumerate() {
@@ -338,13 +338,20 @@ impl Fire {
             o.tint = if *t > 0. { [255, 184, 121] } else { WHITE };
         }
         let mut slots = scene.objects[self.base + 2..self.base + 2 + CAPACITY].iter_mut();
-        for (pos, turn, giant) in shots {
+        for (pos, turn, kind) in shots {
             let o = slots.next().unwrap();
+            // Keep the flame core centred on its trajectory as the hit radius grows.
+            let (def, scale, centre) = if kind == combat::Fireball::Giant {
+                (self.sun, 1.17, 41.)
+            } else {
+                let growth = kind.radius() / 7.;
+                (self.ball, 1.11 * growth, 15.5 * growth)
+            };
             *o = Object {
-                def: if giant { self.sun } else { self.ball },
-                scale: if giant { 1.17 } else { 1.11 },
+                def,
+                scale,
                 pos: [pos[0], pos[1]],
-                alt: (pos[2] - if giant { 41. } else { 15.5 }) * rise,
+                alt: (pos[2] - centre) * rise,
                 turn,
                 motion: Motion::Free,
                 ..Default::default()
