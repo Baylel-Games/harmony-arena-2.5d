@@ -134,7 +134,7 @@ impl<const N: usize> Contest<N> {
     }
 
     pub(super) fn switch_hero(&mut self, i: usize, hero: Hero) {
-        if self.players[i].roster.hero() == hero {
+        if self.players[i].roster.hero() == hero || self.players[i].ward.flurry_active() {
             return;
         }
         self.choose_starter(i, hero);

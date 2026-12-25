@@ -360,8 +360,8 @@ impl Details {
                 }
                 edge(0, draw, Nock, 0.33, 1., 9);
                 edge(1, reload, Reel, 0.38, 1., 28);
-                // A trap can spring and miss. The actual close, like a
-                // bite or a net catch, sounds only at the injured target.
+                // The spring is audible even if immunity blocks the hit.
+                // Only a damaging contact plays Clamp at the victim.
                 edge(2, trapped, Snap, 0.35, 1., 12);
                 edge(3, r.hunter.salvos as u32, Salvo, 0.49, 1., 8);
             }
@@ -1399,7 +1399,7 @@ mod tests {
                 assert_eq!(heard.len(), 1);
             } else {
                 assert_eq!(heard.len(), 2);
-                assert_eq!(heard[1], (LastArc, 92));
+                assert_eq!(heard[1], (LastArc, 71));
             }
         }
     }

@@ -275,7 +275,7 @@ fn flurry_holds_from_target_acquisition_through_the_fifth_cut() {
         [Kumbaba, Bekonto],
         positions(),
         R,
-        31,
+        9,
         &[9., 9., 9., 9., 18.],
         false,
     );
@@ -300,7 +300,7 @@ fn twin_gates_divine_punishment_holds_p4_but_not_p2_or_the_ally_in_its_path() {
 
 #[test]
 fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
-    for (hero, slot, beam) in [(StarBoy, C, 10), (StarBoy, R, 11), (Kumbaba, R, 30)] {
+    for (hero, slot, beam) in [(StarBoy, C, 10_usize), (StarBoy, R, 11), (Kumbaba, R, 9)] {
         for early in [true, false] {
             let (mut game, mut boards) = Duel::new(art(), [hero, Bekonto]).unwrap();
             game.stage(positions());
@@ -315,7 +315,11 @@ fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
             let roll = Command::from_keys(&roll, 0., None, None, false);
             let mut held = false;
             for frame in 0..138 {
-                let trigger = if early { beam - 10 } else { beam - 2 };
+                let trigger = if early {
+                    beam.saturating_sub(10)
+                } else {
+                    beam - 2
+                };
                 let input = if frame == trigger {
                     roll
                 } else {
@@ -339,8 +343,35 @@ fn an_active_dodge_can_avoid_the_opener_but_startup_is_interrupted() {
 }
 
 #[test]
-fn switching_out_the_attacker_releases_the_target_immediately() {
-    for (hero, slot, frames) in [(StarBoy, C, 12), (StarBoy, R, 16), (Kumbaba, R, 35)] {
+fn flurry_commits_through_windup_cuts_and_recovery_even_when_the_caster_tries_to_switch() {
+    let (mut game, mut boards) = Duel::new(art(), [Kumbaba, Bekonto]).unwrap();
+    game.stage(positions());
+    game.phase = Phase::Live(LIMIT);
+    let cast = Command::from_keys(&skill(R), 0., Some([1., 0.]), None, false);
+    let mut hits = vec![];
+    for frame in 0..98 {
+        let input = if frame == 0 { cast } else { escape(frame) };
+        let before = game.players[1].roster.a.hp;
+        game.step(&mut boards, art(), [input, Command::default()]);
+        assert_eq!(game.players[0].roster.hero(), Kumbaba);
+        if frame <= 8 {
+            assert_eq!(game.captured(1), frame == 8, "150 ms windup, frame {frame}");
+        }
+        if game.players[1].roster.a.hp < before {
+            hits.push(frame);
+        }
+    }
+    assert_eq!(hits.len(), 5);
+    assert_eq!(Bekonto.hp() - game.players[1].roster.a.hp, 54.);
+    assert_eq!(game.players[0].action_counts(), [0, 0, 0, 0, 0, 1, 0, 0]);
+    assert!(!game.players[0].ward.flurry_active());
+    game.step(&mut boards, art(), [escape(2), Command::default()]);
+    assert_eq!(game.players[0].roster.hero(), Colossus);
+}
+
+#[test]
+fn switching_out_star_boy_releases_the_target_immediately() {
+    for (hero, slot, frames) in [(StarBoy, C, 12), (StarBoy, R, 16)] {
         let (mut game, mut boards) = Duel::new(art(), [hero, Bekonto]).unwrap();
         game.stage(positions());
         game.phase = Phase::Live(LIMIT);

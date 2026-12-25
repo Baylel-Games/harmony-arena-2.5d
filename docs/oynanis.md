@@ -77,12 +77,12 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 
 Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 276 birim koşar, Ctrl basılıyken 72,45 birim yürür.
 
-- **Sol tık** art arda üç kılıç darbesi indirir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 472,5 birimden 1.417,5 birime çıktı.
+- **Sol tık** art arda üç kılıç darbesi indirir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 1.417,5 birimdir. Kılıçlar %25 daha hızlı uçar. Her birinin yere çarptığında hasar verdiği alan %20 büyüdü.
 - **Sağ tık** basılıyken Sandstorm Guard gelen atışları kaynağına yansıtır. Y ile deneyebilirsin.
 - **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Dalganın dairesel hasar alanı %40 büyüdü. Yarıçapı yaklaşık 54,3 birim. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
-- **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Her sütunun zemin halkası isabet alanını gösterir. Bekleme süresi 6 saniyedir.
+- **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Her sütunun zemin halkası ve isabet yarıçapı %20 büyüyerek yaklaşık 45,2 birime çıktı. Bekleme süresi 6 saniyedir.
 - **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
-- **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
+- **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık 0,15 saniye sürer. Ulti başladıktan sonra hareket, saldırı, başka bir yetenek veya kahraman değişimiyle iptal edemezsin. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
 - **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel. İkinci sıçramanın yatay itişi ve dikey yay yüksekliği %50 arttı. İleri atılmak için yön tuşunu basılı tut.
 
 ### Scorch
@@ -111,7 +111,7 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 ### Bekonto
 
 - **Sol tık** Repeater’ın dokuz okunu kullanır. Üç ok türünde de normal saldırı hasarı %15 azaldı. Zehirli normal okun zamanla verdiği hasar da buna dahil. Impaler ve Sky Volley hasarları değişmedi. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
-- **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Tuzak kapanmadan uzaklaşan hedef kurtulur.
+- **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
 - **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
 
 ### Star Boy
@@ -119,7 +119,7 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
 - **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 7,5 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
-- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
+- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.

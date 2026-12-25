@@ -10,7 +10,7 @@ pub use code::Code;
 pub use state::{Action, Member, State};
 use wire::Wire;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/9";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/12";
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";

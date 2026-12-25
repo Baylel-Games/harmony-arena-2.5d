@@ -422,6 +422,72 @@ fn delayed_net_and_impaler_match_the_confirmed_catch_throw_and_wakeup() {
     assert_eq!(m.confirmed.signature(), oracle.signature());
 }
 
+fn armed_traps(victim: Hero, axis: V) -> (Duel, Boards) {
+    let (mut d, mut b) = fight([Bekonto, victim], 360.);
+    d.stage([add(HOME, [-180., 0.]), offset(HOME, axis, 200.)]);
+    let mut keys = Keys::default();
+    keys.skills[1] = true;
+    let lay = Command::from_keys(&keys, 0., Some(RIGHT), Some(HOME), false);
+    d.step(&mut b, art(), [lay, IDLE]);
+    frames(&mut d, &mut b, 25);
+    (d, b)
+}
+
+#[test]
+fn active_sandwhirl_immunity_still_blocks_the_trap() {
+    let (mut d, mut b) = armed_traps(Kumbaba, RIGHT);
+    d.step(&mut b, art(), [IDLE, attack(C)]);
+    frames(&mut d, &mut b, 24);
+    assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+    assert_eq!(d.control(1).stun, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
+}
+
+#[test]
+fn running_across_an_armed_plate_or_wire_stuns_on_the_trigger_frame() {
+    // At 0 degrees the runner crosses the middle of an outer wire.
+    // At 30 degrees they step straight onto one of its plates.
+    for (victim, angle) in [(Scorch, 0_f32), (Kumbaba, PI / 6.)] {
+        let axis = [angle.cos(), angle.sin()];
+        let (mut d, mut b) = armed_traps(victim, axis);
+        let run = Command::from_keys(
+            &Keys {
+                mv: mul(axis, -1.),
+                ..Default::default()
+            },
+            0.,
+            None,
+            None,
+            false,
+        );
+        for _ in 0..50 {
+            d.step(&mut b, art(), [IDLE, run]);
+            if d.players[0].roster.hunter.action_detail()[2] == 1 {
+                break;
+            }
+        }
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+        assert!(d.control(1).stun > 0.89, "{victim:?} ran through the trap");
+        assert_eq!(d.players[1].roster.a.hp, victim.hp() - 29.);
+        let stopped = d.players[1].position;
+        let dash = Command {
+            buttons: 1 << SHIFT,
+            ..run
+        };
+        for _ in 0..50 {
+            d.step(&mut b, art(), [IDLE, dash]);
+            assert_eq!(d.players[1].position, stopped);
+        }
+        assert_eq!(d.players[1].action_counts()[SHIFT], 0);
+        for _ in 0..50 {
+            d.step(&mut b, art(), [IDLE, run]);
+        }
+        assert_eq!(d.control(1).stun, 0.);
+        assert!(dist(stopped, d.players[1].position) > 60.);
+        assert_eq!(d.players[1].roster.a.hp, victim.hp() - 29.);
+    }
+}
+
 #[test]
 fn replacing_a_floor_trap_does_not_remove_the_mesh_of_a_late_capture() {
     let (mut duel, mut boards) = fight([Bekonto, Scorch], 200.);

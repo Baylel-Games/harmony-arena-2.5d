@@ -209,7 +209,7 @@ impl Ward {
                 }
             }
             let leave = 0.2 + 0.07 * i;
-            let flight = len(sub(to, from)).hypot(height) / tempo::court(4200.);
+            let flight = len(sub(to, from)).hypot(height) / BLADE_SPEED;
             self.spawn(
                 BladeShot {
                     height,
@@ -635,9 +635,15 @@ impl Ward {
                         }
                         if since >= flight && e.count == 0 {
                             e.count = 1;
-                            self.contacts(c, &mut e, to, tempo::court(130.));
+                            self.contacts(c, &mut e, to, tempo::court(130.) * BLADE_RADIUS_SCALE);
                             self.scatter(&mut c.fire, to, 3., 14, 101.);
-                            c.fire.piece(self.art.ring, point(to, 1.), yaw, 0.67, 0.9);
+                            c.fire.piece(
+                                self.art.ring,
+                                point(to, 1.),
+                                yaw,
+                                0.67 * BLADE_RADIUS_SCALE,
+                                0.9,
+                            );
                         }
                     }
                 }
@@ -841,7 +847,7 @@ impl Ward {
     }
 
     pub(super) fn focus_blade(&self, f: &mut Fire, p: V, t: f32) {
-        let u = sat(t / 0.5);
+        let u = sat(t / FLURRY_LAUNCH);
         let d = self.axis;
         let tr = &self.tracks["flurry"];
         let tip = joint(p, 0., facing(d), tr.sockets[tr.frame(t, false)][2]);

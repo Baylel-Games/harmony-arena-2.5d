@@ -151,7 +151,7 @@ cues! {
     StarStrike 896 { [BeamTail] 59 134 0; [LightArc,LightPop] 56 85 0; [Thunder,Bass] 45 119 0; [Afterglow] 33 158 41; }
 
     // The selector has no simulation to supply delayed follow-ups.
-    FlurryPreview 2070 { [SteelSong,Edge] 47 83 0; [SandSurge] 63 171 78; [FourCuts] 72 286 689; [SteelSweep] 68 136 1510; [Parry] 47 73 1570; }
+    FlurryPreview 1720 { [SteelSong,Edge] 47 83 0; [SandSurge] 63 171 78; [FourCuts] 72 286 339; [SteelSweep] 68 136 1160; [Parry] 47 73 1220; }
     GravityPreview 1430 { [Suction] 86 137 0; [Wormhole] 62 194 0; [PressureDrop] 73 97 308; [Orbit] 54 90 167; [VacuumSeal] 63 189 898; }
 
     // Held actions continue under the attack layer in crossfaded windows.
