@@ -112,9 +112,21 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 ### Bekonto
 
-- **Sol tık** Repeater’ın dokuz okunu kullanır. Üç ok türünde de normal saldırı hasarı %15 azaldı. Zehirli normal okun zamanla verdiği hasar da buna dahil. Impaler ve Sky Volley hasarları değişmedi. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
+- **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+- **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
 - **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
-- **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Patlayıcı ok 15,561, buz oku 13,104, zehir oku 12,285 hasar verir. Zehir ayrıca 6 kez 1,2285 hasar verir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+- **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık menzildeki düşmanlara birer ok gönderir. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
+- **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+
+| Ok seçimi | Sol tık isabeti | R isabeti |
+| --- | ---: | ---: |
+| **1** Zehir | 11,492 | 12,285 |
+| **2** Buz | 11,934 | 13,104 |
+| **3** Patlayıcı | 14,144 | 15,561 |
+
+Tablo tek okun hasarını zırh uygulanmadan önce gösterir. Beş patlayıcı ok aynı hedefe isabet ederse R toplam **77,805** hasar verir.
+
+Zehir, yapılara işlemez. Diğer hedeflere yarım saniyede bir, toplam altı kez ek hasar verir. Her seferinde sol tık için 1,326, R için 1,2285 hasar uygulanır. Aynı hedefe yeni bir zehirli ok isabet ettiğinde kalan zehir vuruşu sayısı altıya döner.
 
 ### Star Boy
 
