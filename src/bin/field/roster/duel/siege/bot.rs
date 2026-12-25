@@ -192,12 +192,19 @@ impl Siege {
             .filter_map(|j| self.wild[j].body())
             .min_by(|&q, &r| dist(p, q).total_cmp(&dist(p, r)))?;
         let d = dist(p, target);
-        let melee = matches!(a.hero, Kumbaba | Colossus);
+        let (approach, attack) = match a.hero {
+            Kumbaba => {
+                let ready = d <= f.ward.next_slash_radius() && a.clear(p, target);
+                (!ready, ready)
+            }
+            Colossus => (d > 43., d < 69.),
+            _ => (d > 223., d < 391.),
+        };
         let mut keys = Keys::default();
-        if d > if melee { 43. } else { 223. } || nearby > 270. {
+        if approach || nearby > 270. {
             keys.mv = towards(p, waypoint(p, target));
         }
-        if nearby < 340. && d < if melee { 69. } else { 391. } {
+        if nearby < 340. && attack {
             keys.hero.attack_held = true;
             keys.primary = self.time.is_multiple_of(18);
         }
@@ -263,12 +270,10 @@ impl Siege {
         let dist_to_post = dist(p, fort.p);
         let escorted = self.pushing[objective];
         let melee = matches!(hero, Kumbaba | Colossus);
-        let radius = if melee {
-            44.
-        } else if hero == Scorch {
-            395.
-        } else {
-            354.
+        let attack_range = match hero {
+            Kumbaba => f.ward.next_slash_radius(),
+            Colossus => 77.,
+            _ => 520.,
         };
         let ahead = rel[0] * side;
         let low = a.hp < 0.27 * hero.hp();
@@ -355,29 +360,37 @@ impl Siege {
         }
         // Land damage in the brief window a wave gives us. Don't chase
         // a respawn through a vulnerable core or abandon a near-dead tower.
-        if dist_to_post < if melee { 186. } else { 443. }
+        let close_to_post = match hero {
+            Kumbaba => dist_to_post <= attack_range,
+            Colossus => dist_to_post < 81.,
+            _ => false,
+        };
+        if (close_to_post || dist_to_post < if melee { 186. } else { 443. })
             && a.clear(p, fort.p)
             && ((fort.core() && (press || !melee))
                 || (press
                     && (kind != Focus::Rival
                         || (hero == Bekonto && escorted && enemy_dist > 195.)
                         || fort.hp < 146.
-                        || (melee && dist_to_post < 81. && escorted))))
+                        || (escorted && close_to_post))))
         {
             enemy = Some(fort.p);
             kind = Focus::Building;
         }
         let q = enemy.unwrap_or(goal);
         let d = dist(q, p);
+        let in_reach = d <= attack_range;
         let engage = enemy.is_some();
         let mut keys = Keys::default();
         if engage {
-            let desired = if kind == Focus::Building && !melee {
-                fort.reach() + 24.
-            } else {
-                radius
+            let stop = match hero {
+                Kumbaba => attack_range,
+                Colossus => 56.,
+                _ if kind == Focus::Building => fort.reach() + 36.,
+                Scorch => 407.,
+                _ => 366.,
             };
-            goal = if d > desired + 12. {
+            goal = if d > stop {
                 q
             } else if kind == Focus::Rival && !melee && d < if hero == Scorch { 265. } else { 186. }
             {
@@ -407,6 +420,7 @@ impl Siege {
             && !press
             && kind == Focus::Soldier
             && d > 74.
+            && (hero != Kumbaba || !in_reach || waiting || danger)
             && dist(q, fort.p) < fort.reach() + 29.;
         if screened && d < 210. {
             goal = offset(q, towards(q, p), 232.);
@@ -446,9 +460,8 @@ impl Siege {
             q
         };
         if engage {
-            let attack = d <= if melee { 77. } else { 520. };
-            let attack =
-                attack && (!melee || (!waiting && !danger) || (kind != Focus::Building && d < 70.));
+            let attack = in_reach
+                && (!melee || (!waiting && !danger) || (kind != Focus::Building && d < 70.));
             keys.hero.attack_held = attack;
             keys.primary = attack && period.is_multiple_of(18);
             if !waiting && !danger || !melee {
@@ -488,12 +501,13 @@ impl Siege {
                             && d < crate::kumbaba::FLURRY_RANGE - 25.
                             && ready(R)
                             && period.is_multiple_of(9);
-                        keys.skills[0] = d > 96. && chance(period + 25);
+                        keys.skills[0] = (air || !in_reach) && d > 96. && chance(period + 25);
                         keys.skills[1] = kind == Focus::Rival
+                            && !in_reach
                             && d > 175.
                             && ready(E)
                             && period.is_multiple_of(29);
-                        if d > 103. && d < 427. && !air && period % 116 == 15 && !low {
+                        if !in_reach && d < 427. && !air && period % 116 == 15 && !low {
                             keys.hero.jump = true;
                         }
                         if air
@@ -508,7 +522,13 @@ impl Siege {
                             keys.primary = period.is_multiple_of(8);
                             keys.hero.attack_held = true;
                         }
-                        if kind == Focus::Rival && d > 180. && !low && !air && period % 255 < 23 {
+                        if kind == Focus::Rival
+                            && !in_reach
+                            && d > 180.
+                            && !low
+                            && !air
+                            && period % 255 < 23
+                        {
                             keys.skills[2] = period.is_multiple_of(255);
                             keys.hero.guard_held = true;
                         }
@@ -608,7 +628,7 @@ impl Siege {
             }
             // A melee fighter can close a retreating marksman's gap.
             // Avoid committing to a long roll under an unescorted tower.
-            if (hero == Kumbaba || (hero == Colossus && d > 220.))
+            if ((hero == Kumbaba && !in_reach) || (hero == Colossus && d > 220.))
                 && kind == Focus::Rival
                 && d > 156.
                 && !low
@@ -661,7 +681,7 @@ impl Siege {
         }
         // Mirage ends on attack. Use the hidden approach or disengage
         // before opening with a close blade, rather than breaking it on Q.
-        if hero == Kumbaba && f.ward.concealed() && (low || d > 105.) {
+        if hero == Kumbaba && f.ward.concealed() && (low || !in_reach) {
             keys = Keys {
                 mv: keys.mv,
                 ..Keys::default()

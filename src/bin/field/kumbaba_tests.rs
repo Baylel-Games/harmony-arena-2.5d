@@ -45,6 +45,24 @@ fn three_swings_and_single_hit_per_cut() {
 }
 
 #[test]
+fn next_slash_radius_tracks_the_combo_window_and_momentum() {
+    let (_, mut f) = practice();
+    let w = &mut f.ward;
+    assert_eq!(w.next_slash_radius(), 150.);
+    w.charge(MOMENTUM_RANGE);
+    assert!((w.next_slash_radius() - 201.).abs() < 0.01);
+    w.momentum = 0.;
+    for (i, radius) in [(0, 158.), (1, 166.)] {
+        w.start(Slash(i), HOME, UNIT);
+        assert_eq!(w.next_slash_radius(), radius);
+        w.start(Recover(i), HOME, UNIT);
+        assert_eq!(w.next_slash_radius(), radius);
+        w.time = 0.25;
+        assert_eq!(w.next_slash_radius(), 150.);
+    }
+}
+
+#[test]
 fn ground_slashes_double_forward_and_diagonal_reach_without_hitting_behind() {
     let (mut scene, mut f) = practice();
     let origin = add(HOME, [-300., 220.]);

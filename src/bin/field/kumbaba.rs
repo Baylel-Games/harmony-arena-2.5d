@@ -440,6 +440,19 @@ impl Ward {
             _ => 0,
         }
     }
+    fn slash_radius(&self, step: u8) -> f32 {
+        (75. + step as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * self.momentum)
+    }
+    // Holding attack during a swing requests the next cut. Plan using the
+    // blade alone, leaving the target's body and the forward step as margin.
+    pub(crate) fn next_slash_radius(&self) -> f32 {
+        let next = match self.act {
+            Slash(i) if i < 2 => i + 1,
+            Recover(i) if self.time < 0.24 => i + 1,
+            _ => 0,
+        };
+        self.slash_radius(next)
+    }
     pub(crate) fn action_detail(&self) -> (bool, bool, u32) {
         (
             self.act == Blades,
@@ -1000,13 +1013,7 @@ impl Ward {
                     self.spawn(Cut([-0.34, 0.64, -0.83][n]), *p, axis, 0.22);
                 }
                 if (open..=close).contains(&t) {
-                    self.area(
-                        c,
-                        world,
-                        *p,
-                        (75. + n as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * self.momentum),
-                        true,
-                    )
+                    self.area(c, world, *p, self.slash_radius(i), true)
                 }
                 if t + 0.0001 >= self.tracks[SWINGS[n]].duration {
                     if i < 2 {
