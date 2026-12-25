@@ -1524,6 +1524,92 @@ fn bot_repeater_aims_from_recent_motion_and_can_be_dodged() {
 }
 
 #[test]
+fn elder_bot_uses_a_leaf_to_dive_on_a_packed_wave() {
+    let (mut d, mut boards) = full_kits([Elder, Colossus]);
+    let p = at(-285., -ROAD);
+    d.stage([p, base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    for j in 0..3 {
+        m.units[TROOPS + j] = Unit {
+            team: 1,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            p: add(p, [235., (j as f32 - 1.) * 33.]),
+            ..Unit::default()
+        };
+    }
+    for _ in 0..110 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(c.unassisted());
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let f = &d.players[0].roster;
+    assert_eq!(f.a.uses[SHIFT], 1);
+    assert_eq!(f.grove.dives, 1);
+    for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 3] {
+        assert!(soldier.hp <= MAX_SWORD_HP - 25.);
+    }
+}
+
+#[test]
+fn elder_bot_breaks_its_basic_chain_to_raise_a_wall_and_throw_branches() {
+    let (mut d, mut boards) = full_kits([Elder, Colossus]);
+    let p = at(-165., -ROAD);
+    let q = at(165., -ROAD);
+    d.stage([p, q]);
+    for slot in [R, E, C, SHIFT] {
+        d.players[0].roster.a.cd[slot] = 12.;
+    }
+    d.step(&mut boards, art(), [attack(p, q, 0), Command::default()]);
+    for _ in 0..300 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(c.unassisted());
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let f = &d.players[0].roster;
+    assert!(f.a.uses[L] > 0);
+    assert_eq!(f.a.uses[B], 1);
+    assert_eq!(f.a.uses[Q], 1);
+    assert!(f.grove.spears >= 2);
+}
+
+#[test]
+fn elder_bot_saves_blooms_and_cover_for_enemies_instead_of_an_empty_tower() {
+    let (mut d, mut boards) = full_kits([Elder, Scorch]);
+    let fort = post_id(1, 0, 0);
+    let tower = d.siege.as_ref().unwrap().posts[fort].p;
+    let p = add(tower, [-370., 0.]);
+    d.stage([p, base(1)]);
+    for _ in 0..150 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        let k = c.keys();
+        assert!(c.unassisted() && k.hero.attack_held);
+        assert!(!k.hero.giant && !k.skills[2]);
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let post = d.siege.as_ref().unwrap().posts[fort];
+    assert!(post.hp < post.max);
+
+    // Re-evaluate the same sight line when a soldier arrives.
+    let m = d.siege.as_mut().unwrap();
+    m.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        hp: MAX_SWORD_HP,
+        p: add(p, [205., 0.]),
+        ..Unit::default()
+    };
+    let mut bloom = false;
+    for _ in 0..45 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        bloom |= c.keys().hero.giant;
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    assert!(bloom);
+}
+
+#[test]
 fn bekonto_bot_uses_a_wave_to_attack_the_tower_without_a_hero_lock() {
     let (mut d, mut boards) = full_kits([Bekonto, Scorch]);
     let fort = post_id(1, 0, 0);

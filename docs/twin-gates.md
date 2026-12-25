@@ -108,11 +108,36 @@ Kahramana karşı tablodaki hasarın %62’sini uygularlar. Yüzbaşı diğer mi
 
 Bot kendi puanlarıyla yetenek açar. Kule savunması için koridor değiştirir. Uygun olduğunda kamp temizler ve canı azaldığında küre toplar.
 
+Elder botu minyonlara, orman yaratıklarına ve rakip kahramanlara karşı etçil bitkiler diker. Boş bir kuleye saldırırken elindeki dalları ve normal atışları kullanır. Dal duvarını rakip kahraman için saklar. Kule menzilinden uzakta, birbirine yakın minyonların üstüne Shift ile sıçrayıp dalış yapabilir.
+
 Bot rakibe nişan alırken yaklaşık 100–200 ms önce gördüğü konumları kullanır. Son iki gözleminden hareket yönünü tahmin eder. Aynı yönde koşarsan önüne ateş edebilir. Atıştan hemen önce yön değiştirerek Bekonto’nun normal oklarından kaçabilirsin. Colossus botunun R uyarısını gördüğünde buz hattından yana doğru çıkabilirsin. Çatlağın yönü ilk uyarıda sabitlenir. Colossus’u kendin oynarken hazırlık sırasında yön vermeye devam edebilirsin.
 
 Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley okları ve av köpekleri gibi hedef izlemek üzere tasarlanmış yetenekler her iki tarafta da kendi kurallarını kullanır. Bekonto botu, toplu minyonlara karşı Sky Volley açabilir ve havadayken menzilindeki kuleye de nişan alabilir.
 
 ## Denge kontrolü
+
+### 0.7.0 bot maçları
+
+Yedi kahramanın her birini hem batı hem doğu takımında denedik. Her eşleşmeyi bir kez kuzey, bir kez güney koridorundan başlattık. 98 maçın tamamı bir core yıkılınca bitti. Bunların 64’ü ilk 15 dakika içinde sonuçlandı. Ortanca süre 12 dakika 18,5 saniyeydi.
+
+Her kahraman, diğer altı kahramanın her biriyle dörder maç oynadı. Kuzey ve Güney sütunları başlangıç koridoruna göre galibiyetleri gösteriyor. İki tarafın aynı kahramanı seçtiği 14 maçı tabloya katmadık.
+
+| Kahraman | Kuzey | Güney | Toplam galibiyet |
+| --- | ---: | ---: | ---: |
+| Kumbaba | 12/12 | 12/12 | 24/24 |
+| Scorch | 9/12 | 9/12 | 18/24 |
+| Abar’aku | 1/12 | 1/12 | 2/24 |
+| Colossus | 1/12 | 2/12 | 3/24 |
+| Bekonto | 7/12 | 7/12 | 14/24 |
+| Star Boy | 7/12 | 6/12 | 13/24 |
+| Elder | 5/12 | 5/12 | 10/24 |
+
+Elder, Abar’aku’ya karşı dört ve Colossus’a karşı üç galibiyet aldı. Scorch, Bekonto ve Star Boy’u birer kez yendi. Kumbaba’ya karşı dört maçını da kaybetti. En kısa maçta Kumbaba, Elder’ı 3 dakika 54 saniyede yendi. En uzun maçta Elder, Star Boy’u 49 dakika 26 saniyede yendi.
+
+Bu sonuçlar botların yetenek seçimini, nişanını ve rota tercihlerini de yansıtıyor. Özellikle Kumbaba’nın 24 galibiyetini değerlendirirken insanlarla oynanan 2’ye 2 maçlara da bakmak gerekir.
+
+<details>
+<summary>0.6.0 sonuçları</summary>
 
 **v0.6.0** ile altı kahramanın 36 eşleşmesini iki başlangıç koridorunda sınadık. Her iki bot da ilk maçta kuzeyden, rövanşta güneyden çıkıyor. Maç içinde koridor değiştirebiliyorlar. Her senaryo bir kez çalıştırıldı. 72 maçın tamamı bir core yıkılınca sona erdi.
 
@@ -158,8 +183,10 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 
 </details>
 
+</details>
+
 <details>
-<summary>72 maçı yeniden çalıştırma</summary>
+<summary>0.7.0 sürümünde 98 maçı yeniden çalıştırma</summary>
 
 `lane_report` bir seferde yedi kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok.
 
@@ -167,7 +194,7 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 $env:DUAL_BOTS = '1'
 $env:LANE_LIMIT = '3600'
 try {
-    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy')) {
+    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder')) {
         $env:LANE_HERO = $rival
         $env:LANE_REMATCH = $null
         cargo test --release --locked --bin field lane_report -- --ignored --nocapture
@@ -189,7 +216,7 @@ try {
 </details>
 
 <details>
-<summary>Standart bir dalga ne kadar tehlikeli?</summary>
+<summary>Önceki sürümde standart bir dalga ne kadar tehlikeliydi?</summary>
 
 - İlk kılıçlılar 7,53 saniyede orta bölgeye ulaştı. İkinci grubun gelişine kadar 18,77 saniye geçti.
 - Tam canlı bir dalga, hareketsiz ve yardımsız duran Scorch’un canını beş saniyede 200’den 121,88’e indirdi. Scorch 13,70 saniyede düştü.

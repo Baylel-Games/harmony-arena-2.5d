@@ -274,6 +274,7 @@ impl Siege {
         let attack_range = match hero {
             Kumbaba => f.ward.next_slash_radius(),
             Colossus => 77.,
+            Elder => 730.,
             _ => 520.,
         };
         let ahead = rel[0] * side;
@@ -301,7 +302,7 @@ impl Siege {
                     ..Keys::default()
                 };
                 k.hero.dash = dist(p, bridge) > 358.
-                    && !matches!(hero, Colossus)
+                    && !matches!(hero, Colossus | Elder)
                     && self.time.is_multiple_of(63);
                 return Command::free_point(&k, bridge);
             }
@@ -329,7 +330,7 @@ impl Siege {
             fort.p
         };
         let mut enemy = None;
-        let mut best = if melee { 451. } else { 510. };
+        let mut best = if melee { 451. } else { attack_range - 10. };
         let mut kind = Focus::Road;
         let mut bow = false;
         if dist_to_post < best && a.clear(p, fort.p) {
@@ -371,7 +372,7 @@ impl Siege {
             && ((fort.core() && (press || !melee))
                 || (press
                     && (kind != Focus::Rival
-                        || (hero == Bekonto && escorted && enemy_dist > 195.)
+                        || (matches!(hero, Bekonto | Elder) && escorted && enemy_dist > 195.)
                         || fort.hp < 146.
                         || (escorted && close_to_post))))
         {
@@ -596,14 +597,30 @@ impl Siege {
                     }
                     Elder => {
                         let rival = kind == Focus::Rival;
-                        if f.roster.grove.branches() > 0
-                            && (a.ready(Q) || f.roster.grove.throwing())
-                            && d < 880.
+                        // Blooms cannot bite structures. Keep attacking a bare post,
+                        // saving the wall for a fight, but spend existing branches.
+                        let fight = matches!(kind, Focus::Soldier | Focus::Rival);
+                        let spears = self.progress[i].has(Q) && a.ready(Q);
+                        if rival && self.progress[i].has(R) && a.ready(R) && a.z <= 0. {
+                            keys.secondary = period.is_multiple_of(SAMPLE);
+                        } else if kind == Focus::Soldier
+                            && self.progress[i].has(SHIFT)
+                            && a.ready(SHIFT)
+                            && a.z <= 0.
+                            && !low
+                            && !danger
+                            && d < 370.
+                            && dist(q, fort.p) > fort.reach() + 60.
+                            && self.units.iter().any(|u| {
+                                u.team != i && u.alive() && (1.0..70.).contains(&dist(q, u.p))
+                            })
                         {
-                            keys.skills[0] = true;
-                        } else if a.ready(R) && rival && d < 550. && chance(period + 17) {
-                            keys.secondary = true;
-                        } else if a.ready(C) && d < 570. && chance(period + 7) {
+                            // Step onto a nearby leaf; the normal held attack
+                            // will aim the aerial dive at the wave on takeoff.
+                            point = offset(p, towards(p, q), tempo::court(250.));
+                            keys.mv = towards(p, q);
+                            keys.hero.dash = period.is_multiple_of(SAMPLE);
+                        } else if fight && a.ready(C) && d < 570. && chance(period + 7) {
                             keys.hero.giant = true;
                         } else if a.ready(E)
                             && rival
@@ -613,8 +630,22 @@ impl Siege {
                             && chance(period + 22)
                         {
                             keys.skills[1] = true;
-                        } else if a.ready(B) && d > 156. && chance(period + 37) {
-                            keys.skills[2] = true;
+                        } else if f.roster.grove.branches() > 0
+                            && (spears || f.roster.grove.throwing())
+                        {
+                            keys.skills[0] = true;
+                        } else if rival
+                            && self.progress[i].has(B)
+                            && a.ready(B)
+                            && a.z <= 0.
+                            && d > 156.
+                            && period % 105 < 52
+                        {
+                            // A wall can't be buffered during a basic throw. Let the
+                            // arm recover, then try RMB at the bot's visual cadence.
+                            keys.hero.attack_held = false;
+                            keys.primary = false;
+                            keys.skills[2] = period.is_multiple_of(SAMPLE);
                         } else if rival && d < 128. && a.ready(SHIFT) && chance(period + 42) {
                             keys.hero.dash = true;
                         }
@@ -700,6 +731,7 @@ impl Siege {
         } else if dist(p, goal) > 238.
             && !waiting
             && period.is_multiple_of(168)
+            && hero != Elder
             && (hero != Scorch || enemy_dist > 1120.)
             && (hero != Colossus || rel[1].abs() > BANK + 85.)
         {
