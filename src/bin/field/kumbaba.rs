@@ -49,6 +49,9 @@ const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
 const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
+// Ground swings are forward sectors. Scaling their radius doubles both
+// reach and lateral coverage without changing the cone or the target body.
+const SLASH_SCALE: f32 = 2.;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -1001,7 +1004,7 @@ impl Ward {
                         c,
                         world,
                         *p,
-                        (75. + n as f32 * 4.) * (1. + 0.34 * self.momentum),
+                        (75. + n as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * self.momentum),
                         true,
                     )
                 }

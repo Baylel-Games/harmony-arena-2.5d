@@ -907,6 +907,11 @@ impl<const N: usize> Battlefield<N> {
         self.collect_globes(players);
         for (i, f) in players.iter_mut().enumerate() {
             if !self.down(i) && f.roster.a.hp <= 0. {
+                // A downed caster stops ticking. End Flurry now so the
+                // switch lock cannot outlive the cast during respawn.
+                if f.ward.flurry_active() {
+                    f.ward.interrupt();
+                }
                 self.deaths[i] = self.deaths[i].saturating_add(1);
                 self.respawn[i] = RESPAWN;
                 self.selected[i] = None;

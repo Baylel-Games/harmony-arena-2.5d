@@ -393,16 +393,23 @@ impl Light {
                 offset(a.p, a.aim, range)
             });
         }
+        let committed = c.fixed_point.filter(|_| !c.fired);
+        let (axis, range) = match committed {
+            Some(point) => (towards(a.p, point), dist(a.p, point).min(SHOT_RANGE)),
+            _ => (a.aim, range),
+        };
+        // Flicker pauses the firing pose, but the world-space warning must
+        // stay visible until the shot fires, including during the transfer.
+        let fixed = committed.map(|_| a.reach(a.p, axis, range, 1.));
+        if let Some(p) = fixed {
+            a.fx.sight(p, CANNON_WIDTH + 15., GOLD, a.time);
+        }
         if paused {
             self.cannon = Some(c);
             return;
         }
         let air = a.z > 0.;
         let t = c.time;
-        let (axis, range) = match c.fixed_point {
-            Some(point) if !c.fired => (towards(a.p, point), dist(a.p, point).min(SHOT_RANGE)),
-            _ => (a.aim, range),
-        };
         a.face(axis);
         if c.released.is_some() && t > release - 7. / 30. {
             a.set(
@@ -421,12 +428,8 @@ impl Light {
         let power = c.level as f32;
         if !c.fired {
             a.meter("STAR CANNON", held / 2.4);
-            // A short gold marker telegraphs the committed point on the
-            // ground and in the air. Resolve cover again from the moving foot.
-            let fixed = c.fixed_point.map(|_| a.reach(a.p, axis, range, 1.));
             if let Some(p) = fixed {
                 self.aim_path = Some((foot, pt(p, 3.), c.level));
-                a.fx.sight(p, CANNON_WIDTH + 15., GOLD, a.time);
             } else if t > 0.22 && air {
                 let end = if let Some(i) = a.first(a.p, axis, SHOT_RANGE, CANNON_WIDTH) {
                     a.foes[i].body(38.)
@@ -1055,6 +1058,38 @@ mod tests {
                 if held_ticks == 288 { 60. } else { 35. }
             );
         }
+    }
+
+    #[test]
+    fn cannon_warning_stays_visible_when_flicker_spans_the_entire_commit_window() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let mut k = Keys::default();
+        let sight = f.roster.a.fx.def_for("sight");
+        for tick in 1..=50 {
+            k.skills[2] = tick == 1;
+            k.hero.dash = tick == 18;
+            k.mv = if tick == 18 { [0., 1.] } else { O };
+            f.combat.target = Some(if tick <= 21 { 1 } else { 0 });
+            f.update(&mut scene, art(), &k, 0., STEP);
+            let a = &f.roster.a;
+            if tick >= 21 && a.uses[B] == 0 {
+                assert!(
+                    a.fx.still.iter().any(|o| o.def == sight
+                        && o.opacity > 0.8
+                        && o.tint == GOLD
+                        && dist(o.pos, TARGETS[1]) < 0.01),
+                    "missing warning on tick {tick}"
+                );
+            }
+            if tick == 36 {
+                assert_eq!(a.uses[B], 0);
+            }
+        }
+        assert_eq!(f.roster.a.uses[SHIFT], 1);
+        assert_eq!(f.roster.a.uses[B], 1);
+        assert_eq!(f.roster.a.foes[1].damage, 35.);
+        assert!(!f.roster.a.fx.still.iter().any(|o| o.def == sight));
     }
 
     #[test]

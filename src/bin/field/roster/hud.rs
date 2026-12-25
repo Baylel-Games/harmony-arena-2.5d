@@ -164,7 +164,7 @@ impl Hero {
     fn advice(self, slot: usize) -> &'static str {
         (match self {
             Kumbaba => [
-                "Hold for three cuts. In the air, throw six blades.",
+                "Hold for three wide cuts. In the air, throw six blades.",
                 "Hold to reflect shots back to their source.",
                 "Invulnerable. Pass troops and stop at the first hero.",
                 "Raise a line of sand pillars toward the cursor.",

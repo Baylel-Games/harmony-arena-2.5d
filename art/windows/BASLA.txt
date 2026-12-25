@@ -1,5 +1,5 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.6.7    /    Windows x64
+2.5D    /    v0.6.8    /    Windows x64
 
 Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 

@@ -426,7 +426,7 @@ impl Ward {
                         p,
                         24.,
                         yaw + (u - 0.5) * 1.7 * roll.signum(),
-                        (1.21 + 0.47 * u) * (1. + self.momentum * 0.39),
+                        (1.21 + 0.47 * u) * SLASH_SCALE * (1. + self.momentum * 0.39),
                         sat(2. - 2. * u),
                     );
                     o.roll = roll;

@@ -45,6 +45,34 @@ fn three_swings_and_single_hit_per_cut() {
 }
 
 #[test]
+fn ground_slashes_double_forward_and_diagonal_reach_without_hitting_behind() {
+    let (mut scene, mut f) = practice();
+    let origin = add(HOME, [-300., 220.]);
+    for (i, radius) in [150., 158., 166.].into_iter().enumerate() {
+        for momentum in [0., 1.] {
+            let edge = radius * (1. + 0.34 * momentum) + 14.;
+            for axis in [[1., 0.], [0.6, 0.8], [0.6, -0.8]] {
+                for (gap, expected) in [(edge - 0.1, 1), (edge + 0.1, 0), (-80., 0)] {
+                    // The side dummy stops the forward step, isolating the blade radius.
+                    f.position = origin;
+                    f.ward.targets = vec![add(origin, [0., 25.]), along(origin, axis, gap)];
+                    f.ward.momentum = momentum;
+                    f.ward.start(Slash(i as u8), origin, [1., 0.]);
+                    f.ward.time = 0.16;
+                    f.combat.hits = [0; 2];
+                    step(&mut f, &mut scene, Keys::default(), 120);
+                    assert_eq!(
+                        f.combat.hits,
+                        [0, expected],
+                        "cut {i}, gap {gap}, axis {axis:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn guard_reflects_to_shooter_and_release_cannot_bypass_cooldown() {
     for hold in [true, false] {
         let (mut s, mut f) = practice();

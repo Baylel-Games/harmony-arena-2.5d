@@ -1127,6 +1127,43 @@ fn penetrating_attacks_do_not_ask_for_a_different_tower_while_sieging_the_right_
 }
 
 #[test]
+fn dying_during_flurry_releases_the_switch_lock_on_the_first_respawn_frame() {
+    for frames in [1, 14] {
+        let (mut d, mut boards) = full_kits([Kumbaba, Scorch]);
+        d.stage([at(-80., ROAD), at(80., ROAD)]);
+        let idle = Command::default();
+        let mut keys = Keys {
+            secondary: true,
+            ..Default::default()
+        };
+        let cast = Command::from_keys(&keys, 0., Some([1., 0.]), None, false);
+        for n in 0..frames {
+            d.step(&mut boards, art(), [if n == 0 { cast } else { idle }, idle]);
+        }
+        assert!(d.players[0].ward.flurry_active());
+        let f = &mut d.players[0];
+        f.roster.a.hp = 0.;
+        f.roster.check_impact(f.position, 0.);
+        d.step(&mut boards, art(), [idle; 2]);
+        assert_eq!(d.siege.as_ref().unwrap().respawn[0], RESPAWN);
+        assert!(!d.captured(1));
+        keys.secondary = false;
+        keys.hero.choose = Bekonto as u8 + 1;
+        let swap = Command::from_keys(&keys, 0., None, None, false);
+        d.step(&mut boards, art(), [swap, idle]);
+        assert_eq!(d.players[0].roster.hero(), Bekonto);
+        assert_eq!(d.players[0].roster.a.hp, 0.);
+        assert_eq!(d.siege.as_ref().unwrap().respawn[0], RESPAWN - 1);
+        for _ in 1..RESPAWN {
+            d.step(&mut boards, art(), [idle; 2]);
+        }
+        assert_eq!(d.players[0].roster.hero(), Bekonto);
+        assert_eq!(d.players[0].roster.a.hp, Bekonto.hp());
+        assert!(d.players[0].recharge(R).0 > 1.);
+    }
+}
+
+#[test]
 fn picking_while_down_keeps_the_timer_and_returns_the_new_hero_at_base() {
     let (mut d, mut boards) = match_with([Colossus, Scorch]);
     let f = &mut d.players[0];
