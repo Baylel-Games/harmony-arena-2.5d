@@ -57,7 +57,9 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
 | K | Kamera tepkisini standart, azaltılmış veya kapalı olarak değiştir. Havada otomatik kadraj devam eder. |
 | Z / X, V, − / + | Kamerayı döndür, eğimi değiştir, uzaklaştır veya yakınlaştır. |
-| F, Esc | F arayüzü gizler veya gösterir. Esc menüyü açar veya kapatır. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
+| Esc | Menüyü aç veya kapat. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
+
+Oyun arayüzü açık kalır. Işık, yağmur ve sis 90 saniyelik bir döngüde otomatik değişir. Bu değişiklikler yalnızca görseldir.
 
 ## Yetenekler
 

@@ -15,10 +15,22 @@ susuki = { path = "vendor/susuki" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 iroh = { version = "1.7", default-features = false, features = ["tls-ring"] }
-tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+tokio = { version = "1", features = ["sync", "macros"] }
+n0-future = "0.3"
+web-time = "1"
 base64 = "0.22"
 blake3 = "1"
 getrandom = "0.4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+
+# The browser build (art/web/build.mjs).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+getrandom = { version = "0.4", features = ["wasm_js"] }
+js-sys = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5.5"

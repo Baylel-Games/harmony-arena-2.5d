@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AFOR — Ancient Fighters of The Realm · Baylel Games</title>
+<meta name="description" content="Play AFOR — Ancient Fighters of The Realm online with friends in Arena and Twin Gates.">
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
+  #status:not(:empty) { position: fixed; left: 50%; top: 3%; transform: translateX(-50%); padding: 8px 16px; background: #0d0b14; color: #fff; font: 16px/1.4 system-ui, sans-serif; pointer-events: none; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; justify-items: center; color: #e9e2d0; font: 16px system-ui, sans-serif; background: #0d0b14; text-align: center; }
+  #load h1 { margin: 0; font: 900 clamp(4rem,10vw,8rem)/1 system-ui, sans-serif; letter-spacing: .04em; color: #ffcd73; }
+  #load p { margin: 0 0 20px; font-size: clamp(1rem, 3vw, 1.5rem); }
+  #what { max-width: min(56ch, 86vw); text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
+  #bar { width: min(80vw, 360px); height: 8px; border: 1px solid #6b5f4a; }
+  #retry { font: inherit; color: #ffd396; background: transparent; padding: 8px 20px; border: 1px solid; cursor: pointer; }
+  #fill { width: 0; height: 100%; background: #e0a84a; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
+<div id="load"><h1>AFOR</h1><p>Ancient Fighters of The Realm</p><div id="what" role="status">Checking WebGPU</div><div id="bar"><div id="fill"></div></div><button hidden id="retry">Try again</button></div>
+<div id="status" role="status"></div>
+<script type="module">
+  const load = document.getElementById("load"), what = document.getElementById("what");
+  const canvas = document.getElementById("game");
+  const retry = document.getElementById("retry");
+  retry.onclick = () => location.reload();
+  const fail = (text) => { load.style.display = "grid"; document.getElementById("bar").style.display = "none"; what.textContent = text; retry.hidden = false; };
+  // Keep the browser from opening Help, search or caret browsing during play.
+  canvas.addEventListener("keydown", event => {
+    if (!event.metaKey && !event.altKey && !event.ctrlKey && /^(F[1-9]|F10|Tab|Space)$/.test(event.code)) event.preventDefault();
+  });
+  // Never interpret marketing query parameters as Susuki command-line flags.
+  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+
+  // Having WebGPU is not enough: the browser must also offer a graphics card for it.
+  async function gpuProblem() {
+    if (!navigator.gpu) return "This browser does not have WebGPU, which the game needs. Try a current Chrome or Edge, or a Safari or Firefox that has WebGPU.";
+    let adapter = null;
+    try { adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }); } catch (e) { console.warn(e); }
+    return adapter ? "" : "This browser has WebGPU but offers no graphics card for it. Check that hardware acceleration is on in the browser's settings, then restart the browser.";
+  }
+
+  // The parts are listed by the build. Each is fetched with one shared progress bar.
+  async function download(parts, total) {
+    const bytes = new Uint8Array(total);
+    let at = 0;
+    for (const part of parts) {
+      const response = await fetch(part);
+      if (!response.ok) throw new Error("could not download the game (" + response.status + ")");
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes.set(value, at);
+        at += value.length;
+        const progress = Math.floor(at / total * 100) + "%";
+        document.getElementById("fill").style.width = progress;
+        what.textContent = "Loading game · " + progress;
+      }
+    }
+    if (at !== total) throw new Error("the download is incomplete");
+    return bytes;
+  }
+
+  const problem = await gpuProblem();
+  if (problem) {
+    fail(problem);
+  } else {
+    try {
+      what.textContent = "Loading game";
+      const response = await fetch("./pkg/parts.json", { cache: "no-cache" });
+      if (!response.ok) throw new Error("Could not load the game manifest.");
+      const list = await response.json();
+      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size);
+      what.textContent = "Starting";
+      const { default: init } = await import("./pkg/field.js?v=" + list.version);
+      // A Rust panic in a task reaches the page only as an error event.
+      const onError = (e) => {
+        const text = String(e.reason ?? e.error ?? e.message ?? "");
+        if (text && !text.includes("Using exceptions for control flow")) fail(text);
+      };
+      addEventListener("error", onError);
+      addEventListener("unhandledrejection", onError);
+      addEventListener("click", () => canvas.focus());
+      try {
+        await init({ module_or_path: bytes });
+      } catch (e) {
+        // the window library leaves its start by throwing on purpose; anything else is a real error
+        if (!String(e).includes("Using exceptions for control flow")) throw e;
+      }
+      load.style.display = "none";
+      canvas.focus();
+    } catch (e) {
+      fail(String(e.message || e));
+    }
+  }
+</script>
+</body>
+</html>

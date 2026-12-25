@@ -9,7 +9,7 @@ pub(in crate::roster::duel) struct Party {
     pub roster: Option<State>,
     pub edit: Option<Entry>,
     pub routes: [Option<Route>; 4],
-    pub message: Option<(&'static str, std::time::Instant)>,
+    pub message: Option<(&'static str, web_time::Instant)>,
 }
 
 #[derive(Default)]
@@ -40,6 +40,13 @@ impl Entry {
     }
     fn paste(&mut self, text: &str) {
         let s = text.trim();
+        // F7 copies a browser invite link. Accept either that link or the
+        // plain lobby code. Only the fragment is used, never the address.
+        let s = if s.starts_with("https://") || s.starts_with("http://") {
+            s.split_once('#').map_or(s, |(_, code)| code)
+        } else {
+            s
+        };
         if s.len() == 70
             && (s.starts_with(crate::net::PREFIX) || s.starts_with(crate::net::TWIN_PREFIX))
             && s.bytes()
@@ -57,6 +64,11 @@ impl Entry {
             Err(_) => self.warning = Some("COPY A VALID LOBBY CODE"),
         }
     }
+    #[cfg(target_arch = "wasm32")]
+    pub fn clipboard(&mut self) {
+        crate::browser::request_paste();
+    }
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn clipboard(&mut self) {
         #[cfg(windows)]
         let text = clipboard_win::get_clipboard_string().ok();
@@ -156,7 +168,7 @@ impl Room {
     }
     pub fn alert(&mut self, text: &'static str) {
         if let Some(p) = &mut self.party {
-            p.message = Some((text, std::time::Instant::now()));
+            p.message = Some((text, web_time::Instant::now()));
         }
     }
     pub fn accept(&mut self) {
@@ -198,6 +210,32 @@ impl Game {
             return true;
         }
         false
+    }
+
+    // An invite link joins its lobby from the menu. A clipboard answer
+    // fills the code field on the frame it arrives.
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn browser_input(&mut self, scene: &mut Scene) {
+        let invite = crate::browser::invite();
+        if invite.is_some() && self.room.is_none() {
+            self.select_room(scene, 2);
+        }
+        let Some(e) = self
+            .room
+            .as_mut()
+            .and_then(|r| r.party.as_mut())
+            .and_then(|p| p.edit.as_mut())
+        else {
+            return;
+        };
+        if let Some(code) = invite {
+            e.paste(&code);
+            if e.warning.is_none() {
+                self.action = 5;
+            }
+        } else if let Some(text) = crate::browser::take_paste() {
+            e.paste(&text);
+        }
     }
 
     pub(super) fn select_room(&mut self, scene: &mut Scene, action: u8) {
@@ -347,7 +385,7 @@ impl Game {
             match net.events.try_recv() {
                 Ok(Event::Code(code)) => {
                     r.invite = Some(code);
-                    r.issued = Some(std::time::Instant::now());
+                    r.issued = Some(web_time::Instant::now());
                 }
                 Ok(Event::Roster(s, id)) => self.set_roster(scene, assets, s, id)?,
                 Ok(Event::Route(id, path)) => {

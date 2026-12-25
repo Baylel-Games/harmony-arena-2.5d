@@ -23,6 +23,8 @@ impl Default for Levels {
         }
     }
 }
+// The browser build keeps these levels in the page's storage instead.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 impl Levels {
     fn read(path: &Path) -> Option<Self> {
         let v: Self = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
@@ -47,6 +49,20 @@ impl Levels {
             1 => &mut self.music,
             _ => &mut self.effects,
         }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+const STORED: &str = "afor-audio";
+#[cfg(target_arch = "wasm32")]
+trait Stored {
+    fn parse_levels(&self) -> Option<Levels>;
+}
+#[cfg(target_arch = "wasm32")]
+impl Stored for String {
+    fn parse_levels(&self) -> Option<Levels> {
+        let v: Levels = serde_json::from_str(self).ok()?;
+        (v.master <= 100 && v.music <= 100 && v.effects <= 100).then_some(v)
     }
 }
 
@@ -111,7 +127,13 @@ impl Settings {
         } else {
             preference_path()
         };
-        let levels = path.as_deref().and_then(Levels::read).unwrap_or_default();
+        #[cfg(not(target_arch = "wasm32"))]
+        let levels = path.as_deref().and_then(Levels::read);
+        #[cfg(target_arch = "wasm32")]
+        let levels = (!args.bench && !args.script)
+            .then(|| crate::browser::load(STORED)?.parse_levels())
+            .flatten();
+        let levels = levels.unwrap_or_default();
         Self {
             path,
             levels,
@@ -124,6 +146,10 @@ impl Settings {
         if self.dirty && self.drag.is_none() {
             if let Some(path) = &self.path {
                 self.failed = self.levels.save(path).is_err();
+            }
+            #[cfg(target_arch = "wasm32")]
+            if let Ok(text) = serde_json::to_string(&self.levels) {
+                self.failed = !crate::browser::store(STORED, &text);
             }
             self.dirty = false;
         }

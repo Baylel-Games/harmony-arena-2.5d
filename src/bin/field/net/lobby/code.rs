@@ -118,8 +118,11 @@ impl Directory {
             .as_bytes()
             .try_into()
             .map_err(|_| WAIT)?;
-        let ep = Endpoint::builder(presets::Minimal)
-            .clear_ip_transports()
+        let builder = Endpoint::builder(presets::Minimal);
+        // A browser endpoint is relay-only already.
+        #[cfg(not(target_arch = "wasm32"))]
+        let builder = builder.clear_ip_transports();
+        let ep = builder
             .relay_mode(RelayMode::custom([relay]))
             .secret_key(code.lookup_key())
             .alpns(vec![LOCATOR.to_vec()])
@@ -132,9 +135,9 @@ impl Directory {
         Ok(Self { code, ep, ticket })
     }
     pub(super) async fn serve(&self) -> Result<(), &'static str> {
-        let mut tasks = tokio::task::JoinSet::new();
+        let mut tasks = JoinSet::new();
         while let Some(incoming) = self.ep.accept().await {
-            while tasks.try_join_next().is_some() {}
+            reap(&mut tasks).await;
             if tasks.len() >= 12 {
                 incoming.refuse();
                 continue;

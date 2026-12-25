@@ -179,32 +179,31 @@ fn brand(ui: &mut Ui, f: f32, end: bool) {
     crown(ui, x, top - 49. * k, k, rgba(BRASS, 255));
     display(
         ui,
-        "HARMONY",
+        "AFOR",
         x,
         y - 80. * k,
-        569. * k,
-        77. * k,
+        430. * k,
+        110. * k,
         CREAM,
         (f - 10.) / 26.,
     );
-    display(
+    caption(
         ui,
-        "ARENA",
-        x - 7.,
-        y + 13. * k,
-        463. * k,
-        84. * k,
-        BRASS,
-        (f - 15.) / 27.,
+        "ANCIENT FIGHTERS OF THE REALM",
+        x,
+        y + 53. * k,
+        2. * k,
+        3. * k,
+        rgba(BRASS, 255),
     );
     for side in [-1., 1.] {
         for j in 0..3 {
             let d = side * (260. + (j as f32) * 23.) * k;
             ui.slant(
                 x + d - 22.,
-                y + 20. * k,
+                y + 43. * k,
                 14. * k,
-                68. * k,
+                34. * k,
                 11. * k,
                 rgba(BRASS, 255 - 68 * j),
             );

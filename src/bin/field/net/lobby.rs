@@ -63,45 +63,40 @@ impl Lobby {
         let (tx, events) = mpsc::sync_channel(512);
         let (outbound, rx) = async_channel::channel(128);
         let (stop, mut cancel) = oneshot::channel();
-        std::thread::Builder::new()
-            .name("arena-lobby".into())
-            .spawn(move || {
-                let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                else {
-                    let _ = tx.try_send(Event::Error("NETWORK UNAVAILABLE"));
-                    return;
+        let unavailable = tx.clone();
+        launch(
+            "arena-lobby",
+            move || {
+                let _ = unavailable.try_send(Event::Error("NETWORK UNAVAILABLE"));
+            },
+            move || async move {
+                let open = async {
+                    let relay = match code {
+                        Some(c) => c.relay(),
+                        None => nearest_relay().await,
+                    };
+                    bind_game(relay, GAME, relay_only).await
                 };
-                runtime.block_on(async move {
-                    let open = async {
-                        let relay = match code {
-                            Some(c) => c.relay(),
-                            None => nearest_relay().await,
-                        };
-                        bind_game(relay, GAME, relay_only).await
-                    };
-                    let ep = tokio::select! {
-                        _=&mut cancel=>return,
-                        res=open=>match res {
-                            Ok(ep)=>ep, Err(e)=>{ let _=tx.try_send(Event::Error(e));return; }
-                        }
-                    };
-                    let run = async {
-                        if let Some(c) = code {
-                            guest(&ep, c, hero, &tx, rx).await
-                        } else {
-                            host::serve(&ep, State::new(hero, siege), &tx, rx).await
-                        }
-                    };
-                    let result = tokio::select! {_=cancel=>Ok(()),res=run=>res};
-                    if let Err(e) = result {
-                        let _ = tx.try_send(Event::Error(e));
+                let ep = tokio::select! {
+                    _=&mut cancel=>return,
+                    res=open=>match res {
+                        Ok(ep)=>ep, Err(e)=>{ let _=tx.try_send(Event::Error(e));return; }
                     }
-                    let _ = timeout(Duration::from_secs(2), ep.close()).await;
-                })
-            })
-            .map_err(|_| "NETWORK UNAVAILABLE")?;
+                };
+                let run = async {
+                    if let Some(c) = code {
+                        guest(&ep, c, hero, &tx, rx).await
+                    } else {
+                        host::serve(&ep, State::new(hero, siege), &tx, rx).await
+                    }
+                };
+                let result = tokio::select! {_=cancel=>Ok(()),res=run=>res};
+                if let Err(e) = result {
+                    let _ = tx.try_send(Event::Error(e));
+                }
+                let _ = timeout(Duration::from_secs(2), ep.close()).await;
+            },
+        )?;
         Ok(Self {
             events,
             outbound,
@@ -136,7 +131,7 @@ async fn transport<T>(
     let relayed = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering::Relaxed;
     let writer = async {
-        let mut next = tokio::time::Instant::now();
+        let mut next = Instant::now();
         let mut batch = Vec::with_capacity(768);
         loop {
             let data = match timeout(Duration::from_secs(2), outbound.recv()).await {
@@ -150,9 +145,9 @@ async fn transport<T>(
             // A host has three independent input sources for each guest.
             // Combine short relay writes to avoid building a queue of tiny
             // QUIC packets. Direct paths and lobby controls need no timer.
-            if data[0] == wire::INPUT && relayed.load(Relaxed) && next > tokio::time::Instant::now()
+            if data[0] == wire::INPUT && relayed.load(Relaxed) && next > Instant::now()
             {
-                tokio::time::sleep_until(next).await;
+                time::sleep_until(next).await;
             }
             batch.clear();
             batch.extend_from_slice(&data);
@@ -164,7 +159,7 @@ async fn transport<T>(
                     batch.extend_from_slice(&frame);
                 }
             }
-            next = tokio::time::Instant::now() + Duration::from_millis(25);
+            next = Instant::now() + Duration::from_millis(25);
             timeout(Duration::from_secs(10), send.write_all(&batch))
                 .await
                 .map_err(|_| STALLED)?
@@ -177,7 +172,7 @@ async fn transport<T>(
                 relayed.store(!p.remote_addr().is_ip(), Relaxed);
                 route(Route::observed(p.remote_addr(), p.rtt()));
             }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            time::sleep(Duration::from_millis(500)).await;
         }
     };
     tokio::select! {result=reader=>result,result=writer=>result,_=paths=>Ok(())}

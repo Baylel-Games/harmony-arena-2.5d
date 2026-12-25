@@ -308,7 +308,6 @@ pub struct HeroKeys {
     pub giant: bool,
     pub jump: bool,
     pub space_held: bool,
-    pub overlay: bool,
     pub guard_held: bool,
     pub change: bool,
     pub harmony: bool,
@@ -1302,7 +1301,7 @@ impl Demo {
         ui_in.accept |= pad.primary;
         ui_in.back |= pad.restart;
         let (squash, _) = tilted(self.tilt);
-        if self.held.keys.contains(&KeyCode::KeyN) {
+        if !hero_mode && self.held.keys.contains(&KeyCode::KeyN) {
             // a day in ten seconds while N is held
             self.scene.day = Some((self.scene.day.unwrap_or(0.75) + dt / 10.0).rem_euclid(1.0));
         }
@@ -1651,7 +1650,8 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyU => { demo.hero_keys.practice_cover = true; return; }
                         KeyCode::KeyK => { demo.hero_keys.camera_preset = true; return; }
                         KeyCode::Tab => { demo.hero_keys.harmony = true; return; }
-                        KeyCode::KeyF => { demo.hero_keys.overlay = true; return; }
+                        // The arena owns its HUD and weather. Lobby text is handled above.
+                        KeyCode::KeyF | KeyCode::KeyB => return,
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }

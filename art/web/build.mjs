@@ -1,0 +1,54 @@
+// Builds the browser game into out/web: index.html and pkg/.
+//   node art/web/build.mjs    then    node art/web/serve.mjs
+// One-time setup: rustup target add wasm32-unknown-unknown, cargo install wasm-bindgen-cli with the
+// wasm-bindgen version in Cargo.lock, and clang on PATH (the ring crate compiles C for the browser).
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import { createHash } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..", "..");
+const out = path.join(root, "out", "web");
+const pkg = path.join(out, "pkg");
+// Static hosts cap the size of one file. Cloudflare's limit is 25 MiB.
+const PART = 20 * 1024 * 1024;
+
+const env = { ...process.env };
+const llvm = "C:\\Program Files\\LLVM\\bin";
+if (process.platform === "win32" && fs.existsSync(llvm)) {
+  // Windows treats Path and PATH as the same key. A spread copy does not.
+  const key = Object.keys(env).find(k => k.toLowerCase() === "path") || "Path";
+  env[key] = llvm + path.delimiter + (env[key] || "");
+}
+env.CARGO_BUILD_JOBS ||= "1";
+// Strip machine-specific paths from panic locations in the published binary.
+const flags = env.CARGO_ENCODED_RUSTFLAGS?.split("\x1f") || env.RUSTFLAGS?.split(/\s+/).filter(Boolean) || [];
+flags.push("--remap-path-prefix=" + os.homedir() + "=home", "--remap-path-prefix=" + root + "=arena");
+env.CARGO_ENCODED_RUSTFLAGS = flags.join("\x1f");
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
+
+run("cargo", ["build", "--release", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "field"]);
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(pkg, { recursive: true });
+const target = process.env.CARGO_TARGET_DIR || path.join(root, "target");
+run("wasm-bindgen", ["--target", "web", "--no-typescript", "--out-dir", pkg, path.join(target, "wasm32-unknown-unknown", "release", "field.wasm")]);
+
+const wasm = path.join(pkg, "field_bg.wasm");
+const bytes = fs.readFileSync(wasm);
+if (bytes.includes(Buffer.from(os.homedir() + path.sep))) throw new Error("Unmapped home directory in build");
+fs.rmSync(wasm);
+const parts = [];
+for (let at = 0; at < bytes.length; at += PART) {
+  const chunk = bytes.subarray(at, at + PART);
+  const hash = createHash("sha256").update(chunk).digest("hex").slice(0, 16);
+  const name = `field.${parts.length}.${hash}.bin`;
+  fs.writeFileSync(path.join(pkg, name), chunk);
+  parts.push(name);
+}
+const version = /^version = "(.+)"$/m.exec(fs.readFileSync(path.join(root, "Cargo.toml"), "utf8"))[1];
+fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: bytes.length, parts }));
+fs.copyFileSync(path.join(here, "index.html"), path.join(out, "index.html"));
+console.log(`built out/web: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);

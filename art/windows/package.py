@@ -37,13 +37,13 @@ def utf8(text):
     return text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8-sig")
 
 
-def crate_notices(env):
+def crate_notices(env, platform=PLATFORM):
     def cargo(*args):
         return subprocess.check_output(["cargo", *args], cwd=ROOT, env=env).decode("utf8")
 
     meta = json.loads(cargo("metadata", "--locked", "--offline", "--format-version", "1",
-                            "--filter-platform", PLATFORM))
-    tree = cargo("tree", "--locked", "--offline", "--target", PLATFORM, "-e", "normal",
+                            "--filter-platform", platform))
+    tree = cargo("tree", "--locked", "--offline", "--target", platform, "-e", "normal",
                  "--format", "{p}", "--prefix", "none")
     used = {tuple(line.split()[:2]) for line in tree.splitlines()}
     crates = {p["name"] + "-" + p["version"]: p for p in meta["packages"]
@@ -52,9 +52,9 @@ def crate_notices(env):
     files = {}
     references = {}
     parts = [
-        "Harmony Arena / Third-party notices",
+        "AFOR — Ancient Fighters of The Realm / Third-party notices",
         "Susuki is included under its own MIT license in Susuki-LICENSE.txt.",
-        "The entries below correspond to the locked Windows dependency set.",
+        f"The entries below correspond to the locked {platform} dependency set.",
         "For unmodified MPL components the corresponding versioned source archive is linked in each entry.",
         "The full Mozilla Public License text is from https://spdx.org/licenses/MPL-2.0.html.",
     ]
@@ -76,6 +76,7 @@ def crate_notices(env):
                 if body.startswith("Boost Software License - Version 1.0"):
                     references["BSL-1.0"] = body
     references["MPL-2.0"] = (HERE / "MPL-2.0.txt").read_text(encoding="utf8").strip()
+    references["Unlicense"] = "The Unlicense (public domain dedication) — https://unlicense.org/"
     texts = {}
     for key, pkg in sorted(crates.items()):
         if pkg["id"] in meta["workspace_members"] or pkg["name"] == "susuki":
@@ -84,7 +85,7 @@ def crate_notices(env):
         terms = pkg["license"]
         current = list(files.get(key, []))
         if not current:
-            choice = next((t for t in ("Apache-2.0", "BSL-1.0", "MPL-2.0") if t in terms), None)
+            choice = next((t for t in ("Apache-2.0", "BSL-1.0", "MPL-2.0", "Unlicense") if t in terms), None)
             if choice is None:
                 raise RuntimeError(f"No notice available for {name} {version}")
             current.append(references[choice])

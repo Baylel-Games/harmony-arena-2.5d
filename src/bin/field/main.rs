@@ -1,4 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#[cfg(target_arch = "wasm32")]
+mod browser;
 mod combat;
 mod fire;
 mod kumbaba;
@@ -47,7 +49,8 @@ Esc opens audio settings, hero selection and exit. F1-F6 also switch heroes duri
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
-K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. F toggles the HUD. Z/X rotate, V tilts, +/- zoom.
+K cycles camera motion. Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice. Z/X rotate, V tilts, +/- zoom.
+Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames 4878 --wav FILE records all 49 casts.
 --scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
@@ -354,9 +357,6 @@ impl Field {
                 self.combat.press();
             }
             self.combat.skills.input(keys, self.angle);
-        }
-        if keys.hero.overlay {
-            self.display_keys = !self.display_keys;
         }
         true
     }
@@ -911,7 +911,16 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
 }
 
 fn main() {
-    files::mount(PACK).unwrap();
     susuki::ui::install_sheet(864, 272, include_bytes!("../../../assets/crest/arena.rgba"));
-    app::main_with(DIRS, "Harmony Arena   /   Susuki", HELP, &|_| false, &make);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        files::mount(PACK).unwrap();
+        app::main_with(DIRS, "AFOR   /   Susuki", HELP, &|_| false, &make);
+    }
+    // In a browser the page's canvas is the window and its address the options.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (HELP, files::mount);
+        app::web_with(DIRS, "AFOR — Ancient Fighters of The Realm", PACK, &make);
+    }
 }

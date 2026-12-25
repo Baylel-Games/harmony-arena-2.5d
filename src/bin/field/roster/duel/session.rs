@@ -3,6 +3,7 @@ use super::{camera::View, sync::Match};
 use crate::net::{Link, Notice, Route};
 use std::sync::mpsc::TryRecvError;
 mod party;
+mod weather;
 use party::Party;
 
 #[derive(Default)]
@@ -22,7 +23,7 @@ pub(super) struct Room {
     pub link: Option<Link>,
     pub party: Option<Party>,
     pub route: Option<Route>,
-    pub issued: Option<std::time::Instant>,
+    pub issued: Option<web_time::Instant>,
 }
 impl Room {
     fn new(hero: Hero, side: usize) -> Self {
@@ -48,7 +49,9 @@ impl Room {
         if let Some(code) = &self.invite {
             #[cfg(windows)]
             let copied = clipboard_win::set_clipboard_string(code).is_ok();
-            #[cfg(not(windows))]
+            #[cfg(target_arch = "wasm32")]
+            let copied = crate::browser::copy_invite(code);
+            #[cfg(not(any(windows, target_arch = "wasm32")))]
             let copied = {
                 use std::io::Write;
                 std::env::var("ARENA_INVITE_PATH").ok().is_some_and(|p| {
@@ -58,7 +61,11 @@ impl Room {
                 })
             };
             self.note = if copied {
-                "CODE COPIED"
+                if cfg!(target_arch = "wasm32") {
+                    "SHARE THE INVITE LINK"
+                } else {
+                    "CODE COPIED"
+                }
             } else {
                 "PRESS F7 TO COPY"
             };
@@ -107,6 +114,7 @@ pub(crate) struct Game {
     audio: sfx::Bus,
     audition: hud::Audition,
     settings: settings::Settings,
+    weather: weather::Cycle,
     music: bool,
 }
 impl Game {
@@ -165,6 +173,7 @@ impl Game {
             audio: sfx::Bus::default(),
             audition: hud::Audition::default(),
             settings: settings::Settings::new(args),
+            weather: weather::Cycle::new(args),
             // Existing benchmark scenes are used for isolated FX captures.
             music: !args.bench
                 || matches!(
@@ -310,7 +319,7 @@ impl Game {
             match notice {
                 Notice::Invite(code) => {
                     r.invite = Some(code);
-                    r.issued = Some(std::time::Instant::now());
+                    r.issued = Some(web_time::Instant::now());
                     r.copy();
                 }
                 Notice::Ready(index) => self.enter(
@@ -363,10 +372,6 @@ impl Game {
         }
     }
     fn gather<const N: usize>(&mut self, m: &sync::Simulation<N>, k: &Keys, angle: f32) {
-        if k.hero.overlay {
-            self.hud = !self.hud;
-            self.tactical = false;
-        }
         if let Some(map) = m
             .view
             .siege
@@ -503,6 +508,8 @@ impl Game {
         self.camera.angle = angle;
         self.camera.fit(&m.view, self.size, dt, false);
         self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
+        // Use the rendered simulation tick, independent of local frame rate or lobby wait.
+        self.weather.apply(scene, m.view.frame as f32 / 60.);
     }
 }
 impl Play for Game {
@@ -636,6 +643,8 @@ impl Play for Game {
             keys.hero.guard_held = false;
         }
         let k = &keys;
+        #[cfg(target_arch = "wasm32")]
+        self.browser_input(scene);
         let action = std::mem::take(&mut self.action).max(k.hero.online);
         if (k.hero.trailer || action == 4) && self.room.is_none() && self.solo.hero == 0 {
             if let Ok(reel) = reel::Reel::new(assets, self.size) {
@@ -680,6 +689,9 @@ impl Play for Game {
                 }
             }
             self.solo.update(scene, assets, k, angle, dt);
+            if !self.solo.roster.picking {
+                self.weather.apply(scene, scene.time);
+            }
             return;
         }
         if let Err(s) = self.play_frame(scene, assets, k, angle, dt) {

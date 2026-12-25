@@ -186,7 +186,7 @@ impl Game {
             if r.siege {
                 "TWIN GATES   /   ONLINE  1V1"
             } else {
-                "HARMONY ARENA   /   ONLINE  1V1"
+                "AFOR   /   ONLINE  1V1"
             },
         );
         ui.image(

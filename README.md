@@ -1,4 +1,26 @@
-# Harmony Arena 2.5D
+# AFOR — Ancient Fighters of The Realm
+
+[Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
+
+AFOR, Harmony Arena 2.5D projesinin v0.6.3 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
+
+Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
+
+### Tarayıcı paketi
+
+Rust stable, Node.js, Python 3 ve WebAssembly destekli Clang gerekir. Windows’ta LLVM varsayılan dizinden de bulunur. `wasm-bindgen-cli` sürümünü `Cargo.lock` ile eşleştir.
+
+```powershell
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+node art/web/build.mjs
+python art/web/notices.py
+node art/web/serve.mjs
+```
+
+`http://127.0.0.1:8787/` adresini aç. Yayın için `out/web` içeriğini HTTPS üzerinde aynı klasör yapısıyla sun. Tüm parçalar ve `pkg/snippets` gereklidir.
+
+## Oyun
 
 Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş aynı kodla lobiye girip **Arena’da herkes herkese** veya **Twin Gates’te 2’ye 2** oynayabilir. İki haritada da çevrim içi 1’e 1 seçeneği var. Altı kahramanı antrenmanda veya Twin Gates’te bota karşı deneyebilirsin.
 

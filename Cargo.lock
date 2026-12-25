@@ -1377,10 +1377,15 @@ dependencies = [
  "clipboard-win",
  "getrandom 0.4.4",
  "iroh",
+ "js-sys",
+ "n0-future",
  "serde",
  "serde_json",
  "susuki",
  "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-time",
 ]
 
 [[package]]

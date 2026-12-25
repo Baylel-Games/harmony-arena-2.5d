@@ -47,13 +47,33 @@ fn the_join_field_owns_game_shortcuts_and_can_recover_from_typos() {
     let p = g.room.as_ref().unwrap().party.as_ref().unwrap();
     assert!(p.edit.as_ref().unwrap().warning.is_some() && p.network.is_none());
     assert!(g.text_input(TextKey::SelectAll));
-    g.text_input(TextKey::Type("q"));
-    assert_eq!(entry(&g), "Q");
+    g.text_input(TextKey::Type("qfnb"));
+    assert_eq!(entry(&g), "QFNB");
     g.text_input(TextKey::Clear);
     assert_eq!(entry(&g), "");
     assert!(g.text_input(TextKey::Cancel));
     g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
     assert!(g.room.is_none() && g.solo.roster.picking);
+}
+
+#[test]
+fn match_weather_follows_the_rendered_tick_even_after_a_long_lobby_wait() {
+    let (mut game, mut scene) = player();
+    game.preview_lobby("ffa", &mut scene, art()).unwrap();
+    game.preview = false;
+    let mut m = game.four.take().unwrap();
+    m.view.frame = 15 * 60;
+    for (time, dt) in [(0., 1. / 30.), (123., 1. / 144.)] {
+        scene.time = time;
+        game.draw_match(&mut m, &mut scene, art(), 0., dt);
+        assert_eq!(scene.day, Some(0.765));
+        assert_eq!(scene.weather.rain, 0.55);
+        assert_eq!(scene.weather.fog, 0.);
+    }
+    m.view.frame = 30 * 60;
+    game.draw_match(&mut m, &mut scene, art(), 0., 1. / 60.);
+    assert_eq!(scene.weather.rain, 0.);
+    assert_eq!(scene.weather.fog, 0.22);
 }
 
 #[test]

@@ -101,7 +101,7 @@ KONTROLLER
 WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
 saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
 tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
-V eğimi, F arayüzü değiştirir.
+V kameranın eğimini değiştirir. Işık, yağmur ve sis otomatik değişir.
 
 Esc ile ses menüsünü aç. MASTER ana sesi, MUSIC müziği, EFFECTS
 efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.

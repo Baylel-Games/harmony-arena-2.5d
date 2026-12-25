@@ -404,7 +404,17 @@ impl Field {
             let y = (top - 10. - bar_h - subline - (space * 0.10).max(0.))
                 .round()
                 .max(title_y + title_size * 7. + 4.);
-            mid(ui, cx, title_y, title_size, MILK, "HARMONY ARENA");
+            mid(ui, cx, title_y, title_size, MILK, "AFOR");
+            if y - title_y - title_size * 7. >= 11. {
+                mid(
+                    ui,
+                    cx,
+                    title_y + title_size * 7. + 2.,
+                    1.,
+                    SAND,
+                    "ANCIENT FIGHTERS OF THE REALM",
+                );
+            }
             let center_y = y + (bar_h * 0.5).floor();
             let label_y = center_y - 3.;
             let tab_centers = [cx - (tab_w + key_w) * 0.5, cx + (tab_w + key_w) * 0.5];
@@ -512,7 +522,7 @@ impl Field {
             }
         } else {
             let title_y = (top * 0.48 - ts * 3.5 - 5.).max(4.).floor();
-            mid(ui, cx, title_y, ts, MILK, "HARMONY ARENA");
+            mid(ui, cx, title_y, ts, MILK, "AFOR");
             let caption = title_y + ts * 7. + if short { 5. } else { 11. };
             if top - caption > 10. {
                 caps(ui, cx, caption, 146_f32.min(cx * 0.8), "CHOOSE YOUR HERO")
@@ -1291,7 +1301,7 @@ impl Field {
             return "Select a hero    1-6".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   F HUD   V view   K camera   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6 heroes   ESC menu   V view   K camera   Z/X rotate",
             self.roster.hero().name()
         )
     }

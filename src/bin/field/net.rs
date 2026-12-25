@@ -7,14 +7,48 @@ use iroh::{
     endpoint::{presets, Connection, RecvStream, SendStream},
     Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl,
 };
-use std::{
-    sync::mpsc,
-    time::{Duration, Instant},
+use n0_future::{
+    task::JoinSet,
+    time::{self, timeout, Duration, Instant},
 };
-use tokio::{
-    sync::{mpsc as async_channel, oneshot},
-    time::timeout,
-};
+use std::{future::Future, sync::mpsc};
+use tokio::sync::{mpsc as async_channel, oneshot};
+
+// The desktop game keeps each room on its own thread. A browser page has one
+// thread, so the same future runs on the page's own event loop instead.
+#[cfg(not(target_arch = "wasm32"))]
+fn launch<F: Future<Output = ()>>(
+    name: &str,
+    failed: impl FnOnce() + Send + 'static,
+    task: impl FnOnce() -> F + Send + 'static,
+) -> Result<(), &'static str> {
+    std::thread::Builder::new()
+        .name(name.into())
+        .spawn(move || {
+            match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(runtime) => runtime.block_on(task()),
+                Err(_) => failed(),
+            }
+        })
+        .map(|_| ())
+        .map_err(|_| "NETWORK UNAVAILABLE")
+}
+#[cfg(target_arch = "wasm32")]
+fn launch<F: Future<Output = ()> + 'static>(
+    _name: &str,
+    _failed: impl FnOnce(),
+    task: impl FnOnce() -> F,
+) -> Result<(), &'static str> {
+    wasm_bindgen_futures::spawn_local(task());
+    Ok(())
+}
+// Collect finished connection tasks without waiting for the running ones.
+async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
+    while let Some(Some(_)) = n0_future::future::poll_once(tasks.join_next()).await {}
+}
 
 const ALPN: &[u8] = b"baylel/harmony-arena/duel/9";
 pub(crate) const PREFIX: &str = "HA9-";
@@ -101,8 +135,9 @@ fn relays() -> Vec<RelayUrl> {
 }
 // Compare the TCP handshakes *after* DNS resolution so a cached answer
 // cannot make a distant relay win. Only use the four built-in endpoints.
+#[cfg(not(target_arch = "wasm32"))]
 async fn nearest_relay() -> Option<RelayUrl> {
-    let mut tasks = tokio::task::JoinSet::new();
+    let mut tasks = JoinSet::new();
     for url in relays() {
         tasks.spawn(async move {
             let host = url.host_str()?;
@@ -112,7 +147,7 @@ async fn nearest_relay() -> Option<RelayUrl> {
             Some((start.elapsed(), url))
         });
     }
-    let until = tokio::time::Instant::now() + Duration::from_millis(950);
+    let until = Instant::now() + Duration::from_millis(950);
     let mut samples = Vec::new();
     while let Ok(Some(outcome)) = tokio::time::timeout_at(until, tasks.join_next()).await {
         if let Ok(Some(sample)) = outcome {
@@ -120,6 +155,11 @@ async fn nearest_relay() -> Option<RelayUrl> {
         }
     }
     samples.into_iter().min().map(|(_, url)| url)
+}
+// A page cannot open raw TCP connections. iroh measures the relays itself.
+#[cfg(target_arch = "wasm32")]
+async fn nearest_relay() -> Option<RelayUrl> {
+    None
 }
 
 async fn connect_endpoint(role: &Role, relay_only: bool) -> Result<Endpoint, &'static str> {
@@ -140,12 +180,18 @@ async fn bind_game(
         .clone()
         .map(|url| RelayMode::custom([url]))
         .unwrap_or(RelayMode::Default);
-    let mut builder = Endpoint::builder(presets::Minimal)
+    let builder = Endpoint::builder(presets::Minimal)
         .relay_mode(mode)
         .alpns(vec![alpn.to_vec()]);
-    if relay_only {
-        builder = builder.clear_ip_transports()
-    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let builder = if relay_only {
+        builder.clear_ip_transports()
+    } else {
+        builder
+    };
+    // A browser has no IP transports to clear: every path is a relay.
+    #[cfg(target_arch = "wasm32")]
+    let _ = relay_only;
     let ep = builder.bind().await.map_err(|_| "NETWORK UNAVAILABLE")?;
     // A reachable TCP port need not have a working relay service. Keep
     // iroh's original set as fallback, with the original 18s time budget.
@@ -237,36 +283,31 @@ impl Link {
         let (tx, from_net) = mpsc::sync_channel(128);
         let (to_net, rx) = async_channel::channel(64);
         let (stop, cancel) = oneshot::channel();
-        std::thread::Builder::new()
-            .name("arena-link".into())
-            .spawn(move || {
-                let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                else {
-                    let _ = tx.try_send(Notice::Error("NETWORK UNAVAILABLE"));
-                    return;
-                };
-                runtime.block_on(async move {
-                    let mut cancel = cancel;
-                    let ep = tokio::select! {
-                        _=&mut cancel=>return,
-                        res=connect_endpoint(&role,relay_only)=>match res {
-                            Ok(ep)=>ep,
-                            Err(e)=>{let _=tx.try_send(Notice::Error(e));return}
-                        }
-                    };
-                    let result = tokio::select! {
-                        _=cancel=>Ok(()),
-                        v=run(&ep,role,hero,&tx,rx)=>v
-                    };
-                    if let Err(e) = result {
-                        let _ = tx.try_send(Notice::Error(e));
+        let unavailable = tx.clone();
+        launch(
+            "arena-link",
+            move || {
+                let _ = unavailable.try_send(Notice::Error("NETWORK UNAVAILABLE"));
+            },
+            move || async move {
+                let mut cancel = cancel;
+                let ep = tokio::select! {
+                    _=&mut cancel=>return,
+                    res=connect_endpoint(&role,relay_only)=>match res {
+                        Ok(ep)=>ep,
+                        Err(e)=>{let _=tx.try_send(Notice::Error(e));return}
                     }
-                    let _ = timeout(Duration::from_secs(2), ep.close()).await;
-                })
-            })
-            .map_err(|_| "NETWORK UNAVAILABLE")?;
+                };
+                let result = tokio::select! {
+                    _=cancel=>Ok(()),
+                    v=run(&ep,role,hero,&tx,rx)=>v
+                };
+                if let Err(e) = result {
+                    let _ = tx.try_send(Notice::Error(e));
+                }
+                let _ = timeout(Duration::from_secs(2), ep.close()).await;
+            },
+        )?;
         Ok(Self {
             siege,
             from_net,
@@ -368,7 +409,7 @@ async fn run(
                 let info = Route::observed(path.remote_addr(), path.rtt());
                 let _ = tx.try_send(Notice::Route(info));
             }
-            tokio::time::sleep(Duration::from_millis(500)).await;
+            time::sleep(Duration::from_millis(500)).await;
         }
     };
     tokio::select! {

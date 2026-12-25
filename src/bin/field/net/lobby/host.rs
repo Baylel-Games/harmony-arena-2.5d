@@ -209,11 +209,11 @@ pub(super) async fn serve(
         activity: Instant::now(),
     };
     let (hub, mut inbox) = async_channel::channel(512);
-    let mut tasks = tokio::task::JoinSet::new();
+    let mut tasks = JoinSet::new();
     tx.try_send(Event::Code(directory.code.display()))
         .map_err(|_| CLOSED)?;
     host.publish()?;
-    let mut tick = tokio::time::interval(Duration::from_secs(1));
+    let mut tick = time::interval(Duration::from_secs(1));
     loop {
         tokio::select! {
             result=&mut serve=>return result,
@@ -221,7 +221,7 @@ pub(super) async fn serve(
             Some(msg)=inbox.recv()=>host.mail(msg)?,
             incoming=ep.accept()=>{
                 let incoming=incoming.ok_or(CLOSED)?;
-                while tasks.try_join_next().is_some() {}
+                reap(&mut tasks).await;
                 if tasks.len()<12 { tasks.spawn(peer(incoming,secret,hub.clone(),tx.clone())); }
                 else {incoming.refuse();}
             }
