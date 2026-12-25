@@ -1312,12 +1312,12 @@ mod wire_tests {
                 k.hero.choose = if guest { 1 } else { 6 };
                 selection = 1;
             } else if selection == 1 && n >= 260 {
-                // Both players have just cast their grabs. The victim must
-                // wait for release before changing heroes, even via F-keys.
+                // The grab victim and Kumbaba casting Flurry are both locked
+                // into the sequence. Send the one-shot swap only when legal.
                 let d = &game.battle.as_ref().unwrap().view;
-                if d.captured(side) {
+                if d.captured(side) || d.players[side].ward.flurry_active() {
                     if n == 260 {
-                        println!("side {side} waiting for grab to end");
+                        println!("side {side} waiting for grab or Flurry to end");
                     }
                 } else if !game.settings.open {
                     k.hero.choose = if guest { 4 } else { 2 };
