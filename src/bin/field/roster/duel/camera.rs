@@ -8,6 +8,7 @@ pub(super) struct FreeCamera {
     pub input: UiInput,
     center: Option<V>,
     drag: Option<V>,
+    following: bool,
     down: bool,
     round: u16,
 }
@@ -34,8 +35,11 @@ impl FreeCamera {
 
     pub fn place(&mut self, view: &mut View, size: V, player: &Field, twin: bool, round: u16) {
         let input = std::mem::take(&mut self.input);
+        if input.toggle_follow {
+            self.following = !self.following;
+        }
         let down = player.roster.a.hp <= 0.;
-        let reset = input.recenter || round != self.round || (self.down && !down);
+        let reset = self.following || round != self.round || (self.down && !down);
         self.round = round;
         self.down = down;
         view.viewport = size;
@@ -71,7 +75,7 @@ impl FreeCamera {
         view.center = std::array::from_fn(|i| {
             let margin = (0.62 * fit_x.min(fit_y) * extent[i]).min(half[i] * 0.68);
             let limit = half[i] - margin;
-            // After releasing F outside the pan bounds, allow motion back
+            // After leaving follow mode outside the pan bounds, allow motion back
             // in without snapping the camera or scrolling farther out.
             at[i].clamp(
                 (HOME[i] - limit).min(center[i]),

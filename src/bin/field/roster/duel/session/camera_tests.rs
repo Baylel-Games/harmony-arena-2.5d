@@ -55,6 +55,7 @@ fn rotated_arena_corners_are_reachable_by_drag_and_follow_even_in_the_air() {
         "{x}, {y}"
     );
 
+    g.free_camera.input.toggle_follow = true;
     for (offset, height) in [
         ([750., -750.], 0.),
         ([-750., 750.], 0.),
@@ -64,7 +65,6 @@ fn rotated_arena_corners_are_reachable_by_drag_and_follow_even_in_the_air() {
         let p = add(HOME, offset);
         m.view.players[0].position = p;
         m.view.players[0].roster.a.z = height;
-        g.free_camera.input.recenter = true;
         g.draw_match(&mut m, &mut scene, art(), angle);
         let at = project(&g.camera, p, height + 35.);
         assert!(dist(at, [400., 225.]) < 2., "{at:?}");
@@ -113,7 +113,7 @@ fn twin_gates_shows_the_core_burst_through_results_then_returns_to_play() {
 }
 
 #[test]
-fn edge_pan_stays_put_until_recenter_and_keeps_ground_aim() {
+fn edge_pan_stays_put_until_follow_and_keeps_ground_aim() {
     let (mut g, mut scene) = practice();
     let mut ui = Ui::default();
     let step = |g: &mut Game, scene: &mut Scene, angle| {
@@ -153,12 +153,50 @@ fn edge_pan_stays_put_until_recenter_and_keeps_ground_aim() {
     g.ui(
         &mut ui,
         &UiInput {
-            recenter: true,
+            toggle_follow: true,
             ..Default::default()
         },
     );
     step(&mut g, &mut scene, 0.);
     assert!(dist(g.focus(), add(start, [115., 0.])) < 2.);
+}
+
+#[test]
+fn follow_stays_on_until_the_next_press_and_then_allows_panning() {
+    for twin in [false, true] {
+        let (mut g, mut scene) = practice();
+        g.twin = twin;
+        g.size = [800., 450.];
+        let mut m = sync::Simulation::on_map(art(), [Scorch, Kumbaba], 1, twin).unwrap();
+        m.view.players[1].position = HOME;
+        g.prepare(&mut scene, art(), &mut m);
+        g.free_camera.input.toggle_follow = true;
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+        let start = g.camera.center;
+        for (x, drag) in [(799., false), (400., true), (340., true)] {
+            m.view.players[1].position[0] += 30.;
+            let before = m.view.signature();
+            g.free_camera.input = UiInput {
+                pan_held: drag,
+                ..mouse([x, 225.])
+            };
+            g.draw_match(&mut m, &mut scene, art(), 0.);
+            assert_eq!(m.view.signature(), before);
+            assert_eq!(
+                g.camera.center,
+                add(start, [m.view.players[1].position[0] - HOME[0], 0.])
+            );
+        }
+        let last = g.camera.center;
+        g.free_camera.input.toggle_follow = true;
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+        m.view.players[1].position = HOME;
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+        assert_eq!(g.camera.center, last);
+        g.free_camera.input = mouse([1., 225.]);
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+        assert!(g.camera.center[0] < last[0]);
+    }
 }
 
 #[test]

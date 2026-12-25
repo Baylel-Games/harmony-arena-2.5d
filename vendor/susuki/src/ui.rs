@@ -122,8 +122,8 @@ pub struct UiInput {
     pub held: bool,
     /// Middle mouse is held for camera dragging, independently of attack buttons.
     pub pan_held: bool,
-    /// F was pressed to return the camera to the local hero.
-    pub recenter: bool,
+    /// A fresh F press switches between free camera and hero follow.
+    pub toggle_follow: bool,
     /// Seconds since the last frame, for whatever moves in the UI.
     pub dt: f32,
 }

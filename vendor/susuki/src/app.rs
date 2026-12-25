@@ -1295,7 +1295,6 @@ impl Demo {
         ui_in.left |= pad.left;
         ui_in.right |= pad.right;
         ui_in.held = self.held.mouse_down;
-        ui_in.recenter |= hero_mode && self.held.keys.contains(&KeyCode::KeyF);
         ui_in.pan_held = hero_mode && self.held.middle_down && self.cursor.is_some();
         if hero_mode && ui_in.click {
             if let (Some([x, y]), Some([left, top, w, h])) = (self.cursor, self.renderer.blit_area) {
@@ -1672,7 +1671,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyK => { demo.hero_keys.camera_preset = true; return; }
                         KeyCode::Tab => { demo.hero_keys.harmony = true; return; }
                         // The arena owns its HUD and weather. Lobby text is handled above.
-                        KeyCode::KeyF => { demo.ui_in.recenter = true; return; }
+                        KeyCode::KeyF => { demo.ui_in.toggle_follow = true; return; }
                         KeyCode::KeyB => return,
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }

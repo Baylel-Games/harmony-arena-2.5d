@@ -61,8 +61,8 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
 | Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
 | U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
-| Fare | İmleci ekranın kenarına getir veya orta tuşu basılı tutup sürükle. Kamera bıraktığın yerde kalır. |
-| F | Kamerayı kahramana getir. Basılı tuttuğun sürece onu takip eder. |
+| Fare | Serbest kamerayı kaydırmak için imleci ekranın kenarına getir veya orta tuşu basılı tutup sürükle. |
+| F | Kamera kahramanını takip etmeye başlar. Serbest kameraya dönmek için tekrar F’ye bas. |
 | Z / X, V | Kamerayı döndür veya eğimi değiştir. Yakınlaştırma sabittir. |
 | Esc | Menüyü aç veya kapat. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
 

@@ -103,8 +103,10 @@ WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
 saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
 tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
 V kameranın eğimini değiştirir. Yakınlaştırma sabittir.
-Kamerayı kaydırmak için imleci ekranın kenarına götür veya orta fare
-tuşuyla sürükle. F ile kahramana dön, takip için F tuşunu basılı tut. Işık, yağmur ve sis otomatik değişir.
+Kameranın kahramanını takip etmesi için F’ye bir kez bas. Serbest
+kameraya dönmek için tekrar F’ye bas. Serbest kamerayı kaydırmak için
+imleci ekranın kenarına götür veya orta fare tuşuyla sürükle.
+Işık, yağmur ve sis otomatik değişir.
 
 Esc ile ses menüsünü aç. MASTER ana sesi, MUSIC müziği, EFFECTS
 efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
