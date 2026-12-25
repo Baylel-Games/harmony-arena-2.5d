@@ -221,10 +221,10 @@ fn inferno_fist_pierces_both_fighters_once() {
     let (mut s, mut f) = practice(Scorch);
     f.position = add(TARGETS[0], [-80., 0.]);
     f.combat.target = Some(1);
-    repeat(&mut s, &mut f, press(R), 355);
+    repeat(&mut s, &mut f, press(R), 420);
     assert_eq!(f.combat.hits, [1, 1]);
     for t in &f.roster.a.foes {
-        close(t.damage, 80.)
+        close(t.damage, 80. + 3. * 2.);
     }
 }
 

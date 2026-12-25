@@ -29,11 +29,16 @@ pub enum HitSound {
     Freeze,
     PoisonArrow,
     PoisonTick,
+    BurnTick,
     Hound,
     Net,
     Trap,
 }
 impl HitSound {
+    pub fn periodic(self) -> bool {
+        matches!(self, Self::BurnTick | Self::PoisonTick)
+    }
+
     pub fn heavy(self) -> bool {
         matches!(
             self,
@@ -118,6 +123,7 @@ impl Strike {
 pub struct Contact {
     pub damage: f32,
     pub strike: Strike,
+    pub ignites: bool,
     strongest: f32,
 }
 impl Contact {

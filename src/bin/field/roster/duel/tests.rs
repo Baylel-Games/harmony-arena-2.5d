@@ -22,6 +22,81 @@ const IDLE: Command = Command {
     heading: [0; 2],
 };
 #[test]
+fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
+    let (mut d, mut b) = fight([Scorch, Bekonto], 182.);
+    let mut changes = vec![];
+    let mut hp = Bekonto.hp();
+    for frame in 0..265 {
+        let q = if frame == 0 || frame == 205 {
+            attack(Q)
+        } else {
+            IDLE
+        };
+        d.step(&mut b, art(), [q, IDLE]);
+        let current = d.players[1].roster.a.hp;
+        if hp != current {
+            changes.push((frame, hp - current));
+            hp = current;
+        }
+    }
+    let f = &d.players[0];
+    assert_eq!(f.recharge(Q).1, 4.5);
+    assert_eq!(f.combat.skills.casts[0], 1);
+    assert_eq!(f.combat.skills.landed, 4);
+    assert_eq!(
+        changes.iter().filter(|(_, dmg)| *dmg == 9.).count(),
+        4,
+        "{changes:?}"
+    );
+    let ticks: Vec<_> = changes
+        .iter()
+        .filter_map(|&(frame, damage)| (damage == 2.).then_some(frame))
+        .collect();
+    assert_eq!(ticks.len(), 4, "{changes:?}");
+    assert!(
+        ticks.windows(2).all(|pair| pair[1] - pair[0] == 27),
+        "{ticks:?}"
+    );
+    assert_eq!(hp, Bekonto.hp() - 36. - 8.);
+    for _ in 0..8 {
+        d.step(&mut b, art(), [IDLE; 2]);
+    }
+    d.step(&mut b, art(), [attack(Q), IDLE]);
+    assert_eq!(d.players[0].combat.skills.casts[0], 2);
+}
+
+#[test]
+fn scorch_damaging_skills_burn_but_normal_attacks_and_movement_do_not() {
+    for slot in [L, B, C, E, R, SHIFT, JUMP] {
+        let (mut d, mut b) = fight([Scorch, Bekonto], 155.);
+        let mut ticks = 0;
+        for frame in 0..240 {
+            let cmd = if frame == 0 { attack(slot) } else { IDLE };
+            let before = d.players[1].roster.a.hp;
+            d.step(&mut b, art(), [cmd, IDLE]);
+            if before - d.players[1].roster.a.hp == 2. {
+                ticks += 1;
+                assert_eq!(d.labels[1].sound, HitSound::BurnTick);
+            }
+        }
+        let expected = if matches!(slot, B | C | E | R) { 3 } else { 0 };
+        assert_eq!(ticks, expected, "slot {slot}");
+    }
+}
+
+#[test]
+fn a_fully_shielded_scorch_spell_leaves_no_burn() {
+    let (mut d, mut b) = fight([Scorch, Abaraku], 170.);
+    d.step(&mut b, art(), [attack(C), attack(Q)]);
+    for _ in 0..140 {
+        d.step(&mut b, art(), [IDLE; 2]);
+        assert_eq!(d.players[0].roster.a.foes[0].burn.signature(), 0);
+    }
+    assert_eq!(d.players[0].combat.hits[0], 1);
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
+}
+
+#[test]
 fn every_hero_can_damage_a_moving_player() {
     for h in HEROES {
         let (mut d, mut b) = fight([h, Colossus], 52.);

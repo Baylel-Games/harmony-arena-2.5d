@@ -213,7 +213,7 @@ impl Combat {
                         Strike::blow(d, 1, 34., 0.)
                     };
                     self.fire.contacts[i].add(if shot.giant { 32. } else { 13. }, strike);
-                    self.fire.ignite(i);
+                    self.fire.ignite(i, shot.giant || shot.volley);
                 } else {
                     self.fire.surface.burst(
                         [p[0], p[1]],

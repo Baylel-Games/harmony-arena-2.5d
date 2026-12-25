@@ -106,6 +106,137 @@ fn passive_xp_and_all_four_sources_are_personal_even_for_the_second_hero() {
 }
 
 #[test]
+fn minion_xp_includes_the_edge_and_never_stacks_with_the_last_hit() {
+    for (offset, reward) in [(550., 8), (550.25, 0)] {
+        let (mut d, _) = team_game();
+        let p = at(0., -ROAD);
+        d.stage([
+            add(p, [-offset, 0.]),
+            p,
+            add(p, [35., 0.]),
+            add(p, [72., 0.]),
+        ]);
+        let m = d.siege.as_mut().unwrap();
+        m.spawn(0);
+        m.units[TROOPS].p = p;
+        m.units[TROOPS].globe = true;
+        let slot = Target::Unit(TROOPS).slot();
+        d.players[2].roster.a.foes[slot].p = p;
+        // Two lethal contacts in the same step count as one kill.
+        for _ in 0..2 {
+            d.players[2].roster.a.hit(slot, 999., SUN);
+        }
+        m.after_strikes(&mut d.players);
+        assert_eq!(m.progress.map(|v| v.xp), [reward, 0, 12, 0]);
+        assert_eq!(m.kills, [0, 0, 1, 0]);
+        assert_eq!(m.globes.len(), 1);
+    }
+}
+
+#[test]
+fn tower_minion_and_recruited_guard_kills_reward_each_nearby_enemy_of_the_victim() {
+    for (kind, owner) in [
+        (EventKind::Tower, None),
+        (EventKind::Arrow, None),
+        (EventKind::Sword, Some(3)),
+    ] {
+        let (mut d, _) = team_game();
+        let p = at(0., -ROAD);
+        // Seat 3 recruits the guard, then heads to the opposite lane.
+        let other = if owner.is_some() {
+            at(0., ROAD)
+        } else {
+            add(p, [300., 400.])
+        };
+        d.stage([p, add(p, [200., 0.]), add(p, [40., 0.]), other]);
+        let m = d.siege.as_mut().unwrap();
+        m.spawn(0);
+        m.units[0].p = p;
+        m.shots.push(Missile {
+            owner,
+            kind,
+            team: 1,
+            target: Target::Unit(0),
+            start: pt(p, 30.),
+            to: p,
+            age: 0,
+            travel: 1,
+            force: 999.,
+        });
+        m.advance(&mut d.players);
+        assert_eq!(
+            m.progress.map(|v| v.xp),
+            [0, 8, 0, if owner.is_some() { 12 } else { 8 }]
+        );
+        assert_eq!(m.kills, [0, 0, 0, u32::from(owner.is_some())]);
+    }
+}
+
+#[test]
+fn duels_require_a_living_hero_in_the_circle_at_the_time_of_death() {
+    let (mut d, _) = match_with([Scorch, Kumbaba]);
+    let p = at(0., -ROAD);
+    d.stage([p, add(p, [54., 0.])]);
+    let m = d.siege.as_mut().unwrap();
+    m.spawn(0);
+    for (k, (hp, respawn, delta)) in [
+        (0., 0, O),
+        (50., 3, O),
+        (50., 0, [400., 400.]),
+        (50., 0, [330., 440.]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        d.players[0].roster.a.hp = hp;
+        d.players[0].position = add(p, delta);
+        m.respawn[0] = respawn;
+        let id = TROOPS + k;
+        m.units[id].p = p;
+        m.units[id].hurt(999.);
+        m.unit_fell(id, None, &m.xp_positions(&d.players));
+        assert_eq!(m.progress.map(|v| v.xp), [if k == 3 { 8 } else { 0 }, 0]);
+    }
+    assert_eq!(m.kills, [0; 2]);
+}
+
+#[test]
+fn burn_last_hit_pays_scorch_and_nearby_partner_without_igniting_buildings() {
+    let (mut d, mut b) = team_game();
+    let p = at(0., -ROAD);
+    d.stage([
+        add(p, [-300., 0.]),
+        base(1),
+        add(p, [425., 0.]),
+        at(SPAWN, 65.),
+    ]);
+    let m = d.siege.as_mut().unwrap();
+    m.spawn(0);
+    let victim = &mut m.units[TROOPS];
+    victim.p = p;
+    victim.hp = 9.5;
+    victim.held = 80;
+    let tower = Target::Post(post_id(1, 0, 0)).slot();
+    let minion = Target::Unit(TROOPS).slot();
+    let fire = &mut d.players[0].combat.fire;
+    for slot in [tower, minion] {
+        fire.contacts[slot].add(10., Strike::touch([1., 0.]));
+        fire.ignite(slot, true);
+    }
+    for _ in 0..27 {
+        d.step(&mut b, art(), [Command::default(); 4]);
+        assert_eq!(d.players[0].roster.a.foes[tower].burn.signature(), 0);
+    }
+    assert!(d.siege.as_ref().unwrap().units[TROOPS].alive());
+    d.step(&mut b, art(), [Command::default(); 4]);
+    let m = d.siege.as_ref().unwrap();
+    assert!(!m.units[TROOPS].alive());
+    assert_eq!(m.kills, [1, 0, 0, 0]);
+    assert_eq!(m.progress.map(|v| v.xp), [12, 0, 8, 0]);
+    assert_eq!(d.players[0].roster.a.foes[minion].burn.signature(), 0);
+}
+
+#[test]
 fn every_hero_starts_with_an_attack_and_plain_jump_but_no_specials() {
     for h in HEROES {
         let (mut d, mut b) = match_with([h, h]);

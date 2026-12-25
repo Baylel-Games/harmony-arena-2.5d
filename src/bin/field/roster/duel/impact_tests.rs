@@ -225,7 +225,7 @@ fn simultaneous_ultimates_launch_both_and_fault_line_cannot_tunnel_out() {
         "contact {both}, wall {furthest}, bounce {reversed}"
     );
     assert_eq!(d.players[0].roster.a.hp, 132.);
-    assert_eq!(d.players[1].roster.a.hp, 220.);
+    assert_eq!(d.players[1].roster.a.hp, Colossus.hp() - 80. - 3. * 2.);
 }
 
 #[test]

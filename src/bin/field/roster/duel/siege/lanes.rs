@@ -420,7 +420,7 @@ impl<const N: usize> Battlefield<N> {
                 u.hurt(b.force);
                 let p = u.p;
                 if !u.alive() {
-                    self.unit_fell(id, b.owner);
+                    self.unit_fell(id, b.owner, &self.xp_positions(players));
                 }
                 let kind = if b.kind == EventKind::Tower {
                     EventKind::Stone

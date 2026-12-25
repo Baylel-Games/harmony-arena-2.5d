@@ -8,7 +8,7 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş ay
 
 ## Arkadaşlarınla oyna
 
-Herkes aynı **v0.6.1** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
+Herkes aynı **v0.6.2** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
 
 1. Kurucu ana ekranda **Tab** ile haritayı seçip **F7** ile lobi açar. Kod görününce **F7**’ye tekrar basıp 12 karakterlik kodu kopyalar. Kodu özel mesajla arkadaşlarına gönderir.
 2. Arkadaşları ana ekranda **F8**’e basar. Kodu elle yazar veya **Ctrl+V** ile yapıştırıp **Enter**’a basar. Tireler isteğe bağlıdır. Her oyuncunun kartında P1–P4 arasında bir numara ve kendi ekranında **YOU** işareti görünür.
@@ -30,7 +30,7 @@ Lobi kurmak ve katılmak için internet bağlantısı ve iroh ağına erişim ge
 ## Bota karşı ilk maç
 
 1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartına tıkla veya **1–6** ile maçı başlat. Oklarla gezip Enter’a da basabilirsin.
-2. Sol tık ve normal zıplama hazır. İlk yeteneğini alttaki **+** işaretli simgelerden seç. **Ctrl** ile yetenek tuşuna birlikte de basabilirsin. XP her oyuncuya ayrı yazılır. 7 seviyenin her biri bir puan verir. 4. seviyeden itibaren **R** seçilebilir.
+2. Sol tık ve normal zıplama hazır. İlk yeteneğini alttaki **+** işaretli simgelerden seç. **Ctrl** ile yetenek tuşuna birlikte de basabilirsin. XP her oyuncuya ayrı yazılır. 550 birim yakınında ölen rakip minyondan 8 XP, son vuruşu yaparsan toplam 12 XP alırsın. 7 seviyenin her biri bir puan verir. 4. seviyeden itibaren **R** seçilebilir.
 3. **WASD** ile koş, fareyle nişan al. Minyonlarının yanında ilerle. Bir koridorun üç kulesini sırayla yıktığında rakibin core’u savunmasız kalır. Core’u yok eden kazanır.
 4. Her dalgada bir minyonun taşıdığı yeşil küreyi alıp kendini ve yakınındaki takım arkadaşını iyileştir. Köprü başlarındaki dört kamptan birini temizlediğinde iki muhafız senin tarafında koridora katılır.
 5. **U** ile taktik haritayı aç. Birlikleri, kuleleri ve sıradaki hedefi takip et. Maç sürerken tekrar U’ya basarak oyuna dön. **F9** seçim ekranına döndürür.

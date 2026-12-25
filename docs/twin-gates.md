@@ -34,16 +34,19 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 
 - Simgedeki **+** işaretine tıkla ya da **Ctrl** ile yetenek tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu, **Ctrl+Boşluk** ile özel zıplamayı açarsın.
 - Puan biriktirebilirsin. 7. seviyede yedi yeteneğin hepsini açmaya yetecek puanın olur. Bekonto’nun ok seçimi her zaman serbesttir.
-- Takım arkadaşınla ayrı ayrı XP kazanırsınız. Pasif olarak her saniye **2 XP** alırsın. Yeniden doğmayı beklerken bu artış devam eder. Diğer ödüller son vuruşu yapan oyuncuya gider. Ele geçirdiğin kamp yaratıklarının yaptığı son vuruşlar sana yazılır.
+- Takım arkadaşınla ayrı ayrı XP kazanırsınız. Pasif olarak her saniye **2 XP** alırsın. Yeniden doğmayı beklerken bu artış devam eder. Ele geçirdiğin kamp yaratıklarının yaptığı son vuruşlar sana yazılır.
+- Hayattayken **550 birim** yakınında bir rakip minyon ölürse **8 XP** kazanırsın. Mesafe, minyon öldüğü anda yerdeki konumunuzdan ölçülür. Kule ya da dost minyon son vuruşu yapsa bile menzildeki her takım arkadaşı ayrı ayrı 8 XP alır.
+- Son vuruşu sen yaparsan mesafeden bağımsız olarak **toplam 12 XP** kazanırsın. Örneğin koridorda iki arkadaşsanız ve minyonu sen kesersen sen 12, yakındaki arkadaşın 8 XP alır. Minyon sayacı (CS) yalnızca son vuruşu yapana yazılır.
 - Kahraman değişince seviyen, puanların ve kilidini açtığın tuşlar korunur. Her yeni maç veya rövanşta yeniden 1. seviyeden başlarsın.
 
-| Son vuruş | Kişisel XP |
+| XP kaynağı | Kişisel XP |
 |---|---:|
-| Koridor minyonu | 12 |
-| Küçük kamp muhafızı | 25 |
-| Taş dev | 40 |
-| Rakip kahraman | 75 |
-| Kule | 90 |
+| 550 birim içinde ölen rakip minyon | 8 |
+| Rakip minyona son vuruş | 12 |
+| Küçük kamp muhafızına son vuruş | 25 |
+| Taş deve son vuruş | 40 |
+| Rakip kahramana son vuruş | 75 |
+| Kuleye son vuruş | 90 |
 
 | Seviye | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---:|---:|---:|---:|---:|---:|---:|

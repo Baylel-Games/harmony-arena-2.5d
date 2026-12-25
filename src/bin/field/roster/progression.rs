@@ -6,6 +6,7 @@ pub(super) const THRESHOLDS: [u32; 7] = [0, 90, 215, 380, 590, 860, 1190];
 pub(super) const MAX_LEVEL: usize = THRESHOLDS.len();
 pub(super) const ULT_LEVEL: usize = 4;
 pub(super) const MINION_XP: u32 = 12;
+pub(super) const NEARBY_MINION_XP: u32 = 8;
 pub(super) const HERO_XP: u32 = 75;
 pub(super) const TOWER_XP: u32 = 90;
 pub(super) const GUARD_XP: u32 = 25;

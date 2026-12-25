@@ -137,7 +137,7 @@ impl Skills {
             clips.push(t);
         }
         let total = [
-            clips[0].cooldown,
+            clips[0].cooldown + 1.5, // Bombardment
             clips[1].cooldown,
             clips[2].cooldown,
             6.,
@@ -564,7 +564,7 @@ impl Skills {
                 *n += 1;
             }
             fire.contacts[i].add(damage, strike);
-            fire.ignite(i);
+            fire.ignite(i, true);
         };
         if let Some(f) = &mut self.fist {
             if let Some(age) = &mut f.fade {
@@ -633,7 +633,7 @@ impl Skills {
                         hit(
                             i,
                             fire,
-                            6.,
+                            9.,
                             Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
                                 .once(Group::Firestorm)
                                 .sounding(HitSound::Meteor),

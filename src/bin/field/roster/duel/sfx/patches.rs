@@ -61,6 +61,7 @@ cues! {
     FireRain 677 { [Ignite,IgniteLong] 72 122 0; [FireSwing,FireSwipe] 56 116 0; [Embers,Crackle,Coals] 52 118 46; }
     Fizzle 456 { [Roar] 68 171 0; [Spit,Embers,Crackle,Coals] 65 124 6; [FlareOut] 51 174 0; }
     ScorchedStone 842 { [FireFront,Backdraft] 70 154 0; [Rubble,RockSlide] 49 164 5; [FlareOut] 60 136 15; [Embers,Crackle,Coals,Spit] 69 103 47; }
+    BurnTick 226 { [Embers,Coals] 61 163 0; [Crackle,Spit] 45 172 9; }
     Burn 490 { [Ignite,IgniteLong] 78 122 0; [FireSwipe,FireWhirl,FireSwing] 71 129 0; [Roar] 45 147 17; [Embers,Crackle,Coals,Spit] 61 126 41; }
     Blast 1070 { [Conflagration] 75 110 0; [FireSwing,FireWhirl] 71 92 0; [Roar] 57 87 30; [Embers,Coals,Spit,Crackle] 59 93 76; }
     LavaHit 994 { [IgniteLong,Ignite] 77 94 0; [FireFront] 70 142 0; [RockSlide,Boulder] 49 157 39; [Crackle,Embers] 64 93 114; }

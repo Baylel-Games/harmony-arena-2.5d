@@ -266,8 +266,8 @@ impl ImpactLabel {
             *self = Default::default();
         }
         // The HUD sums volleys. Audio belongs to the individual strike.
-        // A poison tick on the second substep cannot hide a direct hit.
-        if self.at != frame || sound != HitSound::PoisonTick {
+        // A periodic tick on the second substep cannot hide a direct hit.
+        if self.at != frame || !sound.periodic() {
             self.sound = sound.with_damage(health);
         }
         self.at = frame;
@@ -604,6 +604,11 @@ impl<const N: usize> Contest<N> {
             a.response.digest(&mut add);
             add(f.combat.hits[0]);
             add(a.foes[0].hidden as u32);
+            if a.hero == Scorch {
+                for target in &a.foes {
+                    add(target.burn.signature());
+                }
+            }
             for &cd in f.ward.cooldown.iter().chain(&f.combat.skills.cooldown) {
                 add((cd * 16.).round() as u32);
             }

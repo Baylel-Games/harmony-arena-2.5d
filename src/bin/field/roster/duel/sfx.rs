@@ -48,6 +48,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         HitSound::Freeze => return FreezeTip,
         HitSound::PoisonArrow => return VenomTip,
         HitSound::PoisonTick => return PoisonTick,
+        HitSound::BurnTick => return BurnTick,
         HitSound::Hound => return Bite,
         HitSound::Net => return Snag,
         HitSound::Trap => return Clamp,
@@ -65,7 +66,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
 
 fn contact_level(fx: Fx, heavy: bool, repeated: bool) -> f32 {
     match fx {
-        PoisonTick => 0.105,
+        PoisonTick | BurnTick => 0.105,
         _ if repeated => 0.24,
         Bite => 0.32,
         Snag => 0.50,
@@ -101,7 +102,7 @@ pub(super) struct Bus {
     details: [Details; 4],
     practice_hits: [u32; 2],
     last_hit: [u32; 4],
-    last_poison: [u32; 4],
+    last_periodic: [u32; 4],
     round: u16,
     frame: u32,
     result: bool,
@@ -529,7 +530,7 @@ impl WorldAudio {
                     9,
                     contact(h, sound),
                     near * match sound {
-                        HitSound::PoisonTick => 0.06,
+                        HitSound::PoisonTick | HitSound::BurnTick => 0.06,
                         _ if sound.heavy() => 0.37,
                         _ => 0.26,
                     },
@@ -578,7 +579,7 @@ impl WorldAudio {
         }
         for (i, event) in mix.into_iter().enumerate() {
             if let Some((at, cue, gain, pan, rate)) = event {
-                if cue != PoisonTick {
+                if !matches!(cue, PoisonTick | BurnTick) {
                     self.last[i] = at;
                 }
                 play(cue, gain, pan, rate);
@@ -745,7 +746,7 @@ impl Bus {
             }
             let hit = d.labels[i];
             let gap = hit.at.saturating_sub(self.last_hit[i]);
-            if hit.at > self.last_hit[i].max(self.last_poison[i])
+            if hit.at > self.last_hit[i].max(self.last_periodic[i])
                 && (self.last_hit[i] == 0 || gap >= 8)
             {
                 let repeated = self.last_hit[i] != 0 && gap <= 12;
@@ -761,8 +762,8 @@ impl Bus {
                 let gain = contact_level(fx, sound.heavy() && hit.hp > 0., repeated);
                 // A quiet damage-over-time tick must never consume the
                 // following direct projectile's impact window.
-                if fx == PoisonTick {
-                    self.last_poison[i] = hit.at;
+                if matches!(fx, PoisonTick | BurnTick) {
+                    self.last_periodic[i] = hit.at;
                 } else {
                     self.last_hit[i] = hit.at;
                 }
@@ -772,7 +773,7 @@ impl Bus {
                     // precedence over nearby contacts by its attacker.
                     if level * gain >= 0.04
                         && hit.hp > 0.
-                        && !matches!(fx, Evade | Wall | PoisonTick)
+                        && !matches!(fx, Evade | Wall | PoisonTick | BurnTick)
                     {
                         let at = map.time.saturating_sub(d.frame.saturating_sub(hit.at));
                         self.field.last[WorldAudio::contact_index(attacker)] = at;
@@ -864,7 +865,7 @@ impl Bus {
                 pan,
                 1.,
             );
-            if fx != PoisonTick {
+            if !matches!(fx, PoisonTick | BurnTick) {
                 self.last_hit[0] = now.max(1);
             }
         }

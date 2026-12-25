@@ -1,5 +1,5 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.6.1    /    Windows x64
+2.5D    /    v0.6.2    /    Windows x64
 
 Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 
@@ -69,8 +69,9 @@ TWIN GATES   /   İKİ KORİDOR
   Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
   R’yi 4. seviyeden itibaren bir puanla aç. Kumbaba’nın Tab
   yeteneği R ile açılır. Her seviye bir puan verir. Son seviye 7.
-• XP kişiseldir. Saniyede 2 XP kazanırsın. Son vuruşu yaparsan
-  minyondan 12, kahramandan 75, kuleden 90 XP alırsın.
+• XP kişiseldir. Saniyede 2 XP kazanırsın. Hayattayken 550 birim
+  yakınında ölen her rakip minyondan 8 XP alırsın. Son vuruşu
+  yaparsan minyondan toplam 12, kahramandan 75, kuleden 90 XP alırsın.
   Kahraman değişince seviyen ve açtığın tuşlar korunur.
 • İlk birlik sahada başlar. Sonraki gruplar yaklaşık 18 saniye
   arayla cepheye ulaşır. Üç kılıçlı ve bir okçu aynı hat üzerinden

@@ -16,9 +16,9 @@ use tokio::{
     time::timeout,
 };
 
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/7";
-pub(crate) const PREFIX: &str = "HA7-";
-pub(crate) const TWIN_PREFIX: &str = "TG6-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/8";
+pub(crate) const PREFIX: &str = "HA8-";
+pub(crate) const TWIN_PREFIX: &str = "TG7-";
 // Siege is negotiated once, never inferred from the guest's menu. A duel
 // invite and its handshake remain byte-compatible with the arena release.
 const TWIN_FLAG: u8 = 8;
@@ -172,7 +172,8 @@ impl Invite {
         // Older builds use different simulation rules. Explain the
         // mismatch before attempting to open a room with an old invite.
         if [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "TG1-", "TG2-", "TG3-", "TG4-",
+            "TG5-", "TG6-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -396,7 +397,8 @@ mod tests {
     #[test]
     fn old_room_codes_require_the_updated_game_on_both_sides() {
         for prefix in [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "TG1-", "TG2-", "TG3-", "TG4-",
+            "TG5-", "TG6-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -410,14 +412,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA7-",
-            "TG6-",
-            "TG6-0123456789",
+            "HA8-",
+            "TG7-",
+            "TG7-0123456789",
             "http://localhost/",
-            "HA7-0123456789",
+            "HA8-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA7-{}", B64.encode([255u8; 49])),
+            &format!("HA8-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -450,7 +452,8 @@ mod tests {
         };
         let invite = Invite::parse(&code).unwrap();
         for old in [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "TG1-", "TG2-", "TG3-", "TG4-", "TG5-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "TG1-", "TG2-", "TG3-", "TG4-",
+            "TG5-", "TG6-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

@@ -177,7 +177,7 @@ impl Hero {
                 "Hold to chain three fireball attacks.",
                 "Aim at a target to bend both outer shots inward.",
                 "Launch a heavy fireball that bursts on contact.",
-                "Choose a point on the floor for four strikes.",
+                "Four strikes deal 9 damage each and refresh burn.",
                 "Send a wave forward. Rock spikes erupt on impact.",
                 "Turn during the windup. The fist pierces targets.",
                 "Dash in the direction of movement or aim.",

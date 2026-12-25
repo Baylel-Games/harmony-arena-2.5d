@@ -78,7 +78,8 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 ### Scorch
 
 - **Sol tık** Fireball kombosunu başlatır. **Sağ tık** Triple Volley ile iki dış atışı hedefe doğru büker. **C** Giant Fireball ile büyük bir ateş topu yollar.
-- **Q** Bombardment ile seçilen alana dört vuruş indirir. **E** Lava Wave çarpınca kaya dikenleri çıkarır.
+- **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Yanık her 0,45 saniyede 2 hasar verir. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
+- **Q** Bombardment seçilen alana her biri 9 hasar veren dört meteor indirir. Dördü de isabet ederse yanık hariç 36 hasar verir. Bekleme süresi 4,5 saniyedir. **E** Lava Wave çarpınca kaya dikenleri çıkarır.
 - **R** Inferno Fist hedefleri delip geçer. Sipere çarptığında durur ve gedik açar. **Shift** Flame Dash ile atıl. **Boşluk** ile zıpla, ikinci basışta tuşu tutarak Rocket Flight’ı çalıştır. Yakıtı sol üstten izle.
 
 ### Abar’aku

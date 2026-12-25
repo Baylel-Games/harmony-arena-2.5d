@@ -228,6 +228,7 @@ struct Dummy {
     flinch: f32,
     flash: f32,
     hit_count: u32,
+    burn: crate::fire::Burn,
     damage: f32,
     combo: f32,
     latest: f32,
@@ -256,6 +257,7 @@ impl Dummy {
         self.stun > 0. || self.net > 0. || self.freeze > 0.
     }
     fn tick(&mut self) {
+        self.burn.tick();
         for v in [
             &mut self.stun,
             &mut self.flinch,
@@ -1245,7 +1247,14 @@ impl Field {
             .enumerate()
         {
             let contact = std::mem::take(c);
+            if a.foes[i].burn.pulsed() {
+                let tick = Strike::touch(O).sounding(HitSound::BurnTick);
+                a.strike(i, crate::fire::BURN_DAMAGE, a.hero.color(), tick);
+            }
             if contact.damage > 0. {
+                if contact.ignites && !a.foes[i].structure {
+                    a.foes[i].burn.refresh();
+                }
                 a.strike(i, contact.damage, a.hero.color(), contact.strike);
             }
         }

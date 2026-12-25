@@ -1,7 +1,9 @@
 //! Twin Gates. All gameplay runs on the same 60 Hz input clock as Duel.
 //! Units have stable combat slots, including while a projectile is in flight.
 //! Both teams plan their move and launch attacks from the same world snapshot.
-use super::super::progression::{ELDER_XP, GUARD_XP, HERO_XP, MINION_XP, TOWER_XP};
+use super::super::progression::{
+    ELDER_XP, GUARD_XP, HERO_XP, MINION_XP, NEARBY_MINION_XP, TOWER_XP,
+};
 use super::*;
 
 mod bot;
@@ -34,6 +36,7 @@ const RESPAWN: u32 = 12 * 60;
 const TOWER_HP: [f32; 3] = [500., 550., 600.];
 const PACK: usize = 4;
 const TURRET_RANGE: f32 = 302.;
+const MINION_XP_RADIUS: f32 = 550.;
 const CORE_RANGE: f32 = 278.;
 const ESCORT: f32 = 355.;
 const HEAL_ZONE: f32 = 109.;
@@ -372,10 +375,28 @@ impl<const N: usize> Battlefield<N> {
         self.tower_kills[i] += 1;
         self.progress[i].gain(self.time, TOWER_XP);
     }
-    fn credit_minion(&mut self, i: usize) {
-        self.kills[i] += 1;
-        self.progress[i].gain(self.time, MINION_XP);
+    fn xp_positions(&self, players: &[Box<Field>; N]) -> [Option<V>; N] {
+        std::array::from_fn(|i| {
+            let f = &players[i];
+            (!self.down(i) && f.roster.a.hp > 0.).then_some(f.position)
+        })
     }
+
+    fn unit_fell(&mut self, id: usize, owner: Option<usize>, positions: &[Option<V>; N]) {
+        let u = &self.units[id];
+        // Last hits (including recruited guards) pay the full amount only once.
+        // Everyone else on the opposing team earns XP independently by distance.
+        for i in ((u.team ^ 1)..N).step_by(2) {
+            if owner == Some(i) {
+                self.kills[i] += 1;
+                self.progress[i].gain(self.time, MINION_XP);
+            } else if positions[i].is_some_and(|p| dist(p, u.p) <= MINION_XP_RADIUS) {
+                self.progress[i].gain(self.time, NEARBY_MINION_XP);
+            }
+        }
+        self.drop_globe(id);
+    }
+
     pub fn next_wave(&self) -> u32 {
         let lead = if self.wave > 0 { OPENING_LEAD } else { 0 };
         (FIRST_WAVE + self.wave * WAVE - lead).saturating_sub(self.time)
@@ -639,6 +660,8 @@ impl<const N: usize> Battlefield<N> {
         for unit in self.units.iter_mut().chain(&mut self.wild) {
             unit.slow = 0.;
         }
+        // All simultaneous hero hits use the same positions before collision resolution.
+        let positions = self.xp_positions(players);
         let mut displacement = [O; 2 * TROOPS];
         for (i, f) in players.iter_mut().enumerate() {
             let hero = f.roster.hero();
@@ -669,7 +692,7 @@ impl<const N: usize> Battlefield<N> {
                             u.held = u.held.max(14);
                         }
                         if !u.alive() {
-                            self.unit_fell(id, Some(i));
+                            self.unit_fell(id, Some(i), &positions);
                         }
                         self.event(
                             p,

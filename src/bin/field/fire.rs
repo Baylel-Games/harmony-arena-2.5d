@@ -8,7 +8,42 @@ const GOLD: Tint = [255, 148, 19];
 const ORANGE: Tint = [255, 70, 10];
 const RED: Tint = [210, 29, 11];
 const CAPACITY: usize = 512;
-const BURN: f32 = 1.35;
+// Three pulses over the existing 1.35 s flame effect at 120 Hz.
+const BURN_INTERVAL: u8 = 54;
+const BURN_STEPS: u8 = BURN_INTERVAL * 3;
+const BURN: f32 = BURN_STEPS as f32 * STEP;
+pub(super) const BURN_DAMAGE: f32 = 2.;
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Burn {
+    remaining: u8,
+    phase: u8,
+}
+
+impl Burn {
+    pub(super) fn refresh(&mut self) {
+        // A salvo extends one burn without delaying its next pulse.
+        self.remaining = BURN_STEPS;
+    }
+
+    pub(super) fn tick(&mut self) {
+        if self.remaining == 0 {
+            self.phase = 0;
+        } else {
+            self.remaining -= 1;
+            self.phase = self.phase % BURN_INTERVAL + 1;
+        }
+    }
+
+    pub(super) fn pulsed(self) -> bool {
+        self.phase == BURN_INTERVAL
+    }
+
+    pub(super) fn signature(self) -> u32 {
+        u32::from(self.remaining) << 8 | u32::from(self.phase)
+    }
+}
+
 const ZERO: Point = [0.; 3];
 fn mix(a: Point, b: Point, t: f32) -> Point {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
@@ -192,8 +227,9 @@ impl Fire {
         self.sand_hit[i] = 0.;
         self.contacts[i] = Default::default();
     }
-    pub fn ignite(&mut self, i: usize) {
+    pub fn ignite(&mut self, i: usize, ability: bool) {
         self.heat[i] = BURN;
+        self.contacts[i].ignites |= ability;
     }
     pub fn impact(&mut self, p: Point) {
         self.flash = [p[0], p[1], p[2], 1.2];

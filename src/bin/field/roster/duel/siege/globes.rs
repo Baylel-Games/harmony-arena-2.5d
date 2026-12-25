@@ -26,10 +26,7 @@ pub(super) fn carrier(wave: u32, team: usize, lane: usize, count: usize) -> usiz
 }
 
 impl<const N: usize> Battlefield<N> {
-    pub(super) fn unit_fell(&mut self, id: usize, owner: Option<usize>) {
-        if let Some(i) = owner {
-            self.credit_minion(i);
-        }
+    pub(super) fn drop_globe(&mut self, id: usize) {
         let u = &mut self.units[id];
         if std::mem::take(&mut u.globe) {
             self.globes.push(Globe {

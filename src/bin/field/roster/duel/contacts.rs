@@ -261,11 +261,14 @@ impl<const N: usize> Contest<N> {
                         .as_ref()
                         .is_some_and(|m| m.safe[j] > 0 || m.down(j));
                 let catching = self.players[i].combo_holds() & !previous[i] & (1 << slot) != 0;
-                let wall = (incoming > 0. || catching)
+                // A fire already on the victim is not a new projectile to parry.
+                let blockable =
+                    (incoming > 0. && contact.strike.sound != HitSound::BurnTick) || catching;
+                let wall = blockable
                     && b.block.is_some_and(|(p, r)| {
                         near_segment(a.p, b.p, p) < r && dot(sub(p, b.p), sub(a.p, b.p)) > 0.
                     });
-                let guard = (incoming > 0. || catching)
+                let guard = blockable
                     && defender.ward.guarding()
                     && dot(towards(b.p, a.p), polar(b.yaw)) > 0.05;
                 if immune || wall || guard || !live || !old[i].alive {
@@ -365,7 +368,7 @@ impl<const N: usize> Contest<N> {
                 let amount = hit.damage * a.reduction;
                 let absorb = amount.min(a.shield);
                 let label = &mut self.labels[i];
-                if label.at != self.frame || hit.strike.sound != HitSound::PoisonTick {
+                if label.at != self.frame || !hit.strike.sound.periodic() {
                     label.source = Some(j);
                 }
                 label.strike(
@@ -429,6 +432,11 @@ impl<const N: usize> Contest<N> {
                 target.hips = hips;
                 target.chest = chest;
                 target.snare_blocked = snare_blocked;
+                if blocked {
+                    // A fully shielded hit cannot start or refresh a burn.
+                    target.burn = status[i][j].burn;
+                    target.burn.tick();
+                }
                 if down || (blocked && status[i][j].net <= 0.) {
                     target.net = 0.;
                 }
