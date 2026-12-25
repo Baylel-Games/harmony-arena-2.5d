@@ -49,6 +49,9 @@ const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
 const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
+// Ground swings are forward sectors. Scaling their radius doubles both
+// reach and lateral coverage without changing the cone or the target body.
+const SLASH_SCALE: f32 = 2.;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -64,6 +67,10 @@ const NAMES: [&str; 9] = [
 // Distances from AM_Kumbaba_FlurryCast. The five impacts use montage time.
 pub(crate) const FLURRY_RANGE: f32 = tempo::court(975.) * 1.30;
 const FLURRY_RADIUS: f32 = tempo::court(330.);
+// Only the windup runs faster. The dash, five cuts, camera and recovery
+// continue on the baked animation clock after its launch marker.
+const FLURRY_LAUNCH: f32 = 0.50;
+const FLURRY_WINDUP: f32 = 0.15;
 const FLURRY_LEAVE: f32 = 1.79;
 const GHOST_LEAD: f32 = 0.07;
 
@@ -106,7 +113,7 @@ const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
 const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
 const RIDGE_SPIKE_SCALE: f32 = 1.30;
-const RIDGE_RADIUS_SCALE: f32 = RIDGE_SPIKE_SCALE * 1.25;
+const RIDGE_RADIUS_SCALE: f32 = RIDGE_SPIKE_SCALE * 1.25 * 1.20;
 const MIRAGE_SPEED: f32 = tempo::court(1820.);
 const MIRAGE_REACH: f32 = tempo::court(110.);
 const MIRAGE_LIFE: f32 = 2.2;
@@ -115,6 +122,9 @@ const CYCLONE_DURATION: f32 = 0.66;
 // jump, the attack window, or the time at which air blades become usable.
 const CYCLONE_BOOST: f32 = 1.5;
 const BLADES_RANGE: f32 = tempo::court(2100.) * 3.;
+const BLADE_SPEED: f32 = tempo::court(4200.) * 1.25;
+const BLADE_RADIUS_SCALE: f32 = 1.095_445_2; // sqrt(1.20) for 20% more impact area
+
 // SwordAscensionMotion::Travel integrates a decelerating ascent.
 // On a directional second jump the source vector is (up + input * .48).
 fn cyclone_travel(seconds: f32) -> f32 {
@@ -302,6 +312,10 @@ impl Ward {
             self.spar = !self.spar;
             self.reload = 0.;
         }
+        // Discard new commands throughout the cast, including the windup.
+        if self.flurry_active() {
+            return;
+        }
         if k.hero.jump || k.primary {
             self.pending.clear();
         }
@@ -426,6 +440,19 @@ impl Ward {
             _ => 0,
         }
     }
+    fn slash_radius(&self, step: u8) -> f32 {
+        (75. + step as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * self.momentum)
+    }
+    // Holding attack during a swing requests the next cut. Plan using the
+    // blade alone, leaving the target's body and the forward step as margin.
+    pub(crate) fn next_slash_radius(&self) -> f32 {
+        let next = match self.act {
+            Slash(i) if i < 2 => i + 1,
+            Recover(i) if self.time < 0.24 => i + 1,
+            _ => 0,
+        };
+        self.slash_radius(next)
+    }
     pub(crate) fn action_detail(&self) -> (bool, bool, u32) {
         (
             self.act == Blades,
@@ -435,6 +462,9 @@ impl Ward {
     }
     pub(crate) fn harmony_cues(&self) -> (u32, bool) {
         (self.casts[8], self.act == Glass && self.time >= 1.45)
+    }
+    pub(crate) fn flurry_active(&self) -> bool {
+        self.act == Flurry
     }
     pub(crate) fn flurry_cuts(&self) -> u32 {
         if self.act != Flurry {
@@ -477,7 +507,7 @@ impl Ward {
     }
     fn alpha(&self) -> f32 {
         match self.act {
-            Flurry if (0.50..1.88).contains(&self.time) => 0.,
+            Flurry if (FLURRY_LAUNCH..1.88).contains(&self.time) => 0.,
             _ if self.vanish > 0. => 0.24,
             _ => 1.,
         }
@@ -765,13 +795,13 @@ impl Ward {
         let open = smooth((t - 0.25) / 0.42) * (1. - smooth((t - 1.6) / 0.37));
         // Track the centre while the caster is invisible. The ghosts must
         // never drag the camera to opposite ends of successive slashes.
-        let focus = if t < 0.5 {
+        let focus = if t < FLURRY_LAUNCH {
             p
         } else if t < FLURRY_LEAVE {
             along(
                 self.origin,
                 sub(self.flurry_center, self.origin),
-                smooth((t - 0.5) / 0.32),
+                smooth((t - FLURRY_LAUNCH) / 0.32),
             )
         } else {
             along(
@@ -783,7 +813,7 @@ impl Ward {
         Some((open, sub(focus, p)))
     }
     fn flurry(&mut self, c: &mut Combat, p: &mut V, world: &World, t: f32) {
-        if crossed(t, 0.5) {
+        if crossed(t, FLURRY_LAUNCH) {
             // The target may have left range or vanished during the windup.
             // Never replace a lost hero with a dash to the aimed location.
             let Some((primary, center, direction)) = self.flurry_target(self.origin, self.axis)
@@ -796,18 +826,18 @@ impl Ward {
                 FlurryCircle,
                 self.flurry_center,
                 self.axis,
-                FLURRY_LEAVE - 0.5 + 0.12,
+                FLURRY_LEAVE - FLURRY_LAUNCH + 0.12,
             );
             self.scatter(&mut c.fire, *p, 18., 12, 84.);
         }
         let d = self.axis;
-        if t < 0.5 {
+        if t < FLURRY_LAUNCH {
             self.focus_blade(&mut c.fire, *p, t);
         } else if t < 0.68 {
             *p = along(
                 self.origin,
                 sub(self.goal, self.origin),
-                sat((t - 0.5) * MOBILITY / 0.18),
+                sat((t - FLURRY_LAUNCH) * MOBILITY / 0.18),
             );
             let span = sub(*p, self.origin);
             let midpoint = along(self.origin, span, 0.5);
@@ -928,6 +958,7 @@ impl Ward {
             * match self.act {
                 Rush | Whirl | Cyclone => MOBILITY,
                 Mirage => E_RATE,
+                Flurry if self.time < FLURRY_LAUNCH => FLURRY_LAUNCH / FLURRY_WINDUP,
                 _ => 1.,
             };
         self.time += dt;
@@ -982,13 +1013,7 @@ impl Ward {
                     self.spawn(Cut([-0.34, 0.64, -0.83][n]), *p, axis, 0.22);
                 }
                 if (open..=close).contains(&t) {
-                    self.area(
-                        c,
-                        world,
-                        *p,
-                        (75. + n as f32 * 4.) * (1. + 0.34 * self.momentum),
-                        true,
-                    )
+                    self.area(c, world, *p, self.slash_radius(i), true)
                 }
                 if t + 0.0001 >= self.tracks[SWINGS[n]].duration {
                     if i < 2 {

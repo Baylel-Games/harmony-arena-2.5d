@@ -45,6 +45,52 @@ fn three_swings_and_single_hit_per_cut() {
 }
 
 #[test]
+fn next_slash_radius_tracks_the_combo_window_and_momentum() {
+    let (_, mut f) = practice();
+    let w = &mut f.ward;
+    assert_eq!(w.next_slash_radius(), 150.);
+    w.charge(MOMENTUM_RANGE);
+    assert!((w.next_slash_radius() - 201.).abs() < 0.01);
+    w.momentum = 0.;
+    for (i, radius) in [(0, 158.), (1, 166.)] {
+        w.start(Slash(i), HOME, UNIT);
+        assert_eq!(w.next_slash_radius(), radius);
+        w.start(Recover(i), HOME, UNIT);
+        assert_eq!(w.next_slash_radius(), radius);
+        w.time = 0.25;
+        assert_eq!(w.next_slash_radius(), 150.);
+    }
+}
+
+#[test]
+fn ground_slashes_double_forward_and_diagonal_reach_without_hitting_behind() {
+    let (mut scene, mut f) = practice();
+    let origin = add(HOME, [-300., 220.]);
+    for (i, radius) in [150., 158., 166.].into_iter().enumerate() {
+        for momentum in [0., 1.] {
+            let edge = radius * (1. + 0.34 * momentum) + 14.;
+            for axis in [[1., 0.], [0.6, 0.8], [0.6, -0.8]] {
+                for (gap, expected) in [(edge - 0.1, 1), (edge + 0.1, 0), (-80., 0)] {
+                    // The side dummy stops the forward step, isolating the blade radius.
+                    f.position = origin;
+                    f.ward.targets = vec![add(origin, [0., 25.]), along(origin, axis, gap)];
+                    f.ward.momentum = momentum;
+                    f.ward.start(Slash(i as u8), origin, [1., 0.]);
+                    f.ward.time = 0.16;
+                    f.combat.hits = [0; 2];
+                    step(&mut f, &mut scene, Keys::default(), 120);
+                    assert_eq!(
+                        f.combat.hits,
+                        [0, expected],
+                        "cut {i}, gap {gap}, axis {axis:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn guard_reflects_to_shooter_and_release_cannot_bypass_cooldown() {
     for hold in [true, false] {
         let (mut s, mut f) = practice();
@@ -102,6 +148,29 @@ fn sand_eruption_recharges_in_six_seconds() {
     }
     step(&mut f, &mut scene, keys, 120);
     assert_eq!(f.ward.casts[2], 2);
+}
+
+#[test]
+fn flurry_in_practice_ignores_swaps_and_does_not_buffer_a_late_dash() {
+    let (mut scene, mut f) = practice();
+    let mut keys = Keys {
+        secondary: true,
+        ..Default::default()
+    };
+    step(&mut f, &mut scene, keys, 120);
+    keys.secondary = false;
+    keys.hero.choose = Hero::Bekonto as u8 + 1;
+    keys.hero.dash = true;
+    for _ in 1..195 {
+        assert!(f.ward.flurry_active());
+        step(&mut f, &mut scene, keys, 120);
+    }
+    assert_eq!(f.roster.hero(), Hero::Kumbaba);
+    assert_eq!(f.combat.hits, [0, 5]);
+    assert!(!f.ward.flurry_active());
+    step(&mut f, &mut scene, Keys::default(), 120);
+    assert_eq!(f.ward.act, Free);
+    assert_eq!(f.ward.casts[5], 0);
 }
 
 #[test]
@@ -287,6 +356,30 @@ fn opposing_sandwhirls_stop_at_first_contact_without_pushing_each_other() {
         let advance = dot(sub(player.position, starts[i]), direction);
         assert!((170.0..183.0).contains(&advance), "{advance}");
     }
+}
+
+#[test]
+fn air_blades_land_faster_with_twenty_percent_more_area_per_sword() {
+    let (mut scene, mut f) = practice();
+    let start = add(HOME, [-300., 220.]);
+    let center = add(start, [540., 0.]);
+    let radius = 15. + tempo::court(130.) * 1.20_f32.sqrt();
+    f.ward.targets = vec![
+        add(center, [0., radius - 0.1]),
+        add(center, [0., radius + 0.1]),
+    ];
+    f.combat.target = None;
+    f.combat.skills.ground = Some(center);
+    f.ward.height = 40.;
+    f.ward.rain(&f.combat, start, [1., 0.]);
+    // The first blade leaves after 200 ms, 12 units forward and 38 above the caster.
+    let arrival = 0.2 + (540_f32 - 12.).hypot(40. + 38.) / (tempo::court(4200.) * 1.25);
+    for _ in 1..(arrival / STEP).ceil() as usize {
+        step(&mut f, &mut scene, Keys::default(), 120);
+    }
+    assert_eq!(f.combat.hits, [0, 0]);
+    step(&mut f, &mut scene, Keys::default(), 120);
+    assert_eq!(f.combat.hits, [1, 0]);
 }
 
 #[test]
@@ -550,7 +643,7 @@ fn the_flurry_finisher_relights_the_same_four_strokes_without_extra_hits() {
         };
         step(&mut f, &mut s, k, 120);
         let t = (n + 1) as f32 * STEP;
-        if (1.60..1.76).contains(&t) {
+        if (1.25..1.41).contains(&t) {
             for j in 0..4 {
                 let (p, d, slope) = slash_line(f.ward.flurry_center, f.ward.axis, j);
                 assert!(
@@ -640,12 +733,12 @@ fn mirage_bends_toward_a_visible_forward_hero_and_ignores_troops() {
 }
 
 #[test]
-fn eruption_increases_ground_radius_by_a_quarter_and_hits_once_per_foe() {
+fn eruption_widens_the_current_ground_radius_by_twenty_percent_and_hits_once_per_foe() {
     let (mut s, mut f) = practice();
     let origin = add(HOME, [-300., 220.]);
     let first = along(origin, [1., 0.], tempo::court(135.));
-    let previous_radius = tempo::court(103.) * 1.30;
-    let radius = 15. + previous_radius * 1.25;
+    let previous_radius = tempo::court(103.) * 1.30 * 1.25;
+    let radius = 15. + previous_radius * 1.20;
     f.ward.targets = vec![
         add(first, [0., radius - 0.1]),
         add(first, [0., radius + 0.1]),

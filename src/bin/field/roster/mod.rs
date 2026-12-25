@@ -1178,12 +1178,14 @@ impl Field {
         self.accumulator = 0.;
     }
     pub(super) fn route(&mut self, scene: &mut Scene, assets: &Assets, keys: &mut Keys) -> bool {
-        if let Some(hero) = self.roster.choose(keys) {
-            let click = self.roster.picking;
-            self.select(scene, assets, hero, keys.hero.reset);
-            self.roster.wait_click = click && keys.hero.attack_held;
-            if click {
-                keys.primary = false;
+        if !self.ward.flurry_active() {
+            if let Some(hero) = self.roster.choose(keys) {
+                let click = self.roster.picking;
+                self.select(scene, assets, hero, keys.hero.reset);
+                self.roster.wait_click = click && keys.hero.attack_held;
+                if click {
+                    keys.primary = false;
+                }
             }
         }
         if self.roster.picking {

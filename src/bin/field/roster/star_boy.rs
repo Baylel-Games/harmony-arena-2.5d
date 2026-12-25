@@ -9,6 +9,8 @@ const LOCK_RANGE: f32 = tempo::court(4680.);
 // C and R share the opening beam. With a 15-unit target radius the
 // lateral tolerance is now 25 units. Follow-up strikes are unchanged.
 const ASSAULT_RADIUS: f32 = 10.;
+const CANNON_COMMIT: f32 = 0.125;
+const CANNON_WIDTH: f32 = 6.;
 const SHOT_RANGE: f32 = tempo::court(7000.);
 const SHOT_SPEED: f32 = tempo::court(14500.);
 const FLICKER: f32 = tempo::court(900.);
@@ -45,6 +47,9 @@ struct Warp {
 struct Cannon {
     time: f32,
     released: Option<f32>,
+    // Store a world point, never a foe slot. Movement changes the ray's
+    // origin but neither the cursor nor a moving target can steer the shot.
+    fixed_point: Option<V>,
     fired: bool,
     level: usize,
 }
@@ -129,7 +134,12 @@ impl Light {
     }
 
     pub(super) fn tracks_aim(&self) -> bool {
-        self.path.is_some() || self.buffer || self.cannon.as_ref().is_some_and(|c| !c.fired)
+        self.path.is_some()
+            || self.buffer
+            || self
+                .cannon
+                .as_ref()
+                .is_some_and(|c| !c.fired && c.fixed_point.is_none())
     }
     fn lance(&mut self, from: Point, to: Point, width: f32) {
         self.beams.push(Beam {
@@ -370,13 +380,37 @@ impl Light {
         } else {
             held + 7. / 30.
         };
+        // Use the shot clock for taps, partial and full charges. Flicker
+        // defers firing but must not reopen an already committed aim.
+        let range = dist(a.p, a.goal).clamp(20., SHOT_RANGE);
+        if c.released.is_some()
+            && c.fixed_point.is_none()
+            && c.time + CANNON_COMMIT + 1e-5 >= release
+        {
+            c.fixed_point = Some(if a.target.is_some() {
+                limited(a.p, a.goal, SHOT_RANGE)
+            } else {
+                offset(a.p, a.aim, range)
+            });
+        }
+        let committed = c.fixed_point.filter(|_| !c.fired);
+        let (axis, range) = match committed {
+            Some(point) => (towards(a.p, point), dist(a.p, point).min(SHOT_RANGE)),
+            _ => (a.aim, range),
+        };
+        // Flicker pauses the firing pose, but the world-space warning must
+        // stay visible until the shot fires, including during the transfer.
+        let fixed = committed.map(|_| a.reach(a.p, axis, range, 1.));
+        if let Some(p) = fixed {
+            a.fx.sight(p, CANNON_WIDTH + 15., GOLD, a.time);
+        }
         if paused {
             self.cannon = Some(c);
             return;
         }
         let air = a.z > 0.;
         let t = c.time;
-        a.aimed();
+        a.face(axis);
         if c.released.is_some() && t > release - 7. / 30. {
             a.set(
                 if air { "star-airfire" } else { "star-fire" },
@@ -394,20 +428,17 @@ impl Light {
         let power = c.level as f32;
         if !c.fired {
             a.meter("STAR CANNON", held / 2.4);
-            // Show the actual 3D line from the raised foot. It remains legible
-            // during a high Lightpath rebound and follows WASD while hovering.
-            if t > 0.22 && air {
-                let target = a.first(a.p, a.aim, SHOT_RANGE, 6.);
-                let end = target.map(|i| a.foes[i].body(38.)).unwrap_or_else(|| {
-                    pt(
-                        a.reach(a.p, a.aim, dist(a.p, a.goal).clamp(20., SHOT_RANGE), 1.),
-                        3.,
-                    )
-                });
+            if let Some(p) = fixed {
+                self.aim_path = Some((foot, pt(p, 3.), c.level));
+            } else if t > 0.22 && air {
+                let end = if let Some(i) = a.first(a.p, axis, SHOT_RANGE, CANNON_WIDTH) {
+                    a.foes[i].body(38.)
+                } else {
+                    let p = a.reach(a.p, axis, range, 1.);
+                    a.fx.sight(p, splash_radius(c.level), GOLD, a.time);
+                    pt(p, 3.)
+                };
                 self.aim_path = Some((foot, end, c.level));
-                if target.is_none() {
-                    a.fx.sight(xy(end), splash_radius(c.level), GOLD, a.time);
-                }
             }
             let size = 8. + power * 3.8;
             a.fx.orb(foot, size, GOLD, 0.97);
@@ -423,16 +454,17 @@ impl Light {
                 );
             }
             a.fx.glow(foot, GOLD, 0.7 + 0.18 * power);
-            if c.released.is_some() && t + 0.00001 >= release {
+            if let Some(p) = fixed.filter(|_| t + 1e-5 >= release) {
                 c.fired = true;
                 self.cannon_level = c.level;
                 let dmg = CHARGE[c.level];
-                let end = if let Some(i) = a.first(a.p, a.aim, SHOT_RANGE, 6.) {
-                    a.strike(i, dmg, SUN, Strike::blow(a.aim, 3, 0., 1200.));
-                    a.push(i, a.aim, 120.);
+                // Check the live occupants of the fixed ray, not the hero
+                // who happened to be under the cursor at commitment.
+                let end = if let Some(i) = a.first(a.p, axis, SHOT_RANGE, CANNON_WIDTH) {
+                    a.strike(i, dmg, SUN, Strike::blow(axis, 3, 0., 1200.));
+                    a.push(i, axis, 120.);
                     a.foes[i].body(38.)
                 } else {
-                    let p = a.reach(a.p, a.aim, dist(a.p, a.goal).clamp(20., SHOT_RANGE), 1.);
                     let r = splash_radius(c.level);
                     a.splash(p, r, dmg * 15. / 35., 0., GOLD);
                     for f in &mut a.foes {
@@ -985,6 +1017,98 @@ impl Light {
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn cannon_fixes_aim_125_ms_before_firing_at_every_release_speed() {
+        for held_ticks in [0, 30, 288] {
+            let (mut scene, mut f) = start();
+            f.select(&mut scene, art(), StarBoy, true);
+            f.combat.target = Some(1);
+            let mut k = Keys::default();
+            let mut fixed_at = None;
+            let mut fired_at = None;
+            for tick in 1..=held_ticks + 45 {
+                k.skills[2] = tick == 1;
+                k.hero.guard_held = tick <= held_ticks;
+                f.update(&mut scene, art(), &k, 0., STEP);
+                let light = &f.roster.light;
+                let shot = light.cannon.as_ref().unwrap();
+                if let Some(point) = shot.fixed_point {
+                    assert!(tick > held_ticks);
+                    assert!(dist(point, TARGETS[1]) < 0.01);
+                    assert!(!light.tracks_aim());
+                    assert!(dist(xy(light.aim_path.unwrap().1), point) < 0.01);
+                    fixed_at.get_or_insert(tick);
+                    // Both a new lock and caster movement must leave the
+                    // committed world point alone.
+                    f.combat.target = Some(0);
+                    k.mv = [0., 1.];
+                } else {
+                    assert!(light.tracks_aim());
+                }
+                if shot.fired {
+                    fired_at = Some(tick);
+                    break;
+                }
+            }
+            assert_eq!(fired_at.unwrap() - fixed_at.unwrap(), 15); // 125 ms at 120 Hz
+            assert_eq!(f.roster.a.foes[0].damage, 0.);
+            assert_eq!(
+                f.roster.a.foes[1].damage,
+                if held_ticks == 288 { 60. } else { 35. }
+            );
+        }
+    }
+
+    #[test]
+    fn cannon_warning_stays_visible_when_flicker_spans_the_entire_commit_window() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let mut k = Keys::default();
+        let sight = f.roster.a.fx.def_for("sight");
+        for tick in 1..=50 {
+            k.skills[2] = tick == 1;
+            k.hero.dash = tick == 18;
+            k.mv = if tick == 18 { [0., 1.] } else { O };
+            f.combat.target = Some(if tick <= 21 { 1 } else { 0 });
+            f.update(&mut scene, art(), &k, 0., STEP);
+            let a = &f.roster.a;
+            if tick >= 21 && a.uses[B] == 0 {
+                assert!(
+                    a.fx.still.iter().any(|o| o.def == sight
+                        && o.opacity > 0.8
+                        && o.tint == GOLD
+                        && dist(o.pos, TARGETS[1]) < 0.01),
+                    "missing warning on tick {tick}"
+                );
+            }
+            if tick == 36 {
+                assert_eq!(a.uses[B], 0);
+            }
+        }
+        assert_eq!(f.roster.a.uses[SHIFT], 1);
+        assert_eq!(f.roster.a.uses[B], 1);
+        assert_eq!(f.roster.a.foes[1].damage, 35.);
+        assert!(!f.roster.a.fx.still.iter().any(|o| o.def == sight));
+    }
+
+    #[test]
+    fn cannon_does_not_reacquire_the_cursor_after_flicker() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let mut k = Keys::default();
+        for tick in 1..=55 {
+            k.skills[2] = tick == 1;
+            k.hero.dash = tick == 22;
+            k.mv = if tick == 22 { [0., 1.] } else { O };
+            f.combat.target = Some(if tick <= 21 { 1 } else { 0 });
+            f.update(&mut scene, art(), &k, 0., STEP);
+        }
+        assert_eq!(f.roster.a.uses[SHIFT], 1);
+        assert_eq!(f.roster.a.uses[B], 1);
+        assert_eq!(f.roster.a.foes[0].damage, 0.);
+        assert_eq!(f.roster.a.foes[1].damage, 35.);
+    }
 
     #[test]
     fn star_cannon_waits_two_seconds_after_a_tap_or_full_charge_fires() {

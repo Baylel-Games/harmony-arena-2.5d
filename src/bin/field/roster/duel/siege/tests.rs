@@ -1127,6 +1127,43 @@ fn penetrating_attacks_do_not_ask_for_a_different_tower_while_sieging_the_right_
 }
 
 #[test]
+fn dying_during_flurry_releases_the_switch_lock_on_the_first_respawn_frame() {
+    for frames in [1, 14] {
+        let (mut d, mut boards) = full_kits([Kumbaba, Scorch]);
+        d.stage([at(-80., ROAD), at(80., ROAD)]);
+        let idle = Command::default();
+        let mut keys = Keys {
+            secondary: true,
+            ..Default::default()
+        };
+        let cast = Command::from_keys(&keys, 0., Some([1., 0.]), None, false);
+        for n in 0..frames {
+            d.step(&mut boards, art(), [if n == 0 { cast } else { idle }, idle]);
+        }
+        assert!(d.players[0].ward.flurry_active());
+        let f = &mut d.players[0];
+        f.roster.a.hp = 0.;
+        f.roster.check_impact(f.position, 0.);
+        d.step(&mut boards, art(), [idle; 2]);
+        assert_eq!(d.siege.as_ref().unwrap().respawn[0], RESPAWN);
+        assert!(!d.captured(1));
+        keys.secondary = false;
+        keys.hero.choose = Bekonto as u8 + 1;
+        let swap = Command::from_keys(&keys, 0., None, None, false);
+        d.step(&mut boards, art(), [swap, idle]);
+        assert_eq!(d.players[0].roster.hero(), Bekonto);
+        assert_eq!(d.players[0].roster.a.hp, 0.);
+        assert_eq!(d.siege.as_ref().unwrap().respawn[0], RESPAWN - 1);
+        for _ in 1..RESPAWN {
+            d.step(&mut boards, art(), [idle; 2]);
+        }
+        assert_eq!(d.players[0].roster.hero(), Bekonto);
+        assert_eq!(d.players[0].roster.a.hp, Bekonto.hp());
+        assert!(d.players[0].recharge(R).0 > 1.);
+    }
+}
+
+#[test]
 fn picking_while_down_keeps_the_timer_and_returns_the_new_hero_at_base() {
     let (mut d, mut boards) = match_with([Colossus, Scorch]);
     let f = &mut d.players[0];
@@ -1321,6 +1358,98 @@ fn scorch_bot_saves_a_learned_dash_for_close_contacts() {
     d.siege.as_mut().unwrap().progress[0] = Progress::default();
     d.siege.as_mut().unwrap().progress[0].learn(Q);
     assert!(!d.siege.as_ref().unwrap().bot(&d, 0).keys().hero.dash);
+}
+
+#[test]
+fn kumbaba_bot_starts_a_ground_combo_at_range_on_either_team() {
+    for i in 0..2 {
+        let mut heroes = [Scorch; 2];
+        heroes[i] = Kumbaba;
+        let (mut d, mut boards) = full_kits(heroes);
+        d.stage([at(-75., -ROAD), at(75., -ROAD)]);
+        // Isolate normal attacks from Flurry. Let the bot actually see the rival.
+        d.players[i].ward.inherit_recharge(R, 10.);
+        for _ in 0..15 {
+            d.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        let mut commands = [Command::default(); 2];
+        for tick in 0..40 {
+            let cmd = d.siege.as_ref().unwrap().bot(&d, i);
+            if tick == 0 {
+                assert!(cmd.keys().hero.attack_held && !cmd.keys().hero.jump);
+                assert_eq!(cmd.mv, [0, 0]);
+            }
+            commands[i] = cmd;
+            d.step(&mut boards, art(), commands);
+        }
+        assert!(d.players[i].action_counts()[L] >= 2);
+        assert!(d.players[1 - i].roster.a.hp <= Scorch.hp() - 24.);
+    }
+}
+
+#[test]
+fn kumbaba_bot_closes_on_distant_soldiers_and_attacks_from_the_new_range() {
+    for (hero, gap, attack) in [
+        (Kumbaba, 151., false),
+        (Kumbaba, 150., true),
+        (Colossus, 150., false),
+    ] {
+        let (mut d, mut boards) = full_kits([hero, Scorch]);
+        let p = at(-80., -ROAD);
+        d.stage([p, base(1)]);
+        d.siege.as_mut().unwrap().units[TROOPS] = Unit {
+            team: 1,
+            p: add(p, [gap, 0.]),
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            ..Default::default()
+        };
+        let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert_eq!(cmd.keys().hero.attack_held, attack);
+        assert_eq!(cmd.mv[0] > 0, !attack);
+        if attack {
+            for _ in 0..12 {
+                let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+                d.step(&mut boards, art(), [bot, Command::default()]);
+            }
+            assert!(d.siege.as_ref().unwrap().units[TROOPS].hp < MAX_SWORD_HP);
+        }
+    }
+}
+
+#[test]
+fn kumbaba_bot_uses_its_reach_at_camps_and_escorted_towers() {
+    let (mut d, mut boards) = full_kits([Kumbaba, Scorch]);
+    let camp = camp_center(0);
+    d.stage([add(camp, [0., -150.]), base(1)]);
+    d.siege.as_mut().unwrap().time = 24 * 60;
+    let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+    assert!(bot.keys().hero.attack_held);
+    assert_eq!(bot.mv, [0, 0]);
+    for _ in 0..12 {
+        let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+        d.step(&mut boards, art(), [bot, Command::default()]);
+    }
+    assert!(d.siege.as_ref().unwrap().wild[..2]
+        .iter()
+        .any(|u| u.hp < u.max()));
+
+    let (mut d, mut boards) = full_kits([Kumbaba, Scorch]);
+    let fort = post_id(1, 0, 0);
+    let tower = d.siege.as_ref().unwrap().posts[fort].p;
+    d.stage([add(tower, [-145., 0.]), base(1)]);
+    let retreat = d.siege.as_ref().unwrap().bot(&d, 0);
+    assert!(!retreat.keys().hero.attack_held && retreat.mv[0] < 0);
+    let m = d.siege.as_mut().unwrap();
+    m.escort[fort] = ESCORT_GRACE;
+    m.pushing[fort] = true;
+    for _ in 0..12 {
+        let bot = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(bot.keys().hero.attack_held);
+        d.step(&mut boards, art(), [bot, Command::default()]);
+    }
+    let post = d.siege.as_ref().unwrap().posts[fort];
+    assert!(post.hp < post.max);
 }
 
 #[test]

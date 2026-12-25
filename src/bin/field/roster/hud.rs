@@ -164,12 +164,12 @@ impl Hero {
     fn advice(self, slot: usize) -> &'static str {
         (match self {
             Kumbaba => [
-                "Hold for three cuts. In the air, throw six blades.",
+                "Hold for three wide cuts. In the air, throw six blades.",
                 "Hold to reflect shots back to their source.",
                 "Invulnerable. Pass troops and stop at the first hero.",
                 "Raise a line of sand pillars toward the cursor.",
                 "Vanish. Your double curves toward heroes ahead and ignores troops.",
-                "Catch the nearest enemy hero. Only heroes take the five cuts.",
+                "Commit to five cuts on the nearest hero. Only heroes take damage.",
                 "Steer with WASD. Attack or jump to break out.",
                 "Jump again to rise. Hold a direction to surge.",
             ],
@@ -208,14 +208,14 @@ impl Hero {
                 "Hold to draw. Fire into a wall for extra impact damage.",
                 "Send three hounds to hunt for 6.2 seconds.",
                 "Trap the first enemy caught in the net.",
-                "Lay seven jaws. Crossing a live wire trips one.",
+                "Lay seven traps. Plates and wires stun for 0.91s on contact.",
                 "Click five times in the air. Each volley seeks all targets.",
                 "Roll with WASD. Three charges and a short speed boost.",
                 "Press Space again in the air for a second jump.",
             ],
             StarBoy => [
                 "Hold to fire alternating pulses from both hands.",
-                "Hold in the air to hover. Release to fire up to level four.",
+                "Hold to charge or hover. Aim locks 125 ms before firing.",
                 "The beam holds the target until your kick lands.",
                 "Aim at the ground to rebound, then hold RMB to hover.",
                 "Send eight photons. Flicker preserves the remaining shots.",

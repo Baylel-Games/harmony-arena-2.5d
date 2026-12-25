@@ -11,6 +11,7 @@ const NET_RADIUS: f32 = tempo::court(380.);
 const TRAP_SPREAD: f32 = tempo::area(632.);
 const PLATE_RADIUS: f32 = tempo::area(154.);
 const WIRE: f32 = tempo::area(69.);
+const TRAP_STUN: f32 = 0.91;
 // Integrate the four keys of USwordHunterRollProfile. Sampling the
 // difference of this integral keeps the final step inside the 8.5 m roll.
 fn roll_distance(time: f32) -> f32 {
@@ -231,7 +232,6 @@ struct Trap {
 }
 #[derive(Clone)]
 struct Snap {
-    victim: usize,
     strike: V,
     t: f32,
 }
@@ -768,17 +768,24 @@ impl Hunter {
                 .position(|t| t.senses(strike, &self.traps, a))
             {
                 let plate = &mut self.traps[n];
-                plate.snap = Some(Snap {
-                    victim: i,
-                    strike,
-                    t: 0.,
-                });
+                plate.snap = Some(Snap { strike, t: 0. });
                 self.trapped |= 1 << i;
+                // Resolve contact now. The closing jaws are visual only:
+                // a running hero travels farther than the jaws during CLOSE.
+                a.strike(
+                    i,
+                    29.,
+                    AMBER,
+                    Strike::touch(sub(strike, a.p)).sounding(HitSound::Trap),
+                );
+                let victim = &mut a.foes[i];
+                victim.stun = victim.stun.max(TRAP_STUN);
+                victim.tag("STUNNED", victim.stun);
                 a.fx.burst(pt(plate.at, 3.), 8, GOLD, 48.);
             }
         }
         // Break both ends of a live wire immediately, then reel the
-        // sprung jaw towards the point of contact. The victim can evade.
+        // sprung jaw towards the point of contact.
         for (i, t) in self.traps.iter().enumerate() {
             for other in &self.traps[..i] {
                 if t.wired(other) && a.clear(t.at, other.at) {
@@ -804,20 +811,8 @@ impl Hunter {
                 jaw.tilt_at = 3.;
                 a.fx.still.push(jaw);
                 if cross_at(snap.t, CLOSE) {
-                    let i = snap.victim;
-                    let p = a.foes[i].p;
                     a.fx.burst(pt(at, 6.), 13, AMBER, 135.);
                     a.fx.flash(pt(at, 6.), 21., GOLD);
-                    if dist(snap.strike, p) <= 11.3 && a.clear(snap.strike, p) {
-                        a.strike(
-                            i,
-                            29.,
-                            AMBER,
-                            Strike::touch(sub(p, a.p)).sounding(HitSound::Trap),
-                        );
-                        a.foes[i].stun = 0.91;
-                        a.foes[i].tag("SNARED", 0.91);
-                    }
                 }
                 return snap.t < CLOSE + 1.;
             }

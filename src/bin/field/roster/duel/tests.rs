@@ -22,6 +22,37 @@ const IDLE: Command = Command {
     heading: [0; 2],
 };
 #[test]
+fn cannon_needs_a_lead_to_hit_a_strafing_hero_directly() {
+    for lead in [false, true] {
+        let (mut game, mut boards) = fight([StarBoy, Scorch], 420.);
+        let run = Command {
+            mv: [0, 127],
+            ..IDLE
+        };
+        // A tap fires at 300 ms. The locked shot sees exactly 125 ms of
+        // sidestepping after commitment. Manual aim can lead by that distance.
+        for frame in 0..18 {
+            let current = game.players[1].position;
+            let direction = towards(add(HOME, [210., 0.]), current);
+            let shot = if lead && frame == 10 {
+                Command::free_point(&Keys::default(), offset(current, direction, 30.))
+            } else if frame == 0 {
+                attack(B)
+            } else {
+                attack(B).hold()
+            };
+            game.step(&mut boards, art(), [shot, run]);
+            if frame < 17 {
+                assert_eq!(game.players[1].roster.a.hp, Scorch.hp());
+            }
+        }
+        assert_eq!(game.players[0].action_counts()[B], 1);
+        let damage = Scorch.hp() - game.players[1].roster.a.hp;
+        assert_eq!(damage, if lead { 35. } else { 15. }, "lead={lead}");
+    }
+}
+
+#[test]
 fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
     let (mut d, mut b) = fight([Scorch, Bekonto], 182.);
     let mut changes = vec![];

@@ -1149,24 +1149,28 @@ fn hounds_route_around_a_wall_raised_during_the_chase() {
     assert!(f.roster.hunter.bites >= 3, "{}", f.roster.hunter.bites);
 }
 #[test]
-fn a_live_perimeter_wire_closes_delayed_and_can_be_evaded() {
-    for evade in [false, true] {
+fn a_perimeter_wire_can_be_dodged_before_arming_but_not_after_contact() {
+    for leave_early in [false, true] {
         let (mut s, mut f) = practice(Bekonto);
         let center = add(HOME, [62., 0.]);
         f.combat.skills.ground = Some(center);
         f.combat.aim = Some([1., 0.]);
         // The midpoint of the edge joining slots 1 and 2 is outside both jaws.
-        let midpoint = offset(center, polar(-PI / 6.), tempo::area(632.) * (PI / 6.).cos());
+        let normal = polar(-PI / 6.);
+        let midpoint = offset(center, normal, tempo::area(632.) * (PI / 6.).cos());
         f.roster.a.foes[1].p = midpoint;
-        repeat(&mut s, &mut f, press(E), 52);
+        repeat(&mut s, &mut f, press(E), 40);
         assert_eq!(f.combat.hits, [0, 0]);
-        if evade {
-            f.roster.a.foes[1].p = add(midpoint, [18., 0.]);
+        let outside = offset(midpoint, normal, 18.);
+        if leave_early {
+            f.roster.a.foes[1].p = outside;
         }
-        idle(&mut s, &mut f, 18);
-        assert_eq!(f.combat.hits, [0, if evade { 0 } else { 1 }]);
-        idle(&mut s, &mut f, 156);
-        assert_eq!(f.combat.hits, [0, if evade { 0 } else { 1 }]);
+        idle(&mut s, &mut f, 12);
+        let expected = [0, u32::from(!leave_early)];
+        assert_eq!(f.combat.hits, expected);
+        f.roster.a.foes[1].p = outside;
+        idle(&mut s, &mut f, 174);
+        assert_eq!(f.combat.hits, expected);
     }
 }
 #[test]
@@ -1300,7 +1304,7 @@ fn replacing_a_hero_mid_cast_clears_the_old_projectiles_and_hit_ledger() {
     let pool = scene.objects.len();
     let mut swap = Keys::default();
     for (from, slot, ticks) in [
-        (Kumbaba, R, 92),
+        (Kumbaba, Q, 48), // Flurry blocks switching, so test a live ridge instead.
         (Scorch, R, 88),
         (Abaraku, R, 258),
         (Colossus, R, 147),
