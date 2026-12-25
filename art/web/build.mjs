@@ -1,4 +1,4 @@
-// Builds the browser game into out/web: index.html and pkg/.
+// Builds the browser game into out/web: index.html, favicon.svg and pkg/.
 //   node art/web/build.mjs    then    node art/web/serve.mjs
 // One-time setup: rustup target add wasm32-unknown-unknown, cargo install wasm-bindgen-cli with the
 // wasm-bindgen version in Cargo.lock, and clang on PATH (the ring crate compiles C for the browser).
@@ -50,5 +50,7 @@ for (let at = 0; at < bytes.length; at += PART) {
 }
 const version = /^version = "(.+)"$/m.exec(fs.readFileSync(path.join(root, "Cargo.toml"), "utf8"))[1];
 fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: bytes.length, parts }));
-fs.copyFileSync(path.join(here, "index.html"), path.join(out, "index.html"));
+for (const file of ["index.html", "favicon.svg"]) {
+  fs.copyFileSync(path.join(here, file), path.join(out, file));
+}
 console.log(`built out/web: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);

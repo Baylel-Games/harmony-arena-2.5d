@@ -249,6 +249,7 @@ struct Dummy {
     form: Option<Hero>,
     snare_blocked: bool,
     structure: bool,
+    lane_unit: bool,
     hips: V,
     chest: V,
     freeze: f32,
@@ -312,6 +313,7 @@ struct Arena {
     hero: Hero,
     fx: Effects,
     walls: World,
+    fault_walls: Option<Arc<World>>,
     masonry: u8,
     pan: V,
     crossing: bool,
@@ -383,6 +385,7 @@ impl Arena {
             response: impact::Response::default(),
             fx,
             walls,
+            fault_walls: None,
             masonry: 0,
             lens: Default::default(),
             last_hit: O,
@@ -647,11 +650,14 @@ impl Arena {
         self.walls.depth(p, r, HEIGHT) < 0.01
     }
     fn reach(&self, from: V, d: V, range: f32, r: f32) -> V {
+        Self::reach_in(&self.walls, from, d, range, r)
+    }
+    fn reach_in(walls: &World, from: V, d: V, range: f32, r: f32) -> V {
         let steps = (range / 6.).ceil() as usize;
         let mut last = from;
         for i in 1..=steps {
             let at = offset(from, d, (i as f32 * 6.).min(range));
-            if !self.free(at, r) {
+            if walls.depth(at, r, HEIGHT) >= 0.01 {
                 break;
             }
             last = at;
@@ -715,6 +721,9 @@ impl Arena {
         if self.z < 30. && !self.crossing {
             for i in 0..self.foes.len() {
                 let t = self.foes[i];
+                if t.lane_unit {
+                    continue; // Twin Gates resolves these once per lane tick for both teams.
+                }
                 let d = dist(self.p, t.p);
                 let clearance = if self.hero == Colossus {
                     25. + colossus::ARM_OFFSET

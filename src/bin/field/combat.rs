@@ -128,6 +128,23 @@ impl Shot {
         self.at(self.along)
     }
 }
+fn shot_contact(world: &World, targets: &[V], mut lanes: HitMask, p: Point, radius: f32) -> bool {
+    let z = [p[2] - radius, p[2] + radius];
+    if world.depth([p[0], p[1]], radius, z) > 0. {
+        return true;
+    }
+    if susuki::collide::overlap(z, [0., 68.]) {
+        while lanes != 0 {
+            let q = targets[lanes.trailing_zeros() as usize];
+            if (q[0] - p[0]).hypot(q[1] - p[1]) < 15. + radius {
+                return true;
+            }
+            lanes &= lanes - 1;
+        }
+    }
+    false
+}
+
 fn forward(yaw: f32) -> V {
     [-yaw.sin(), yaw.cos()]
 }
@@ -152,6 +169,8 @@ pub struct Combat {
     pub counts: [u32; 3],
     // The two practice score counters. Every real contact lives in Fire.
     pub hits: [u32; 2],
+    // Soldiers yield to walking heroes but must still stop fireballs.
+    pub(super) lane_targets: HitMask,
     pub crown: Option<Point>,
     shots: Vec<Shot>,
     pub fire: Fire,
@@ -177,6 +196,7 @@ impl Combat {
             buffer: 0.,
             counts: [0; 3],
             hits: [0; 2],
+            lane_targets: 0,
             crown: None,
             shots: Vec::new(),
             fire: Fire::new(scene, assets)?,
@@ -231,7 +251,7 @@ impl Combat {
             let mut p = prev;
             for _ in 0..steps {
                 p = shot.step(travel / steps as f32);
-                if world.depth([p[0], p[1]], radius, [p[2] - radius, p[2] + radius]) <= 0. {
+                if !shot_contact(world, &self.fire.targets, self.lane_targets, p, radius) {
                     continue;
                 }
                 if let Some(i) = self
@@ -398,7 +418,7 @@ impl Combat {
             for step in 1..=16 {
                 let p: Point =
                     std::array::from_fn(|i| chest[i] + (source[i] - chest[i]) * step as f32 / 16.);
-                if world.depth([p[0], p[1]], radius, [p[2] - radius, p[2] + radius]) > 0. {
+                if shot_contact(world, &self.fire.targets, self.lane_targets, p, radius) {
                     break;
                 }
                 muzzle = p;

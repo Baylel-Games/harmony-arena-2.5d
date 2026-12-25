@@ -974,9 +974,11 @@ impl Play for Game {
         };
         let input = if was_open || raw.back { &passive } else { raw };
         if self.four.is_some() {
-            self.four_ui(ui, input)
+            self.four_ui(ui, input);
+            self.kill_feed(ui, self.four.as_ref().unwrap());
         } else if self.battle.is_some() {
-            self.battle_ui(ui, input)
+            self.battle_ui(ui, input);
+            self.kill_feed(ui, self.battle.as_ref().unwrap());
         } else if self.room.is_some() {
             self.room_ui(ui, input)
         } else {

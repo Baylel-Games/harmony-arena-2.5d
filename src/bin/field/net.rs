@@ -50,9 +50,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
     while let Some(Some(_)) = n0_future::future::poll_once(tasks.join_next()).await {}
 }
 
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/10";
-pub(crate) const PREFIX: &str = "HA10-";
-pub(crate) const TWIN_PREFIX: &str = "TG9-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/11";
+pub(crate) const PREFIX: &str = "HA11-";
+pub(crate) const TWIN_PREFIX: &str = "TG10-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 // Siege is negotiated once, never inferred from the guest's menu. A duel
 // invite and its handshake remain byte-compatible with the arena release.
@@ -219,8 +219,8 @@ impl Invite {
         // Older builds use different simulation rules. Explain the
         // mismatch before attempting to open a room with an old invite.
         if [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "TG1-", "TG2-",
-            "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
+            "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-", "TG9-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -439,8 +439,8 @@ mod tests {
     #[test]
     fn old_room_codes_require_the_updated_game_on_both_sides() {
         for prefix in [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "TG1-", "TG2-",
-            "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
+            "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-", "TG9-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -454,14 +454,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA10-",
-            "TG9-",
-            "TG9-0123456789",
+            "HA11-",
+            "TG10-",
+            "TG10-0123456789",
             "http://localhost/",
-            "HA10-0123456789",
+            "HA11-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA10-{}", B64.encode([255u8; 49])),
+            &format!("HA11-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -494,8 +494,8 @@ mod tests {
         };
         let invite = Invite::parse(&code).unwrap();
         for old in [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "TG1-", "TG2-",
-            "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-",
+            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
+            "TG1-", "TG2-", "TG3-", "TG4-", "TG5-", "TG6-", "TG7-", "TG8-", "TG9-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

@@ -207,16 +207,7 @@ impl<const N: usize> Battlefield<N> {
             }
             Target::Post(id) if self.posts[id].team == enemy => {
                 let p = self.posts[id];
-                let name = [
-                    "N TOWER 1",
-                    "N TOWER 2",
-                    "N TOWER 3",
-                    "S TOWER 1",
-                    "S TOWER 2",
-                    "S TOWER 3",
-                    "CORE",
-                ][p.index];
-                (name, p.hp, p.max)
+                (POST_NAMES[p.index], p.hp, p.max)
             }
             Target::Wild(id) => {
                 let u = self.wild[id];
@@ -1214,13 +1205,8 @@ impl<const N: usize> Battlefield<N> {
             .iter()
             .any(|p| p.alive() && p.focus == Some(Target::Hero(local)));
         let msg = if self.down(local) {
-            Some((
-                format!(
-                    "RESPAWN IN  {}   /   ESC  SWITCH HERO",
-                    self.respawn[local].div_ceil(60)
-                ),
-                YELLOW,
-            ))
+            self.respawn_timer(ui, local);
+            None
         } else if self.posts[core_id(local & 1)].under_attack(self.time) {
             Some(("YOUR CORE IS UNDER ATTACK".to_owned(), RED))
         } else if danger {
@@ -1306,6 +1292,27 @@ impl<const N: usize> Battlefield<N> {
             ui.label(w - 78., h - 20., 1., TEXT, "F9  LEAVE");
         }
     }
+    fn respawn_timer(&self, ui: &mut Ui, local: usize) {
+        let ticks = self.respawn[local];
+        let [w, h] = ui.size;
+        let mid = (w * 0.5).round();
+        let top = h - if h < 295. || w < 490. { 96. } else { 118. };
+        let x = mid - 84.;
+        ui.rect(x, top, 168., 34., INK);
+        ui.frame(x, top, 168., 34., LINE);
+        ui.text(x + 9., top + 6., 1., PAPER, "RESPAWN IN");
+        ui.text(x + 9., top + 17., 1., TEXT, "ESC  SWITCH HERO");
+        let time = format!("{}S", ticks.div_ceil(60));
+        ui.text(x + 158. - width(&time, 2.), top + 8., 2., YELLOW, &time);
+        ui.rect(
+            x + 1.,
+            top + 30.,
+            (166. * ticks as f32 / RESPAWN as f32).round().max(1.),
+            3.,
+            TEAL,
+        );
+    }
+
     pub(in crate::roster::duel) fn hud(
         &self,
         ui: &mut Ui,
@@ -1326,6 +1333,26 @@ impl<const N: usize> Battlefield<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn respawn_bar_tracks_the_local_clock_on_compact_and_large_screens() {
+        let mut map = Siege::default();
+        let mut ui = Ui::default();
+        for size in [[320., 180.], [480., 270.], [800., 450.]] {
+            for (ticks, pixels) in [(RESPAWN, 166.), (RESPAWN / 2, 83.), (1, 1.)] {
+                ui.clear(size);
+                map.respawn[1] = ticks;
+                map.respawn_timer(&mut ui, 1);
+                let bar = ui.quads.last().unwrap().rect;
+                assert_eq!(bar[2], pixels);
+                assert!(ui.quads.iter().all(|q| {
+                    let [x, y, w, h] = q.rect;
+                    x >= 0. && y >= 0. && x + w <= size[0] && y + h <= size[1]
+                }));
+            }
+        }
+    }
+
     #[test]
     fn target_health_tracks_only_live_enemies_and_respects_mirage() {
         use crate::tests::art;

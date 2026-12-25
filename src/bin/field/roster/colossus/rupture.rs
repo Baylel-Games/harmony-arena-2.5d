@@ -20,6 +20,11 @@ pub(super) struct Crack {
 }
 
 impl Crack {
+    fn reach(a: &Arena, from: V, d: V, range: f32, radius: f32) -> V {
+        let walls = a.fault_walls.as_deref().unwrap_or(&a.walls);
+        Arena::reach_in(walls, from, d, range, radius)
+    }
+
     pub(super) fn survey(a: &Arena, d: V) -> Self {
         let mut wave = Self {
             from: a.p,
@@ -35,7 +40,7 @@ impl Crack {
 
     fn trace(&mut self, a: &Arena, limit: f32) {
         self.rows.clear();
-        let last = a.reach(self.from, self.d, limit, 3.);
+        let last = Self::reach(a, self.from, self.d, limit, 3.);
         let distance = dist(self.from, last).min(limit);
         let end = ((distance - FIRST) / SPACING)
             .ceil()
@@ -44,7 +49,8 @@ impl Crack {
             let station = (FIRST + SPACING * i as f32).min(distance);
             let p = offset(self.from, self.d, station);
             let width = if i == end { FINISH } else { HALF_WIDTH };
-            let sides = [-1., 1.].map(|s| dist(p, a.reach(p, mul(side(self.d), s), width, 2.)));
+            let sides =
+                [-1., 1.].map(|s| dist(p, Self::reach(a, p, mul(side(self.d), s), width, 2.)));
             self.rows.push(Bank { station, sides });
         }
     }
@@ -55,7 +61,7 @@ impl Crack {
     }
 
     pub(super) fn telegraph(a: &mut Arena, d: V, t: f32) {
-        let stop = dist(a.p, a.reach(a.p, d, RANGE, 3.));
+        let stop = dist(a.p, Self::reach(a, a.p, d, RANGE, 3.));
         let fill = smooth(t / 0.83);
         let end = offset(a.p, d, stop.min(740.));
         a.fx.streak(pt(a.p, 1.5), pt(end, 1.5), 1.7, ICE, 0.38 + fill * 0.36);
@@ -69,7 +75,7 @@ impl Crack {
                     break;
                 }
                 let center = offset(a.p, d, at);
-                let edge = a.reach(center, mul(across, sign), HALF_WIDTH, 1.);
+                let edge = Self::reach(a, center, mul(across, sign), HALF_WIDTH, 1.);
                 let alpha = (1. - i as f32 / 10.) * (0.59 + 0.41 * fill);
                 let toe = offset(edge, d, -42.);
                 a.fx.streak(pt(toe, 2.), pt(edge, 2.), 3.4, ICE, alpha);
@@ -117,7 +123,17 @@ impl Crack {
             let at = if end { here } else { station.clamp(prev, here) };
             let contact = offset(self.from, self.d, at);
             let edge = (dist(target, contact) - 15.).max(0.);
-            if edge > reach || !a.clear(contact, target) {
+            if edge > reach {
+                continue;
+            }
+            let last = Self::reach(
+                a,
+                contact,
+                towards(contact, target),
+                dist(contact, target),
+                1.,
+            );
+            if dist(last, target) >= 1. {
                 continue;
             }
             self.hit |= 1 << i;

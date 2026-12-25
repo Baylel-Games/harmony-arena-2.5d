@@ -72,6 +72,7 @@ fn bind<const N: usize>(
     };
     f.ward.hidden_targets = 0;
     f.ward.hero_targets = 0;
+    f.combat.lane_targets = 0;
     for (slot, target) in a.foes.iter_mut().enumerate() {
         let (body, structure) = if let Some(map) = map {
             map.occupant(i, slot, bodies)
@@ -99,6 +100,7 @@ fn bind<const N: usize>(
         target.hidden = b.hidden;
         target.structure = structure;
         let minion = map.is_some() && slot > siege::PER_SIDE && slot < MAX_TARGETS - 1;
+        target.lane_unit = minion && slot <= siege::PER_SIDE + siege::TROOPS;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;
@@ -114,7 +116,9 @@ fn bind<const N: usize>(
         f.combat.fire.aim_height[slot] = b.z + if minion { 30. } else { b.scale * 42. };
         f.combat.fire.targets[slot] = b.p;
         f.ward.targets[slot] = b.p;
-        if legacy {
+        if target.lane_unit {
+            f.combat.lane_targets |= 1 << slot;
+        } else if legacy {
             solids.push(Collider::new(
                 Solid::Round(15.),
                 b.p,
@@ -134,6 +138,15 @@ fn bind<const N: usize>(
 }
 
 impl Field {
+    fn blocks_from(&self, from: V) -> (bool, bool) {
+        let b = &self.roster.a;
+        let wall = b.block.is_some_and(|(p, r)| {
+            near_segment(from, b.p, p) < r && dot(sub(p, b.p), sub(from, b.p)) > 0.
+        });
+        let guard = self.ward.guarding() && dot(towards(b.p, from), polar(b.yaw)) > 0.05;
+        (wall, guard)
+    }
+
     // Slot numbers belong to the caster. In 2v2 the other enemy hero is
     // in the last slot, beyond the towers and both waves of soldiers.
     pub(super) fn combo_holds(&self) -> crate::HitMask {
@@ -228,8 +241,49 @@ impl<const N: usize> Contest<N> {
                 old[i].alive && siege && live
             });
         }
-        let mut caught = [false; N];
+        let openings: [_; N] =
+            std::array::from_fn(|i| self.players[i].combo_holds() & !previous[i]);
+        let evading: [_; N] = std::array::from_fn(|i| {
+            let f = &self.players[i];
+            f.ward.phasing()
+                || f.roster.a.knock.is_some()
+                || self
+                    .siege
+                    .as_ref()
+                    .is_some_and(|m| m.safe[i] > 0 || m.down(i))
+        });
+        // A new Star Boy lock is provisional. Check all openers against the
+        // same snapshot before discarding hits from a third player.
         let mut rejected = [0 as crate::HitMask; N];
+        for (i, f) in self.players.iter().enumerate() {
+            if openings[i] == 0 || f.roster.hero() != StarBoy {
+                continue;
+            }
+            for (j, &slot) in slots[i].iter().enumerate() {
+                let Some(slot) = slot else { continue };
+                if openings[i] & (1 << slot) == 0 {
+                    continue;
+                }
+                let target = &self.players[j];
+                let (wall, guard) = target.blocks_from(f.roster.a.p);
+                if !live
+                    || !old[i].alive
+                    || !old[j].alive
+                    || evading[j]
+                    || target.roster.a.immune
+                    || wall
+                    || guard
+                {
+                    rejected[i] |= 1 << slot;
+                }
+            }
+        }
+        for (i, f) in self.players.iter_mut().enumerate() {
+            if rejected[i] != 0 {
+                f.roster.a.immune = false;
+            }
+        }
+        let mut caught = [false; N];
         let mut contacts = [Contact::default(); N];
         let mut source = [0; N];
         let mut loudest = [0.; N];
@@ -253,25 +307,23 @@ impl<const N: usize> Contest<N> {
                 let defender = &self.players[j];
                 let b = &defender.roster.a;
                 let moved = sub(a.foes[slot].p, old[j].p);
-                let immune = b.immune
-                    || defender.ward.phasing()
-                    || b.knock.is_some()
-                    || self
-                        .siege
-                        .as_ref()
-                        .is_some_and(|m| m.safe[j] > 0 || m.down(j));
-                let catching = self.players[i].combo_holds() & !previous[i] & (1 << slot) != 0;
+                let immune = b.immune || evading[j];
+                let catching = openings[i] & (1 << slot) != 0;
                 // A fire already on the victim is not a new projectile to parry.
                 let blockable =
                     (incoming > 0. && contact.strike.sound != HitSound::BurnTick) || catching;
-                let wall = blockable
-                    && b.block.is_some_and(|(p, r)| {
-                        near_segment(a.p, b.p, p) < r && dot(sub(p, b.p), sub(a.p, b.p)) > 0.
-                    });
-                let guard = blockable
-                    && defender.ward.guarding()
-                    && dot(towards(b.p, a.p), polar(b.yaw)) > 0.05;
-                if immune || wall || guard || !live || !old[i].alive {
+                let (wall, guard) = if blockable {
+                    defender.blocks_from(a.p)
+                } else {
+                    (false, false)
+                };
+                if immune
+                    || wall
+                    || guard
+                    || rejected[i] & (1 << slot) != 0
+                    || !live
+                    || !old[i].alive
+                {
                     if catching {
                         rejected[i] |= 1 << slot;
                     }
@@ -317,7 +369,6 @@ impl<const N: usize> Contest<N> {
                 match f.roster.hero() {
                     StarBoy => {
                         f.roster.light.miss_assault();
-                        f.roster.a.immune = false;
                     }
                     Kumbaba => {
                         for slot in slots[i].iter().flatten() {
@@ -381,8 +432,14 @@ impl<const N: usize> Contest<N> {
                     label.source = Some(j);
                 }
                 a.shield -= absorb;
+                let was_alive = a.hp > 0.;
                 a.hp = (a.hp - (amount - absorb)).max(0.);
-                if a.hp == 0. {
+                if was_alive && a.hp == 0. {
+                    self.feed.record(
+                        self.frame,
+                        feed::Actor::Hero(j, old[j].hero.unwrap()),
+                        feed::Actor::Hero(i, a.hero),
+                    );
                     if let Some(map) = self.siege.as_mut() {
                         map.credit_hero(j);
                     }

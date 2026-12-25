@@ -299,6 +299,7 @@ pub struct Contest<const N: usize> {
     next_heroes: [Hero; N],
     switches: [switch::PlayerSwitch; N],
     labels: [ImpactLabel; N],
+    feed: feed::KillFeed,
     pub frame: u32,
     pub round: u16,
     siege: Option<Box<siege::Battlefield<N>>>,
@@ -353,6 +354,7 @@ impl<const N: usize> Contest<N> {
                 round: 1,
                 siege: None,
                 labels: [ImpactLabel::default(); N],
+                feed: Default::default(),
             },
             Stages { boards },
         ))
@@ -383,6 +385,7 @@ impl<const N: usize> Contest<N> {
         self.round += 1;
         self.switches = std::array::from_fn(|_| Default::default());
         self.labels = [ImpactLabel::default(); N];
+        self.feed = Default::default();
         self.phase = Phase::Ready(READY);
         self.votes = [false; N];
         if self.siege.is_some() {
@@ -514,6 +517,9 @@ impl<const N: usize> Contest<N> {
             self.phase = match self.phase {
                 Phase::Live(_) => {
                     map.finish(&mut self.players);
+                    for (killer, victim) in map.eliminations.drain(..) {
+                        self.feed.record(self.frame, killer, victim);
+                    }
                     if let Some(w) = map.winner() {
                         Phase::Finish(FINISH, w)
                     } else {
@@ -657,6 +663,7 @@ impl<const N: usize> Contest<N> {
 
 mod camera;
 mod contacts;
+mod feed;
 use contacts::{arena_spawn, enemy_slot, Body};
 mod interface;
 mod reel;

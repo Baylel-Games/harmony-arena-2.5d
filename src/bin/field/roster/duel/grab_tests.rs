@@ -129,6 +129,53 @@ fn positions() -> [V; 2] {
 }
 
 #[test]
+fn parried_star_boy_openers_do_not_cancel_simultaneous_damage() {
+    for (slot, frame) in [(C, 10), (R, 11)] {
+        for parry in [false, true] {
+            let (mut game, mut boards) =
+                Contest::new(art(), [StarBoy, Colossus, Kumbaba, Scorch]).unwrap();
+            let [from, to] = positions();
+            game.stage([from, add(HOME, [0., 200.]), to, add(HOME, [0., -200.])]);
+            game.phase = Phase::Live(LIMIT);
+            let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
+            let mut block = Keys::default();
+            block.hero.guard_held = parry;
+            block.skills[2] = parry;
+            let guard = Command::from_keys(&block, 0., Some([-1., 0.]), None, false);
+            for n in 0..frame - 1 {
+                let mut keys = [Command::default(); 4];
+                keys[0] = if n == 0 { cast } else { cast.hold() };
+                keys[2] = if n == 0 { guard } else { guard.hold() };
+                game.step(&mut boards, art(), keys);
+            }
+            // Both beams open on the second combat substep of their input frame.
+            for (i, cmd) in [
+                cast.hold(),
+                Command::default(),
+                guard.hold(),
+                Command::default(),
+            ]
+            .iter()
+            .enumerate()
+            {
+                game.players[i].begin_action(&mut boards.boards[i], art(), &cmd.keys());
+            }
+            game.substep(&mut boards, true);
+            assert!(!game.captured(2));
+            assert_eq!(game.players[2].ward.guarding(), parry);
+            let blast = Strike::blow([0., -1.], 3, 110., 1300.);
+            game.players[1].roster.a.dealt.add(12., blast);
+            game.substep(&mut boards, true);
+            let hp = game.players[0].roster.a.hp;
+            assert_eq!(game.captured(2), !parry);
+            assert_eq!(game.players[0].roster.a.immune, !parry);
+            assert_eq!(hp, StarBoy.hp() - if parry { 12. } else { 0. });
+            assert_eq!(game.players[0].roster.tumbling(), parry);
+        }
+    }
+}
+
+#[test]
 fn star_boy_openers_catch_near_misses_on_either_side_without_a_target_lock() {
     for slot in [C, R] {
         for offset in [-25.5_f32, -24.5, 24.5, 25.5] {
