@@ -113,13 +113,13 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 - **Sol tık** Repeater’ın dokuz okunu kullanır. Üç ok türünde de normal saldırı hasarı %15 azaldı. Zehirli normal okun zamanla verdiği hasar da buna dahil. Impaler ve Sky Volley hasarları değişmedi. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
 - **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
-- **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+- **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Patlayıcı ok 15,561, buz oku 13,104, zehir oku 12,285 hasar verir. Zehir ayrıca 6 kez 1,2285 hasar verir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
 
 ### Star Boy
 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 1.181,25 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
 - **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.

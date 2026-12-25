@@ -1050,7 +1050,7 @@ fn one_sky_volley_cannot_concentrate_a_whole_wave_on_the_hero() {
     assert_eq!(d.players[0].roster.hunter.salvos, 1);
     let hp = d.players[1].roster.a.hp;
     assert!(
-        (hp - (Scorch.hp() - 38. * 0.65)).abs() < 0.1,
+        (hp - (Scorch.hp() - 15.561)).abs() < 0.1,
         "hero has {hp} HP"
     );
     let m = d.siege.as_ref().unwrap();

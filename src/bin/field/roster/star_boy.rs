@@ -12,6 +12,7 @@ const ASSAULT_RADIUS: f32 = 10.;
 const CANNON_COMMIT: f32 = 0.125;
 const CANNON_WIDTH: f32 = 6.;
 const SHOT_RANGE: f32 = tempo::court(7000.);
+const TWIN_PULSE_RANGE: f32 = SHOT_RANGE * 0.75;
 const SHOT_SPEED: f32 = tempo::court(14500.);
 const FLICKER: f32 = tempo::court(900.);
 fn splash_radius(level: usize) -> f32 {
@@ -214,7 +215,7 @@ impl Light {
         } else {
             a.chest()
         };
-        let max = SHOT_RANGE;
+        let max = if pair { TWIN_PULSE_RANGE } else { SHOT_RANGE };
         let to = if let Some(i) = a.first(a.p, a.aim, max, 6.) {
             a.foes[i].body(36.)
         } else {
@@ -1018,6 +1019,25 @@ impl Light {
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn shorter_twin_pulse_does_not_limit_barrage_or_cannon() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let a = &mut f.roster.a;
+        a.walls = World::new(vec![]);
+        a.p = [-710., 0.];
+        a.aim = [1., 0.];
+        a.foes[0].p = [630., 0.];
+        a.foes[1].hidden = true;
+        let hand = a.chest();
+        f.roster.light.shoot(a, hand, true);
+        f.roster.light.shoot(a, hand, false);
+        let shots = &f.roster.light.shots;
+        assert!((dist(a.p, xy(shots[0].to)) - 1181.25).abs() < 0.01);
+        assert!(dist(xy(shots[1].to), a.foes[0].p) < 0.01);
+        assert!((SHOT_RANGE - 1575.).abs() < 0.01);
+    }
 
     #[test]
     fn cannon_fixes_aim_125_ms_before_firing_at_every_release_speed() {

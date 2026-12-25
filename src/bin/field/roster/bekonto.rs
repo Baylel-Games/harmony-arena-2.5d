@@ -493,7 +493,7 @@ impl Hunter {
                 // Apply the Repeater adjustment after tip rounding, including
                 // delayed venom. Sky Volley also uses a negative draw value.
                 let (base, multiplier) = if sky {
-                    (38., 0.65)
+                    (38., 0.65 * 0.70 * 0.90)
                 } else if b.draw >= 0. {
                     (42. + 38. * b.draw, 0.52)
                 } else {
@@ -1189,14 +1189,16 @@ mod tests {
     use crate::tests::{art, start};
 
     #[test]
-    fn only_repeater_hits_and_their_venom_receive_the_damage_reduction() {
+    fn repeater_impaler_and_sky_volley_scale_their_own_impacts_and_venom() {
         let (mut scene, mut field) = start();
         for (tip, draw, sky, impact, tick) in [
             (Tip::Blast, -1., None, 14.144, 0.),
             (Tip::Frost, -1., None, 11.934, 0.),
             (Tip::Poison, -1., None, 11.492, 1.326),
             (Tip::Poison, 1., None, 33.28, 1.56),
-            (Tip::Poison, -1., Some(1), 19.5, 1.95),
+            (Tip::Blast, -1., Some(1), 15.561, 0.),
+            (Tip::Frost, -1., Some(1), 13.104, 0.),
+            (Tip::Poison, -1., Some(1), 12.285, 1.2285),
         ] {
             field.select(&mut scene, art(), Bekonto, true);
             let a = &mut field.roster.a;

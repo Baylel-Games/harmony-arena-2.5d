@@ -337,7 +337,7 @@ fn sky_volley_selects_both_dummies_for_each_of_five_clicks() {
     close(f.roster.height(), 0.);
     assert_eq!(f.combat.hits, [5, 5]);
     for t in &f.roster.a.foes {
-        close(t.damage, 5. * 38. * 0.65)
+        close(t.damage, 77.805)
     }
 }
 #[test]
