@@ -414,12 +414,26 @@ fn seven_direct_beams_stun_and_echoes_do_not_add_marks() {
     close(f.roster.a.foes[1].damage, 7. * 9.75);
 }
 #[test]
+fn abaraku_mirror_shade_can_be_recast_at_six_seconds() {
+    let (mut s, mut f) = practice(Abaraku);
+    repeat(&mut s, &mut f, press(E), 600);
+    close(f.roster.a.total[E], 6.);
+    repeat(&mut s, &mut f, press(E), 120);
+    assert_eq!(f.roster.a.uses[E], 1);
+    repeat(&mut s, &mut f, press(E), 1);
+    assert_eq!(f.roster.a.uses[E], 2);
+}
+#[test]
 fn abaraku_shield_absorbs_damage_then_expires() {
     let (mut s, mut f) = practice(Abaraku);
     let mut k = press(Q);
     k.hero.spar = true;
-    repeat(&mut s, &mut f, k, 226);
-    close(f.roster.a.shield, 48.);
+    repeat(&mut s, &mut f, k, 1);
+    close(f.roster.a.shield, 30.);
+    close(f.roster.a.meter.value, 1.);
+    idle(&mut s, &mut f, 225);
+    close(f.roster.a.shield, 18.);
+    close(f.roster.a.shield_fraction(), 0.6);
     idle(&mut s, &mut f, 264);
     close(f.roster.a.hp, 200.);
     close(f.roster.a.shield, 0.);

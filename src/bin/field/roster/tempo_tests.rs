@@ -121,7 +121,7 @@ fn charged_leap_shows_the_destination_before_release_and_has_no_camera_cut() {
 }
 
 #[test]
-fn all_six_cross_the_same_ground_at_ue_run_pace_except_the_heavy() {
+fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
     for hero in HEROES {
         let (mut scene, mut f) = practice(hero);
         let k = Keys {
@@ -131,7 +131,11 @@ fn all_six_cross_the_same_ground_at_ue_run_pace_except_the_heavy() {
         repeat(&mut scene, &mut f, k, 18);
         let start = f.position;
         repeat(&mut scene, &mut f, k, 120);
-        let expected = if hero == Colossus { 216. } else { 240. };
+        let expected = match hero {
+            Kumbaba => 276.,
+            Colossus => 216.,
+            _ => 240.,
+        };
         assert!((dist(f.position, start) - expected).abs() < 0.1, "{hero:?}");
         let stop = f.position;
         idle(&mut scene, &mut f, 15);

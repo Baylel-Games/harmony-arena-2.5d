@@ -48,7 +48,7 @@ use Action::*;
 const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
-const CD: [f32; 9] = [14., 6., 7., 10., 14., 8., 4., 2.5, 12.];
+const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -100,6 +100,9 @@ const WHIRL_START: f32 = 0.17 * WHIRL_DURATION;
 const WHIRL_END: f32 = 0.87 * WHIRL_DURATION;
 const WHIRL_SPEED: f32 = tempo::court(4020.);
 const WHIRL_RANGE: f32 = tempo::court(3250.);
+// The damage disk grows by 40% in area. Scale the sand by the same radius ratio.
+const WHIRL_RADIUS_SCALE: f32 = 1.183_216; // sqrt(1.40)
+const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
 const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
 const RIDGE_SPIKE_SCALE: f32 = 1.30;
@@ -172,9 +175,6 @@ fn travel(world: &World, p: &mut V, d: V, ds: f32) -> bool {
 
 #[derive(Clone, Copy, Default)]
 struct FlurryLocks {
-    // A missed cast still has a visible dash but cannot acquire a target
-    // outside the cast range by extending the final circle beyond it.
-    acquired: bool,
     held: crate::HitMask,
     missed: crate::HitMask,
 }
@@ -508,7 +508,7 @@ impl Ward {
         self.drift = if self.act == Rush {
             mul(self.axis, tempo::court(1450.) * MOBILITY)
         } else {
-            mul(mv, RUN)
+            mul(mv, Hero::Kumbaba.move_speed(RUN))
         };
         self.finish();
         self.spawn(Pulse, p, UNIT, 0.42);
@@ -551,6 +551,11 @@ impl Ward {
             if free && self.cooldown[i] <= 0. && (self.air <= 0. || matches!(a, Eruption | Mirage))
             {
                 self.pending.clear();
+                // A troop or an empty click cannot spend R or break stealth.
+                // The live target masks have been refreshed by this substep.
+                if a == Flurry && self.flurry_target(p, d).is_none() {
+                    return;
+                }
                 let wish = if mv == [0.; 2] { saved } else { mv };
                 let dir = if a == Rush && wish != [0.; 2] {
                     wish
@@ -605,7 +610,7 @@ impl Ward {
     }
     // Resolve the swept leading edge, not the index of the first opponent in the
     // lobby. A large tick may intersect two heroes at slightly different times.
-    fn whirl_contact(&self, from: V, to: V, radius: f32) -> Option<(usize, f32)> {
+    fn whirl_contact(&self, from: V, to: V) -> Option<(usize, f32)> {
         let span = len(sub(to, from));
         (0..self.targets.len())
             .filter(|&i| self.hero_targets & (1 << i) != 0)
@@ -614,7 +619,7 @@ impl Ward {
                 let delta = sub(t, from);
                 let depth = dot(delta, self.axis);
                 let cross = dot(delta, side(self.axis));
-                let reach = radius * radius - cross * cross;
+                let reach = WHIRL_RADIUS * WHIRL_RADIUS - cross * cross;
                 if reach < 0. {
                     return None;
                 }
@@ -682,24 +687,24 @@ impl Ward {
     }
     // Sweeps do not treat the practice fighters as cover. The visible
     // actor stays outside the dummy while the phantoms strike its centre.
-    fn flurry_goal(&mut self, world: &World) {
-        let press = self.axis;
-        let walk = |from: V, d: V, distance: f32| {
-            let mut at = from;
-            for step in 0..(distance / 3.).ceil() as usize {
-                let next = along(from, d, ((step + 1) as f32 * 3.).min(distance));
-                if self.terrain.depth(next, RADIUS, HEIGHT) > 0.01 {
-                    break;
-                }
-                at = next;
+    fn flurry_walk(&self, from: V, d: V, distance: f32) -> V {
+        let mut at = from;
+        for step in 0..(distance / 3.).ceil() as usize {
+            let next = along(from, d, ((step + 1) as f32 * 3.).min(distance));
+            if self.terrain.depth(next, RADIUS, HEIGHT) > 0.01 {
+                break;
             }
-            at
-        };
+            at = next;
+        }
+        at
+    }
+
+    // Only a reachable, visible enemy hero can anchor the five cuts.
+    // Aim breaks ties between heroes at the same distance.
+    fn flurry_target(&self, origin: V, press: V) -> Option<(usize, V, V)> {
         let mut best = (FLURRY_RANGE, -2.);
-        let mut direction = press;
-        let mut center = walk(self.origin, press, FLURRY_RANGE);
+        let mut target = None;
         let visible = self.hero_targets & !self.hidden_targets & !self.flurry_locks.missed;
-        let mut primary = 0;
         for (i, q) in self
             .targets
             .iter()
@@ -707,26 +712,28 @@ impl Ward {
             .enumerate()
             .filter(|(i, _)| visible & (1 << i) != 0)
         {
-            let gap = sub(q, self.origin);
+            let gap = sub(q, origin);
             let d = unit(gap);
             let dist = len(gap);
             let score = dot(d, press);
             if dist > best.0 || (dist == best.0 && score <= best.1) {
                 continue;
             }
-            if !clear(&self.terrain, self.origin, q, 1.) {
+            if !clear(&self.terrain, origin, q, 1.) {
                 continue;
             }
-            let at = walk(self.origin, d, dist);
+            let at = self.flurry_walk(origin, d, dist);
             if len(sub(q, at)) > FLURRY_RADIUS + 15. || !clear(&self.terrain, at, q, 1.) {
                 continue;
             }
             best = (dist, score);
-            primary = 1 << i;
-            center = at;
-            direction = d;
+            target = Some((i, at, d));
         }
-        let exit = walk(center, direction, FLURRY_RADIUS + tempo::court(70.));
+        target
+    }
+
+    fn flurry_goal(&mut self, world: &World, primary: usize, center: V, direction: V) {
+        let exit = self.flurry_walk(center, direction, FLURRY_RADIUS + tempo::court(70.));
         let mut body = self.origin;
         for i in 0..(len(sub(center, self.origin)) / 3.).ceil() as usize {
             let s = ((i + 1) as f32 * 3.).min(len(sub(center, self.origin)));
@@ -737,8 +744,7 @@ impl Ward {
             body = q;
         }
         self.axis = direction;
-        self.flurry_locks.acquired = primary != 0;
-        self.flurry_locks.held = primary;
+        self.flurry_locks.held = 1 << primary;
         self.flurry_center = center;
         self.goal = body;
         self.flurry_exit = if world.depth(exit, RADIUS, HEIGHT) > 0.01 {
@@ -778,7 +784,14 @@ impl Ward {
     }
     fn flurry(&mut self, c: &mut Combat, p: &mut V, world: &World, t: f32) {
         if crossed(t, 0.5) {
-            self.flurry_goal(world);
+            // The target may have left range or vanished during the windup.
+            // Never replace a lost hero with a dash to the aimed location.
+            let Some((primary, center, direction)) = self.flurry_target(self.origin, self.axis)
+            else {
+                self.finish();
+                return;
+            };
+            self.flurry_goal(world, primary, center, direction);
             self.spawn(
                 FlurryCircle,
                 self.flurry_center,
@@ -826,7 +839,7 @@ impl Ward {
                     let eligible = self.hero_targets & !self.flurry_locks.missed;
                     for i in 0..self.targets.len() {
                         let bit = 1 << i;
-                        if !self.flurry_locks.acquired || eligible & bit == 0 {
+                        if eligible & bit == 0 {
                             continue;
                         }
                         let q = self.targets[i];
@@ -932,7 +945,11 @@ impl Ward {
             self.height = self.air_start * lift + 4. * lift * (1. - lift) * self.arc;
             if self.act != Cyclone {
                 if mv != [0.; 2] {
-                    self.drift = along(self.drift, sub(mul(mv, RUN), self.drift), STEP * 8.);
+                    self.drift = along(
+                        self.drift,
+                        sub(mul(mv, Hero::Kumbaba.move_speed(RUN)), self.drift),
+                        STEP * 8.,
+                    );
                     if self.act == Free {
                         *yaw = facing(mv)
                     }
@@ -988,7 +1005,7 @@ impl Ward {
             }
             Guard => {
                 *yaw = facing(d);
-                travel(world, p, mv, 0.75 * STEP * ground_speed(keys));
+                travel(world, p, mv, 0.75 * STEP * Hero::Kumbaba.ground_speed(keys));
                 self.art.vortex(&mut c.fire, *p, t, 0.97, 13.);
                 if t >= 5. || (!keys.hero.guard_held && t > STEP) {
                     self.finish()
@@ -1002,7 +1019,7 @@ impl Ward {
                 let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
                 let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
                 if active {
-                    if let Some((i, entry)) = self.whirl_contact(from, *p, tempo::court(204.)) {
+                    if let Some((i, entry)) = self.whirl_contact(from, *p) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
                         let power = if dot(delta, side(axis)).abs() > 9.2 {
@@ -1023,7 +1040,7 @@ impl Ward {
                 }
                 if !ground || active {
                     let r = if ground {
-                        tempo::court(204.)
+                        WHIRL_RADIUS
                     } else {
                         tempo::court(340.)
                     };

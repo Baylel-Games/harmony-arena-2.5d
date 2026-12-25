@@ -367,7 +367,7 @@ impl Game {
                     ui.rect(
                         left + 5.,
                         l + 15.,
-                        (bw - portrait - 10.) * sat(enemy.shield / 60.),
+                        (bw - portrait - 10.) * enemy.shield_fraction(),
                         2.,
                         [232, 204, 255, 255],
                     );

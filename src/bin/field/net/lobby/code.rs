@@ -4,11 +4,14 @@
 use super::*;
 
 const ALPHABET: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-const LOCATOR: &[u8] = b"baylel/harmony-arena/locator/1";
+const LOCATOR: &[u8] = b"baylel/harmony-arena/locator/2";
 const BAD_CODE: &str = "CHECK YOUR CODE";
 const UNKNOWN: &str = "LOBBY NOT FOUND";
 const LOOKUP_REQUEST: &[u8; 4] = b"GET1";
-type Ticket = [u8; 70];
+// The short room code stays fixed. The internal ticket includes the
+// current duel prefix, which can gain a digit at a protocol bump.
+const TICKET_LEN: usize = PREFIX.len() + INVITE_PAYLOAD_LEN;
+type Ticket = [u8; TICKET_LEN];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Code([u8; 12]);
@@ -85,7 +88,7 @@ impl Code {
         let conn = ep.connect(addr, LOCATOR).await.map_err(|_| UNKNOWN)?;
         let (mut out, mut input) = conn.open_bi().await.map_err(|_| UNKNOWN)?;
         out.write_all(LOOKUP_REQUEST).await.map_err(|_| UNKNOWN)?;
-        let mut ticket = [0; 70];
+        let mut ticket = [0; TICKET_LEN];
         input.read_exact(&mut ticket).await.map_err(|_| UNKNOWN)?;
         let target = Invite::parse(std::str::from_utf8(&ticket).map_err(|_| UNKNOWN)?)?;
         // Never allow the directory to point at arbitrary hosts or URLs.
@@ -166,6 +169,18 @@ impl Directory {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn directory_ticket_fits_the_current_invite_and_roundtrips() {
+        let relay = relays().remove(0);
+        let id = Code::issue(&relay).unwrap().lookup_key().public();
+        let addr = EndpointAddr::new(id).with_relay_url(relay);
+        let invite = Invite::issue(&addr, [17; 16]).unwrap();
+        let ticket: Ticket = invite.as_bytes().try_into().unwrap();
+        let decoded = Invite::parse(std::str::from_utf8(&ticket).unwrap()).unwrap();
+        assert_eq!(decoded.remote.id, id);
+        assert_eq!(decoded.secret, [17; 16]);
+    }
+
     #[test]
     fn short_codes_roundtrip_on_each_relay_and_reject_single_typos() {
         assert!(!relays().is_empty() && relays().len() <= 8);

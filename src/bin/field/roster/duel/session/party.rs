@@ -47,8 +47,11 @@ impl Entry {
         } else {
             s
         };
-        if s.len() == 70
-            && (s.starts_with(crate::net::PREFIX) || s.starts_with(crate::net::TWIN_PREFIX))
+        if [crate::net::PREFIX, crate::net::TWIN_PREFIX]
+            .iter()
+            .any(|prefix| {
+                s.starts_with(prefix) && s.len() == prefix.len() + crate::net::INVITE_PAYLOAD_LEN
+            })
             && s.bytes()
                 .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
         {
@@ -588,5 +591,24 @@ impl Game {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duel_invites_allow_different_prefix_lengths_on_both_maps() {
+        for prefix in [crate::net::PREFIX, crate::net::TWIN_PREFIX] {
+            let code = format!("{prefix}{}", "A".repeat(66));
+            let mut entry = Entry::default();
+            entry.paste(&code);
+            assert_eq!(entry.value, code);
+            entry.clear();
+            entry.paste(&code[..code.len() - 1]);
+            assert!(entry.value.is_empty());
+            assert!(entry.warning.is_some());
+        }
     }
 }

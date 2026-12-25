@@ -120,7 +120,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
             [59, 72, 93, 255],
         );
         if a.shield > 0. {
-            ui.rect(start, y - 1., span * sat(a.shield / 60.), 1., BONE);
+            ui.rect(start, y - 1., span * a.shield_fraction(), 1., BONE);
         }
         row += bh + 1.;
     }
@@ -233,7 +233,7 @@ fn arena_hud(ui: &mut Ui, d: &Contest<4>, local: usize, net: &str) {
             ui.rect(
                 px - span * 0.5,
                 y - 3.,
-                span * sat(a.shield / 60.),
+                span * a.shield_fraction(),
                 1.,
                 BONE,
             );

@@ -466,7 +466,7 @@ impl Ward {
                 Plough => {
                     // Paired skid furrows stay behind as sand runs outward.
                     for s in [-1., 1.] {
-                        let at = along(p, side(d), s * (17. + 19. * u));
+                        let at = along(p, side(d), s * (17. + 19. * u) * WHIRL_RADIUS_SCALE);
                         c.fire.piece(
                             self.art.furrow,
                             point(at, 0.),
@@ -723,7 +723,8 @@ impl Ward {
 impl Ward {
     pub(super) fn sandwhirl(&mut self, f: &mut Fire, p: V, t: f32, dt: f32) {
         let d = self.axis;
-        let size = 0.43 + 0.81 * sat(t / WHIRL_START) * sat((WHIRL_DURATION - t) / 0.18);
+        let size = WHIRL_RADIUS_SCALE
+            * (0.43 + 0.81 * sat(t / WHIRL_START) * sat((WHIRL_DURATION - t) / 0.18));
         let frame = (t * 25.) as usize % self.art.dune.len();
         f.piece(self.art.dune[frame], point(p, 0.), facing(d), size, 1.);
         // Grains cross the leading lip and break free in two narrow sprays.

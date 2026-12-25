@@ -85,6 +85,49 @@ fn single_eruption_and_locked_five_strike_flurry() {
     }
 }
 
+#[test]
+fn sand_eruption_recharges_in_six_seconds() {
+    let (mut scene, mut f) = practice();
+    let mut keys = Keys::default();
+    keys.skills[0] = true;
+    step(&mut f, &mut scene, keys, 120);
+    assert_eq!(f.ward.recharge(3), (6., 6.));
+    for _ in 0..690 {
+        step(&mut f, &mut scene, Keys::default(), 120);
+    }
+    step(&mut f, &mut scene, keys, 120);
+    assert_eq!(f.ward.casts[2], 1);
+    for _ in 0..30 {
+        step(&mut f, &mut scene, Keys::default(), 120);
+    }
+    step(&mut f, &mut scene, keys, 120);
+    assert_eq!(f.ward.casts[2], 2);
+}
+
+#[test]
+fn flurry_cancels_before_the_dash_when_the_only_hero_vanishes() {
+    let (mut scene, mut f) = practice();
+    f.ward.hero_targets = 1 << 1;
+    step(
+        &mut f,
+        &mut scene,
+        Keys {
+            secondary: true,
+            ..Default::default()
+        },
+        120,
+    );
+    assert_eq!(f.ward.act, Flurry);
+    f.ward.hidden_targets = 1 << 1;
+    for _ in 0..120 {
+        step(&mut f, &mut scene, Keys::default(), 120);
+    }
+    assert_eq!(f.position, HOME);
+    assert_eq!(f.ward.act, Free);
+    assert_eq!(f.ward.flurry_holds(), 0);
+    assert_eq!(f.combat.hits, [0; 2]);
+}
+
 fn flurry_at(f: &mut Field, t: f32) {
     f.ward.time = t;
     f.ward.flurry(&mut f.combat, &mut f.position, &f.world, t);
@@ -111,8 +154,14 @@ fn flurry_has_a_hard_cast_range_and_ignores_troops_and_towers_on_every_cut() {
         flurry_at(&mut f, 0.5);
         let expected = if inside { 1 << hero } else { 0 };
         assert_eq!(f.ward.flurry_holds(), expected);
+        if !inside {
+            assert_eq!(f.ward.act, Free);
+            assert_eq!(f.position, HOME);
+        }
         for i in 0..5 {
-            flurry_at(&mut f, ghost_at(i) + GHOST_LEAD);
+            if inside {
+                flurry_at(&mut f, ghost_at(i) + GHOST_LEAD);
+            }
             assert_eq!(f.ward.flurry_holds(), if i < 4 { expected } else { 0 });
         }
         for (i, contact) in f.combat.fire.contacts.iter().enumerate() {
@@ -299,7 +348,7 @@ fn sandwhirl_ignores_troops_but_stops_at_the_first_hero_or_wall() {
         }
         assert_eq!(f.combat.hits, if wall { [1, 0] } else { [1, 1] });
         if !wall {
-            assert!((TARGETS[1][0] - f.position[0] - tempo::court(204.)).abs() < 0.1);
+            assert!((TARGETS[1][0] - f.position[0] - WHIRL_RADIUS).abs() < 0.1);
         }
         assert_eq!(f.ward.act, Free);
     }
@@ -535,7 +584,36 @@ fn sandwhirl_contacts_nearer_hero_even_if_both_enter_in_the_same_tick() {
         step(&mut f, &mut s, k, 120);
     }
     assert_eq!(f.combat.hits, [0, 1]);
-    assert!((len(sub(f.position, start)) - 170. + tempo::court(204.)).abs() < 0.1);
+    assert!((len(sub(f.position, start)) - 170. + WHIRL_RADIUS).abs() < 0.1);
+}
+
+#[test]
+fn sandwhirl_grows_the_damage_area_by_forty_percent_for_heroes_and_troops() {
+    let start = add(HOME, [-300., 200.]);
+    let radius = tempo::court(204.) * 1.4_f32.sqrt();
+    for heroes in [false, true] {
+        let (mut s, mut f) = practice();
+        f.position = start;
+        f.combat.target = None;
+        f.combat.aim = Some([1., 0.]);
+        f.ward.hero_targets = if heroes { 0b11 } else { 0 };
+        // The first target lies just outside the path. Only the second is hit.
+        f.ward.targets = vec![
+            add(start, [110., radius + 0.5]),
+            add(start, [170., radius - 0.5]),
+        ];
+        for n in 0..122 {
+            let mut k = Keys::default();
+            k.hero.giant = n == 0;
+            step(&mut f, &mut s, k, 120);
+        }
+        assert_eq!(f.combat.hits, [0, 1]);
+        if heroes {
+            assert!((len(sub(f.position, f.ward.targets[1])) - radius).abs() < 0.1);
+        } else {
+            assert!((len(sub(f.position, start)) - WHIRL_RANGE).abs() < 0.1);
+        }
+    }
 }
 
 #[test]

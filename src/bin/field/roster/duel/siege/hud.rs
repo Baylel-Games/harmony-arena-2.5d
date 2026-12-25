@@ -1085,7 +1085,7 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(
                     p[0] - w / 2.,
                     p[1] - 2.,
-                    w * sat(a.shield / 60.),
+                    w * a.shield_fraction(),
                     2.,
                     [197, 162, 251, 255],
                 );

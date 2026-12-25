@@ -85,15 +85,34 @@ fn scorch_damaging_skills_burn_but_normal_attacks_and_movement_do_not() {
 }
 
 #[test]
-fn a_fully_shielded_scorch_spell_leaves_no_burn() {
+fn only_the_meteor_that_breaks_void_shield_starts_a_burn() {
+    let (mut d, mut b) = fight([Scorch, Abaraku], 170.);
+    d.step(&mut b, art(), [attack(Q), attack(Q)]);
+    for _ in 0..140 {
+        d.step(&mut b, art(), [IDLE; 2]);
+        let hits = d.players[0].combat.hits[0];
+        let burn = d.players[0].roster.a.foes[0].burn.signature();
+        if hits == 4 {
+            assert_ne!(burn, 0);
+            assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 6.);
+            return;
+        }
+        assert_eq!(burn, 0);
+        assert_eq!(d.players[1].roster.a.shield, 30. - 9. * hits as f32);
+    }
+    panic!("expected four meteor hits");
+}
+
+#[test]
+fn a_giant_fireball_overflows_void_shield_and_applies_burn() {
     let (mut d, mut b) = fight([Scorch, Abaraku], 170.);
     d.step(&mut b, art(), [attack(C), attack(Q)]);
     for _ in 0..140 {
         d.step(&mut b, art(), [IDLE; 2]);
-        assert_eq!(d.players[0].roster.a.foes[0].burn.signature(), 0);
     }
     assert_eq!(d.players[0].combat.hits[0], 1);
-    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
+    assert_eq!(d.players[1].roster.a.shield, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 2. - 3. * 2.);
 }
 
 #[test]
@@ -399,7 +418,7 @@ fn defence_and_shield_can_absorb_the_others_primary() {
         );
     }
     let b = &d.players[1].roster.a;
-    assert!(b.shield > 0. && b.shield < 60., "{} shield", b.shield);
+    assert!(b.shield > 0. && b.shield < 30., "{} shield", b.shield);
     assert_eq!(b.hp, Abaraku.hp());
 }
 #[test]

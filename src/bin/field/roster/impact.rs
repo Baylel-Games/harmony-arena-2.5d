@@ -79,6 +79,9 @@ impl Roster {
         });
         a.hp = 0.;
         a.shield = 0.;
+        if a.hero == Abaraku {
+            self.voids.end_eclipse();
+        }
         a.hostile.clear();
         a.vel = O;
         a.immune = true;

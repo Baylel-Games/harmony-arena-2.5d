@@ -10,6 +10,15 @@ const PHASE_SPEED: f32 = tempo::court(2400.);
 const PHASE_DURATION: f32 = 0.85;
 const PULL_TIME: f32 = 2.;
 const PULL_WARNING: f32 = 0.30;
+const VOID_SHIELD_HP: f32 = 30.;
+const ECLIPSE_RISE: f32 = 3.4;
+const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + 12.;
+
+impl Arena {
+    pub(super) fn shield_fraction(&self) -> f32 {
+        sat(self.shield / VOID_SHIELD_HP)
+    }
+}
 
 #[derive(Clone)]
 struct Portal {
@@ -439,7 +448,7 @@ impl Shadow {
             a.fx.piece("halo", raise(p, -49.), 1.58, a.time, VOID, 0.21);
             a.fx.rim(p, 47., a.time, 0.87, LILAC, 0.95);
             a.fx.rim(p, 47., -a.time, 1.92, VOID, 0.97);
-            a.meter("VOID SHIELD", a.shield / 60.);
+            a.meter("VOID SHIELD", a.shield_fraction());
         }
     }
     fn jet(a: &mut Arena, start: Point, end: Point) {
@@ -479,15 +488,28 @@ impl Shadow {
     }
 
     fn eclipse(&mut self, a: &mut Arena) {
-        let elapsed = 15.4 - self.eclipse;
+        let elapsed = ECLIPSE_DURATION - self.eclipse;
         let t = smooth((elapsed - 0.64) / 2.3) * smooth(self.eclipse / 0.32);
         a.scale = 1. + 2. * t;
-        // Incoming damage multiplier, shared by hero, structure and creep hits.
-        a.reduction = if elapsed < 3.4 { 0.50 } else { 0.70 };
+        let rising = elapsed < ECLIPSE_RISE;
+        if rising {
+            a.reduction = 0.50;
+            a.meter("ARMOR 50%", elapsed / ECLIPSE_RISE);
+        } else {
+            a.reduction = 0.70;
+            a.meter("ARMOR 30%", self.eclipse / 12.);
+        }
+        dec(&mut self.eclipse);
         a.fx.piece("void", pt(a.p, 1.), 1. + 1.36 * t, -a.time, WHITE, 0.86);
         a.fx.piece("seal", pt(a.p, 2.), 1. + 1.64 * t, a.time, LILAC, 0.9);
-        if elapsed < 3.4 {
-            let u = sat(elapsed / 3.4);
+        // The throw owns the body's motion and pose. Eclipse keeps its
+        // original deadline, size and armor, but the laser cannot fire.
+        if a.tumbling() {
+            dec(&mut self.laser);
+            return;
+        }
+        if rising {
+            let u = sat(elapsed / ECLIPSE_RISE);
             a.set("shadow-rise", u);
             a.z = 170.
                 * if u < 0.32 {
@@ -511,10 +533,9 @@ impl Shadow {
             if pulse(a.time, 0.03) {
                 a.fx.burst(pt(a.p, 5.), 4, LILAC, 217.)
             }
-            a.meter("ARMOR 50%", elapsed / 3.4)
         } else {
             a.z = 0.;
-            if cross_at(elapsed, 3.4) {
+            if cross_at(elapsed, ECLIPSE_RISE) {
                 a.fx.shock(a.p, 195., VOID, 0.31);
                 a.fx.shock(a.p, 146., LILAC, 0.22);
                 a.fx.debris("shard", a.feet(), 22, LILAC, 268.);
@@ -554,15 +575,16 @@ impl Shadow {
             if len(a.vel) > 61. && pulse(a.time, 0.07) {
                 a.trail(VOID, 0.30, 0.39);
             }
-            a.meter("ARMOR 30%", self.eclipse / 12.);
         }
         dec(&mut self.laser);
-        dec(&mut self.eclipse)
     }
     pub(super) fn interrupt(&mut self) {
+        // Grabs and knockdowns interrupt actions while Eclipse keeps ticking.
         self.phase = 0.;
         self.hold = 0.;
         self.pose = None;
+    }
+    pub(super) fn end_eclipse(&mut self) {
         self.eclipse = 0.;
         self.laser = 0.;
     }
@@ -577,6 +599,9 @@ impl Shadow {
             a.total[B] = 7.
         }
         if a.tumbling() {
+            if self.eclipse > 0. {
+                self.eclipse(a);
+            }
             self.portals(a);
             self.effects(a);
             return;
@@ -584,7 +609,7 @@ impl Shadow {
         self.selected = self.pick(a);
         if a.want(R) && self.eclipse <= 0. {
             a.start(R, 40., "ECLIPSE");
-            self.eclipse = 15.4;
+            self.eclipse = ECLIPSE_DURATION;
             self.phase = 0.;
             a.vz = 0.;
             a.vel = O;
@@ -674,7 +699,7 @@ impl Shadow {
                 }
                 if a.want(Q) {
                     self.shield = 4.;
-                    a.shield = 60.;
+                    a.shield = VOID_SHIELD_HP;
                     a.start(Q, 12., "VOID SHIELD");
                     self.pose("shadow-ward", 0.68)
                 } else if a.want(E) {
@@ -687,7 +712,7 @@ impl Shadow {
                         aim: facing(a.aim),
                         cast: 0.,
                     });
-                    a.start(E, 5., "MIRROR SHADE");
+                    a.start(E, 6., "MIRROR SHADE");
                     self.pose("shadow-echo", 0.46);
                     a.fx.burst(a.chest(), 21, VOID, 111.);
                 } else if a.want(B) {
@@ -724,7 +749,7 @@ impl Shadow {
         format!("VOID {levels}/9  SHADE {}/2", self.shades.len())
     }
     pub(super) fn dark(&self) -> f32 {
-        smooth((15.4 - self.eclipse) / 2.) * sat(self.eclipse)
+        smooth((ECLIPSE_DURATION - self.eclipse) / 2.) * sat(self.eclipse)
     }
 }
 
@@ -733,6 +758,31 @@ mod tests {
     use super::*;
     use crate::tests::{art, start};
     use susuki::{assets::Solid, collide::Collider};
+
+    #[test]
+    fn practice_eclipse_expires_on_time_even_mid_throw() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Abaraku, true);
+        let mut keys = Keys {
+            secondary: true,
+            ..Default::default()
+        };
+        for _ in 0..1800 {
+            f.update(&mut scene, art(), &keys, 0., STEP);
+            keys.secondary = false;
+        }
+        assert_eq!(f.roster.a.scale, 3.);
+        let dir = [1., 0.];
+        f.roster.a.react(14., Strike::blow(dir, 3, 0., 1200.), dir);
+        f.interrupt_launch();
+        for _ in 0..55 {
+            f.update(&mut scene, art(), &keys, 0., STEP);
+        }
+        assert!(f.roster.tumbling());
+        assert_eq!(f.roster.voids.eclipse, 0.);
+        assert_eq!(f.roster.a.scale, 1.);
+        assert_eq!(f.roster.a.reduction, 1.);
+    }
 
     #[test]
     fn eclipse_blast_and_piercing_ray_stack_neither_damage_nor_hits_through_cover() {

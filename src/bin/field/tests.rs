@@ -602,7 +602,7 @@ fn skills_replay_on_the_courtyard() {
 
 #[test]
 fn arena_is_clear_and_both_fighters_run_by_default() {
-    for sand in [false, true] {
+    for (sand, run, walk) in [(false, RUN, WALK), (true, 276., 72.45)] {
         let (mut scene, mut f) = start();
         if sand {
             f.select(&mut scene, art(), Hero::Kumbaba, false);
@@ -620,19 +620,49 @@ fn arena_is_clear_and_both_fighters_run_by_default() {
             f.update(&mut scene, art(), &keys, 0., STEP);
         }
         assert_eq!(f.gait, Gait::Run);
-        assert!((f.pace - RUN).abs() < 0.01);
+        assert!((f.pace - run).abs() < 0.01);
         assert!(f.position[1] < HOME[1] + meadow::GATE);
         keys.sprint = true;
         for _ in 0..30 {
             f.update(&mut scene, art(), &keys, 0., STEP);
         }
         assert_eq!(f.gait, Gait::Walk);
-        assert!((f.pace - WALK).abs() < 0.01);
+        assert!((f.pace - walk).abs() < 0.01);
         keys.sprint = false;
         for _ in 0..600 {
             f.update(&mut scene, art(), &keys, 0., STEP);
         }
         assert!((f.position[1] - (HOME[1] - meadow::LIMIT + RADIUS)).abs() < 0.1);
+    }
+}
+
+#[test]
+fn kumbaba_keeps_his_speed_on_diagonals_jumps_and_guard() {
+    for (jump, guard, speed) in [
+        (false, false, 276.),
+        (true, false, 276.),
+        (false, true, 207.),
+    ] {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Hero::Kumbaba, true);
+        let mut keys = Keys {
+            mv: [-1., -1.],
+            ..Default::default()
+        };
+        keys.hero.jump = jump;
+        keys.hero.guard_held = guard;
+        keys.skills[2] = guard;
+        for _ in 0..24 {
+            f.update(&mut scene, art(), &keys, 0.4, STEP);
+            keys.hero.jump = false;
+            keys.skills[2] = false;
+        }
+        let [x, y] = f.position;
+        for _ in 0..12 {
+            f.update(&mut scene, art(), &keys, 0.4, STEP);
+        }
+        let distance = (f.position[0] - x).hypot(f.position[1] - y);
+        assert!((distance - speed * 12. * STEP).abs() < 0.01);
     }
 }
 

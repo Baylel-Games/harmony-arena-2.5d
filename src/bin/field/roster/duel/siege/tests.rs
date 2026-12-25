@@ -1306,6 +1306,37 @@ fn bekonto_bot_uses_a_wave_to_attack_the_tower_without_a_hero_lock() {
 }
 
 #[test]
+fn a_tower_and_a_soldier_cannot_start_flurry_or_consume_its_cooldown() {
+    let (mut game, mut boards) = full_kits([Kumbaba, Colossus]);
+    let map = game.siege.as_mut().unwrap();
+    map.time = FIRST_WAVE + 1;
+    let tower = map.posts[post_id(1, 0, 0)].p;
+    let soldier = add(tower, [-29., 0.]);
+    map.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        p: soldier,
+        hp: MAX_SWORD_HP,
+        held: u8::MAX,
+        ..Default::default()
+    };
+    let start = add(tower, [-233., 0.]);
+    game.stage([start, base(1)]);
+    let cast = Keys {
+        secondary: true,
+        ..Default::default()
+    };
+    for target in [soldier, tower] {
+        let aim = Command::from_keys(&cast, 0., Some([1., 0.]), Some(target), false);
+        game.step(&mut boards, art(), [aim, Command::default()]);
+        let caster = &game.players[0];
+        assert_eq!(caster.action_counts()[R], 0);
+        assert_eq!(caster.ward.recharge(R).0, 0.);
+        assert_eq!(caster.position, start);
+    }
+}
+
+#[test]
 fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
     let (mut game, mut boards) = Contest::new(art(), [Kumbaba, Colossus, Scorch, Bekonto]).unwrap();
     game.set_siege();

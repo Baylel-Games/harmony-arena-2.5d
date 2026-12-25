@@ -6,6 +6,9 @@ use super::*;
 const PATH_RANGE: f32 = tempo::air(4680.);
 const PATH_SPEED: f32 = tempo::air(13050.);
 const LOCK_RANGE: f32 = tempo::court(4680.);
+// C and R share the opening beam. With a 15-unit target radius the
+// lateral tolerance is now 25 units. Follow-up strikes are unchanged.
+const ASSAULT_RADIUS: f32 = 10.;
 const SHOT_RANGE: f32 = tempo::court(7000.);
 const SHOT_SPEED: f32 = tempo::court(14500.);
 const FLICKER: f32 = tempo::court(900.);
@@ -443,7 +446,7 @@ impl Light {
                 self.lance(foot, end, 13. + power * 4.5);
                 a.fx.flash(end, 51. + power * 10., SUN);
                 a.fx.burst(end, 26, GOLD, 216. + power * 22.);
-                a.start(B, 0.33, "STAR CANNON");
+                a.start(B, 2., "STAR CANNON");
             }
         }
         if c.fired && t >= release + 0.32 {
@@ -605,7 +608,7 @@ impl Light {
         }
         if cross_at(t, release) {
             s.axis = a.aim;
-            s.target = a.first(a.p, s.axis, LOCK_RANGE, 5.);
+            s.target = a.first(a.p, s.axis, LOCK_RANGE, ASSAULT_RADIUS);
             let end = s
                 .target
                 .map(|i| a.foes[i].p)
@@ -613,18 +616,21 @@ impl Light {
             self.beams.push(Beam {
                 from: a.socket(1),
                 to: pt(end, 36.),
-                width: 9.,
+                width: ASSAULT_RADIUS * 2.,
                 life: 0.21,
             });
         }
         s.target = s.target.filter(|&i| !a.foes[i].hidden);
         if let Some(i) = s.target {
             let goal = a.foes[i].p;
-            a.immune = t <= hit;
+            // The target lock protects the caster through the impact tick.
+            // A missed opener or the recovery animation grants no immunity.
+            a.immune = !s.hit;
             if cross_at(t, transfer) {
                 let destination = offset(goal, s.axis, -36.);
                 if !a.free(destination, 10.) || !a.clear(a.p, destination) {
                     self.volley = None;
+                    a.immune = false;
                     return;
                 }
                 a.trail(SUN, 0.7, 0.25);
@@ -669,7 +675,7 @@ impl Light {
         }
         if cross_at(t, 11. / 60.) {
             s.axis = a.aim;
-            s.target = a.first(a.p, s.axis, LOCK_RANGE, 5.);
+            s.target = a.first(a.p, s.axis, LOCK_RANGE, ASSAULT_RADIUS);
             let goal = s
                 .target
                 .map(|i| a.foes[i].p)
@@ -680,12 +686,14 @@ impl Light {
                     .target
                     .map(|i| a.foes[i].body(39.))
                     .unwrap_or_else(|| pt(goal, 39.)),
-                width: 7.,
+                width: ASSAULT_RADIUS * 2.,
                 life: 0.21,
             });
         }
         s.target = s.target.filter(|&i| !a.foes[i].hidden);
         if let Some(i) = s.target {
+            // Keep the hold intact between all four hits, including the last.
+            a.immune = !s.hit;
             let at = a.foes[i].p;
             let charge = smooth((t * 60. - 92.) / 28.);
             let fade = 1. - smooth((t - 2.) / 0.36);
@@ -859,7 +867,10 @@ impl Light {
         if a.tumbling() {
             return;
         }
-        if self.path.is_some() && (a.buttons.tap[B] || a.buttons.guard) {
+        // Lightpath may queue a ready cannon. Don't turn a tap during
+        // cooldown into a shot several seconds after the player let go.
+        let queue_cannon = a.ready(B) && (a.buttons.tap[B] || a.buttons.guard);
+        if self.path.is_some() && queue_cannon {
             self.buffer = true
         }
         if self.path.is_none()
@@ -880,7 +891,7 @@ impl Light {
             } else if a.want(Q) {
                 self.path = Some(Path::default());
                 self.cannon = None;
-                self.buffer = a.buttons.guard || a.buttons.tap[B];
+                self.buffer = queue_cannon;
                 a.start(Q, 8., "LIGHTPATH");
             } else if a.want(SHIFT) {
                 self.warp(a, false)
@@ -974,6 +985,54 @@ impl Light {
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn star_cannon_waits_two_seconds_after_a_tap_or_full_charge_fires() {
+        for held_ticks in [0, 288] {
+            let (mut scene, mut f) = start();
+            f.select(&mut scene, art(), StarBoy, true);
+            let mut k = Keys::default();
+            for tick in 0..held_ticks + 40 {
+                k.skills[2] = tick == 0;
+                k.hero.guard_held = tick < held_ticks;
+                f.update(&mut scene, art(), &k, 0., STEP);
+                if f.roster.a.uses[B] > 0 {
+                    break;
+                }
+                assert!(f.roster.a.ready(B));
+            }
+            assert_eq!(f.roster.a.uses[B], 1);
+            assert_eq!(f.roster.light.cannon_level, held_ticks / 72);
+            assert_eq!(f.recharge(B), (2., 2.));
+
+            k.hero.guard_held = true;
+            for _ in 1..240 {
+                f.update(&mut scene, art(), &k, 0., STEP);
+                assert!(!f.roster.a.ready(B));
+                assert!(!f.roster.light.tracks_aim());
+            }
+            f.update(&mut scene, art(), &k, 0., STEP);
+            assert!(f.roster.light.tracks_aim());
+            assert_eq!(f.roster.a.uses[B], 1);
+        }
+    }
+
+    #[test]
+    fn lightpath_cannot_bank_a_cannon_tap_during_cooldown() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        f.combat.target = Some(1);
+        for tick in 0..400 {
+            let mut k = Keys::default();
+            k.skills[2] = matches!(tick, 0 | 60 | 65);
+            k.skills[0] = tick == 60;
+            f.update(&mut scene, art(), &k, 0., STEP);
+        }
+        assert_eq!(f.roster.a.uses[Q], 1);
+        assert_eq!(f.roster.a.uses[B], 1);
+        assert!(f.roster.a.ready(B));
+        assert!(!f.roster.light.tracks_aim());
+    }
 
     #[test]
     fn twin_pulse_slow_follows_each_shot_even_on_a_tap() {

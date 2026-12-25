@@ -129,6 +129,63 @@ fn positions() -> [V; 2] {
 }
 
 #[test]
+fn star_boy_openers_catch_near_misses_on_either_side_without_a_target_lock() {
+    for slot in [C, R] {
+        for offset in [-25.5_f32, -24.5, 24.5, 25.5] {
+            let (mut game, mut boards) = Duel::new(art(), [StarBoy, Bekonto]).unwrap();
+            let [from, to] = positions();
+            game.stage([from, add(to, [0., offset])]);
+            game.phase = Phase::Live(LIMIT);
+            let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
+            for frame in 0..12 {
+                let cmd = if frame == 0 { cast } else { cast.hold() };
+                game.step(&mut boards, art(), [cmd, Command::default()]);
+            }
+            assert_eq!(game.players[0].roster.a.immune, offset.abs() < 25.);
+            assert_eq!(
+                game.captured(1),
+                offset.abs() < 25.,
+                "slot {slot}, offset {offset}"
+            );
+        }
+    }
+}
+
+#[test]
+fn colossus_cannot_launch_star_boy_until_the_finishing_hit() {
+    for (slot, damage) in [(C, 35.), (R, 90.)] {
+        let (mut game, mut boards) =
+            Contest::new(art(), [StarBoy, Colossus, Bekonto, Scorch]).unwrap();
+        let [from, to] = positions();
+        game.stage([from, add(HOME, [0., 200.]), to, add(HOME, [0., -200.])]);
+        game.phase = Phase::Live(LIMIT);
+        let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
+        let mut protected = false;
+        let blast = Strike::blow([0., -1.], 3, 110., 1300.);
+        for frame in 0..135 {
+            let mut keys = [Command::default(); 4];
+            keys[0] = if frame == 0 { cast } else { cast.hold() };
+            // Player 1 is an independent attacker. Player 2 is held.
+            if game.captured(2) {
+                protected = true;
+                game.players[1].roster.a.dealt.add(12., blast);
+            }
+            game.step(&mut boards, art(), keys);
+            assert_eq!(game.players[0].roster.a.hp, StarBoy.hp());
+            assert!(!game.players[0].roster.tumbling());
+            if protected && !game.captured(2) {
+                break;
+            }
+        }
+        assert!(protected && !game.captured(2));
+        assert_eq!(game.players[2].roster.a.hp, Bekonto.hp() - damage);
+        game.players[1].roster.a.dealt.add(12., blast);
+        game.step(&mut boards, art(), [Command::default(); 4]);
+        assert_eq!(game.players[0].roster.a.hp, StarBoy.hp() - 12.);
+    }
+}
+
+#[test]
 fn light_volley_holds_from_the_beam_through_the_kick() {
     captured([StarBoy, Bekonto], positions(), C, 11, &[35.], false);
 }

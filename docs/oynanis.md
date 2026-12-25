@@ -69,12 +69,14 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 
 ### Kumbaba
 
+Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 276 birim koşar, Ctrl basılıyken 72,45 birim yürür.
+
 - **Sol tık** art arda üç kılıç darbesi indirir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 472,5 birimden 1.417,5 birime çıktı.
 - **Sağ tık** basılıyken Sandstorm Guard gelen atışları kaynağına yansıtır. Y ile deneyebilirsin.
-- **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
-- **Q** Sand Eruption’da her kum sütununun zemin halkası ve isabet yarıçapı önceki sürüme göre %25 büyüdü. Sütunların boyu ve aralarındaki mesafe aynı kaldı.
+- **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Dalganın dairesel hasar alanı %40 büyüdü. Yarıçapı yaklaşık 54,3 birim. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
+- **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Her sütunun zemin halkası isabet alanını gösterir. Bekleme süresi 6 saniyedir.
 - **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
-- **R** Sand Flurry en yakın erişilebilir düşman kahramanı her yönde arar. Hedef seçme menzili %30 arttı ve yaklaşık 285 birime çıktı. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, kuleler ve core hedef alınmaz ve hasar görmez.
+- **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
 - **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel. İkinci sıçramanın yatay itişi ve dikey yay yüksekliği %50 arttı. İleri atılmak için yön tuşunu basılı tut.
 
 ### Scorch
@@ -90,8 +92,8 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 ### Abar’aku
 
 - **Sol tık** Void Beam hedefe denk geldiğinde işaret bırakır. Yedi doğrudan isabet sersemletir. Zemine ateş etmek boşluk açar veya mevcut boşluğu büyütür. Tüm boşluklar dokuz seviye paylaşır.
-- **Sağ tık** işaretlenen boşluğu patlatır. **C** Gravity Pull ile rakipleri boşluklara çeker. **Q** dört saniyeliğine 60 puanlık kalkan verir. **E** ışını tekrarlayan bir gölge bırakır. İki gölge aynı anda kalabilir.
-- **R** Eclipse dönüşümü sırasında gelen hasar %50, tam formda %30 azalır. Büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. Lazer hattındakiler ve ilk isabet noktasının çevresindekiler hasar alır. İki alanda da kalan hedef aynı anda tek kez vurulur. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır.
+- **Sağ tık** işaretlenen boşluğu patlatır. **C** Gravity Pull ile rakipleri boşluklara çeker. **Q** dört saniyeliğine 30 puanlık kalkan verir. **E** ışını tekrarlayan bir gölge bırakır. İki gölge aynı anda kalabilir. E’nin bekleme süresi 6 saniyedir.
+- **R** Eclipse dönüşümü sırasında gelen hasar %50, tam formda %30 azalır. Hasar almak, sersemlemek, yakalanmak veya savrulmak Eclipse’i kesmez. Kontrolü kaybettiğin sırada lazer ateşleyemezsin ve ulti süresi işlemeye devam eder. Dönüşüm 3,4 saniye, tam form 12 saniye sürer. Ölürsen form sona erer. Büyüdükten sonra sol tıkı basılı tutarak ışını yönlendir. Lazer hattındakiler ve ilk isabet noktasının çevresindekiler hasar alır. İki alanda da kalan hedef aynı anda tek kez vurulur. **Shift** seçili boşluğa ışınlar. **Boşluk** ile bir boşluğun üzerinden daha yükseğe sıçrarsın. Havada tuşu tutmak kısa süreli Phase hareketini başlatır.
 
 ### Colossus
 
@@ -107,8 +109,10 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 
 ### Star Boy
 
+C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
+
 - **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 7,5 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
-- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur.
+- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage sekiz ışık atışı yollar.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
@@ -126,7 +130,7 @@ Bu iki saldırıyı sabit ölçekte karşılaştırmak için standart kamera aya
 
 | Ölçüm | İlk prototip | Hız ayarı sonrası |
 |---|---:|---:|
-| Koşu hızı | 164 birim/sn | 240 birim/sn |
+| Standart koşu hızı | 164 birim/sn | 240 birim/sn |
 | Colossus’un koşu hızı | 147,6 birim/sn | 216 birim/sn |
 | Colossus R buz hattının tam genişliği | 120 birim | 270 birim |
 | Scorch R yumruğunun en geniş çapı | 84 birim | 189 birim |

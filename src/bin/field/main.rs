@@ -61,14 +61,6 @@ const MOBILITY: f32 = 1.30;
 // Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
 const E_RATE: f32 = 1.30;
 
-// In Susuki hero mode the sprint bit reports the physical Ctrl key.
-fn ground_speed(keys: &Keys) -> f32 {
-    if keys.sprint {
-        WALK
-    } else {
-        RUN
-    }
-}
 // Twin Gates has two enemy heroes, seven buildings, 24 soldiers,
 // eight recruited fighters and eight shared neutral creatures.
 // The second hero uses the last slot so no projectile changes targets.
@@ -187,14 +179,20 @@ impl Field {
     fn locomotion(&mut self, scene: &mut Scene, keys: &Keys) {
         let input = screen_to_world(keys.mv, self.angle);
         let len = input[0].hypot(input[1]);
-        let wanted = if len < 0.08 { 0. } else { ground_speed(keys) };
-        let acceleration = if wanted < self.pace {
+        let hero = self.roster.hero();
+        let wanted = if len < 0.08 {
+            0.
+        } else {
+            hero.ground_speed(keys)
+        };
+        // Faster footwork should keep the same time to start and stop.
+        let acceleration = hero.move_speed(if wanted < self.pace {
             tempo::BRAKE
         } else if keys.sprint {
             950.
         } else {
             tempo::GROUND_ACCEL
-        };
+        });
         self.pace += (wanted - self.pace).clamp(-STEP * acceleration, STEP * acceleration);
         if len > 0.08 {
             let delta = (facing(input) - self.yaw + PI).rem_euclid(TAU) - PI;
@@ -272,7 +270,7 @@ impl Field {
                 let v = screen_to_world(keys.mv, self.angle);
                 let len = v[0].hypot(v[1]);
                 if len > 0.08 {
-                    v.map(|c| c * ground_speed(keys) / len)
+                    v.map(|c| c * Hero::Scorch.ground_speed(keys) / len)
                 } else {
                     [0.; 2]
                 }

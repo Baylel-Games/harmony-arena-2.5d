@@ -15,6 +15,64 @@ fn frames(d: &mut Duel, boards: &mut Boards, count: usize) {
 const RIGHT: V = [1., 0.];
 
 #[test]
+fn a_throw_during_eclipse_rise_keeps_armor_and_transforms_on_schedule() {
+    let (mut d, mut b) = fight([Scorch, Abaraku], 180.);
+    d.step(&mut b, art(), [IDLE, attack(R)]);
+    frames(&mut d, &mut b, 190);
+    contact(&mut d, &mut b, 20., Strike::blow(RIGHT, 3, 0., 1200.));
+    assert!(d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 10.);
+    assert_eq!(d.players[1].roster.a.reduction, 0.5);
+    frames(&mut d, &mut b, 18);
+    contact(&mut d, &mut b, 20., Strike::touch(RIGHT));
+    assert!(d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 24.);
+    assert_eq!(d.players[1].roster.a.reduction, 0.7);
+    assert_eq!(d.players[1].roster.a.scale, 3.);
+    frames(&mut d, &mut b, 80);
+    assert!(!d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.scale, 3.);
+    contact(&mut d, &mut b, 400., Strike::touch(RIGHT));
+    assert!(d.players[1].roster.knocked_out());
+    assert_eq!(d.players[1].roster.voids.dark(), 0.);
+}
+
+#[test]
+fn eclipse_survives_grab_launch_and_stun_but_cannot_fire_until_free() {
+    let (mut d, mut b) = fight([StarBoy, Abaraku], 160.);
+    d.step(&mut b, art(), [IDLE, attack(R)]);
+    frames(&mut d, &mut b, 210);
+    d.step(&mut b, art(), [attack(C), IDLE]);
+    frames(&mut d, &mut b, 11);
+    assert!(d.captured(1));
+    let fire = Command {
+        buttons: LOCK | (1 << 8),
+        ..IDLE
+    };
+    for _ in 0..30 {
+        d.step(&mut b, art(), [IDLE, fire]);
+        let a = &d.players[1].roster.a;
+        assert_eq!(a.scale, 3.);
+        assert_eq!(a.reduction, 0.7);
+        assert_ne!(a.current().id, "shadow-laser");
+    }
+    assert!(d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 24.5);
+    frames(&mut d, &mut b, 80);
+    assert!(!d.players[1].roster.tumbling());
+    d.players[0].roster.a.foes[0].stun = 0.2;
+    for _ in 0..10 {
+        d.step(&mut b, art(), [IDLE, fire]);
+        assert_ne!(d.players[1].roster.a.current().id, "shadow-laser");
+    }
+    assert_eq!(d.players[0].roster.a.hp, StarBoy.hp());
+    frames(&mut d, &mut b, 5);
+    d.step(&mut b, art(), [IDLE, fire]);
+    assert_eq!(d.players[1].roster.a.current().id, "shadow-laser");
+    assert_eq!(d.players[0].roster.a.hp, StarBoy.hp() - 3.);
+}
+
+#[test]
 fn directional_flinch_preserves_the_gait_and_releases_without_a_lock() {
     for h in HEROES {
         for along in [RIGHT, [-1., 0.], [0., 1.], [0., -1.]] {
@@ -158,7 +216,7 @@ fn full_shield_parry_and_the_armor_window_prevent_knockdown() {
     let (mut d, mut b) = fight([Scorch, Abaraku], 230.);
     d.step(&mut b, art(), [IDLE, attack(Q)]);
     let heavy = Strike::blow(RIGHT, 3, 165., 1840.);
-    contact(&mut d, &mut b, 54., heavy);
+    contact(&mut d, &mut b, 24., heavy);
     assert_eq!(d.players[1].roster.a.shield, 6.);
     assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
     assert!(!d.players[1].roster.tumbling());
@@ -301,7 +359,7 @@ fn fully_absorbed_catch_and_launch_clear_both_root_and_mesh() {
         frames(&mut d, &mut b, 39);
         if shield {
             assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
-            assert_eq!(d.players[1].roster.a.shield, 51.);
+            assert_eq!(d.players[1].roster.a.shield, 21.);
         } else {
             assert!(d.players[0].roster.a.foes[0].net > 0.);
             contact(&mut d, &mut b, 60., Strike::blow(RIGHT, 3, 155., 1800.));

@@ -32,7 +32,6 @@ pub(super) struct Flight {
     pub duration: f32,
     pub weight: f32,
     pub yaw: f32,
-    pub scale: f32,
     pub wall: bool,
 }
 impl Flight {
@@ -53,7 +52,6 @@ impl Flight {
             weight,
             hold: 0.035 + 0.022 * weight,
             yaw: a.yaw,
-            scale: a.scale,
             wall: false,
         }
     }
@@ -99,7 +97,6 @@ impl Flight {
         let yaw = facing(mul(self.along, -1.));
         let turn = (yaw - self.yaw + PI).rem_euclid(TAU) - PI;
         a.yaw = self.yaw + turn * smooth(self.age / 0.138);
-        a.scale = 1. + (self.scale - 1.) * (1. - smooth(self.age / 0.33));
         a.alpha = 1.;
         a.vel = O;
         if t <= 0. {

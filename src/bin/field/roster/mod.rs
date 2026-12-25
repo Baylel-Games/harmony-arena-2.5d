@@ -56,6 +56,17 @@ impl Hero {
             StarBoy => "STAR BOY",
         }
     }
+    pub(super) fn move_speed(self, base: f32) -> f32 {
+        match self {
+            Kumbaba => base * 1.15,
+            Colossus => base * 0.9,
+            _ => base,
+        }
+    }
+    pub(super) fn ground_speed(self, keys: &Keys) -> f32 {
+        // In Susuki hero mode the sprint bit reports the physical Ctrl key.
+        self.move_speed(if keys.sprint { WALK } else { RUN })
+    }
     fn hp(self) -> f32 {
         match self {
             Kumbaba => 250.,
@@ -384,7 +395,7 @@ impl Arena {
             vz: 0.,
             vel: O,
             mv: O,
-            speed: RUN,
+            speed: hero.move_speed(RUN),
             time: 0.,
             cycle: 0.,
             aim: [0., 1.],
@@ -845,7 +856,7 @@ impl Arena {
         self.block = None;
         self.meter = Meter::default();
         self.mv = dir(screen_to_world(k.mv, angle));
-        self.speed = ground_speed(k) * if self.hero == Colossus { 0.9 } else { 1. };
+        self.speed = self.hero.ground_speed(k);
         self.target = combat.target;
         let lock = self.target.map(|i| self.foes[i].p);
         let d = lock

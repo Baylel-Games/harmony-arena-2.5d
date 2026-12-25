@@ -2,7 +2,7 @@
 
 [Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
 
-AFOR, Harmony Arena 2.5D projesinin v0.6.3 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
+AFOR, Harmony Arena 2.5D projesinin v0.6.4 sürümünü kullanır. Masaüstünde WebGPU, klavye ve fare gerekir. Tarayıcıda bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
@@ -30,7 +30,7 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş ay
 
 ## Arkadaşlarınla oyna
 
-Herkes aynı **v0.6.3** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
+Herkes aynı **v0.6.4** sürümünü kullanmalı. `Harmony-Arena-Multiplayer.exe` veya `Harmony-Arena.exe` dosyasını aç. Eski lobilerle uyumlu olmadığı için yeni bir kod oluştur.
 
 1. Kurucu ana ekranda **Tab** ile haritayı seçip **F7** ile lobi açar. Kod görününce **F7**’ye tekrar basıp 12 karakterlik kodu kopyalar. Kodu özel mesajla arkadaşlarına gönderir.
 2. Arkadaşları ana ekranda **F8**’e basar. Kodu elle yazar veya **Ctrl+V** ile yapıştırıp **Enter**’a basar. Tireler isteğe bağlıdır. Her oyuncunun kartında P1–P4 arasında bir numara ve kendi ekranında **YOU** işareti görünür.

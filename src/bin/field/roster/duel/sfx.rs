@@ -1374,7 +1374,7 @@ mod tests {
         for cancelled in [false, true] {
             let (mut d, mut boards) = Duel::new(art(), [Kumbaba, Colossus]).unwrap();
             d.phase = Phase::Live(LIMIT);
-            d.stage([add(HOME, [-150., 0.]), add(HOME, [150., 0.])]);
+            d.stage([add(HOME, [-130., 0.]), add(HOME, [130., 0.])]);
             let mut bus = Bus::default();
             let mut heard = Vec::new();
             for frame in 0..128 {

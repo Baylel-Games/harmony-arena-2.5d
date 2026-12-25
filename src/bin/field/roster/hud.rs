@@ -187,7 +187,7 @@ impl Hero {
                 "Shoot the floor to grow a void. Seven direct hits stun.",
                 "Aim at a void to detonate it. Three charges.",
                 "Draw nearby enemies into the voids you placed.",
-                "Gain a 60 point shield for up to four seconds.",
+                "Gain a 30-point shield for up to four seconds.",
                 "Leave a shade that echoes your beam. Up to two.",
                 "50% armor while rising, then 30%. Hold LMB for an AoE beam.",
                 "Aim at one of your voids and teleport to it.",
@@ -813,7 +813,7 @@ impl Field {
                 "HOLD SPACE   LEAP"
             }
             .into(),
-            StarBoy => if level.is_some_and(|(p, _)| !p.has(B)) {
+            StarBoy => if !a.ready(B) || level.is_some_and(|(p, _)| !p.has(B)) {
                 "LMB   PULSES"
             } else if a.z > 0. {
                 "HOLD RMB   HOVER"
@@ -857,7 +857,7 @@ impl Field {
             ui.rect(
                 left,
                 y + 15.,
-                (w0 - height - 12.) * sat(a.shield / 60.),
+                (w0 - height - 12.) * a.shield_fraction(),
                 2.,
                 [232, 204, 255, 255],
             );
