@@ -6,3 +6,4 @@
 *.mp4 binary
 *.zip binary
 *.exe binary
+assets/ghoul/** linguist-generated=true

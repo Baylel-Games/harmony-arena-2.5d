@@ -47,6 +47,8 @@ fn main() {
             "assets/techniques",
             "assets/siege",
             "assets/grove",
+            #[cfg(feature = "ghoul")]
+            "assets/ghoul",
         ],
     );
 }

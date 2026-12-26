@@ -1,0 +1,48 @@
+# Master Ghoul antrenmanı
+
+Bu prototip AFOR’un masaüstü sürümünde ayrı bir avlu açar. Colossus ile Elder yan yana durur. İkisine birden vurmak için ortaya yaklaş ve aralarına nişan al. Y ile karşı saldırıları açabilirsin. İki rakip de yerinde kalır, yere işaret koyar ve o noktaya saldırır. Köklenmiş rakip saldırabilir, sersemlemiş rakip saldırısını keser.
+
+![Avluda Death Wail her iki rakibi de sersemletiyor](../preview/AFOR-Master-Ghoul.png)
+
+```sh
+cargo run --release --locked --features ghoul --bin field -- --scene ghoul
+```
+
+WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve X kamerayı çevirir. Backspace antrenmanı sıfırlar, M sesi açar veya kapatır. Esc ile çıkabilirsin.
+
+| Tuş | Hareket | Denenecek davranış |
+| --- | --- | --- |
+| Sol tık veya J | Rake | Basılı tutunca sol ve sağ pençe sırayla büyür. Her savuruş 110 birim içinde 150° tarar. Pençe 0,29 saniye sonra hedefe değer. |
+| Sağ tık | Call / Recall | 150 canlı Frostbone’u çağırır. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
+| C | Hunt | İmlece yakın rakibi dört saniyeliğine işaretler. Frostbone onu takip eder. İlk pençe isabeti beş ek hasar verir. |
+| Q | Black Grasp | Yerde ilerleyen karanlık 0,45 saniye sonra 68 birim içindeki rakipleri 1,1 saniye kökler. |
+| E | Homecoming | Ghoul havalanıp döner. 280 birim ötedeki on küçük yaratık merkeze koşar. İlk temasta patlarlar. Aynı hedef en fazla üç patlamadan hasar alır. |
+| Shift | Shadow | Yere girdikten sonra bir saniye boyunca hasar almaz ve %25 daha hızlı ilerler. |
+| Space | Double Jump | İlk sıçrayış sırasında tekrar basınca bulunduğu yükseklikten sıçrar. |
+| R | Death Wail | 0,6 saniye nefes alır, ardından 180 birim içindeki rakipleri 1,65 saniye sersemletir. Dört dalganın her biri dört hasar verir. |
+
+## Çekim ve test
+
+Aşağıdaki iki komut aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Video kaydı için FFmpeg gerekir.
+
+```sh
+cargo test --release --locked --features ghoul --bin field
+cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-film --frames 1380 --size 962x542 --video ghoul.mkv --wav ghoul.wav
+cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul --frames 1380 --size 962x542 --video practice.mkv --wav practice.wav
+```
+
+Sahne kendi doku atlasını kullanır. Varsayılan derlemede paket kapalıdır. Karakter henüz kahraman seçiminde, tarayıcıda veya çevrimiçi maçlarda yer almıyor. Hareketsiz hedeflerle yapılan bu test, hareketli bir rakibin kökten kaçışını veya takım dengesini ölçmez.
+
+## Görsel kaynaklar
+
+Derleme için gerekli dilimler ve ses bankası depoda. Kaynakları yeniden üretmek için üç Meshy arşivini ayrı klasörlere aç. Her klasörde aynı adı taşıyan FBX ile 2048 × 2048 renk dokusu olmalı. Aşağıdaki komutları depo kökünde Blender, FFmpeg ve Node.js 22.2 veya üzeriyle çalıştırabilirsin.
+
+```sh
+GHOUL_SOURCE=/path/to/unpacked blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/ghoul/extract.py
+node art/ghoul/bake.mjs
+node art/ghoul/sound.mjs /path/to/ghoul-effects.wav
+```
+
+Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini ortak eksenlere aktarır. `master.mjs` ve `minions.mjs` her karede eklem çevresindeki ağırlıklara göre yüzeyi hareket ettirir. `bake.mjs` bu pozları alttan yukarıya yatay dilimlere ayırır. Pençe, bilek ve baş konumları aynı pozdan hesaplanarak `tracks.json` dosyasına yazılır. Susuki 20 klipteki 654 pozu bu dilimlerden oluşturur. Dönüş ve yükseklik oyun sırasında uygulanır.
+
+Ses bankası, 18 saniyelik özgün efekt kaydı (48 kHz, stereo, 16 bit PCM) ve AFOR’un mevcut efektlerini kullanır. Ham kayıt ve FBX arşivleri depoya dahil değildir.

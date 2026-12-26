@@ -1,0 +1,220 @@
+//! Practice input and combat at the same 120 Hz step used by the game.
+use super::*;
+
+// One button edge, followed by any number of simulation ticks. Keep edges
+// separate from movement so a held direction never repeats an action.
+fn press(game: &mut Practice, button: impl FnOnce(&mut Keys)) {
+    let mut keys = Keys::default();
+    button(&mut keys);
+    game.control(&keys);
+}
+
+fn wait(game: &mut Practice, ticks: usize) {
+    for _ in 0..ticks {
+        game.step(&Keys::default(), STEP);
+    }
+}
+
+#[test]
+fn double_jump_preserves_height_then_lands_and_restores_both_jumps() {
+    let mut game = Practice::new(false);
+    let jump = |k: &mut Keys| k.hero.jump = true;
+    press(&mut game, jump);
+    wait(&mut game, 45);
+    let first = game.height();
+    assert!((65.0..66.0).contains(&first));
+    assert_eq!(game.jumps, 1);
+    press(&mut game, jump);
+    assert_eq!(game.jumps, 2);
+    assert_eq!(game.height(), first);
+    wait(&mut game, 36);
+    let second = game.height();
+    assert!(second > first + 30.);
+    press(&mut game, jump);
+    wait(&mut game, 12);
+    assert_eq!(game.jumps, 2);
+    assert!(game.height() < second);
+    wait(&mut game, 36);
+    assert_eq!(game.height(), 0.);
+    wait(&mut game, 12);
+    assert_eq!((game.action, game.jumps), (0, 0));
+    press(&mut game, jump);
+    wait(&mut game, 24);
+    assert_eq!(game.jumps, 1);
+    assert!(game.height() > 0.);
+}
+
+#[test]
+fn shadow_protects_and_accelerates_only_while_submerged() {
+    let mut game = Practice::new(false);
+    let right = Keys {
+        mv: [1., 0.],
+        ..Keys::default()
+    };
+    let start = game.pos;
+    for _ in 0..60 {
+        game.step(&right, STEP);
+    }
+    let walk = len(sub(game.pos, start));
+    assert!((walk - 120.).abs() < 0.01);
+    press(&mut game, |k| k.hero.dash = true);
+    wait(&mut game, 12);
+    game.struck(false);
+    assert_eq!(game.hp, 220.);
+    wait(&mut game, 18);
+    let start = game.pos;
+    for _ in 0..60 {
+        assert_eq!(game.shadow(), 1.);
+        game.struck(false);
+        game.step(&right, STEP);
+    }
+    assert_eq!(game.hp, 220.);
+    assert!((len(sub(game.pos, start)) - 1.25 * walk).abs() < 0.01);
+    wait(&mut game, 56);
+    game.struck(false);
+    assert_eq!(game.hp, 220.);
+    wait(&mut game, 10);
+    game.struck(false);
+    assert_eq!(game.hp, 205.);
+}
+
+#[test]
+fn grasp_erupts_at_the_committed_point_then_releases_after_one_point_one_seconds() {
+    let mut game = Practice::new(false);
+    game.aim = PADS[0];
+    press(&mut game, |k| k.skills[0] = true);
+    wait(&mut game, 53);
+    assert_eq!(game.foes[0].hp, 250.);
+    assert_eq!(game.foes[0].root, 0.);
+    game.aim = PADS[1];
+    wait(&mut game, 2);
+    assert_eq!(game.foes[0].hp, 235.);
+    assert!((game.foes[0].root - 1.1).abs() < 0.01);
+    assert_eq!((game.foes[1].hp, game.foes[1].root), (250., 0.));
+    wait(&mut game, 129);
+    assert!(game.foes[0].root > 0.);
+    wait(&mut game, 4);
+    assert_eq!((game.foes[0].hp, game.foes[0].root), (235., 0.));
+}
+
+#[test]
+fn wail_holds_both_targets_continuously_for_four_pulses_then_releases() {
+    let mut game = Practice::new(false);
+    game.pos = HOME;
+    let right = Keys {
+        mv: [1., 0.],
+        ..Keys::default()
+    };
+    press(&mut game, |k| k.secondary = true);
+    let mut pulses = Vec::new();
+    for tick in 1..=310 {
+        let before = game.foes[0].hp;
+        game.step(&right, STEP);
+        assert_eq!(game.pos, HOME);
+        assert_eq!(game.foes[0].hp, game.foes[1].hp);
+        if game.foes[0].hp != before {
+            assert_eq!(before - game.foes[0].hp, 4.);
+            pulses.push(tick as f32 * STEP);
+        }
+        for foe in game.foes {
+            match tick {
+                1..=71 | 272.. => assert_eq!(foe.stun, 0.),
+                74..=269 => assert!(foe.stun > 0., "stun dropped on tick {tick}"),
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(pulses.len(), 4);
+    for (time, expected) in pulses.iter().zip([0.60, 1.0125, 1.425, 1.8375]) {
+        assert!((time - expected).abs() < STEP + 0.0001);
+    }
+    assert_eq!(game.foes[0].hp, 234.);
+}
+
+#[test]
+fn rake_alternates_and_hits_each_target_once_at_contact() {
+    let mut game = Practice::new(false);
+    game.pos = HOME;
+    for (expected_action, hp) in [(1, 250.), (2, 236.), (1, 222.)] {
+        press(&mut game, |k| k.primary = true);
+        wait(&mut game, 34);
+        assert_eq!(game.action, expected_action);
+        assert_eq!(game.foes.map(|f| f.hp), [hp; 2]);
+        wait(&mut game, 1);
+        assert_eq!(game.foes.map(|f| f.hp), [hp - 14.; 2]);
+        wait(&mut game, 44);
+        assert_eq!(game.foes.map(|f| f.hp), [hp - 14.; 2]);
+        assert_eq!(game.action, 0);
+    }
+}
+
+#[test]
+fn recall_keeps_damage_and_only_death_starts_the_twelve_second_cooldown() {
+    let mut game = Practice::new(false);
+    let call = |k: &mut Keys| k.skills[2] = true;
+    press(&mut game, call);
+    wait(&mut game, 96);
+    let original = game.pet.unwrap().pos;
+    game.struck(true);
+    assert_eq!(game.pet.unwrap().hp, 135.);
+    game.aim = [1000., 800.];
+    press(&mut game, call);
+    wait(&mut game, 96);
+    let recalled = game.pet.unwrap();
+    assert!(len(sub(recalled.pos, original)) > 120.);
+    assert_eq!(recalled.hp, 135.);
+    assert_eq!(game.cd[1], 0.);
+    for _ in 0..9 {
+        game.struck(true);
+    }
+    assert!(game.pet.is_none());
+    assert_eq!(game.cd[1], 12.);
+    press(&mut game, call);
+    wait(&mut game, 1400);
+    assert!(game.pet.is_none());
+    assert!(game.cd[1] > 0.);
+    wait(&mut game, 42);
+    assert_eq!(game.cd[1], 0.);
+    press(&mut game, call);
+    wait(&mut game, 40);
+    assert_eq!(game.pet.unwrap().hp, 150.);
+}
+
+#[test]
+fn practice_pack_fits_the_same_atlas_budget_and_all_clips_have_sockets() {
+    files::mount(PACK).unwrap();
+    let assets = susuki::assets::load_packs(
+        &super::DIRS
+            .iter()
+            .map(std::path::Path::new)
+            .collect::<Vec<_>>(),
+        None,
+    )
+    .unwrap();
+    assert!(
+        assets.atlas_h <= 4096,
+        "practice atlas needs {} rows",
+        assets.atlas_h
+    );
+    let mut scene = meadow::arena().scene;
+    let mut game = Practice::new(true);
+    for (name, track) in &game.tracks {
+        let def = &assets.defs[assets.def(name).unwrap()];
+        assert_eq!(track.len(), def.paints[0].frames.len());
+        assert!(track.iter().flatten().flatten().all(|v| v.is_finite()));
+    }
+    let mut actions = [false; 10];
+    let mut largest_wave = 0;
+    while !game.done() {
+        game.auto(&mut scene, &assets, 0., 1. / 60.);
+        actions[game.action] = true;
+        largest_wave = largest_wave.max(game.imps.len());
+        assert!(scene
+            .objects
+            .iter()
+            .all(|o| o.alt.is_finite() && o.scale > 0. && o.pos.iter().all(|v| v.is_finite())));
+    }
+    assert!(actions.into_iter().all(|seen| seen));
+    assert_eq!(largest_wave, 10);
+    assert!(game.pet.is_some() && game.imps.is_empty());
+}

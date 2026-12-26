@@ -242,7 +242,7 @@ pub fn build(assets: &Assets) -> Result<Meadow, String> {
     }
     Ok(Meadow {
         scene,
-        world: court_bounds(solids),
+        world: court_bounds(solids, TARGETS),
         screens,
     })
 }
@@ -261,13 +261,13 @@ pub fn arena() -> Meadow {
     }];
     Meadow {
         scene,
-        world: court_bounds(Vec::new()),
+        world: court_bounds(Vec::new(), TARGETS),
         screens: Vec::new(),
     }
 }
 
-fn court_bounds(mut solids: Vec<Collider>) -> World {
-    for pos in TARGETS {
+pub(super) fn court_bounds(mut solids: Vec<Collider>, targets: [V; 2]) -> World {
+    for pos in targets {
         solids.push(Collider::new(
             Solid::Round(15.),
             pos,
