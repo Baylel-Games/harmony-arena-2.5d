@@ -212,11 +212,24 @@ impl<const N: usize> Battlefield<N> {
             && !players[i].ward.phasing()
     }
 
+    // Both seats of a team share the same terrain and hostile branches.
+    // Neutral camps have no allied Elder. Test from the source's side at
+    // selection and again when the missile lands, even after its owner dies.
+    pub(super) fn clear_shot(players: &[Box<Field>; N], team: usize, from: V, to: V) -> bool {
+        let clear = |side: usize| players[side].roster.a.clear(from, to);
+        if team == NEUTRAL {
+            clear(0) && clear(1)
+        } else {
+            clear(team)
+        }
+    }
+
     fn choose(&self, u: Unit, players: &[Box<Field>; N]) -> Option<(Target, V)> {
         if u.station == 3 {
             return None;
         }
         let rival = 1 - u.team;
+        let clear = |p| Self::clear_shot(players, u.team, u.p, p);
         let mut best = CHASE;
         let mut found = None;
         for (i, t) in self.units.iter().enumerate() {
@@ -224,7 +237,7 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let d = dist(u.p, t.p);
-            if d < best {
+            if d < best && clear(t.p) {
                 best = d;
                 found = Some((Target::Unit(i), t.p));
             }
@@ -234,10 +247,7 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             };
             let d = dist(u.p, p);
-            if d < best
-                && usize::from(p[1] > HOME[1]) == u.lane
-                && players[owner].roster.a.clear(u.p, p)
-            {
+            if d < best && usize::from(p[1] > HOME[1]) == u.lane && clear(p) {
                 best = d;
                 found = Some((target, p));
             }
@@ -254,7 +264,7 @@ impl<const N: usize> Battlefield<N> {
             }
             let enemy = players[j].position;
             let d = dist(u.p, enemy);
-            if d < best.min(160.) && players[j].roster.a.clear(u.p, enemy) {
+            if d < best.min(160.) && clear(enemy) {
                 best = d;
                 found = Some((Target::Hero(j), enemy));
             }
@@ -273,6 +283,7 @@ impl<const N: usize> Battlefield<N> {
             if d < best
                 && (found.is_none() || d < 65. || (index == CORE && u.captain))
                 && (index != CORE || u.station > 1)
+                && clear(post.p)
             {
                 best = d;
                 found = Some((Target::Post(id), post.p));
@@ -464,6 +475,7 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let rival = 1 - p.team;
+            let clear = |to| Self::clear_shot(players, p.team, p.p, to);
             p.cooldown = p.cooldown.saturating_sub(1);
             p.aggro = p.aggro.saturating_sub(1);
             p.flash = p.flash.saturating_sub(1);
@@ -472,9 +484,7 @@ impl<const N: usize> Battlefield<N> {
                 .step_by(2)
                 .filter(|&j| {
                     let enemy = players[j].position;
-                    self.visible(players, j)
-                        && dist(enemy, p.p) <= p.reach()
-                        && players[j].roster.a.clear(p.p, enemy)
+                    self.visible(players, j) && dist(enemy, p.p) <= p.reach() && clear(enemy)
                 })
                 .min_by(|&a, &b| {
                     let best = |j: usize| {
@@ -491,7 +501,7 @@ impl<const N: usize> Battlefield<N> {
             for (j, u) in self.units.iter().enumerate() {
                 if u.team == rival && u.alive() {
                     let d = dist(p.p, u.p);
-                    if d < nearest {
+                    if d < nearest && clear(u.p) {
                         nearest = d;
                         focus = Some(Target::Unit(j));
                     }
@@ -502,7 +512,7 @@ impl<const N: usize> Battlefield<N> {
                     continue;
                 };
                 let d = dist(p.p, at);
-                if d < nearest && players[owner].roster.a.clear(p.p, at) {
+                if d < nearest && clear(at) {
                     nearest = d;
                     focus = Some(target);
                 }
@@ -541,6 +551,9 @@ impl<const N: usize> Battlefield<N> {
     }
 
     fn impact(&mut self, players: &mut [Box<Field>; N], b: Missile) {
+        if !Self::clear_shot(players, b.team, xy(b.start), b.to) {
+            return;
+        }
         match b.target {
             Target::Post(id) => {
                 self.damage_from(id, b.force, b.source, HitSound::Normal);
@@ -580,9 +593,7 @@ impl<const N: usize> Battlefield<N> {
                 if a.immune || f.ward.phasing() || a.knock.is_some() || a.hp <= 0. {
                     return;
                 }
-                if (b.kind == EventKind::Sword && (a.z > 57. || dist(xy(b.start), a.p) > 83.))
-                    || (!tower && !a.clear(xy(b.start), a.p))
-                {
+                if b.kind == EventKind::Sword && (a.z > 57. || dist(xy(b.start), a.p) > 83.) {
                     return;
                 }
                 if covered || guarded {

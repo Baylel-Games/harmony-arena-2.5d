@@ -116,6 +116,7 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 - **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
 - **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
 - **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık menzildeki düşmanlara birer ok gönderir. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
+  - Arena düellosunda ok havadayken Kumbaba Mirage kullanırsa önceden atılmış ok onu takip eder. Twin Gates ve serbest Arena’da gizlenmek takibi keser. Daha önce çağrılan birimler bu kuralı değiştirmez.
 - **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
 
 | Ok seçimi | Sol tık isabeti | R isabeti |
@@ -149,6 +150,7 @@ Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan so
 
 - **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
 - **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak her 0,58 saniyede bir dal fırlatırsın. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
+  - Dost kule ve minyonlar dalların arasından ateş edebilir. Rakip kuleler ve minyonlar duvarın arkasındaki hedefi göremez. İsabetten önce araya duvar girmesi de atışı durdurur.
 - **Q** ile en fazla 500 birim uzağa 65 canlı küçük bir Treant çağır. 12 saniye yaşar, her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki küçük Treant’ın yerini yenisi alır. R ile çağırdığın büyük Treant ayrı kalır.
   - **LINK** sırasında Treant ile aranda en fazla 550 birim var. Bir rakibe, minyona veya kamp yaratığına nişan alarak Treant’ı o hedefe yönlendir.
   - Twin Gates’te uzaklaştığında Treant **PUSH** durumuna geçer. En yakın koridordan ilerler. Geçerli bir hedef göstermediğinde de koridordaki rakiplere saldırır. Kule ve core’a ancak yapı açıksa ve dost dalga desteği varsa vurabilir. Tek başına bu desteği sağlayamaz.

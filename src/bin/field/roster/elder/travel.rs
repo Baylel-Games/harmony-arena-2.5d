@@ -388,7 +388,7 @@ impl Travel {
             self.rush = Some((a.mv, a.z, 0.));
         }
     }
-    pub(super) fn passive(&mut self, a: &mut Arena) {
+    pub(super) fn passive(&mut self, a: &mut Arena, spring_blocked: bool) {
         if a.z <= 0. {
             self.lifted = false;
         }
@@ -412,6 +412,7 @@ impl Travel {
                 if *lock > 0. { 0.33 } else { 0.87 },
             );
             if *lock <= 0.
+                && !spring_blocked
                 && a.z < 13.
                 && a.vz <= 0.
                 && dist(a.p, *p) <= PAD_RADIUS

@@ -126,7 +126,7 @@ impl<const N: usize> Battlefield<N> {
             let visible = |&i: &usize| {
                 self.visible(players, i)
                     && dist(players[i].position, center) <= AGGRO
-                    && players[i].roster.a.clear(center, players[i].position)
+                    && Self::clear_shot(players, NEUTRAL, center, players[i].position)
             };
             let rival = if self.alert[camp] == 0 {
                 None
@@ -158,7 +158,7 @@ impl<const N: usize> Battlefield<N> {
                     let range = if u.bow { 228. } else { 51. };
                     let distance = dist(u.p, p);
                     u.yaw = facing(towards(u.p, p));
-                    if distance <= range && players[i].roster.a.clear(u.p, p) {
+                    if distance <= range && Self::clear_shot(players, NEUTRAL, u.p, p) {
                         if u.cooldown == 0 {
                             u.cooldown = if u.bow { 88 } else { 73 };
                             u.swing = if u.bow { 21 } else { 17 };

@@ -1902,6 +1902,101 @@ mod menu_tests {
     }
 
     #[test]
+    fn rematch_centers_every_portrait_and_labels_the_clickable_elder_with_seven() {
+        let (mut g, mut scene) = start_game();
+        g.room = Some(Room::new(Scorch, 0));
+        g.enter(&mut scene, art(), Colossus).unwrap();
+        g.battle.as_mut().unwrap().view.phase = Phase::Won(0);
+        let mut ui = Ui::default();
+        let mut digit = Ui::default();
+        digit.text(0., 0., 1., [255; 4], "7");
+        for size in [[320., 180.], [440., 270.], [800., 450.]] {
+            g.rematch = None;
+            ui.clear(size);
+            g.ui(&mut ui, &UiInput::default());
+            let [panel, _, width, _] = ui
+                .quads
+                .iter()
+                .rev()
+                .find(|q| q.colour == interface::INK && q.rect[3] > 120.)
+                .unwrap()
+                .rect;
+            let cards = HEROES.map(|hero| {
+                ui.quads
+                    .iter()
+                    .rev()
+                    .find(|q| q.uv[0] == hero as usize as f32 * 144. && q.uv[2..] == [40., 40.])
+                    .unwrap()
+                    .rect
+            });
+            let [x, y, w, h] = cards[Elder as usize];
+            let left = cards[0][0] - panel;
+            let right = panel + width - x - w;
+            assert!(left > 0. && right > 0. && (right - left).abs() <= 1.);
+            assert!(cards
+                .windows(2)
+                .all(|pair| pair[0][0] + pair[0][2] < pair[1][0]));
+            let labels: Vec<_> = ui
+                .quads
+                .iter()
+                .filter(|q| (x..x + w).contains(&q.rect[0]) && q.rect[1] == y + h + 4.)
+                .map(|q| q.uv)
+                .collect();
+            assert_eq!(labels, [digit.quads[0].uv]);
+            ui.clear(size);
+            g.ui(
+                &mut ui,
+                &UiInput {
+                    pointer: Some([x + w * 0.5, y + h * 0.5]),
+                    click: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(g.rematch, Some(Elder));
+        }
+    }
+
+    #[test]
+    fn held_branch_wall_fires_nine_spears_in_the_same_time_at_different_frame_rates() {
+        for fps in [30, 60, 120] {
+            let (mut g, mut scene) = start_game();
+            let mut room = Room::new(Elder, 0);
+            room.siege = true;
+            room.offline = true;
+            g.room = Some(room);
+            g.enter(&mut scene, art(), Colossus).unwrap();
+            let d = &mut g.battle.as_mut().unwrap().view;
+            d.phase = Phase::Live(LIMIT);
+            assert!(d.siege.as_mut().unwrap().progress[0].learn(B));
+            let mut k = Keys::default();
+            k.skills[2] = true;
+            let dt = 1. / fps as f32;
+            for _ in 0..fps * 3 / 2 {
+                g.update(&mut scene, art(), &k, 0., dt);
+                k.skills[2] = false;
+            }
+            let r = &g.battle.as_ref().unwrap().view.players[0].roster;
+            assert_eq!(r.grove.branches(), 9);
+            assert_eq!(r.grove.spears, 0);
+            // Hold the real RMB action. At 30 Hz the second local step uses
+            // Command::hold(), at 120 Hz two samples merge before each step.
+            k.skills[2] = true;
+            k.hero.guard_held = true;
+            for _ in 0..fps * 51 / 10 {
+                g.update(&mut scene, art(), &k, 0., dt);
+                k.skills[2] = false;
+            }
+            let d = &g.battle.as_ref().unwrap().view;
+            let r = &d.players[0].roster;
+            assert_eq!(d.frame, 90 + 306);
+            assert_eq!(r.grove.spears, 9, "{fps} FPS");
+            assert_eq!(r.grove.branches(), 0);
+            assert_eq!(r.a.uses[Q], 0);
+            assert_eq!(r.a.uses[B], 1);
+        }
+    }
+
+    #[test]
     fn learning_little_treant_needs_a_fresh_press_to_summon() {
         let (mut g, mut scene) = start_game();
         let mut room = Room::new(Elder, 0);

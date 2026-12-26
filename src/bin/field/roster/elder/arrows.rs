@@ -54,9 +54,7 @@ impl Parasite {
             add((t * 120.).round() as u32);
         }
     }
-    // Lives on the attacker's target slot so a parry or invulnerability
-    // restores the old mark in the same pass that rejects the impact.
-    fn apply() -> Self {
+    pub(in crate::roster) fn apply() -> Self {
         Self {
             left: 4.,
             ..Default::default()
@@ -289,7 +287,13 @@ impl Grove {
             if let Some(i) = hit {
                 a.hit(i, [10., 10., 16., 12.][k], tint);
                 if k == 2 && a.hero_target(i) {
-                    a.foes[i].parasite = Parasite::apply();
+                    // A defended hit must not replace the existing seed.
+                    // Practice has no defender pass, so plant immediately.
+                    if a.dueling {
+                        a.foes[i].seed_hit = true;
+                    } else {
+                        a.foes[i].parasite = Parasite::apply();
+                    }
                     a.foes[i].tag("PARASITE", 0.69);
                 }
             }

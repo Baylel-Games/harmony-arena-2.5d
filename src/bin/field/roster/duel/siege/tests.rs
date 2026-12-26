@@ -310,7 +310,7 @@ fn lane_report() {
     let limit = std::env::var("LANE_LIMIT")
         .ok()
         .and_then(|v| v.parse::<u32>().ok())
-        .unwrap_or(720);
+        .unwrap_or(if dual && trace.is_none() { 5400 } else { 720 });
     let enemy = std::env::var("LANE_HERO")
         .ok()
         .map_or(Scorch, |s| Hero::from_scene(&s));
@@ -402,6 +402,12 @@ fn lane_report() {
                     m.kills,
                     m.deaths
                 );
+                // Short single-hero traces may deliberately stop mid-match.
+                // A balance run may not count an unfinished game as a result.
+                if dual && trace.is_none() {
+                    assert!(m.winner().is_some(),
+                        "{h:?}/{rival:?} unfinished after {limit}s, increase LANE_LIMIT");
+                }
             });
         }
     });
@@ -520,6 +526,98 @@ fn the_core_has_the_final_word_and_rematch_starts_cleanly() {
         assert_eq!(p.roster.a.foes.len(), Siege::SLOTS);
         assert_eq!(m.progress[i], Progress::default());
         assert!(dist(p.position, base(i)) < 1.);
+    }
+}
+
+#[test]
+fn tower_sight_and_a_flying_shot_use_the_shooters_side_of_a_branch_wall() {
+    for team in 0..2 {
+        let enemy = 1 - team;
+        for owner in [team, enemy] {
+            let (mut d, mut boards) = full_kits([Elder; 2]);
+            let id = post_id(team, 0, 0);
+            let map = d.siege.as_mut().unwrap();
+            map.wave = 3;
+            let tower = map.posts[id].p;
+            let mut pos = [O; 2];
+            pos[team] = add(tower, [sign(enemy) * 48., 0.]);
+            pos[enemy] = add(tower, [sign(enemy) * 232., 0.]);
+            d.stage(pos);
+            let mut keys = Keys::default();
+            keys.skills[2] = true;
+            let cast = Command::free_point(&keys, pos[1 - owner]);
+            for frame in 0..80 {
+                let mut cmds = [Command::default(); 2];
+                if frame >= 9 {
+                    cmds[owner] = if frame == 9 { cast } else { cast.hold() };
+                }
+                d.step(&mut boards, art(), cmds);
+                if frame == 33 {
+                    let map = d.siege.as_ref().unwrap();
+                    assert_eq!(map.posts[id].focus, Some(Target::Hero(enemy)));
+                    assert!(map.shots.iter().any(|b| b.source == Actor::Post(id)));
+                }
+            }
+            let friendly = owner == team;
+            assert_eq!(d.players[team].roster.a.clear(tower, pos[enemy]), friendly);
+            let map = d.siege.as_ref().unwrap();
+            assert_eq!(
+                map.posts[id].focus,
+                friendly.then_some(Target::Hero(enemy)),
+                "team={team}, wall={owner}"
+            );
+            assert_eq!(
+                d.players[enemy].roster.a.hp,
+                Elder.hp() - if friendly { 28.75 } else { 0. }
+            );
+        }
+    }
+}
+
+#[test]
+fn allied_archers_see_and_hit_through_a_partners_wall_but_not_enemy_branches() {
+    for owner in [2, 3] {
+        let (mut d, mut boards) = Contest::new(art(), [Scorch, Scorch, Elder, Elder]).unwrap();
+        d.set_siege();
+        d.phase = Phase::Live(LIMIT);
+        let m = d.siege.as_mut().unwrap();
+        m.wave = 3;
+        assert!(m.progress[owner].learn(B));
+        let pos = [base(0), base(1), at(-130., -ROAD), at(68., -ROAD)];
+        d.stage(pos);
+        let mut keys = Keys::default();
+        keys.skills[2] = true;
+        let mut cmd = Command::free_point(&keys, pos[owner ^ 1]);
+        for _ in 0..65 {
+            let mut input = [Command::default(); 4];
+            input[owner] = cmd;
+            d.step(&mut boards, art(), input);
+            cmd = cmd.hold();
+        }
+        let map = d.siege.as_mut().unwrap();
+        let origin = at(-82., -ROAD);
+        map.units[0] = Unit {
+            team: 0,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            bow: true,
+            p: origin,
+            ..Unit::default()
+        };
+        map.advance(&mut d.players);
+        let arrow = map.shots.iter().any(|b| b.target == Target::Hero(3));
+        assert_eq!(arrow, owner == 2);
+        // The archer's side sees its partner's wall as open. A neutral
+        // shooter at that same location is stopped by either wall.
+        assert!(!Battlefield::clear_shot(
+            &d.players, NEUTRAL, origin, pos[3]
+        ));
+        map.units[0].held = u8::MAX;
+        for _ in 0..28 {
+            map.advance(&mut d.players);
+        }
+        let hit = Elder.hp() - d.players[3].roster.a.hp;
+        assert!((hit - if owner == 2 { 9. * 0.62 } else { 0. }).abs() < 0.001);
     }
 }
 

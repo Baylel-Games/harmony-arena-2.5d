@@ -342,12 +342,18 @@ impl<const N: usize> Contest<N> {
             })
         });
         let previous = self.players.each_ref().map(|f| f.combo_holds());
+        // A pad can launch without input. Sample control before either
+        // player ticks, including a catch made on the preceding half-frame.
+        let spring_blocked: [_; N] = std::array::from_fn(|i| {
+            self.players[i].roster.hero() == Elder && self.control(i).held()
+        });
         let growth = Growth::sample(&self.players);
         let base = base_slots::<N>(siege);
         let mut pet_damage = [[0.; elder::PETS]; N];
         let mut outgoing = [[Contact::default(); N]; N];
         for (i, f) in self.players.iter_mut().enumerate() {
             bind(f, i, &old, self.siege.as_deref(), &growth);
+            f.roster.grove.spring_blocked = spring_blocked[i];
             let keys = f.input;
             f.tick(&mut boards.boards[i], &keys);
             let a = &mut f.roster.a;
@@ -469,7 +475,12 @@ impl<const N: usize> Contest<N> {
                     }
                     let delta = sub(a.p, b.p);
                     let target = &mut self.players[i].roster.a.foes[slot];
-                    *target = status[i][j];
+                    // The old seed's timer already advanced this substep.
+                    // Restoring an expired warning would detonate it again.
+                    *target = Dummy {
+                        parasite: target.parasite,
+                        ..status[i][j]
+                    };
                     target.tick();
                     if !live || !old[i].alive {
                         continue;
@@ -494,6 +505,9 @@ impl<const N: usize> Contest<N> {
                     continue;
                 }
                 grounded[j] |= a.foes[slot].pull_down && incoming > 0.;
+                if a.foes[slot].seed_hit {
+                    self.players[i].roster.a.foes[slot].parasite = elder::Parasite::apply();
+                }
                 caught[j] |= catching;
                 record(i, j, incoming, contact.strike);
                 // Overlapping pulls use the stronger displacement, never

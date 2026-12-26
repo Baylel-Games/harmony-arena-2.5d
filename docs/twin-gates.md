@@ -132,23 +132,23 @@ Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley oklar
 
 ### 0.7.1 bot maçları
 
-Her eşleşmede iki taraf da hem doğuda hem batıda oynadı. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 72 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 7,5 saniyeydi.
+Windows x64 üzerinde Rust 1.100.1 ile her eşleşmeyi hem doğudan hem batıdan oynattık. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 74 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 4,5 saniyeydi. En uzun maçta güneyden başlayan iki Kumbaba 76 dakika 14 saniye oynadı.
 
 Tabloya iki tarafın aynı kahramanı seçtiği 14 maçı katmadık. Her kahraman diğer altı kahramanın her biriyle dörder maç yaptı.
 
 | Kahraman | Kuzey | Güney | Toplam galibiyet |
 | --- | ---: | ---: | ---: |
 | Kumbaba | 12/12 | 12/12 | 24/24 |
-| Scorch | 9/12 | 8/12 | 17/24 |
+| Scorch | 8/12 | 8/12 | 16/24 |
 | Abar’aku | 1/12 | 1/12 | 2/24 |
 | Colossus | 2/12 | 3/12 | 5/24 |
 | Bekonto | 4/12 | 3/12 | 7/24 |
 | Star Boy | 5/12 | 5/12 | 10/24 |
-| Elder | 9/12 | 10/12 | 19/24 |
+| Elder | 10/12 | 10/12 | 20/24 |
 
-Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi önceki sürüme göre 53 saniye uzadı. Rakiplerinin yıktığı toplam kule sayısı 12’den 24’e çıktı. Kumbaba’nın takımı 87 kule yıktı ve 109 kamp aldı. Rakipleri 56 kamp aldı. Kumbaba 24 maçın 14’ünde rakibinden daha az kahraman öldürmesine rağmen kazandı.
+Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi önceki Windows denemesine göre 77 saniye uzadı. Rakiplerinin yıktığı toplam kule sayısı 12’den 25’e çıktı. Kumbaba’nın takımı 87 kule yıktı ve 108 kamp aldı. Rakipleri 56 kamp aldı. Kumbaba 24 maçın 14’ünde rakibinden daha az kahraman öldürmesine rağmen kazandı.
 
-Elder, Scorch’a karşı dört maçın üçünü kazandı. Kumbaba’ya dört kez yenildi. Diğer dört kahramana karşı 16 maçını da kazandı. Bunlar botların aynı koşullardaki bire bir maçları. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
+Elder, Kumbaba’ya dört kez yenildi. Diğer beş kahramana karşı 20 maçını da kazandı. Bu sonuçlar tek bir ortamda çalışan botların bire bir maçlarını gösteriyor. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
 
 <details>
 <summary>0.7.0 sonuçları</summary>
@@ -225,10 +225,12 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 <details>
 <summary>0.7.1 sürümünde 98 maçı yeniden çalıştırma</summary>
 
-`lane_report` bir seferde yedi kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok.
+`lane_report` bir seferde yedi kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok. İki botlu tam denemede kazanan çıkmazsa test hata verir. Süreyi artırıp o eşleşmeyi tekrar çalıştır. Kısa bir bölümü incelemek için `LANE_TRACE` ile tek kahraman seçebilirsin.
 
 ~~~powershell
 $env:DUAL_BOTS = '1'
+$env:LANE_TRACE = $null
+$env:LANE_RIVALS = $null
 $env:LANE_LIMIT = '5400'
 try {
     foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder')) {

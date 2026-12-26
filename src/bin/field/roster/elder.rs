@@ -55,6 +55,7 @@ pub(super) struct Grove {
     garden: garden::Garden,
     // Recomputed from the shared start-of-substep snapshot, never player input.
     pub(super) lane: Option<LaneOrder>,
+    pub(super) spring_blocked: bool,
     // Distinguish the old body from its replacement while an arrow is flying.
     pub(super) sapling_id: u32,
     travel: travel::Travel,
@@ -262,7 +263,7 @@ impl Grove {
         }
         self.arrows(a);
         self.bites += self.garden.step(a, self.held_target(), self.lane);
-        self.travel.passive(a);
+        self.travel.passive(a, self.spring_blocked);
         if !a.tumbling() {
             if a.buttons.tap[L] {
                 self.buffered = 0.25;

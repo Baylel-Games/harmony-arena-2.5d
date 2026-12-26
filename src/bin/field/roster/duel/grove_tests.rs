@@ -271,6 +271,158 @@ fn thornfruit_punishes_a_real_flicker_but_not_running_or_switching_out() {
 }
 
 #[test]
+fn parrying_a_detonating_thornfruit_reflects_exactly_once() {
+    let (mut d, mut b) = game([Elder, StarBoy], false, [[-95., 0.], [95., 0.]]);
+    let [me, them] = d.players.each_ref().map(|p| p.position);
+    let mut basic = Keys::default();
+    basic.hero.attack_held = true;
+    play(&mut d, &mut b, 0, Command::free_point(&basic, them), 86);
+    play(&mut d, &mut b, 0, Command::default(), 19);
+    assert_eq!(d.players[1].roster.a.hp, StarBoy.hp() - 36.);
+    let mut blink = at(SHIFT, add(them, [180., 0.]));
+    blink.mv = [127, 0];
+    play(&mut d, &mut b, 1, blink, 9);
+    play(&mut d, &mut b, 1, Command::default(), 7);
+    d.switch_hero(1, Kumbaba);
+    let before = d.players[1].roster.a.hp;
+    let mut guard = Keys::default();
+    guard.hero.guard_held = true;
+    guard.skills[2] = true;
+    play(&mut d, &mut b, 1, Command::free_point(&guard, me), 48);
+    assert_eq!(d.players[0].roster.a.hp, Elder.hp() - 15. * 0.65);
+    play(&mut d, &mut b, 1, Command::default(), 40);
+    assert_eq!(d.players[0].roster.a.hp, 215.25);
+    assert_eq!(d.players[1].roster.a.hp, before);
+    assert_eq!(d.control(1).net, 0.);
+}
+
+#[test]
+fn parrying_the_fruit_does_not_plant_a_mark_for_a_later_flicker() {
+    let (mut d, mut b) = game([Elder, Kumbaba], false, [[-95., 0.], [95., 0.]]);
+    let [me, them] = d.players.each_ref().map(|p| p.position);
+    let mut keys = Keys::default();
+    keys.hero.attack_held = true;
+    let basic = Command::free_point(&keys, them);
+    let mut keys = Keys::default();
+    keys.hero.guard_held = true;
+    keys.skills[2] = true;
+    let guard = Command::free_point(&keys, me);
+    for frame in 0..105 {
+        let shoot = if frame < 86 {
+            basic
+        } else {
+            Command::default()
+        };
+        let block = match frame {
+            0..63 => Command::default(),
+            63 => guard,
+            _ => guard.hold(),
+        };
+        d.step(&mut b, art(), [shoot, block]);
+    }
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 20.);
+    assert_eq!(d.players[0].roster.a.hp, Elder.hp() - 16. * 0.65);
+    d.switch_hero(1, StarBoy);
+    let hp = d.players[1].roster.a.hp;
+    let mut blink = at(SHIFT, add(them, [180., 0.]));
+    blink.mv = [127, 0];
+    play(&mut d, &mut b, 1, blink, 9);
+    play(&mut d, &mut b, 1, Command::default(), 29);
+    assert_eq!(d.players[1].roster.a.hp, hp);
+    assert_eq!(d.control(1).net, 0.);
+}
+
+#[test]
+fn a_leaf_spring_under_a_vine_capture_cannot_skip_the_burst_or_stun() {
+    let (mut d, mut b) = game([Elder; 2], false, [[-45., 0.], [45., 0.]]);
+    let them = d.players[1].position;
+    let vine = at(E, them);
+    let leaf = at(SHIFT, add(them, [60., 0.]));
+    let mut caught = false;
+    let mut highest = 0_f32;
+    for frame in 0..95 {
+        let mut step = if frame == 0 { leaf } else { leaf.hold() };
+        if frame < 5 {
+            step.mv = [127, 0];
+        }
+        d.step(
+            &mut b,
+            art(),
+            [if frame == 0 { vine } else { vine.hold() }, step],
+        );
+        if d.captured(1) {
+            caught = true;
+            highest = highest.max(d.players[1].roster.a.z);
+        } else if caught {
+            break;
+        }
+    }
+    assert!(
+        caught && !d.captured(1),
+        "caught={caught}, hp={}, height={}",
+        d.players[1].roster.a.hp,
+        d.players[1].roster.a.z
+    );
+    assert_eq!(d.players[1].roster.a.uses[SHIFT], 1);
+    assert_eq!(highest, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Elder.hp() - 3. - 20.);
+    assert!(d.control(1).stun >= 1. - STEP * 2.);
+}
+
+#[test]
+fn a_retired_bloom_does_not_change_sky_volley_tracking_through_mirage() {
+    for (siege, plant) in [(false, false), (false, true), (true, false), (true, true)] {
+        let (mut d, mut b) = game([Bekonto, Elder], siege, [[-310., 0.], [310., 0.]]);
+        let base = d.players[0].roster.a.foes.len();
+        let [me, them] = d.players.each_ref().map(|p| p.position);
+        let prep = if plant {
+            at(C, add(them, [0., 130.]))
+        } else {
+            Command::default()
+        };
+        play(&mut d, &mut b, 1, prep, 38);
+        assert_eq!(d.players[1].roster.grove.pets_alive(), plant);
+        d.switch_hero(1, Kumbaba);
+        assert!(!d.players[1].roster.grove.pets_alive());
+        let mut vanished = false;
+        for frame in 0..98 {
+            let shot = match frame {
+                0 => at(R, them),
+                51 => at(L, them),
+                _ => Command::default(),
+            };
+            let mirage = if frame == 44 {
+                at(E, me)
+            } else {
+                Command::default()
+            };
+            d.step(&mut b, art(), [shot, mirage]);
+            if frame == 51 {
+                assert_eq!(
+                    d.players[0].roster.hunter.salvos,
+                    1,
+                    "plant={plant} hidden={} z={}",
+                    d.players[1].ward.concealed(),
+                    d.players[0].roster.a.z
+                );
+                assert!(!d.players[1].ward.concealed());
+            }
+            if d.players[1].ward.concealed() && d.players[1].roster.a.hp == Kumbaba.hp() {
+                vanished = true;
+            }
+        }
+        assert!(vanished);
+        assert_eq!(d.players[0].roster.a.foes.len() > base, plant);
+        let taken = Kumbaba.hp() - d.players[1].roster.a.hp;
+        let expected = if siege { 0. } else { 15.561 };
+        assert!(
+            (taken - expected).abs() < 0.001,
+            "siege={siege} plant={plant} damage={taken}"
+        );
+    }
+}
+
+#[test]
 fn a_parked_vine_catches_a_crossing_hero_before_guidance_ends() {
     let (mut d, mut b) = game([Elder, Bekonto], false, [[-125., 0.], [102., 88.]]);
     let p = add(HOME, [102., 0.]);

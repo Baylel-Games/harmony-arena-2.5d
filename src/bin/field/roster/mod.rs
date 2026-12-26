@@ -265,6 +265,7 @@ struct Dummy {
     structure: bool,
     lane_unit: bool,
     parasite: elder::Parasite,
+    seed_hit: bool,
     moving_fast: bool,
     pull_down: bool,
     hips: V,
@@ -293,6 +294,7 @@ impl Dummy {
     }
     fn tick(&mut self) {
         self.pull_down = false;
+        self.seed_hit = false;
         self.burn.tick();
         for v in [
             &mut self.stun,

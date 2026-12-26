@@ -440,13 +440,14 @@ impl Hunter {
             let last = b.pos;
             b.t += STEP;
             let u = sat(b.t / b.duration);
-            // A vanishing target leaves the bolt on its last trajectory.
-            // Never bend a live shot to an empty slot outside the map.
-            let mark = b.sky.filter(|_| a.foes.len() > 2);
+            // Each volley arrow belongs to its own target, even in a duel
+            // with summons. Extra (possibly retired) slots never change PvP.
+            let mark = b.sky.filter(|_| a.dueling);
             if let Some(i) = b.sky {
-                // Slots can be reused after a soldier dies. An old shot
-                // must never turn back toward the next wave at the base.
-                b.lost |= mark.is_some() && a.foes[i].hidden;
+                // In 1v1 Arena a hero already marked before Mirage keeps
+                // the incoming arrow. Hidden units and deserted slots lose it.
+                let duel_hero = a.arena_duel && a.hero_target(i);
+                b.lost |= a.dueling && !duel_hero && a.foes[i].hidden;
                 if !b.lost {
                     b.to = a.foes[i].body(37.);
                 }

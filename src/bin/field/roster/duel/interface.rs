@@ -597,9 +597,12 @@ impl Game {
                     "DEFEAT"
                 };
                 let tight = w < 440. || h < 266.;
-                let step: f32 = if tight { 39. } else { 48. };
+                let count = HEROES.len() as f32;
+                let preferred = if tight { 39. } else { 48. };
+                let ww = (count * preferred + 36.).min(w - 6.);
+                let step = ((ww - 36.) / count).floor();
                 let card = step - 6.;
-                let ww = (6. * step + 36.).min(w - 6.);
+                let first = (x - (count * step - 6.) * 0.5).round();
                 let extra = if d.siege.is_some() {
                     if tight {
                         17.
@@ -664,7 +667,7 @@ impl Game {
                     self.rematch.unwrap_or(me.roster.hero())
                 };
                 for (i, &hero) in HEROES.iter().enumerate() {
-                    let left = (x + (i as f32 - 2.5) * step - card * 0.5).round();
+                    let left = first + i as f32 * step;
                     let hover = !ready
                         && input.pointer.is_some_and(|p| {
                             (left..left + card).contains(&p[0])
@@ -697,7 +700,7 @@ impl Game {
                         row + card + 4.,
                         1.,
                         if active { GOLDEN } else { COOL },
-                        &format!("F{}", i + 1),
+                        hero.shortcut(),
                     );
                 }
                 label(ui, x, row + card + 15., 1., CYAN, selected.name());
