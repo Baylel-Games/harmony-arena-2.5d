@@ -23,7 +23,7 @@ fn midpoint([a, b, c, d]: [Knot; 4]) -> Knot {
 // The two beam stacks in art/roster_fx.mjs span 100 units along local +Y.
 // Pitch about the lit core, as in roster/effects.rs, so the slash rotates,
 // occludes and picks up perspective from the same camera as the arm.
-fn filament(
+pub(super) fn filament(
     sc: &mut Scene,
     a: &Assets,
     from: Knot,

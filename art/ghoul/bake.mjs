@@ -71,23 +71,25 @@ function raster(mesh,points,size,path){
 const actions=[
  {idle:40,run:24,walk:30,left:36,right:36,call:32,point:24,grasp:36,swarm:68,sink:14,rise:14,jump:34,scream:80,hit:16},
  {idle:40,run:30,punch:41,emerge:31},
- {run:16,burst:12}
+ {run:24,burst:18}
 ]
 const bones=[
  [[0,28,47],[-43,0,6],[43,0,6],[-42,2,20],[42,0,20],[0,28,44],[0,0,82]],
- [[14,19,84],[-32,22,22]],[[0,7,40]]
+ // Head, striking knuckle, soles in -X/+X order. Imp core, then soles.
+ [[14,19,84],[-32,22,22],[-27.9214,5.7238,.7392],[29.13,-14.4764,.7434]],
+ [[0,7,40],[-27.6244,-5.7825,0],[29.3489,12.7161,.0441]]
 ]
 const {refs,background}=JSON.parse(read('assets/roster/objects.json','utf8'))
 const tracks={},objects=[]
 function bakeClip(i,m,clip,n){
  const loop=['idle','run','walk'].includes(clip)
  const id=['gh-','be-','imp-'][i]+clip, scale=[.74,1.1,.26][i]
- const paths=[],marks=[],samples=[]
+ const paths=[],marks=[],samples=[], animate=[master,tank,imp][i]
  let xx=0,yy=0,zz=0
  for(let f=0;f<n;f++){
   const pose=clip.endsWith('-ease')
-    ? settle(m,clip.split('-')[0],f)
-    : [master,tank,imp][i](m,clip,f/(loop?n:n-1))
+    ? settle(animate,m,clip.split('-')[0],f)
+    : animate(m,clip,f/(loop?n:n-1))
   const p=m.points.slice()
   for(let j=0;j<p.length;j+=6){
    const [x,y,z]=pose(p[j],p[j+1],p[j+2],j/6)
@@ -118,6 +120,7 @@ for(let i=0;i<3;i++){
  const mesh=load(names[i]);setup(mesh)
  if(i===1)prepareTank(mesh)
  for(const [clip,n] of Object.entries(actions[i]))bakeClip(i,mesh,clip,n)
+ if(i===1)bakeClip(i,mesh,'run-ease',36)
 }
 const ghoul=load(names[0])
 setup(ghoul)

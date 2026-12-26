@@ -947,7 +947,7 @@ fn main() {
         if app::parse_with(DIRS, std::env::args().skip(1), HELP).is_ok_and(|args| {
             matches!(
                 args.scene.as_deref(),
-                Some("ghoul" | "ghoul-film" | "ghoul-motion")
+                Some("ghoul" | "ghoul-film" | "ghoul-motion" | "ghoul-creatures")
             )
         }) {
             return app::main_with(

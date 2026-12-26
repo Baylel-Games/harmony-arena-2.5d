@@ -109,11 +109,11 @@ function stridePose(mesh, run, u) {
 
 // Bake short transitions at each of twelve points in the stride. Blending
 // before voxelisation keeps a single opaque surface and matching sockets.
-export function settle(mesh, clip, frame) {
+export function settle(pose, mesh, clip, frame) {
   const phase = Math.floor(frame/3)/12
   const amount = (frame%3 + 1)/4
-  const idle = master(mesh, 'idle', 0)
-  const moving = stridePose(mesh, clip==='run', phase)
+  const idle = pose(mesh, 'idle', 0)
+  const moving = pose(mesh, clip, phase)
   const pass = 4*amount*(1-amount)
   return (x,y,z,i) => {
     const rest = idle(x,y,z,i)
@@ -167,24 +167,71 @@ export function master(mesh, clip, u) {
   const surge = 6.8*rake + 5.2*slam - 3*wind - 6.7*hit + 1.1*breath
   const opening = .16*breath+.6*rake+.65*slam+.5*hit+scream+.07*shake+.65*spin
   const plume = idle ? sin(phase) : 0
+  // The pelvis leads a cast. The spine follows through, then the wrists
+  // and crest settle last. The marked contacts use the gameplay clock.
+  const drive = side ? p(.115,.258,.33,.484) : 0
+  const drag = side ? p(.319,.446,.476,.613) : 0
+  const pull = clip==='call' ? p(.098,.319,.337,.511) : 0
+  const jab = clip==='point' ? p(.092,.255,.278,.444) : 0
+  const lock = clip==='point' ? p(.285,.352,.39,.538) : 0
+  const crack = clip==='grasp' ? p(.371,.449,.459,.586) : 0
+  const dive = clip==='sink' ? p(0,.09,.121,.24) : 0
+  const breakOut = clip==='rise' ? p(0,.136,.152,.26) : 0
+  const launch = clip==='jump' ? p(.042,.131,.17,.291) : 0
+  const land = clip==='jump' ? p(.585,.693,.708,.78)
+    : clip==='swarm' ? p(1.86,2.053,2.07,2.2) : 0
+  const tuck = clip==='jump' ? p(.17,.359,.41,.623) : 0
+  const orbit = spin*cos(phase*2-.42)
+  // Four pulses while yelling. The rib cage opens on each pulse but
+  // the shoulders alternate at half the frequency to avoid a rigid shake.
+  const beat = (t-.6)*tau/.4125
+  const bark = scream*cos(beat)
+  const swayCry = scream*sin(.5*beat+.54)
+  const load = side*(.8*wind-.84*drive-.39*drag)+.83*call-.99*beckon
+    -.85*jab+.28*lock+.33*hammer-.28*slam+.5*jump-.75*tuck
+    +.58*orbit+.67*dive-.6*breakOut+.46*swayCry+.83*hit-.5*recoil
+  const bendKnee = crouched+.41*drive+.33*drag+.5*pull+.39*jab+.25*lock
+    +.24*crack+.34*dive+.51*land+.22*hit+.21*scream-.16*bark
+  const hipTurn = side*(-.13*wind+.206*drive-.068*drag)+.16*pull-.15*jab
+    +.08*slam-.13*orbit+.14*tuck-.16*shadow+.13*swayCry-.13*hit
+  const bank = side*(.149*wind-.094*drive+.13*drag)-.155*pull+.101*beckon
+    +.183*jab-.065*hammer+.078*crack-.152*orbit+.191*tuck-.11*launch
+    +.15*shadow-.21*breakOut+.117*swayCry-.2*hit+.09*recoil
+  const pitch = .083*wind-.084*drive-.12*drag-.16*pull+.146*beckon
+    -.135*jab+.067*lock-.167*crack+.093*gather-.096*dive+.245*breakOut
+    -.175*tuck+.16*launch-.128*land+.087*billow+.069*bark-.1*recoil
+  const followHead = -.12*wind+.096*drive-.144*drag+.25*beckon-.24*pull
+    +.176*jab-.24*crack+.154*gather+.120*orbit-.105*tuck+.083*bark
+    -.16*shadow+.18*breakOut+.156*hit-.125*recoil
+  const shoulder = 2.4*drive-2.7*drag+4.4*beckon-3.1*pull-2.4*jab
+    +3.8*gather+5.4*breakOut+5.1*launch-3.9*land-3.4*tuck+2.6*bark-2.2*recoil
   const arms = [], feet = []
   for (const s of [-1,1]) {
     const active = s===side, slash = active?rake:0, prep = active?wind:0
     const stretch = active?grow:0, off = side&&!active?rake:0, order = s===-1?point:0
     feet.push({
-      y:(s===1?10:-12)*jump + (s===1?-15:-8)*spin,
-      z:(s===1?9:18)*jump+(s===1?17:10)*spin+2.55*s*billow,
-      pitch:-.35*jump-.54*spin,
+      y:(s===1?10:-12)*jump + (s===1?-15:-8)*spin + 7*s*orbit - 6*tuck,
+      z:(s===1?9:18)*jump+(s===1?17:10)*spin+4.3*s*billow+5*tuck,
+      pitch:-.35*jump-.54*spin-.31*tuck+.24*s*orbit,
+      heel: max(0,-s*load)*.24,
+      flex: bendKnee+.34*max(0,s*load),
     })
+    const lag = -.285*prep+.16*slash-.4*drag*(active?1:.32)-.25*pull+.22*beckon
+      -.234*order+.272*lock-.21*hammer+.19*gather+.29*billow*s+.25*tuck
+      -.32*launch+.13*land-.23*dive+.21*breakOut+.138*bark+.21*recoil
     arms.push({
       grow:stretch,
-      wrist: .2*slash + .31*beckon + .156*order + .19*hammer - .156*spin + .045*breath,
-      elbow: .192*slash + .34*prep + .31*order + .41*hammer + .52*beckon + .105*jump + .17*scream,
+      wrist: .14*slash + .31*beckon + .156*order + .19*hammer - .156*spin + .045*breath + lag,
+      elbow: .192*slash + .34*prep + .31*order + .41*hammer + .52*beckon + .105*jump + .17*scream
+        + .18*drag + .22*tuck + .2*shadow + .135*billow + .107*swayCry*s,
       spread: .37*prep + .21*off + .433*hammer + .26*scream + .11*inhale + .15*shadow
+        + .149*drag + .134*jab + .19*land + .184*breakOut + .09*bark + .07*s*call
         + .027*breath*s + .87*spin + .13*s*billow + .28*jump + .13*hit + .16*call + .066*gather,
       swing: 1.062*slash - .485*prep - .305*off + .19*scream + .93*hammer
         + 1.25*order + .62*call - .265*beckon + .23*slam + .29*gather + .14*shadow
-        + .33*spin + jump*(.36+s*.32) + .32*hit + .05*breath*s,
+        + .33*spin + jump*(.36+s*.32) + .32*hit + .05*breath*s
+        + .24*pull*s - .39*jab*(s===1?1:0) + .18*orbit*s -.27*launch + .26*land
+        - .29*dive + .48*breakOut + .133*bark - .18*swayCry*s + .24*recoil,
       across: slash*(-.537+1.83*sweep) - .38*prep + .27*order + .47*beckon
         + .15*slam - .28*spin - .165*hit + .038*breath,
     })
@@ -200,9 +247,13 @@ export function master(mesh, clip, u) {
     // A lateral falloff separates the moving thigh from the hanging sash.
     const leg = (1-arm)*(1-head)*ramp(Z,46,9)*ramp(ax,4,19)
     if (leg) {
+      const knee = leg*ramp(Z,7,21)*ramp(Z,40,20)
+      const sole = leg*ramp(Z,26,9)
+      if (foot.heel) [y,z]=turn(y,z,-8,0,-sole*foot.heel)
       ;[y,z]=turn(y,z,-19,5,leg*foot.pitch)
-      y+=leg*foot.y
-      z+=leg*foot.z
+      y+=leg*foot.y+knee*(6.8*foot.flex+9*tuck+6*spin)
+      z+=leg*foot.z-knee*2.9*foot.flex
+      x+=knee*(2.9*load+1.6*s*bendKnee)
       x-=s*leg*(jump*7+spin*9)
     }
     if (arm>0) {
@@ -217,24 +268,34 @@ export function master(mesh, clip, u) {
       ;[y,z]=turn(y,z,0,66,arm*hand.swing)
       ;[x,y]=turn(x,y,16*s,0,arm*s*hand.across)
       // Preserve daylight beneath the enlarged knuckles on windup.
-      z+=arm*(16*hand.grow*ramp(Z,59,25)+5*crouched+2.05-3.1*slam)
+      const clearance=3*drag+3*land+3*pull+1.8*jab+2.6*recoil+1.93*wind
+      z+=arm*(16*hand.grow*ramp(Z,59,25)+5*crouched+2.05+1.69*slam+clearance)
     }
     if (head) {
       const jaw = ramp(Z,46,41)*ramp(Y,19,25)
       z-=head*jaw*opening*3.1
       ;[x,y]=turn(x,y,0,11,head*(-.4*twist+.04*breath+.04*shake))
-      ;[y,z]=turn(y,z,13,51,head*(.14*scream+.055*breath-.092*inhale))
+      ;[y,z]=turn(y,z,13,51,head*(.14*scream+.055*breath-.092*inhale+followHead))
     }
     if (Z>80) {
       const trail=ramp(Z,80,99)
       x+=trail*(3.25*plume-19*twist+4*shake)
       y+=trail*(crouched*5-7*hit-3.2*rake+2.1*breath-4*spin+3*billow)
+      x+=trail*(-7*bank+6*side*drag+6*orbit-4*swayCry)
+      y+=trail*(5*drag-7*launch+5*land-6*breakOut+3*bark)
     }
+    const hip = (1-arm)*(1-head)*ramp(Z,8,31)*(1-ramp(Z,40,66))
+    if (hipTurn) [x,y]=turn(x,y,0,-17,hipTurn*hip)
+    x+=5.8*load*hip
+    y+=hip*(3.1*drive-3*bendKnee+4.7*jab+2.3*pull-4*hit+4*orbit)
+    z+=hip*(-5.2*bendKnee+2.3*launch+2.4*hammer+1.4*bark)
+    if (pitch) [y,z]=turn(y,z,-11,42,pitch*upper*(1-.82*arm))
+    if (bank) [x,z]=turn(x,z,0,43,bank*upper*(1-.65*arm))
     ;[y,z]=turn(y,z,-12,56,bend*upper*(1-arm*.92))
     ;[x,y]=turn(x,y,0,-10,twist*upper)
     x+=sway*upper
-    y+=surge*upper
-    z+=heave*upper
+    y+=(surge+7.5*jab+6*pull-4*beckon+2.1*bark)*upper
+    z+=(heave+shoulder)*upper
     return [x,y+16,max(0,z)]
   }
 }

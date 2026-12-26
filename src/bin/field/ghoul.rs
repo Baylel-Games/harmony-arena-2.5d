@@ -58,12 +58,24 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
 fn decay(t: &mut f32, dt: f32) {
     *t = (*t - dt).max(0.)
 }
+// Shared by the body, ghost silhouettes and trails at their own sample times.
+fn swarm_transform(yaw: f32, t: f32) -> (f32, f32) {
+    let altitude = 87. * smooth(0.16, 0.56, t) * (1. - smooth(1.72, 2.05, t));
+    (altitude, yaw + TAU * 2. * smooth(0.19, 1.99, t))
+}
 fn sample(n: usize, u: f32, looped: bool) -> usize {
     if looped {
         ((u.rem_euclid(1.) * n as f32) as usize) % n
     } else {
         (u.clamp(0., 1.) * (n - 1) as f32).round() as usize
     }
+}
+// The baker emits three weight levels at each of twelve stride phases.
+fn transition(phase: f32, level: usize, frames: usize) -> f32 {
+    debug_assert!((1..=3).contains(&level));
+    let phases = frames / 3;
+    let frame = (phase * phases as f32).round() as usize % phases * 3 + level - 1;
+    frame as f32 / (frames - 1) as f32
 }
 type Tracks = HashMap<String, Vec<Vec<[f32; 3]>>>;
 struct Practice {
@@ -99,6 +111,7 @@ struct Practice {
     spar: bool,
     film: bool,
     motion_study: bool,
+    creature_study: bool,
     frames: u32,
     angle: f32,
     tilt: f32,
@@ -113,6 +126,10 @@ pub(super) fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     if args.bench && args.scene.as_deref() == Some("ghoul-motion") {
         game.motion_study = true;
         game.pos = [530., 455.];
+    }
+    if args.bench && args.scene.as_deref() == Some("ghoul-creatures") {
+        game.creature_study = true;
+        game.pos = [540., 460.];
     }
     game.draw(&mut scene, assets);
     let court = include_str!("arena.wgsl").replace("v.x-180.,u.y+26.", "v.x-54.,u.y-90.");
@@ -170,6 +187,7 @@ impl Practice {
             spar: false,
             film,
             motion_study: false,
+            creature_study: false,
             frames: 0,
             angle: 0.,
             tilt: TILT,
@@ -188,7 +206,7 @@ impl Practice {
     fn height(&self) -> f32 {
         let t = self.elapsed;
         match self.action {
-            6 => 87. * smooth(0.16, 0.56, t) * (1. - smooth(1.72, 2.05, t)),
+            6 => swarm_transform(self.yaw, t).0,
             7 => -82. * self.shadow(),
             8 => {
                 let u = ((t - 0.06) / 0.634).clamp(0., 1.);
@@ -213,11 +231,13 @@ impl Practice {
                 } else {
                     "gh-run-ease"
                 };
-                let n = self.tracks[clip].len();
-                let phases = n / 3;
-                let phase = (self.stride * phases as f32).round() as usize % phases;
-                let index = phase * 3 + level - 1;
-                return (clip, index as f32 / (n - 1) as f32, false, 0., self.yaw);
+                return (
+                    clip,
+                    transition(self.stride, level, self.tracks[clip].len()),
+                    false,
+                    0.,
+                    self.yaw,
+                );
             }
             return (
                 if walking { "gh-walk" } else { "gh-run" },
@@ -235,7 +255,7 @@ impl Practice {
             };
         }
         let yaw = if self.action == 6 {
-            self.yaw + TAU * 2. * smooth(0.19, 1.99, t)
+            swarm_transform(self.yaw, t).1
         } else {
             self.yaw
         };
@@ -459,6 +479,18 @@ impl Practice {
                 self.bonus = true;
             }
             5 if crossed(0.45) => {
+                for claw in [1, 2] {
+                    let [x, y, _] = self.socket(
+                        "gh-grasp",
+                        0.45 / LENGTH[5],
+                        false,
+                        claw,
+                        self.pos,
+                        0.,
+                        self.yaw,
+                    );
+                    self.burst([x, y], 1., Kind::Dust);
+                }
                 self.burst(self.goal, 4., Kind::Root);
                 for i in 0..2 {
                     if len(sub(self.goal, self.foes[i].pos)) <= 68. && self.foes[i].hp > 0. {
@@ -487,7 +519,9 @@ impl Practice {
             9 if (0.6..2.25).contains(&t) => {
                 let pulse = (0..4).any(|j| crossed(0.60 + j as f32 * 0.4125));
                 if pulse {
-                    self.burst(self.pos, 58., Kind::Voice)
+                    let [x, y, h] =
+                        self.socket("gh-scream", t / LENGTH[9], false, 5, self.pos, 0., self.yaw);
+                    self.burst([x, y], h, Kind::Voice)
                 }
                 for i in 0..2 {
                     if len(sub(self.pos, self.foes[i].pos)) <= 180. && self.foes[i].hp > 0. {
@@ -617,6 +651,9 @@ impl Practice {
 
 impl Practice {
     fn lens(&self) -> f32 {
+        if self.creature_study {
+            return if !self.imps.is_empty() { 6.8 } else { 2.45 };
+        }
         if self.motion_study {
             return 2.85 - 0.62 * smooth(0., 2., self.frames as f32 / 60.);
         }
@@ -646,6 +683,26 @@ impl Play for Practice {
         let mut k = Keys::default();
         let n = self.frames;
         let t = n as f32 / 60.;
+        if self.creature_study {
+            // Track a real command and first contact. The last shot runs the
+            // simulation at quarter speed to inspect the imp's short stride.
+            self.aim = PADS[0];
+            self.angle = -0.5 - 0.9 * smooth(0.7, 3.4, t) + 1.65 * smooth(3.55, 5.6, t);
+            self.tilt = 21.;
+            match n {
+                0 => {
+                    self.aim = add(self.pos, [0., 1.5]);
+                    k.skills[2] = true;
+                }
+                75..=212 => k.mv = screen_to_world([0., 1.], -self.angle),
+                218 => k.hero.giant = true,
+                420..=519 => k.mv = screen_to_world([1., 0.], -self.angle),
+                540 => k.skills[1] = true,
+                576.. => self.angle = 1.53,
+                _ => {}
+            }
+            return self.advance(sc, a, &k, if n >= 576 { dt * 0.25 } else { dt });
+        }
         if self.motion_study {
             // Fixed travel in world space, independently of the camera orbit.
             self.angle = -0.36 - 1.21 * smooth(0.9, 3.8, t) + 1.73 * smooth(6.6, 10.4, t);
@@ -706,7 +763,14 @@ impl Play for Practice {
         self.advance(sc, a, &k, dt)
     }
     fn done(&self) -> bool {
-        self.frames >= if self.motion_study { 660 } else { 1380 }
+        self.frames
+            >= if self.motion_study {
+                660
+            } else if self.creature_study {
+                795
+            } else {
+                1380
+            }
     }
     fn report(&self, _: bool) -> bool {
         println!(
@@ -717,6 +781,19 @@ impl Play for Practice {
     }
     fn focus(&self) -> V {
         let time = self.frames as f32 / 60.;
+        if self.creature_study {
+            let (at, height) = if let Some(imp) = self.imps.first() {
+                (imp.pos, 14.)
+            } else {
+                let pet = self.pet.map_or(self.summon, |p| p.pos);
+                let frame = smooth(4.9, 5.95, time);
+                (add(pet, mul(sub(PADS[0], pet), 0.32 * frame)), 51.)
+            };
+            return add(
+                at,
+                screen_to_world([0., -height / self.tilt.to_radians().tan()], self.angle),
+            );
+        }
         let height = if self.film {
             41. + 19. * smooth(11.25, 11.9, time) - 19. * smooth(12., 12.7, time)
                 + 13. * smooth(1., 2., time)
@@ -779,9 +856,7 @@ impl Play for Practice {
             .iter()
             .rev()
             .find(|e| e.kick() > 0.)
-            .map_or([0.; 4], |e| {
-                [e.pos[0], e.pos[1], e.z, 1. - smooth(0., 0.23, e.age)]
-            });
+            .map_or([0.; 4], |e| e.light());
         g.pushers[2] = [self.pos[0], self.pos[1], z, self.time];
         g.pushers[3] = [self.action as f32, self.elapsed, self.yaw, self.shadow()];
         g.pushers[4] = [self.goal[0], self.goal[1], self.summon[0], self.summon[1]];
@@ -796,6 +871,9 @@ impl Play for Practice {
     }
     fn ui(&mut self, ui: &mut Ui, input: &UiInput) -> app::Ask {
         self.screen_scale = (ui.size[0] / 800.).min(ui.size[1] / 450.);
+        if self.creature_study {
+            return app::Ask::Nothing;
+        }
         let saved = ui.zoom;
         ui.zoom *= self.zoom;
         if let Some(p) = input.pointer {

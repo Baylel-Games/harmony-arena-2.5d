@@ -7,9 +7,11 @@ const RISE: f32 = 0.72;
 const PUNCH: f32 = 0.94;
 const CONTACT: f32 = 0.50;
 const STRIDE: f32 = 110.;
+const IMP_STRIDE: f32 = 64.;
 const RING: f32 = 280.;
 const RUSH: f32 = 260.;
 const POP: f32 = 0.27;
+const FLARE: f32 = POP * 0.62;
 const FADE: f32 = 0.15;
 
 #[derive(Clone, Copy)]
@@ -22,7 +24,7 @@ pub(super) struct Pet {
     cooldown: f32,
     swing: Option<(usize, f32)>,
     gait: f32,
-    moving: bool,
+    weight: f32,
 }
 
 impl Pet {
@@ -36,7 +38,7 @@ impl Pet {
             cooldown: 0.,
             swing: None,
             gait: 0.,
-            moving: false,
+            weight: 0.,
         }
     }
 
@@ -45,13 +47,23 @@ impl Pet {
         self.yaw += d.sin().atan2(d.cos()).clamp(-9. * dt, 9. * dt);
     }
 
-    fn pose(&self, time: f32) -> (&'static str, f32, bool) {
+    fn pose(&self, time: f32, tracks: &Tracks) -> (&'static str, f32, bool) {
         if self.emerge > 0. {
             ("be-emerge", 1. - self.emerge / RISE, false)
+        } else if self.weight >= 0.875 {
+            ("be-run", self.gait, true)
+        } else if self.weight >= 0.125 {
+            (
+                "be-run-ease",
+                transition(
+                    self.gait,
+                    (self.weight * 4.).round() as usize,
+                    tracks["be-run-ease"].len(),
+                ),
+                false,
+            )
         } else if let Some((_, age)) = self.swing {
             ("be-punch", age / PUNCH, false)
-        } else if self.moving {
-            ("be-run", self.gait, true)
         } else {
             ("be-idle", (time / 2.4).fract(), true)
         }
@@ -115,15 +127,32 @@ impl Practice {
     pub(super) fn minions(&mut self, dt: f32) {
         if let Some(mut pet) = self.pet.take() {
             if pet.hp > 0. {
+                let before = pet.pos;
                 self.frostbone(&mut pet, dt);
+                if len(sub(pet.pos, before)) > 0.01 {
+                    pet.weight = (pet.weight + dt / 0.14).min(1.);
+                } else {
+                    // Plant the last moving foot during the first part of the
+                    // wind-up, without delaying the actual punch or its hit.
+                    let settle = if pet.swing.is_some() { 0.10 } else { 0.17 };
+                    decay(&mut pet.weight, dt / settle);
+                }
             }
             self.pet = Some(pet);
         }
         for j in 0..self.imps.len() {
             let mut imp = self.imps[j];
+            let previous = imp.age;
             imp.age += dt;
-            if matches!(imp.state, State::Running) {
-                self.runner(&mut imp, dt);
+            match imp.state {
+                State::Running => self.runner(&mut imp, dt),
+                State::Hit(_) if previous < FLARE && imp.age >= FLARE => {
+                    // The hit is immediate. The core bursts as the arms open.
+                    let [x, y, z] =
+                        self.socket("imp-burst", FLARE / POP, false, 0, imp.pos, 0., imp.yaw);
+                    self.burst([x, y], z, Kind::Blast);
+                }
+                _ => {}
             }
             self.imps[j] = imp;
         }
@@ -135,10 +164,20 @@ impl Practice {
     fn frostbone(&mut self, pet: &mut Pet, dt: f32) {
         pet.flash = (pet.flash - dt * 6.).max(0.);
         pet.cooldown = (pet.cooldown - dt).max(0.);
-        pet.moving = false;
         if pet.emerge > 0. {
             // Recalling a living Behemoth cannot refresh its swing timer.
+            let age = RISE - pet.emerge;
             pet.emerge = (pet.emerge - dt).max(0.);
+            pet.weight = 0.;
+            if age < RISE * 0.65 && RISE - pet.emerge >= RISE * 0.65 {
+                self.sounds
+                    .pan(Cue::Stomp, (pet.pos[0] - self.pos[0]) / 400.);
+                for sole in [2, 3] {
+                    let [x, y, _] =
+                        self.socket("be-emerge", 0.65, false, sole, pet.pos, 0., pet.yaw);
+                    self.burst([x, y], 1., Kind::Dust);
+                }
+            }
             pet.swing = None;
             return;
         }
@@ -147,14 +186,17 @@ impl Practice {
             pet.swing = (next < PUNCH).then_some((i, next));
             if age < CONTACT && next >= CONTACT {
                 let target = self.foes[i].pos;
-                // The fist socket is 75 units forward at the contact frame.
+                let [x, y, z] =
+                    self.socket("be-punch", CONTACT / PUNCH, false, 1, pet.pos, 0., pet.yaw);
+                // Keep the 75-unit gameplay reach independent of the baked
+                // knuckle's small sideways offset. Light follows the knuckle.
                 let fist = add(pet.pos, mul(dir(pet.yaw), 75.));
                 if self.foes[i].hp > 0.
                     && len(sub(target, fist)) <= 37.
                     && clear_to_foe(&self.world, pet.pos, target)
                 {
                     self.damage(i, 12.);
-                    self.burst(target, 49., Kind::Punch);
+                    self.burst([x, y], z, Kind::Punch);
                     self.sounds
                         .pan(Cue::Punch, (target[0] - self.pos[0]) / 400.);
                 }
@@ -216,13 +258,14 @@ impl Practice {
         let next = self.world.move_circle(pet.pos, step, 17., [0., 92.]).pos;
         let moved = len(sub(next, pet.pos));
         pet.pos = next;
-        pet.moving = moved > 0.01;
         let cycle = pet.gait + moved / STRIDE;
         // The heels plant at phases .2975 and .7975 in minions.mjs.
-        if (pet.gait + 0.2025) * 2. < ((cycle + 0.2025) * 2.).floor() {
-            self.sounds
-                .pan(Cue::Stomp, (pet.pos[0] - self.pos[0]) / 400.);
-            self.burst(pet.pos, 2., Kind::Dust);
+        for (plant, sole) in [(0.2975, 3), (0.7975, 2)] {
+            if pet.gait < plant && cycle >= plant {
+                let [x, y, _] = self.socket("be-run", cycle, true, sole, pet.pos, 0., pet.yaw);
+                self.sounds.pan(Cue::Stomp, (x - self.pos[0]) / 400.);
+                self.burst([x, y], 1., Kind::Dust);
+            }
         }
         pet.gait = cycle.fract();
     }
@@ -269,7 +312,7 @@ impl Practice {
             if prior < 3 {
                 self.damage(i, 12.);
             }
-            self.burst(imp.pos, 11., Kind::Blast);
+            self.burst(imp.pos, 4., Kind::Dust);
             self.sounds
                 .pan(Cue::Blast, (imp.pos[0] - self.pos[0]) / 400.);
         } else if travel >= left || self.world.depth(next, 2., [0., 25.]) > 0.01 {
@@ -281,13 +324,13 @@ impl Practice {
             self.burst(imp.pos, 7., Kind::Fizzle);
         } else {
             imp.pos = next;
-            imp.phase = (imp.phase + travel / 64.).fract();
+            imp.phase = (imp.phase + travel / IMP_STRIDE).fract();
         }
     }
 
     pub(super) fn draw_minions(&self, sc: &mut Scene, a: &Assets) {
         if let Some(pet) = self.pet.filter(|p| p.hp > 0.) {
-            let (clip, u, looped) = pet.pose(self.time);
+            let (clip, u, looped) = pet.pose(self.time, &self.tracks);
             // A tiny roll on actor() makes Susuki clip buried slices at the floor.
             let z = -96. * (1. - smooth(0., 0.38, RISE - pet.emerge));
             self.actor(sc, a, clip, u, looped, pet.pos, z, pet.yaw);
@@ -295,15 +338,22 @@ impl Practice {
                 body.flash = pet.flash;
                 body.opacity = self.visibility(pet.pos, 110., 49.);
             }
+            if let Some((_, age)) = pet.swing {
+                fx::trail(sc, a, age, 0.34, CONTACT, |when| {
+                    self.socket("be-punch", when / PUNCH, false, 1, pet.pos, 0., pet.yaw)
+                });
+            }
         }
         for imp in self.imps.iter().filter(|imp| !imp.finished()) {
             let (clip, u, opacity, flash) = match imp.state {
                 State::Running => ("imp-run", imp.phase, (imp.age / 0.08).min(1.), 0.),
                 State::Hit(_) => {
                     let t = imp.age / POP;
-                    ("imp-burst", t, ((1. - t) * 2.).min(1.), 0.8 * (1. - t))
+                    let flash = 0.3 * (1. - smooth(0., 0.23, t))
+                        + 0.86 * smooth(0.38, 0.65, t) * (1. - smooth(0.65, 1., t));
+                    ("imp-burst", t, 1. - smooth(0.65, 1., t), flash)
                 }
-                State::Fading => ("imp-run", imp.phase, 1. - imp.age / FADE, 0.),
+                State::Fading => ("imp-burst", 0.4 * imp.age / FADE, 1. - imp.age / FADE, 0.),
             };
             self.actor(
                 sc,
@@ -319,8 +369,7 @@ impl Practice {
                 body.opacity = opacity;
                 body.flash = flash;
             }
-            // Attach the ember to the baked belly. The core drops and then
-            // rises by eight units as the skeleton throws both arms out.
+            // Keep the ember on the belly through the leap, tuck and burst.
             let running = matches!(imp.state, State::Running);
             let [x, y, z] = self.socket(clip, u, running, 0, imp.pos, 0., imp.yaw);
             let size = 1.15 + 0.15 * (imp.phase * TAU).cos() + flash;
@@ -348,7 +397,6 @@ impl Practice {
             );
 
             let forward = dir(imp.yaw);
-            let side = [-forward[1], forward[0]];
             for k in 0..4 {
                 let (at, h, fade) = match imp.state {
                     State::Running => {
@@ -359,14 +407,16 @@ impl Practice {
                         if back > RUSH * imp.age {
                             continue;
                         }
-                        let sway = (imp.phase * TAU - TAU * back / 64.).sin();
-                        let p = add(sub(imp.pos, mul(forward, back)), mul(side, sway * 2.7));
-                        (p, 6. + 8. * t + sway, 1. - t)
+                        let origin = sub(imp.pos, mul(forward, back));
+                        let phase = imp.phase - back / IMP_STRIDE;
+                        let [x, y, h] = self.socket("imp-run", phase, true, 0, origin, 0., imp.yaw);
+                        ([x, y], h + 8. * t, 1. - t)
                     }
                     State::Hit(_) => {
-                        let angle = imp.yaw + TAU * (k as f32 * 0.25 + u * 0.17);
-                        let p = add(imp.pos, mul(dir(angle), 4. + 19. * u));
-                        (p, z + u * (13. + 3. * k as f32), 1. - u)
+                        let angle = imp.yaw + TAU * (k as f32 * 0.25 + u * 0.45);
+                        let radius = 15. * (1. - smooth(0., 0.45, u)) + 27. * smooth(0.48, 1., u);
+                        let p = add([x, y], mul(dir(angle), radius));
+                        (p, z + radius * (k as f32 - 1.) * 0.43, 1. - u)
                     }
                     State::Fading => break,
                 };
@@ -407,10 +457,45 @@ mod tests {
         let mut pet = Pet::new([0., 0.], std::f32::consts::PI - 0.03);
         pet.turn(-std::f32::consts::PI + 0.03, 1. / 60.);
         assert!((pet.yaw - std::f32::consts::PI - 0.03).abs() < 0.0001);
-        assert_eq!(pet.pose(0.), ("be-emerge", 0., false));
+        let game = Practice::new(false);
+        assert_eq!(pet.pose(0., &game.tracks), ("be-emerge", 0., false));
         pet.emerge = 0.;
         pet.swing = Some((0, CONTACT));
-        assert_eq!(pet.pose(1.), ("be-punch", 0.50 / 0.94, false));
+        assert_eq!(pet.pose(1., &game.tracks), ("be-punch", 0.50 / 0.94, false));
+    }
+
+    #[test]
+    fn frostbone_plants_from_a_run_without_postponing_contact() {
+        let mut game = Practice::new(false);
+        let mut pet = Pet::new(sub(game.foes[0].pos, [0., 162.]), 0.);
+        pet.emerge = 0.;
+        game.pet = Some(pet);
+        game.mark = Some(0);
+        let hp = game.foes[0].hp;
+        let mut saw_run = false;
+        for _ in 0..120 {
+            game.minions(STEP);
+            let pet = game.pet.unwrap();
+            saw_run |= pet.pose(0., &game.tracks).0 == "be-run";
+            if pet.swing.is_some() {
+                break;
+            }
+        }
+        let planted = game.pet.unwrap().pos;
+        assert!(saw_run && game.pet.unwrap().swing.is_some());
+        for tick in 1..=61 {
+            game.minions(STEP);
+            let pet = game.pet.unwrap();
+            assert_eq!(pet.pos, planted);
+            if tick == 4 {
+                assert_eq!(pet.pose(0., &game.tracks).0, "be-run-ease");
+            }
+            if tick == 59 {
+                assert_eq!(game.foes[0].hp, hp);
+                assert_eq!(pet.pose(0., &game.tracks).0, "be-punch");
+            }
+        }
+        assert_eq!(game.foes[0].hp, hp - 12.);
     }
 
     #[test]

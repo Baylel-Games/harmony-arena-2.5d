@@ -284,3 +284,82 @@ fn starting_and_settling_preserve_control_and_do_not_slide() {
         assert_eq!(game.pose().0, "gh-idle");
     }
 }
+
+#[test]
+fn rakes_and_grasp_carry_the_body_through_contact() {
+    let game = Practice::new(false);
+    let pose = |action: usize, time: f32| {
+        let frames = &game.tracks[CLIPS[action]];
+        &frames[sample(frames.len(), time / LENGTH[action], false)]
+    };
+    // Each rake crosses the aim line as the head follows the striking arm.
+    for (action, claw, side) in [(1, 2usize, 1.), (2, 1, -1.)] {
+        let [x, y, _] = pose(action, 0.29)[claw];
+        assert!(x.abs() < 20. && y > 65.);
+        let follow = pose(action, 0.38);
+        assert!(side * (pose(action, 0.18)[claw][0] - follow[claw][0]) > 75.);
+        assert!(side * (pose(action, 0.12)[0][0] - follow[0][0]) > 12.);
+    }
+    let (lift, slam) = (pose(5, 0.25), pose(5, 0.45));
+    assert!(lift[0][2] - slam[0][2] > 16.);
+    for claw in [1usize, 2] {
+        assert!(lift[claw][2] > 35. && slam[claw][2].abs() < 10.);
+    }
+}
+
+#[test]
+fn sustained_casts_move_independently_of_world_spin_and_altitude() {
+    let game = Practice::new(false);
+    // Inspect the middle third, excluding wind-up and recovery.
+    for (clip, socket) in [("gh-swarm", 1usize), ("gh-scream", 5)] {
+        let frames = &game.tracks[clip];
+        let sustain = &frames[frames.len() / 3..2 * frames.len() / 3];
+        let heights = sustain.iter().map(|f| f[socket][2]);
+        let low = heights.clone().fold(f32::INFINITY, f32::min);
+        let high = heights.fold(f32::NEG_INFINITY, f32::max);
+        assert!(high - low > 5., "{clip} held a static pose");
+    }
+}
+
+#[test]
+fn minion_feet_cancel_forward_travel_but_only_imps_bound() {
+    let game = Practice::new(false);
+    for (name, stride, foot, half_stance) in
+        [("be-run", 110., 2usize, 0.20), ("imp-run", 64., 1, 0.085)]
+    {
+        let frames = &game.tracks[name];
+        let n = frames.len();
+        // Contacts are centered on phases 0 and 0.5, so the first wraps.
+        let radius = (half_stance * n as f32) as isize;
+        for (center, sole) in [(0, foot), (n / 2, foot + 1)] {
+            let [x, y, _] = frames[center][sole];
+            for step in -radius..=radius {
+                let i = (center as isize + step).rem_euclid(n as isize) as usize;
+                let [sx, sy, sz] = frames[i][sole];
+                let world_y = sy + stride * step as f32 / n as f32;
+                assert!(
+                    sz.abs() < 0.1 && len([sx - x, world_y - y]) < 0.1,
+                    "{name} slipped at {i}"
+                );
+            }
+        }
+        let airborne = frames
+            .iter()
+            .filter(|f| f[foot][2].min(f[foot + 1][2]) > 1.)
+            .count();
+        if name == "imp-run" {
+            assert!(airborne > n / 3);
+        } else {
+            assert_eq!(airborne, 0);
+        }
+    }
+}
+
+#[test]
+fn frostbone_punch_reaches_the_target_at_half_a_second() {
+    let game = Practice::new(false);
+    let fist = |t: f32| game.socket("be-punch", t / 0.94, false, 1, [0.; 2], 0., 0.);
+    let [x, y, z] = fist(0.50);
+    assert!(len([x, y - 75.]) < 8. && z > 32.);
+    assert!(y - fist(0.26)[1] > 60.);
+}

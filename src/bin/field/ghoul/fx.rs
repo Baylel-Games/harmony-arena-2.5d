@@ -17,6 +17,16 @@ pub(super) struct Burst {
     kind: Kind,
 }
 impl Burst {
+    pub(super) fn light(&self) -> [f32; 4] {
+        // A full hit flash would hide the face during every exhalation.
+        let gain = if self.kind == Kind::Voice { 0.24 } else { 1. };
+        [
+            self.pos[0],
+            self.pos[1],
+            self.z,
+            gain * (1. - smooth(0., 0.23, self.age)),
+        ]
+    }
     pub(super) fn kick(&self) -> f32 {
         let strength = match self.kind {
             Kind::Dust | Kind::Fizzle => 0.,
@@ -73,8 +83,48 @@ fn mote(sc: &mut Scene, a: &Assets, p: V, z: f32, size: f32, tint: [u8; 3], alph
         particle(sc, a, "fx-mote", p, z - 3. * size, 0., size, tint, alpha)
     }
 }
+// Connect samples of the actual limb trajectory. Stop sampling at impact
+// so a returning arm cannot draw a second strike.
+pub(super) fn trail(
+    sc: &mut Scene,
+    a: &Assets,
+    t: f32,
+    start: f32,
+    end: f32,
+    mark: impl Fn(f32) -> [f32; 3],
+) {
+    const LIFE: f32 = 0.135;
+    if !(start..end + LIFE).contains(&t) {
+        return;
+    }
+    let top = t.min(end);
+    let mut last = mark(top);
+    for j in 1..=6 {
+        let when = (top - LIFE * j as f32 / 6.).max(start);
+        let next = mark(when);
+        let age = (t - when) / LIFE;
+        if age >= 1. {
+            break;
+        }
+        let alpha = 1. - smooth(0., 1., age);
+        rake::filament(
+            sc,
+            a,
+            last,
+            next,
+            age > 0.64,
+            if j < 3 { ICE } else { IRIS },
+            alpha * 0.85,
+        );
+        last = next;
+        if when == start {
+            break;
+        }
+    }
+}
+
 impl Burst {
-    fn draw(&self, sc: &mut Scene, a: &Assets) {
+    fn draw(&self, sc: &mut Scene, a: &Assets, caster: V) {
         let age = self.age;
         let seed = self.pos[0] * 2.2 + self.pos[1] * 1.3;
         let (life, radius, count) = match self.kind {
@@ -93,7 +143,13 @@ impl Burst {
         }
         let opacity = 1. - smooth(0.16, 1., t);
         let travel = 1. - (1. - t).powi(3);
-        let p = self.pos;
+        // Launch each echo at the throat, then center the expanding front
+        // over the stationary caster to match the stun radius.
+        let p = if self.kind == Kind::Voice {
+            add(self.pos, mul(sub(caster, self.pos), smooth(0., 0.47, t)))
+        } else {
+            self.pos
+        };
         if self.kind == Kind::Voice {
             for j in 0..2 {
                 let d = t - j as f32 * 0.093;
@@ -106,7 +162,7 @@ impl Burst {
                     a,
                     "gh-echo",
                     p,
-                    55. - 34. * d + 9. * j as f32,
+                    self.z * (1. - d) + 21. * d + 9. * j as f32,
                     d * 1.1,
                     r,
                     if j == 0 { ICE } else { IRIS },
@@ -179,7 +235,7 @@ impl Burst {
                 radius * (0.2 + 0.8 * m) * travel
             };
             let height = match self.kind {
-                Kind::Voice => 43. - t * 33. + 21. * (f * 3.1).cos(),
+                Kind::Voice => self.z * (1. - t) + t * 10. + 21. * (f * 3.1).cos(),
                 Kind::Fizzle => 9. + t * 55.,
                 Kind::Root | Kind::Summon => 6. + (47. + 51. * m) * t,
                 Kind::Dust => self.z + 34. * t * (1. - t),
@@ -239,6 +295,21 @@ impl Practice {
         } else {
             0.
         };
+        // Call sweeps up, Hunt points one claw and Grasp strikes down.
+        let mut stroke = |finger, start, end| {
+            trail(sc, a, t, start, end, |when| {
+                self.socket(clip, when / LENGTH[self.action], false, finger, p, z, yaw)
+            });
+        };
+        match self.action {
+            3 => stroke(2, 0.16, 0.4),
+            4 => stroke(1, 0.09, 0.27),
+            5 => {
+                stroke(1, 0.30, 0.45);
+                stroke(2, 0.30, 0.45);
+            }
+            _ => {}
+        }
         let shadow = self.shadow();
         let stride = self.stride_weight * if self.gait == 1 { 0.5 } else { 1. };
         // Curls of dark flame trail from the crest and both wrists. Separate motion
@@ -424,13 +495,22 @@ impl Practice {
             }
         }
         if self.action == 6 {
-            // Two ribbons spiral up from the converging runners into the revolving arms.
-            for side in [-1., 1.] {
+            // Each arm leaves a curved wake that loses height as it ages.
+            for finger in [1, 2] {
+                let tip = |when| {
+                    let (h, angle) = swarm_transform(self.yaw, when);
+                    self.socket(clip, when / LENGTH[6], false, finger, p, h, angle)
+                };
+                trail(sc, a, t, 0.24, 1.97, tip);
                 for j in 0..19 {
                     let f = j as f32 / 19.;
-                    let theta = yaw + side * PI / 2. - f * 3.;
-                    let h = (z + 35.) * (1. - f);
-                    let q = at(p, theta, 51. + f * 49.);
+                    let past = t - 0.34 * f;
+                    if past < 0.16 {
+                        break;
+                    }
+                    let [x, y, altitude] = tip(past);
+                    let h = altitude * (1. - f * f);
+                    let q = add([x, y], mul(unit(sub([x, y], p)), f * 47.));
                     mote(
                         sc,
                         a,
@@ -447,16 +527,8 @@ impl Practice {
                 if past <= 0.26 {
                     continue;
                 }
-                self.actor(
-                    sc,
-                    a,
-                    clip,
-                    past / 2.2,
-                    false,
-                    p,
-                    z,
-                    self.yaw + 2. * TAU * smooth(0.19, 1.99, past),
-                );
+                let (h, angle) = swarm_transform(self.yaw, past);
+                self.actor(sc, a, clip, past / LENGTH[6], false, p, h, angle);
                 let ghost = sc.objects.last_mut().unwrap();
                 ghost.tint = if j < 3 { MINT } else { IRIS };
                 ghost.opacity = power * (0.41 - 0.08 * j as f32)
@@ -466,18 +538,8 @@ impl Practice {
             let [x, y, h] = bone(5);
             let center = [x, y];
             let pulse = (TAU * (t - 0.6) / 0.4125).cos();
-            let size = power * (0.47 + 0.18 * pulse);
-            particle(
-                sc,
-                a,
-                "fx-orb",
-                center,
-                h - size * 15.,
-                0.,
-                size,
-                ICE,
-                power * 0.85,
-            );
+            // The mouth stays visible between the two pressure fronts.
+            // Inhaled motes converge on it before the first exhalation.
             if t < 0.62 {
                 for i in 0..32 {
                     let f = i as f32;
@@ -487,7 +549,7 @@ impl Practice {
                         sc,
                         a,
                         q,
-                        h * v + 12. * (f * 3.).sin() + 10.,
+                        h * v + (12. * (f * 3.).sin() + 10.) * (1. - v),
                         0.69,
                         ICE,
                         (v * PI).sin(),
@@ -512,7 +574,7 @@ impl Practice {
             }
         }
         for e in &self.fx {
-            e.draw(sc, a)
+            e.draw(sc, a, self.pos)
         }
     }
 }

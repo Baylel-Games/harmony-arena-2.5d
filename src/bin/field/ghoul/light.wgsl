@@ -193,7 +193,8 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
     let phase=(t-.6)/.4125;
     let u=fract(phase);
     let wave=sin(u*3.14159)*charge*(1.-smoothstep(3.96,4.14,phase));
-    let q=gh_relative(p,vec3<f32>(hero.xy,59.-23.*u));
+    let source=mix(face.xyz-vec3<f32>(0.,0.,2.),vec3<f32>(hero.xy,36.),smoothstep(0.,.55,u));
+    let q=gh_relative(p,source);
     let plane=q/vec2<f32>(1.,.52+.39*g.view.z);
     let a=atan2(plane.y,plane.x+.001);
     let radius=length(plane);
@@ -204,7 +205,7 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
     c+=wave*air*select(1.,.45,solid);
     // Faint radial striations between the mouth and each advancing front.
     let tooth=pow(abs(sin(a*21.+.84*sin(a*7.+t))),18.);
-    c+=gh_ice*wave*tooth*gh_soft(edge+21.,32.)*.50;
+    c+=gh_ice*wave*tooth*gh_soft(edge+21.,32.)*.50*smoothstep(7.,23.,radius);
   }
   let eyes=gh_relative(p,face.xyz);
   let glow=.23+.035*sin(now*3.4)+power*.27;

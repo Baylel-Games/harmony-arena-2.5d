@@ -23,13 +23,14 @@ WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve
 
 ## Çekim ve test
 
-Üç çekim de aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Üçüncü çekim yürüyüş, koşu, dönüş ve duruşu 11 saniyelik sabit bir rotada gösterir. Video kaydı için FFmpeg gerekir.
+Dört çekim de aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Üçüncü çekim yürüyüş, koşu, dönüş ve duruşu 11 saniyelik sabit bir rotada gösterir. Dördüncü çekimde kamera önce Frostbone’un yürüyüşünü ve yumruğunu izler. Sonra bir Voidbone’un ilk çarpışmasını dört kat yavaşlatılmış olarak gösterir. Oyun sırasında bu yavaşlatma uygulanmaz. Video kaydı için FFmpeg gerekir.
 
 ```sh
 cargo test --release --locked --features ghoul --bin field
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-film --frames 1380 --size 962x542 --video ghoul.mkv --wav ghoul.wav
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul --frames 1380 --size 962x542 --video practice.mkv --wav practice.wav
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-motion --frames 660 --size 962x542 --video motion.mkv --wav motion.wav
+cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-creatures --frames 795 --size 962x542 --video creatures.mkv --wav creatures.wav
 ```
 
 Sahne kendi doku atlasını kullanır. Varsayılan derlemede paket kapalıdır. Karakter henüz kahraman seçiminde, tarayıcıda veya çevrimiçi maçlarda yer almıyor. Hareketsiz hedeflerle yapılan bu test, hareketli bir rakibin kökten kaçışını veya takım dengesini ölçmez.
@@ -44,8 +45,12 @@ node art/ghoul/bake.mjs
 node art/ghoul/sound.mjs /path/to/ghoul-effects.wav
 ```
 
-Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini ortak eksenlere aktarır. `master.mjs` ve `minions.mjs` her karede eklem çevresindeki ağırlıklara göre yüzeyi hareket ettirir. `bake.mjs` bu pozları alttan yukarıya yatay dilimlere ayırır. Pençe, bilek, baş ve ayak konumları aynı pozdan hesaplanarak `tracks.json` dosyasına yazılır. Susuki 20 klipteki 654 pozu ve 72 geçiş pozunu bu dilimlerden oluşturur. Dönüş ve yükseklik oyun sırasında uygulanır.
+Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini ortak eksenlere aktarır. `master.mjs` ve `minions.mjs` her karede eklem çevresindeki ağırlıklara göre yüzeyi hareket ettirir. `bake.mjs` bu pozları alttan yukarıya yatay dilimlere ayırır. Pençe, bilek, baş ve ayak konumları aynı pozdan hesaplanarak `tracks.json` dosyasına yazılır. Susuki 20 klipteki 668 pozu ve 108 geçiş pozunu bu dilimlerden oluşturur. Dönüş ve yükseklik oyun sırasında uygulanır.
 
 Yürüyüşte 66, koşuda 108 birimlik yol bir adım döngüsüne karşılık gelir. Göğüs yükü taşıyan ayağın üzerine kayarken omuzlar kalçanın tersine döner. Baş ve bilekler hareketi gecikmeli izler. Yere basan ayak tozu ve adım sesini tetikler. Başlangıç ve duruş için her iki yürüyüş biçiminde de döngünün 12 noktasına üçer ara poz eklendi. Tuş bırakılınca hareket hemen durur ve gövde son adımın ağırlığını üzerinden atar.
+
+Frostbone adım atarken kalçanın ardından omuz ve baş alçalır. Yere basan ayak tozu kaldırır. Dururken son adımını tamamlar ve ağırlığını arka bacağa verip yumruğunu savurur. Darbe 0,50 saniyede iner. Voidbone’lar ise kısa süre yere basıp iki ayaklarını birden keserek koşar. Temas anında hasar verirler. Ardından büzülüp kollarını açarken patlamanın ışığı güçlenir.
+
+Ghoul pençesini savururken ağırlığını bir bacaktan diğerine aktarır. Black Grasp’ta iki pençesini de yere indirir. Homecoming’de pençe izleri ve gölgeler önceki karelerin yönünü ve yüksekliğini takip eder. Death Wail’in dört dalgası boğazdan çıkar ve gövdenin etrafına yayılır.
 
 Ses bankası, 18 saniyelik özgün efekt kaydı (48 kHz, stereo, 16 bit PCM) ve AFOR’un mevcut efektlerini kullanır. Ham kayıt ve FBX arşivleri depoya dahil değildir.
