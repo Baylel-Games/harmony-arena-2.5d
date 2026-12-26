@@ -245,6 +245,36 @@ impl Unit {
     pub fn alive(self) -> bool {
         self.hp > 0.
     }
+    // Resolve every source of troop motion against the same snapshot as
+    // targeting. A team's own branches are absent from its collision map.
+    fn moved<const N: usize>(&self, players: &[Box<Field>; N], delta: V) -> V {
+        let advance = |side: usize, radius| {
+            players[side]
+                .roster
+                .a
+                .walls
+                .move_circle(self.p, delta, radius, HEIGHT)
+                .pos
+        };
+        if self.team != NEUTRAL {
+            return advance(self.team, 11.);
+        }
+        // A neutral has no friendly side. Shared terrain gives the same
+        // slide on both maps. At a branch, accept only a slide clear on
+        // the other map too, without giving either team priority.
+        let [west, east] = [0, 1].map(|side| advance(side, 16.));
+        if west == east {
+            return west;
+        }
+        match (
+            players[1].roster.a.free(west, 16.),
+            players[0].roster.a.free(east, 16.),
+        ) {
+            (true, false) => west,
+            (false, true) => east,
+            _ => self.p,
+        }
+    }
     fn hurt(&mut self, amount: f32) -> f32 {
         let damage = amount.min(self.hp);
         self.hp -= damage;
@@ -793,8 +823,8 @@ impl<const N: usize> Battlefield<N> {
             f.roster.a.p = f.position;
         }
         for (u, d) in self.units.iter_mut().zip(displacement) {
-            if u.alive() {
-                u.p = add(u.p, d);
+            if u.alive() && d != O {
+                u.p = u.moved(players, d);
             }
         }
     }

@@ -621,6 +621,127 @@ fn allied_archers_see_and_hit_through_a_partners_wall_but_not_enemy_branches() {
     }
 }
 
+// Grow a real wall, then keep the same collision snapshot while advancing
+// just the siege actors. Changing the caster's seat must not move the wall.
+fn wall_at(owner: usize, center: V) -> Duel {
+    let (mut d, mut boards) = full_kits([Elder; 2]);
+    d.siege.as_mut().unwrap().wave = 3;
+    let mut pos = [base(0), base(1)];
+    pos[owner] = add(center, [tempo::body(230.), 0.]);
+    d.stage(pos);
+    let mut keys = Keys::default();
+    keys.skills[2] = true;
+    let mut input = [Command::default(); 2];
+    input[owner] = Command::free_point(&keys, center);
+    for _ in 0..65 {
+        d.step(&mut boards, art(), input);
+        input[owner] = input[owner].hold();
+    }
+    assert_eq!(d.players[owner].roster.grove.branches(), 9);
+    assert!(!d.players[owner ^ 1].roster.a.free(center, 1.));
+    d
+}
+
+#[test]
+fn returning_warden_is_stopped_by_either_teams_branch_wall() {
+    let spawn = Unit::neutral(0).p;
+    let center = add(spawn, [45., 0.]);
+    let start = add(spawn, [90., 0.]);
+    let stops = [0, 1].map(|owner| {
+        let mut d = wall_at(owner, center);
+        let m = d.siege.as_mut().unwrap();
+        m.wild[0].p = start;
+        for _ in 0..80 {
+            m.jungle_turn(&d.players);
+        }
+        let stop = m.wild[0].p;
+        assert!(
+            stop[0] < start[0] && stop[0] > center[0],
+            "owner={owner}, stop={stop:?}"
+        );
+        assert!(d.players[owner ^ 1].roster.a.free(stop, 16.));
+        stop
+    });
+    assert_eq!(stops[0], stops[1]);
+}
+
+#[test]
+fn marching_swords_pass_only_their_own_branch_wall() {
+    let center = at(0., -ROAD);
+    for owner in 0..2 {
+        let initial = wall_at(owner, center);
+        for team in 0..2 {
+            let mut d = initial.clone();
+            let mut pos = [base(0), base(1)];
+            pos[team ^ 1] = add(center, [-sign(team) * 92., 0.]);
+            d.stage(pos);
+            let m = d.siege.as_mut().unwrap();
+            let id = team * TROOPS;
+            m.units[id] = Unit {
+                team,
+                file: 1,
+                hp: MAX_SWORD_HP,
+                p: add(center, [sign(team) * 74., 0.]),
+                ..Unit::default()
+            };
+            for _ in 0..80 {
+                m.advance(&mut d.players);
+            }
+            let stop = m.units[id].p;
+            let crossed = (stop[0] - center[0]) * sign(team) < 0.;
+            assert_eq!(
+                crossed,
+                team == owner,
+                "team={team}, wall={owner}, stop={stop:?}"
+            );
+            assert_eq!(
+                d.players[team].roster.a.clear(stop, pos[team ^ 1]),
+                team == owner
+            );
+            assert!(d.players[team].roster.a.free(stop, 11.));
+        }
+    }
+}
+
+#[test]
+fn a_yielding_or_displaced_sword_uses_its_own_teams_branch_wall_map() {
+    let center = at(0., -ROAD);
+    let start = add(center, [-24., 0.]);
+    for owner in 0..2 {
+        let initial = wall_at(owner, center);
+        for team in 0..2 {
+            for yield_to_hero in [true, false] {
+                let mut d = initial.clone();
+                d.stage([add(start, [-18., 0.]), base(1)]);
+                let m = d.siege.as_mut().unwrap();
+                let id = team * TROOPS;
+                m.units[id] = Unit {
+                    team,
+                    held: 20,
+                    hp: MAX_SWORD_HP,
+                    p: start,
+                    ..Unit::default()
+                };
+                if yield_to_hero {
+                    d.players[0].input.mv = [1., 0.];
+                    m.advance(&mut d.players);
+                } else {
+                    let slot = Target::Unit(id).slot();
+                    d.players[team ^ 1].roster.a.foes[slot].p = add(start, [7., 0.]);
+                    m.after_strikes(&mut d.players);
+                }
+                let stop = m.units[id].p;
+                assert!(d.players[team].roster.a.free(stop, 11.));
+                assert_eq!(
+                    stop == add(start, [7., 0.]),
+                    team == owner,
+                    "team={team}, wall={owner}, yield={yield_to_hero}, stop={stop:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn wave_escort_and_retaliation_change_tower_priority() {
     let (mut d, mut b) = match_with([Colossus, Scorch]);

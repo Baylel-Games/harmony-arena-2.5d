@@ -195,12 +195,7 @@ impl<const N: usize> Battlefield<N> {
                 );
                 if len(stride) > 0.01 {
                     u.yaw = facing(stride);
-                    let next = players[0]
-                        .roster
-                        .a
-                        .walls
-                        .move_circle(u.p, stride, 16., HEIGHT)
-                        .pos;
+                    let next = u.moved(players, stride);
                     u.dist += dist(u.p, next);
                     u.p = next;
                 }

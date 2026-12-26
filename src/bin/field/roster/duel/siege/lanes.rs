@@ -66,7 +66,7 @@ impl Unit {
         let spacing = self.flank() * sat((END + next * side) / 210.);
         lane_at(self.lane, next, spacing)
     }
-    fn approach(&mut self, goal: V, spacing: V) {
+    fn approach<const N: usize>(&mut self, players: &[Box<Field>; N], goal: V, spacing: V) {
         let max_speed =
             (if self.station == 3 { 167. } else { SPEED }) * (1. - self.slow.clamp(0., 0.75));
         let stride = if self.held == 0 {
@@ -75,16 +75,16 @@ impl Unit {
             O
         };
         let before = self.p;
-        self.p = add(add(self.p, stride), mul(add(spacing, self.push), UNIT_TICK));
+        let desired = add(add(self.p, stride), mul(add(spacing, self.push), UNIT_TICK));
         self.push = mul(self.push, 0.86);
         // Keep the formation in its corridor even after a hard knockback.
-        let mut v = sub(self.p, HOME);
+        let mut v = sub(desired, HOME);
         v[0] = v[0].clamp(-HALF[0] + 22., HALF[0] - 22.);
         v[1] = v[1].clamp(-HALF[1] + 22., HALF[1] - 22.);
         if v[0].abs() < FORK + 30. && self.station != 3 {
             v[1] = sign(self.lane) * (v[1] * sign(self.lane)).max(lane_y(v[0]) - 219.);
         }
-        self.p = add(HOME, v);
+        self.p = self.moved(players, sub(add(HOME, v), before));
         self.dist += dist(self.p, before);
         if len(stride) > 0.1 && self.swing == 0 {
             self.yaw = facing(stride);
@@ -390,7 +390,7 @@ impl<const N: usize> Battlefield<N> {
                     goal = to;
                 }
             }
-            u.approach(goal, space);
+            u.approach(players, goal, space);
         }
         self.hero_contacts(players, &mut next);
         self.units = next;
@@ -455,12 +455,7 @@ impl<const N: usize> Battlefield<N> {
         }
         for (unit, delta) in next.iter_mut().zip(yield_to_hero) {
             if delta != O {
-                let dest = players[0]
-                    .roster
-                    .a
-                    .walls
-                    .move_circle(unit.p, limited(O, delta, 7.), 11., HEIGHT)
-                    .pos;
+                let dest = unit.moved(players, limited(O, delta, 7.));
                 if !blocked(dest) && dist(dest, unit.p) <= 7.01 {
                     unit.p = dest;
                 }
