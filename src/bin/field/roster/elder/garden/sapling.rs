@@ -132,7 +132,13 @@ impl Pet {
                     && dist(self.p, t.p) < REACH + 20.
                     && a.clear(self.p, t.p)
                 {
-                    a.hit(swing.slot, DAMAGE, LEAF);
+                    let strike = Strike::touch(sub(t.p, self.p));
+                    if a.dueling && a.hero_target(swing.slot) {
+                        a.sapling_hit = Some((swing.slot, self.p, DAMAGE));
+                        a.hit_feedback(swing.slot, DAMAGE, LEAF, strike);
+                    } else {
+                        a.strike(swing.slot, DAMAGE, LEAF, strike);
+                    }
                     a.fx.debris("grove-leaf", pt(t.p, 24.), 3, WHITE, 67.);
                 }
             }

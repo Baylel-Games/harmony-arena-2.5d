@@ -271,6 +271,102 @@ fn thornfruit_punishes_a_real_flicker_but_not_running_or_switching_out() {
 }
 
 #[test]
+fn sapling_parry_faces_the_swing_not_the_distant_elder() {
+    for face_treant in [true, false] {
+        let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
+        let owner = d.players[0].position;
+        let site = add(HOME, [60., 0.]);
+        play(&mut d, &mut b, 0, at(Q, site), 30);
+        let mut keys = Keys::default();
+        keys.hero.guard_held = true;
+        keys.skills[2] = true;
+        let guard = Command::free_point(&keys, if face_treant { site } else { owner });
+        play(&mut d, &mut b, 1, guard, 46);
+        assert!(d.players[1].ward.guarding());
+        assert_eq!(
+            d.players[1].roster.a.hp,
+            Kumbaba.hp() - if face_treant { 0. } else { 9. }
+        );
+        assert_eq!(d.players[0].roster.a.hp, Elder.hp());
+        assert_eq!(d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
+        assert_eq!(d.labels[1].hint == "PARRY", face_treant);
+    }
+}
+
+#[test]
+fn parry_at_the_edge_of_a_treants_swing_reflects_to_the_treant() {
+    let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
+    let site = add(HOME, [60., 0.]);
+    play(&mut d, &mut b, 0, at(Q, site), 49);
+    // Back up while the arm is raised, just beyond the 80-unit parry
+    // threshold but still within the 83-unit reach of a committed swing.
+    d.stage([d.players[0].position, add(HOME, [-21., 0.])]);
+    let mut keys = Keys::default();
+    keys.hero.guard_held = true;
+    keys.skills[2] = true;
+    play(&mut d, &mut b, 1, Command::free_point(&keys, site), 27);
+    assert_eq!(d.labels[1].hint, "PARRY");
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
+    assert_eq!(d.players[0].roster.a.hp, Elder.hp());
+    let hp = d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1 * 65.;
+    assert!((hp - (65. - 9. * 0.65)).abs() < 0.001);
+}
+
+#[test]
+fn elder_and_sapling_striking_on_the_same_substep_are_parried_independently() {
+    for face_treant in [false, true] {
+        let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
+        let owner = d.players[0].position;
+        let site = add(HOME, [60., 0.]);
+        play(&mut d, &mut b, 0, at(Q, site), 23);
+        let mut keys = Keys::default();
+        keys.hero.guard_held = true;
+        keys.skills[2] = true;
+        let guard = Command::free_point(&keys, if face_treant { site } else { owner });
+        play(&mut d, &mut b, 1, guard, 10);
+        let a = &mut d.players[0].roster.a;
+        a.hit(0, 10., SUN);
+        a.sapling_hit = Some((0, site, 9.));
+        d.substep(&mut b, true);
+        assert_eq!(
+            d.players[1].roster.a.hp,
+            Kumbaba.hp() - if face_treant { 10. } else { 9. }
+        );
+        assert_eq!(
+            d.players[0].roster.a.hp,
+            Elder.hp() - if face_treant { 0. } else { 6.5 }
+        );
+    }
+}
+
+#[test]
+fn replacing_a_sapling_drops_damage_already_queued_for_the_old_body() {
+    let (mut d, mut b) = game([Scorch, Elder], false, [[-256., 0.], [256., 0.]]);
+    let owner = d.players[1].position;
+    play(&mut d, &mut b, 1, at(Q, add(owner, [0., -92.])), 604);
+    play(&mut d, &mut b, 1, at(Q, add(owner, [0., 180.])), 1);
+    let slot = 2 + elder::SAPLING;
+    let summon = |d: &Duel| d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1;
+    // Queue damage for the opening snapshot on every substep until Q releases.
+    // Only the substep that replaces the target must discard the queued damage.
+    for _ in 0..40 {
+        let hp = summon(&d);
+        let a = &mut d.players[0].roster.a;
+        a.hit(slot, 1., SUN);
+        a.foes[slot].burn.refresh();
+        d.substep(&mut b, true);
+        if d.players[1].roster.grove.sapling_id == 2 {
+            assert_eq!(summon(&d), 1.);
+            play(&mut d, &mut b, 0, Command::default(), 65);
+            assert_eq!(summon(&d), 1.);
+            return;
+        }
+        assert!(summon(&d) < hp);
+    }
+    panic!("Q did not replace the first Treant");
+}
+
+#[test]
 fn parrying_a_detonating_thornfruit_reflects_exactly_once() {
     let (mut d, mut b) = game([Elder, StarBoy], false, [[-95., 0.], [95., 0.]]);
     let [me, them] = d.players.each_ref().map(|p| p.position);
@@ -520,4 +616,51 @@ fn the_confirmed_signature_includes_a_bloom_cast_before_it_sprouts() {
     assert_eq!(d.players[0].roster.a.yaw, other.players[0].roster.a.yaw);
     assert!(!d.players[0].roster.grove.pets_alive());
     assert_ne!(d.signature(), other.signature());
+}
+
+// Let Q cool down naturally. The original Treant is still alive and in
+// range when Bekonto releases two separate marks (hero and summon).
+fn volley_at_sapling(poison: bool) -> (Duel, Stages<2>, V) {
+    let (mut d, mut b) = game([Bekonto, Elder], false, [[-256., 0.], [256., 0.]]);
+    let owner = d.players[1].position;
+    let old = add(owner, [0., -92.]);
+    play(&mut d, &mut b, 1, at(Q, old), 556);
+    let mut rise = at(R, owner);
+    if poison {
+        rise.number = 1;
+    }
+    play(&mut d, &mut b, 0, rise, 50);
+    play(&mut d, &mut b, 0, at(L, old), 1);
+    assert_eq!(d.players[0].roster.hunter.shots, 2);
+    assert_eq!(d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
+    assert_eq!(d.players[1].roster.a.cd[Q], 0.);
+    (d, b, add(old, [0., 272.]))
+}
+
+#[test]
+fn recast_sapling_does_not_intercept_the_previous_sky_volley_mark() {
+    let (mut d, mut b, replacement) = volley_at_sapling(false);
+    play(&mut d, &mut b, 1, at(Q, replacement), 48);
+    let owner = &d.players[1].roster;
+    assert_eq!(owner.grove.sapling_id, 2);
+    assert!((Elder.hp() - owner.a.hp - 15.561).abs() < 0.001);
+    assert_eq!(owner.grove.pet(elder::SAPLING).unwrap().1 * 65., 65.);
+
+    // The next salvo must still be able to acquire the new body.
+    play(&mut d, &mut b, 0, at(L, replacement), 38);
+    let remaining = d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1 * 65.;
+    assert!((remaining - (65. - 15.561)).abs() < 0.001);
+}
+
+#[test]
+fn recast_sapling_does_not_inherit_the_previous_treants_venom() {
+    let (mut d, mut b, replacement) = volley_at_sapling(true);
+    play(&mut d, &mut b, 0, Command::default(), 32);
+    let hp = |d: &Duel| d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1 * 65.;
+    assert!((hp(&d) - (65. - 12.285)).abs() < 0.001);
+    play(&mut d, &mut b, 1, at(Q, replacement), 15);
+    assert_eq!(d.players[1].roster.grove.sapling_id, 2);
+    play(&mut d, &mut b, 0, Command::default(), 100);
+    assert!(Elder.hp() - d.players[1].roster.a.hp > 12.285 + 3. * 1.2285);
+    assert_eq!(hp(&d), 65.);
 }

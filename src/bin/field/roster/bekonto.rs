@@ -339,6 +339,19 @@ impl Default for Hunter {
     }
 }
 impl Hunter {
+    // Recasting Q can reuse a live slot without an absent frame. Sky arrows
+    // finish their old arc harmlessly, just as when their target disappears.
+    pub(super) fn retire_target(&mut self, slot: usize) {
+        self.status[slot] = Status::default();
+        self.trapped &= !(1 << slot);
+        self.pack.retain(|dog| dog.target != slot);
+        for bolt in &mut self.bolts {
+            if bolt.sky == Some(slot) {
+                bolt.lost = true;
+            }
+        }
+    }
+
     pub(super) fn arrowhead(&self) -> Tip {
         self.tip
     }

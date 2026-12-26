@@ -132,7 +132,7 @@ Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley oklar
 
 ### 0.7.1 bot maçları
 
-Windows x64 üzerinde Rust 1.100.1 ile her eşleşmeyi hem doğudan hem batıdan oynattık. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 74 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 4,5 saniyeydi. En uzun maçta güneyden başlayan iki Kumbaba 76 dakika 14 saniye oynadı.
+Windows x64 üzerinde Rust 1.100.1 ile her eşleşmeyi hem doğudan hem batıdan oynattık. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 73 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 4,5 saniyeydi. En uzun maçta güneyden başlayan iki Kumbaba 76 dakika 14 saniye oynadı.
 
 Tabloya iki tarafın aynı kahramanı seçtiği 14 maçı katmadık. Her kahraman diğer altı kahramanın her biriyle dörder maç yaptı.
 
@@ -140,13 +140,13 @@ Tabloya iki tarafın aynı kahramanı seçtiği 14 maçı katmadık. Her kahrama
 | --- | ---: | ---: | ---: |
 | Kumbaba | 12/12 | 12/12 | 24/24 |
 | Scorch | 8/12 | 8/12 | 16/24 |
-| Abar’aku | 1/12 | 1/12 | 2/24 |
-| Colossus | 2/12 | 3/12 | 5/24 |
+| Abar’aku | 0/12 | 1/12 | 1/24 |
+| Colossus | 3/12 | 3/12 | 6/24 |
 | Bekonto | 4/12 | 3/12 | 7/24 |
 | Star Boy | 5/12 | 5/12 | 10/24 |
 | Elder | 10/12 | 10/12 | 20/24 |
 
-Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi önceki Windows denemesine göre 77 saniye uzadı. Rakiplerinin yıktığı toplam kule sayısı 12’den 25’e çıktı. Kumbaba’nın takımı 87 kule yıktı ve 108 kamp aldı. Rakipleri 56 kamp aldı. Kumbaba 24 maçın 14’ünde rakibinden daha az kahraman öldürmesine rağmen kazandı.
+Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi 7 dakika 42 saniyeydi. Kumbaba’nın takımı 87 kule yıktı ve 106 kamp aldı. Rakipleri 24 kule yıktı ve 57 kamp aldı. Kumbaba 24 maçın 16’sında rakibinden daha az kahraman öldürmesine rağmen kazandı.
 
 Elder, Kumbaba’ya dört kez yenildi. Diğer beş kahramana karşı 20 maçını da kazandı. Bu sonuçlar tek bir ortamda çalışan botların bire bir maçlarını gösteriyor. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
 

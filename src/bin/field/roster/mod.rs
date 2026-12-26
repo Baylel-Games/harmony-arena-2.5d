@@ -261,6 +261,8 @@ struct Dummy {
     pop: f32,
     net: f32,
     form: Option<Hero>,
+    // Q can replace a live Treant without leaving its contact slot empty.
+    sapling_id: Option<u32>,
     snare_blocked: bool,
     structure: bool,
     lane_unit: bool,
@@ -337,6 +339,9 @@ struct Arena {
     // Match layout stays constant when a hero summons extra units.
     arena_duel: bool,
     dealt: Contact,
+    // Keep the Treant's single swing separate from simultaneous caster
+    // hits until the defender has checked each direction independently.
+    sapling_hit: Option<(usize, V, f32)>,
     response: impact::Response,
     hero: Hero,
     fx: Effects,
@@ -411,6 +416,7 @@ impl Arena {
             dueling: false,
             arena_duel: false,
             dealt: Contact::default(),
+            sapling_hit: None,
             response: impact::Response::default(),
             fx,
             walls,
@@ -863,6 +869,9 @@ impl Arena {
         } else if self.dueling && self.foes.len() > 2 && self.foes[i].p != duel::ABSENT {
             self.collateral.push((i, damage, strike));
         }
+        self.hit_feedback(i, damage, c, strike);
+    }
+    fn hit_feedback(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
         let target = &mut self.foes[i];
         target.flash = 0.19;
         target.hit_count += 1;

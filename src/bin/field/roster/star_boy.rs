@@ -97,6 +97,15 @@ pub(super) struct Light {
     pub(super) aim_path: Option<(Point, Point, usize)>,
 }
 impl Light {
+    pub(super) fn retire_target(&mut self, slot: usize) {
+        if let Some(chain) = self.chain.get_mut(slot) {
+            *chain = 0;
+        }
+        if self.held_target() == Some(slot) {
+            self.miss_assault();
+        }
+    }
+
     // The ray connects before the first damaging hit. The cast itself
     // owns the hold, so an interrupted attack cannot leave a stale timer.
     pub(super) fn held_target(&self) -> Option<usize> {
