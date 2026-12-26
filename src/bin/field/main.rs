@@ -3,6 +3,8 @@
 mod browser;
 mod combat;
 mod fire;
+#[cfg(all(feature = "ghoul", not(target_arch = "wasm32")))]
+mod ghoul;
 mod kumbaba;
 mod meadow;
 mod net;
@@ -940,6 +942,22 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     {
         files::mount(PACK).unwrap();
+        // Resolve the practice scene before Susuki packs the texture atlas.
+        #[cfg(feature = "ghoul")]
+        if app::parse_with(DIRS, std::env::args().skip(1), HELP).is_ok_and(|args| {
+            matches!(
+                args.scene.as_deref(),
+                Some("ghoul" | "ghoul-film" | "ghoul-motion" | "ghoul-creatures")
+            )
+        }) {
+            return app::main_with(
+                ghoul::DIRS,
+                "AFOR   /   Master Ghoul",
+                HELP,
+                &|_| false,
+                &ghoul::make,
+            );
+        }
         app::main_with(DIRS, "AFOR   /   Susuki", HELP, &|_| false, &make);
     }
     // In a browser the page's canvas is the window and its address the options.

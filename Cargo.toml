@@ -10,6 +10,9 @@ default-run = "field"
 name = "scorch"
 path = "src/main.rs"
 
+[features]
+ghoul = []
+
 [dependencies]
 susuki = { path = "vendor/susuki" }
 serde = { version = "1", features = ["derive"] }

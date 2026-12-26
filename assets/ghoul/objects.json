@@ -1,0 +1,2099 @@
+{
+  "refs": [
+    {
+      "turn": 35,
+      "t": 1.3
+    },
+    {
+      "turn": 200,
+      "t": 2.7
+    },
+    {
+      "turn": 0,
+      "t": 0
+    }
+  ],
+  "background": [
+    26,
+    31,
+    39
+  ],
+  "objects": [
+    {
+      "id": "gh-idle",
+      "w": 88,
+      "h": 70,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6666666666666666,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-idle-0.png",
+            "sheets/gh-idle-1.png",
+            "sheets/gh-idle-2.png",
+            "sheets/gh-idle-3.png",
+            "sheets/gh-idle-4.png",
+            "sheets/gh-idle-5.png",
+            "sheets/gh-idle-6.png",
+            "sheets/gh-idle-7.png",
+            "sheets/gh-idle-8.png",
+            "sheets/gh-idle-9.png",
+            "sheets/gh-idle-10.png",
+            "sheets/gh-idle-11.png",
+            "sheets/gh-idle-12.png",
+            "sheets/gh-idle-13.png",
+            "sheets/gh-idle-14.png",
+            "sheets/gh-idle-15.png",
+            "sheets/gh-idle-16.png",
+            "sheets/gh-idle-17.png",
+            "sheets/gh-idle-18.png",
+            "sheets/gh-idle-19.png",
+            "sheets/gh-idle-20.png",
+            "sheets/gh-idle-21.png",
+            "sheets/gh-idle-22.png",
+            "sheets/gh-idle-23.png",
+            "sheets/gh-idle-24.png",
+            "sheets/gh-idle-25.png",
+            "sheets/gh-idle-26.png",
+            "sheets/gh-idle-27.png",
+            "sheets/gh-idle-28.png",
+            "sheets/gh-idle-29.png",
+            "sheets/gh-idle-30.png",
+            "sheets/gh-idle-31.png",
+            "sheets/gh-idle-32.png",
+            "sheets/gh-idle-33.png",
+            "sheets/gh-idle-34.png",
+            "sheets/gh-idle-35.png",
+            "sheets/gh-idle-36.png",
+            "sheets/gh-idle-37.png",
+            "sheets/gh-idle-38.png",
+            "sheets/gh-idle-39.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-run",
+      "w": 104,
+      "h": 114,
+      "count": 54,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-run-0.png",
+            "sheets/gh-run-1.png",
+            "sheets/gh-run-2.png",
+            "sheets/gh-run-3.png",
+            "sheets/gh-run-4.png",
+            "sheets/gh-run-5.png",
+            "sheets/gh-run-6.png",
+            "sheets/gh-run-7.png",
+            "sheets/gh-run-8.png",
+            "sheets/gh-run-9.png",
+            "sheets/gh-run-10.png",
+            "sheets/gh-run-11.png",
+            "sheets/gh-run-12.png",
+            "sheets/gh-run-13.png",
+            "sheets/gh-run-14.png",
+            "sheets/gh-run-15.png",
+            "sheets/gh-run-16.png",
+            "sheets/gh-run-17.png",
+            "sheets/gh-run-18.png",
+            "sheets/gh-run-19.png",
+            "sheets/gh-run-20.png",
+            "sheets/gh-run-21.png",
+            "sheets/gh-run-22.png",
+            "sheets/gh-run-23.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-walk",
+      "w": 102,
+      "h": 86,
+      "count": 53,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-walk-0.png",
+            "sheets/gh-walk-1.png",
+            "sheets/gh-walk-2.png",
+            "sheets/gh-walk-3.png",
+            "sheets/gh-walk-4.png",
+            "sheets/gh-walk-5.png",
+            "sheets/gh-walk-6.png",
+            "sheets/gh-walk-7.png",
+            "sheets/gh-walk-8.png",
+            "sheets/gh-walk-9.png",
+            "sheets/gh-walk-10.png",
+            "sheets/gh-walk-11.png",
+            "sheets/gh-walk-12.png",
+            "sheets/gh-walk-13.png",
+            "sheets/gh-walk-14.png",
+            "sheets/gh-walk-15.png",
+            "sheets/gh-walk-16.png",
+            "sheets/gh-walk-17.png",
+            "sheets/gh-walk-18.png",
+            "sheets/gh-walk-19.png",
+            "sheets/gh-walk-20.png",
+            "sheets/gh-walk-21.png",
+            "sheets/gh-walk-22.png",
+            "sheets/gh-walk-23.png",
+            "sheets/gh-walk-24.png",
+            "sheets/gh-walk-25.png",
+            "sheets/gh-walk-26.png",
+            "sheets/gh-walk-27.png",
+            "sheets/gh-walk-28.png",
+            "sheets/gh-walk-29.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-left",
+      "w": 142,
+      "h": 192,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-left-0.png",
+            "sheets/gh-left-1.png",
+            "sheets/gh-left-2.png",
+            "sheets/gh-left-3.png",
+            "sheets/gh-left-4.png",
+            "sheets/gh-left-5.png",
+            "sheets/gh-left-6.png",
+            "sheets/gh-left-7.png",
+            "sheets/gh-left-8.png",
+            "sheets/gh-left-9.png",
+            "sheets/gh-left-10.png",
+            "sheets/gh-left-11.png",
+            "sheets/gh-left-12.png",
+            "sheets/gh-left-13.png",
+            "sheets/gh-left-14.png",
+            "sheets/gh-left-15.png",
+            "sheets/gh-left-16.png",
+            "sheets/gh-left-17.png",
+            "sheets/gh-left-18.png",
+            "sheets/gh-left-19.png",
+            "sheets/gh-left-20.png",
+            "sheets/gh-left-21.png",
+            "sheets/gh-left-22.png",
+            "sheets/gh-left-23.png",
+            "sheets/gh-left-24.png",
+            "sheets/gh-left-25.png",
+            "sheets/gh-left-26.png",
+            "sheets/gh-left-27.png",
+            "sheets/gh-left-28.png",
+            "sheets/gh-left-29.png",
+            "sheets/gh-left-30.png",
+            "sheets/gh-left-31.png",
+            "sheets/gh-left-32.png",
+            "sheets/gh-left-33.png",
+            "sheets/gh-left-34.png",
+            "sheets/gh-left-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-right",
+      "w": 146,
+      "h": 188,
+      "count": 52,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-right-0.png",
+            "sheets/gh-right-1.png",
+            "sheets/gh-right-2.png",
+            "sheets/gh-right-3.png",
+            "sheets/gh-right-4.png",
+            "sheets/gh-right-5.png",
+            "sheets/gh-right-6.png",
+            "sheets/gh-right-7.png",
+            "sheets/gh-right-8.png",
+            "sheets/gh-right-9.png",
+            "sheets/gh-right-10.png",
+            "sheets/gh-right-11.png",
+            "sheets/gh-right-12.png",
+            "sheets/gh-right-13.png",
+            "sheets/gh-right-14.png",
+            "sheets/gh-right-15.png",
+            "sheets/gh-right-16.png",
+            "sheets/gh-right-17.png",
+            "sheets/gh-right-18.png",
+            "sheets/gh-right-19.png",
+            "sheets/gh-right-20.png",
+            "sheets/gh-right-21.png",
+            "sheets/gh-right-22.png",
+            "sheets/gh-right-23.png",
+            "sheets/gh-right-24.png",
+            "sheets/gh-right-25.png",
+            "sheets/gh-right-26.png",
+            "sheets/gh-right-27.png",
+            "sheets/gh-right-28.png",
+            "sheets/gh-right-29.png",
+            "sheets/gh-right-30.png",
+            "sheets/gh-right-31.png",
+            "sheets/gh-right-32.png",
+            "sheets/gh-right-33.png",
+            "sheets/gh-right-34.png",
+            "sheets/gh-right-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-call",
+      "w": 96,
+      "h": 126,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5333333333333333,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-call-0.png",
+            "sheets/gh-call-1.png",
+            "sheets/gh-call-2.png",
+            "sheets/gh-call-3.png",
+            "sheets/gh-call-4.png",
+            "sheets/gh-call-5.png",
+            "sheets/gh-call-6.png",
+            "sheets/gh-call-7.png",
+            "sheets/gh-call-8.png",
+            "sheets/gh-call-9.png",
+            "sheets/gh-call-10.png",
+            "sheets/gh-call-11.png",
+            "sheets/gh-call-12.png",
+            "sheets/gh-call-13.png",
+            "sheets/gh-call-14.png",
+            "sheets/gh-call-15.png",
+            "sheets/gh-call-16.png",
+            "sheets/gh-call-17.png",
+            "sheets/gh-call-18.png",
+            "sheets/gh-call-19.png",
+            "sheets/gh-call-20.png",
+            "sheets/gh-call-21.png",
+            "sheets/gh-call-22.png",
+            "sheets/gh-call-23.png",
+            "sheets/gh-call-24.png",
+            "sheets/gh-call-25.png",
+            "sheets/gh-call-26.png",
+            "sheets/gh-call-27.png",
+            "sheets/gh-call-28.png",
+            "sheets/gh-call-29.png",
+            "sheets/gh-call-30.png",
+            "sheets/gh-call-31.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-point",
+      "w": 88,
+      "h": 146,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-point-0.png",
+            "sheets/gh-point-1.png",
+            "sheets/gh-point-2.png",
+            "sheets/gh-point-3.png",
+            "sheets/gh-point-4.png",
+            "sheets/gh-point-5.png",
+            "sheets/gh-point-6.png",
+            "sheets/gh-point-7.png",
+            "sheets/gh-point-8.png",
+            "sheets/gh-point-9.png",
+            "sheets/gh-point-10.png",
+            "sheets/gh-point-11.png",
+            "sheets/gh-point-12.png",
+            "sheets/gh-point-13.png",
+            "sheets/gh-point-14.png",
+            "sheets/gh-point-15.png",
+            "sheets/gh-point-16.png",
+            "sheets/gh-point-17.png",
+            "sheets/gh-point-18.png",
+            "sheets/gh-point-19.png",
+            "sheets/gh-point-20.png",
+            "sheets/gh-point-21.png",
+            "sheets/gh-point-22.png",
+            "sheets/gh-point-23.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-grasp",
+      "w": 118,
+      "h": 98,
+      "count": 53,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-grasp-0.png",
+            "sheets/gh-grasp-1.png",
+            "sheets/gh-grasp-2.png",
+            "sheets/gh-grasp-3.png",
+            "sheets/gh-grasp-4.png",
+            "sheets/gh-grasp-5.png",
+            "sheets/gh-grasp-6.png",
+            "sheets/gh-grasp-7.png",
+            "sheets/gh-grasp-8.png",
+            "sheets/gh-grasp-9.png",
+            "sheets/gh-grasp-10.png",
+            "sheets/gh-grasp-11.png",
+            "sheets/gh-grasp-12.png",
+            "sheets/gh-grasp-13.png",
+            "sheets/gh-grasp-14.png",
+            "sheets/gh-grasp-15.png",
+            "sheets/gh-grasp-16.png",
+            "sheets/gh-grasp-17.png",
+            "sheets/gh-grasp-18.png",
+            "sheets/gh-grasp-19.png",
+            "sheets/gh-grasp-20.png",
+            "sheets/gh-grasp-21.png",
+            "sheets/gh-grasp-22.png",
+            "sheets/gh-grasp-23.png",
+            "sheets/gh-grasp-24.png",
+            "sheets/gh-grasp-25.png",
+            "sheets/gh-grasp-26.png",
+            "sheets/gh-grasp-27.png",
+            "sheets/gh-grasp-28.png",
+            "sheets/gh-grasp-29.png",
+            "sheets/gh-grasp-30.png",
+            "sheets/gh-grasp-31.png",
+            "sheets/gh-grasp-32.png",
+            "sheets/gh-grasp-33.png",
+            "sheets/gh-grasp-34.png",
+            "sheets/gh-grasp-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-swarm",
+      "w": 136,
+      "h": 72,
+      "count": 52,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.1333333333333333,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-swarm-0.png",
+            "sheets/gh-swarm-1.png",
+            "sheets/gh-swarm-2.png",
+            "sheets/gh-swarm-3.png",
+            "sheets/gh-swarm-4.png",
+            "sheets/gh-swarm-5.png",
+            "sheets/gh-swarm-6.png",
+            "sheets/gh-swarm-7.png",
+            "sheets/gh-swarm-8.png",
+            "sheets/gh-swarm-9.png",
+            "sheets/gh-swarm-10.png",
+            "sheets/gh-swarm-11.png",
+            "sheets/gh-swarm-12.png",
+            "sheets/gh-swarm-13.png",
+            "sheets/gh-swarm-14.png",
+            "sheets/gh-swarm-15.png",
+            "sheets/gh-swarm-16.png",
+            "sheets/gh-swarm-17.png",
+            "sheets/gh-swarm-18.png",
+            "sheets/gh-swarm-19.png",
+            "sheets/gh-swarm-20.png",
+            "sheets/gh-swarm-21.png",
+            "sheets/gh-swarm-22.png",
+            "sheets/gh-swarm-23.png",
+            "sheets/gh-swarm-24.png",
+            "sheets/gh-swarm-25.png",
+            "sheets/gh-swarm-26.png",
+            "sheets/gh-swarm-27.png",
+            "sheets/gh-swarm-28.png",
+            "sheets/gh-swarm-29.png",
+            "sheets/gh-swarm-30.png",
+            "sheets/gh-swarm-31.png",
+            "sheets/gh-swarm-32.png",
+            "sheets/gh-swarm-33.png",
+            "sheets/gh-swarm-34.png",
+            "sheets/gh-swarm-35.png",
+            "sheets/gh-swarm-36.png",
+            "sheets/gh-swarm-37.png",
+            "sheets/gh-swarm-38.png",
+            "sheets/gh-swarm-39.png",
+            "sheets/gh-swarm-40.png",
+            "sheets/gh-swarm-41.png",
+            "sheets/gh-swarm-42.png",
+            "sheets/gh-swarm-43.png",
+            "sheets/gh-swarm-44.png",
+            "sheets/gh-swarm-45.png",
+            "sheets/gh-swarm-46.png",
+            "sheets/gh-swarm-47.png",
+            "sheets/gh-swarm-48.png",
+            "sheets/gh-swarm-49.png",
+            "sheets/gh-swarm-50.png",
+            "sheets/gh-swarm-51.png",
+            "sheets/gh-swarm-52.png",
+            "sheets/gh-swarm-53.png",
+            "sheets/gh-swarm-54.png",
+            "sheets/gh-swarm-55.png",
+            "sheets/gh-swarm-56.png",
+            "sheets/gh-swarm-57.png",
+            "sheets/gh-swarm-58.png",
+            "sheets/gh-swarm-59.png",
+            "sheets/gh-swarm-60.png",
+            "sheets/gh-swarm-61.png",
+            "sheets/gh-swarm-62.png",
+            "sheets/gh-swarm-63.png",
+            "sheets/gh-swarm-64.png",
+            "sheets/gh-swarm-65.png",
+            "sheets/gh-swarm-66.png",
+            "sheets/gh-swarm-67.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-sink",
+      "w": 100,
+      "h": 70,
+      "count": 50,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.23333333333333334,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-sink-0.png",
+            "sheets/gh-sink-1.png",
+            "sheets/gh-sink-2.png",
+            "sheets/gh-sink-3.png",
+            "sheets/gh-sink-4.png",
+            "sheets/gh-sink-5.png",
+            "sheets/gh-sink-6.png",
+            "sheets/gh-sink-7.png",
+            "sheets/gh-sink-8.png",
+            "sheets/gh-sink-9.png",
+            "sheets/gh-sink-10.png",
+            "sheets/gh-sink-11.png",
+            "sheets/gh-sink-12.png",
+            "sheets/gh-sink-13.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-rise",
+      "w": 104,
+      "h": 84,
+      "count": 52,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.23333333333333334,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-rise-0.png",
+            "sheets/gh-rise-1.png",
+            "sheets/gh-rise-2.png",
+            "sheets/gh-rise-3.png",
+            "sheets/gh-rise-4.png",
+            "sheets/gh-rise-5.png",
+            "sheets/gh-rise-6.png",
+            "sheets/gh-rise-7.png",
+            "sheets/gh-rise-8.png",
+            "sheets/gh-rise-9.png",
+            "sheets/gh-rise-10.png",
+            "sheets/gh-rise-11.png",
+            "sheets/gh-rise-12.png",
+            "sheets/gh-rise-13.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-jump",
+      "w": 108,
+      "h": 98,
+      "count": 52,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5666666666666667,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-jump-0.png",
+            "sheets/gh-jump-1.png",
+            "sheets/gh-jump-2.png",
+            "sheets/gh-jump-3.png",
+            "sheets/gh-jump-4.png",
+            "sheets/gh-jump-5.png",
+            "sheets/gh-jump-6.png",
+            "sheets/gh-jump-7.png",
+            "sheets/gh-jump-8.png",
+            "sheets/gh-jump-9.png",
+            "sheets/gh-jump-10.png",
+            "sheets/gh-jump-11.png",
+            "sheets/gh-jump-12.png",
+            "sheets/gh-jump-13.png",
+            "sheets/gh-jump-14.png",
+            "sheets/gh-jump-15.png",
+            "sheets/gh-jump-16.png",
+            "sheets/gh-jump-17.png",
+            "sheets/gh-jump-18.png",
+            "sheets/gh-jump-19.png",
+            "sheets/gh-jump-20.png",
+            "sheets/gh-jump-21.png",
+            "sheets/gh-jump-22.png",
+            "sheets/gh-jump-23.png",
+            "sheets/gh-jump-24.png",
+            "sheets/gh-jump-25.png",
+            "sheets/gh-jump-26.png",
+            "sheets/gh-jump-27.png",
+            "sheets/gh-jump-28.png",
+            "sheets/gh-jump-29.png",
+            "sheets/gh-jump-30.png",
+            "sheets/gh-jump-31.png",
+            "sheets/gh-jump-32.png",
+            "sheets/gh-jump-33.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-scream",
+      "w": 114,
+      "h": 80,
+      "count": 53,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 1.3333333333333333,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-scream-0.png",
+            "sheets/gh-scream-1.png",
+            "sheets/gh-scream-2.png",
+            "sheets/gh-scream-3.png",
+            "sheets/gh-scream-4.png",
+            "sheets/gh-scream-5.png",
+            "sheets/gh-scream-6.png",
+            "sheets/gh-scream-7.png",
+            "sheets/gh-scream-8.png",
+            "sheets/gh-scream-9.png",
+            "sheets/gh-scream-10.png",
+            "sheets/gh-scream-11.png",
+            "sheets/gh-scream-12.png",
+            "sheets/gh-scream-13.png",
+            "sheets/gh-scream-14.png",
+            "sheets/gh-scream-15.png",
+            "sheets/gh-scream-16.png",
+            "sheets/gh-scream-17.png",
+            "sheets/gh-scream-18.png",
+            "sheets/gh-scream-19.png",
+            "sheets/gh-scream-20.png",
+            "sheets/gh-scream-21.png",
+            "sheets/gh-scream-22.png",
+            "sheets/gh-scream-23.png",
+            "sheets/gh-scream-24.png",
+            "sheets/gh-scream-25.png",
+            "sheets/gh-scream-26.png",
+            "sheets/gh-scream-27.png",
+            "sheets/gh-scream-28.png",
+            "sheets/gh-scream-29.png",
+            "sheets/gh-scream-30.png",
+            "sheets/gh-scream-31.png",
+            "sheets/gh-scream-32.png",
+            "sheets/gh-scream-33.png",
+            "sheets/gh-scream-34.png",
+            "sheets/gh-scream-35.png",
+            "sheets/gh-scream-36.png",
+            "sheets/gh-scream-37.png",
+            "sheets/gh-scream-38.png",
+            "sheets/gh-scream-39.png",
+            "sheets/gh-scream-40.png",
+            "sheets/gh-scream-41.png",
+            "sheets/gh-scream-42.png",
+            "sheets/gh-scream-43.png",
+            "sheets/gh-scream-44.png",
+            "sheets/gh-scream-45.png",
+            "sheets/gh-scream-46.png",
+            "sheets/gh-scream-47.png",
+            "sheets/gh-scream-48.png",
+            "sheets/gh-scream-49.png",
+            "sheets/gh-scream-50.png",
+            "sheets/gh-scream-51.png",
+            "sheets/gh-scream-52.png",
+            "sheets/gh-scream-53.png",
+            "sheets/gh-scream-54.png",
+            "sheets/gh-scream-55.png",
+            "sheets/gh-scream-56.png",
+            "sheets/gh-scream-57.png",
+            "sheets/gh-scream-58.png",
+            "sheets/gh-scream-59.png",
+            "sheets/gh-scream-60.png",
+            "sheets/gh-scream-61.png",
+            "sheets/gh-scream-62.png",
+            "sheets/gh-scream-63.png",
+            "sheets/gh-scream-64.png",
+            "sheets/gh-scream-65.png",
+            "sheets/gh-scream-66.png",
+            "sheets/gh-scream-67.png",
+            "sheets/gh-scream-68.png",
+            "sheets/gh-scream-69.png",
+            "sheets/gh-scream-70.png",
+            "sheets/gh-scream-71.png",
+            "sheets/gh-scream-72.png",
+            "sheets/gh-scream-73.png",
+            "sheets/gh-scream-74.png",
+            "sheets/gh-scream-75.png",
+            "sheets/gh-scream-76.png",
+            "sheets/gh-scream-77.png",
+            "sheets/gh-scream-78.png",
+            "sheets/gh-scream-79.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-hit",
+      "w": 102,
+      "h": 76,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.26666666666666666,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-hit-0.png",
+            "sheets/gh-hit-1.png",
+            "sheets/gh-hit-2.png",
+            "sheets/gh-hit-3.png",
+            "sheets/gh-hit-4.png",
+            "sheets/gh-hit-5.png",
+            "sheets/gh-hit-6.png",
+            "sheets/gh-hit-7.png",
+            "sheets/gh-hit-8.png",
+            "sheets/gh-hit-9.png",
+            "sheets/gh-hit-10.png",
+            "sheets/gh-hit-11.png",
+            "sheets/gh-hit-12.png",
+            "sheets/gh-hit-13.png",
+            "sheets/gh-hit-14.png",
+            "sheets/gh-hit-15.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "be-idle",
+      "w": 122,
+      "h": 94,
+      "count": 75,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6666666666666666,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/be-idle-0.png",
+            "sheets/be-idle-1.png",
+            "sheets/be-idle-2.png",
+            "sheets/be-idle-3.png",
+            "sheets/be-idle-4.png",
+            "sheets/be-idle-5.png",
+            "sheets/be-idle-6.png",
+            "sheets/be-idle-7.png",
+            "sheets/be-idle-8.png",
+            "sheets/be-idle-9.png",
+            "sheets/be-idle-10.png",
+            "sheets/be-idle-11.png",
+            "sheets/be-idle-12.png",
+            "sheets/be-idle-13.png",
+            "sheets/be-idle-14.png",
+            "sheets/be-idle-15.png",
+            "sheets/be-idle-16.png",
+            "sheets/be-idle-17.png",
+            "sheets/be-idle-18.png",
+            "sheets/be-idle-19.png",
+            "sheets/be-idle-20.png",
+            "sheets/be-idle-21.png",
+            "sheets/be-idle-22.png",
+            "sheets/be-idle-23.png",
+            "sheets/be-idle-24.png",
+            "sheets/be-idle-25.png",
+            "sheets/be-idle-26.png",
+            "sheets/be-idle-27.png",
+            "sheets/be-idle-28.png",
+            "sheets/be-idle-29.png",
+            "sheets/be-idle-30.png",
+            "sheets/be-idle-31.png",
+            "sheets/be-idle-32.png",
+            "sheets/be-idle-33.png",
+            "sheets/be-idle-34.png",
+            "sheets/be-idle-35.png",
+            "sheets/be-idle-36.png",
+            "sheets/be-idle-37.png",
+            "sheets/be-idle-38.png",
+            "sheets/be-idle-39.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "be-run",
+      "w": 144,
+      "h": 126,
+      "count": 76,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/be-run-0.png",
+            "sheets/be-run-1.png",
+            "sheets/be-run-2.png",
+            "sheets/be-run-3.png",
+            "sheets/be-run-4.png",
+            "sheets/be-run-5.png",
+            "sheets/be-run-6.png",
+            "sheets/be-run-7.png",
+            "sheets/be-run-8.png",
+            "sheets/be-run-9.png",
+            "sheets/be-run-10.png",
+            "sheets/be-run-11.png",
+            "sheets/be-run-12.png",
+            "sheets/be-run-13.png",
+            "sheets/be-run-14.png",
+            "sheets/be-run-15.png",
+            "sheets/be-run-16.png",
+            "sheets/be-run-17.png",
+            "sheets/be-run-18.png",
+            "sheets/be-run-19.png",
+            "sheets/be-run-20.png",
+            "sheets/be-run-21.png",
+            "sheets/be-run-22.png",
+            "sheets/be-run-23.png",
+            "sheets/be-run-24.png",
+            "sheets/be-run-25.png",
+            "sheets/be-run-26.png",
+            "sheets/be-run-27.png",
+            "sheets/be-run-28.png",
+            "sheets/be-run-29.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "be-punch",
+      "w": 126,
+      "h": 164,
+      "count": 75,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6833333333333333,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/be-punch-0.png",
+            "sheets/be-punch-1.png",
+            "sheets/be-punch-2.png",
+            "sheets/be-punch-3.png",
+            "sheets/be-punch-4.png",
+            "sheets/be-punch-5.png",
+            "sheets/be-punch-6.png",
+            "sheets/be-punch-7.png",
+            "sheets/be-punch-8.png",
+            "sheets/be-punch-9.png",
+            "sheets/be-punch-10.png",
+            "sheets/be-punch-11.png",
+            "sheets/be-punch-12.png",
+            "sheets/be-punch-13.png",
+            "sheets/be-punch-14.png",
+            "sheets/be-punch-15.png",
+            "sheets/be-punch-16.png",
+            "sheets/be-punch-17.png",
+            "sheets/be-punch-18.png",
+            "sheets/be-punch-19.png",
+            "sheets/be-punch-20.png",
+            "sheets/be-punch-21.png",
+            "sheets/be-punch-22.png",
+            "sheets/be-punch-23.png",
+            "sheets/be-punch-24.png",
+            "sheets/be-punch-25.png",
+            "sheets/be-punch-26.png",
+            "sheets/be-punch-27.png",
+            "sheets/be-punch-28.png",
+            "sheets/be-punch-29.png",
+            "sheets/be-punch-30.png",
+            "sheets/be-punch-31.png",
+            "sheets/be-punch-32.png",
+            "sheets/be-punch-33.png",
+            "sheets/be-punch-34.png",
+            "sheets/be-punch-35.png",
+            "sheets/be-punch-36.png",
+            "sheets/be-punch-37.png",
+            "sheets/be-punch-38.png",
+            "sheets/be-punch-39.png",
+            "sheets/be-punch-40.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "be-emerge",
+      "w": 158,
+      "h": 136,
+      "count": 80,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5166666666666667,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/be-emerge-0.png",
+            "sheets/be-emerge-1.png",
+            "sheets/be-emerge-2.png",
+            "sheets/be-emerge-3.png",
+            "sheets/be-emerge-4.png",
+            "sheets/be-emerge-5.png",
+            "sheets/be-emerge-6.png",
+            "sheets/be-emerge-7.png",
+            "sheets/be-emerge-8.png",
+            "sheets/be-emerge-9.png",
+            "sheets/be-emerge-10.png",
+            "sheets/be-emerge-11.png",
+            "sheets/be-emerge-12.png",
+            "sheets/be-emerge-13.png",
+            "sheets/be-emerge-14.png",
+            "sheets/be-emerge-15.png",
+            "sheets/be-emerge-16.png",
+            "sheets/be-emerge-17.png",
+            "sheets/be-emerge-18.png",
+            "sheets/be-emerge-19.png",
+            "sheets/be-emerge-20.png",
+            "sheets/be-emerge-21.png",
+            "sheets/be-emerge-22.png",
+            "sheets/be-emerge-23.png",
+            "sheets/be-emerge-24.png",
+            "sheets/be-emerge-25.png",
+            "sheets/be-emerge-26.png",
+            "sheets/be-emerge-27.png",
+            "sheets/be-emerge-28.png",
+            "sheets/be-emerge-29.png",
+            "sheets/be-emerge-30.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "be-run-ease",
+      "w": 136,
+      "h": 110,
+      "count": 73,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/be-run-ease-0.png",
+            "sheets/be-run-ease-1.png",
+            "sheets/be-run-ease-2.png",
+            "sheets/be-run-ease-3.png",
+            "sheets/be-run-ease-4.png",
+            "sheets/be-run-ease-5.png",
+            "sheets/be-run-ease-6.png",
+            "sheets/be-run-ease-7.png",
+            "sheets/be-run-ease-8.png",
+            "sheets/be-run-ease-9.png",
+            "sheets/be-run-ease-10.png",
+            "sheets/be-run-ease-11.png",
+            "sheets/be-run-ease-12.png",
+            "sheets/be-run-ease-13.png",
+            "sheets/be-run-ease-14.png",
+            "sheets/be-run-ease-15.png",
+            "sheets/be-run-ease-16.png",
+            "sheets/be-run-ease-17.png",
+            "sheets/be-run-ease-18.png",
+            "sheets/be-run-ease-19.png",
+            "sheets/be-run-ease-20.png",
+            "sheets/be-run-ease-21.png",
+            "sheets/be-run-ease-22.png",
+            "sheets/be-run-ease-23.png",
+            "sheets/be-run-ease-24.png",
+            "sheets/be-run-ease-25.png",
+            "sheets/be-run-ease-26.png",
+            "sheets/be-run-ease-27.png",
+            "sheets/be-run-ease-28.png",
+            "sheets/be-run-ease-29.png",
+            "sheets/be-run-ease-30.png",
+            "sheets/be-run-ease-31.png",
+            "sheets/be-run-ease-32.png",
+            "sheets/be-run-ease-33.png",
+            "sheets/be-run-ease-34.png",
+            "sheets/be-run-ease-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "imp-run",
+      "w": 38,
+      "h": 40,
+      "count": 22,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/imp-run-0.png",
+            "sheets/imp-run-1.png",
+            "sheets/imp-run-2.png",
+            "sheets/imp-run-3.png",
+            "sheets/imp-run-4.png",
+            "sheets/imp-run-5.png",
+            "sheets/imp-run-6.png",
+            "sheets/imp-run-7.png",
+            "sheets/imp-run-8.png",
+            "sheets/imp-run-9.png",
+            "sheets/imp-run-10.png",
+            "sheets/imp-run-11.png",
+            "sheets/imp-run-12.png",
+            "sheets/imp-run-13.png",
+            "sheets/imp-run-14.png",
+            "sheets/imp-run-15.png",
+            "sheets/imp-run-16.png",
+            "sheets/imp-run-17.png",
+            "sheets/imp-run-18.png",
+            "sheets/imp-run-19.png",
+            "sheets/imp-run-20.png",
+            "sheets/imp-run-21.png",
+            "sheets/imp-run-22.png",
+            "sheets/imp-run-23.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "imp-burst",
+      "w": 46,
+      "h": 34,
+      "count": 24,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.3,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/imp-burst-0.png",
+            "sheets/imp-burst-1.png",
+            "sheets/imp-burst-2.png",
+            "sheets/imp-burst-3.png",
+            "sheets/imp-burst-4.png",
+            "sheets/imp-burst-5.png",
+            "sheets/imp-burst-6.png",
+            "sheets/imp-burst-7.png",
+            "sheets/imp-burst-8.png",
+            "sheets/imp-burst-9.png",
+            "sheets/imp-burst-10.png",
+            "sheets/imp-burst-11.png",
+            "sheets/imp-burst-12.png",
+            "sheets/imp-burst-13.png",
+            "sheets/imp-burst-14.png",
+            "sheets/imp-burst-15.png",
+            "sheets/imp-burst-16.png",
+            "sheets/imp-burst-17.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-walk-ease",
+      "w": 98,
+      "h": 74,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-walk-ease-0.png",
+            "sheets/gh-walk-ease-1.png",
+            "sheets/gh-walk-ease-2.png",
+            "sheets/gh-walk-ease-3.png",
+            "sheets/gh-walk-ease-4.png",
+            "sheets/gh-walk-ease-5.png",
+            "sheets/gh-walk-ease-6.png",
+            "sheets/gh-walk-ease-7.png",
+            "sheets/gh-walk-ease-8.png",
+            "sheets/gh-walk-ease-9.png",
+            "sheets/gh-walk-ease-10.png",
+            "sheets/gh-walk-ease-11.png",
+            "sheets/gh-walk-ease-12.png",
+            "sheets/gh-walk-ease-13.png",
+            "sheets/gh-walk-ease-14.png",
+            "sheets/gh-walk-ease-15.png",
+            "sheets/gh-walk-ease-16.png",
+            "sheets/gh-walk-ease-17.png",
+            "sheets/gh-walk-ease-18.png",
+            "sheets/gh-walk-ease-19.png",
+            "sheets/gh-walk-ease-20.png",
+            "sheets/gh-walk-ease-21.png",
+            "sheets/gh-walk-ease-22.png",
+            "sheets/gh-walk-ease-23.png",
+            "sheets/gh-walk-ease-24.png",
+            "sheets/gh-walk-ease-25.png",
+            "sheets/gh-walk-ease-26.png",
+            "sheets/gh-walk-ease-27.png",
+            "sheets/gh-walk-ease-28.png",
+            "sheets/gh-walk-ease-29.png",
+            "sheets/gh-walk-ease-30.png",
+            "sheets/gh-walk-ease-31.png",
+            "sheets/gh-walk-ease-32.png",
+            "sheets/gh-walk-ease-33.png",
+            "sheets/gh-walk-ease-34.png",
+            "sheets/gh-walk-ease-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-run-ease",
+      "w": 98,
+      "h": 92,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-run-ease-0.png",
+            "sheets/gh-run-ease-1.png",
+            "sheets/gh-run-ease-2.png",
+            "sheets/gh-run-ease-3.png",
+            "sheets/gh-run-ease-4.png",
+            "sheets/gh-run-ease-5.png",
+            "sheets/gh-run-ease-6.png",
+            "sheets/gh-run-ease-7.png",
+            "sheets/gh-run-ease-8.png",
+            "sheets/gh-run-ease-9.png",
+            "sheets/gh-run-ease-10.png",
+            "sheets/gh-run-ease-11.png",
+            "sheets/gh-run-ease-12.png",
+            "sheets/gh-run-ease-13.png",
+            "sheets/gh-run-ease-14.png",
+            "sheets/gh-run-ease-15.png",
+            "sheets/gh-run-ease-16.png",
+            "sheets/gh-run-ease-17.png",
+            "sheets/gh-run-ease-18.png",
+            "sheets/gh-run-ease-19.png",
+            "sheets/gh-run-ease-20.png",
+            "sheets/gh-run-ease-21.png",
+            "sheets/gh-run-ease-22.png",
+            "sheets/gh-run-ease-23.png",
+            "sheets/gh-run-ease-24.png",
+            "sheets/gh-run-ease-25.png",
+            "sheets/gh-run-ease-26.png",
+            "sheets/gh-run-ease-27.png",
+            "sheets/gh-run-ease-28.png",
+            "sheets/gh-run-ease-29.png",
+            "sheets/gh-run-ease-30.png",
+            "sheets/gh-run-ease-31.png",
+            "sheets/gh-run-ease-32.png",
+            "sheets/gh-run-ease-33.png",
+            "sheets/gh-run-ease-34.png",
+            "sheets/gh-run-ease-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-talon",
+      "w": 38,
+      "h": 68,
+      "count": 46,
+      "view": 192,
+      "pos": [
+        96,
+        128
+      ],
+      "indexed": true,
+      "shadowSlice": 0,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 1,
+      "rate": 120,
+      "solid": 0,
+      "parts": [],
+      "paints": [
+        {
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              255,
+              254,
+              255
+            ],
+            [
+              98,
+              223,
+              235
+            ],
+            [
+              194,
+              255,
+              249
+            ],
+            [
+              171,
+              177,
+              255
+            ]
+          ],
+          "frames": [
+            "sheets/gh-talon.png"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gh-flame",
+      "w": 26,
+      "h": 28,
+      "count": 26,
+      "view": 192,
+      "pos": [
+        96,
+        128
+      ],
+      "indexed": true,
+      "shadowSlice": 0,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 1,
+      "rate": 120,
+      "solid": 0,
+      "parts": [],
+      "paints": [
+        {
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              255,
+              254,
+              255
+            ],
+            [
+              98,
+              223,
+              235
+            ],
+            [
+              194,
+              255,
+              249
+            ],
+            [
+              171,
+              177,
+              255
+            ]
+          ],
+          "frames": [
+            "sheets/gh-flame.png"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gh-echo",
+      "w": 180,
+      "h": 180,
+      "count": 8,
+      "view": 192,
+      "pos": [
+        96,
+        128
+      ],
+      "indexed": true,
+      "shadowSlice": 0,
+      "lightScale": 1,
+      "loop": 1,
+      "fps": 1,
+      "rate": 120,
+      "solid": 0,
+      "parts": [],
+      "paints": [
+        {
+          "blink": [],
+          "parts": [],
+          "emissive": [
+            [
+              255,
+              254,
+              255
+            ],
+            [
+              98,
+              223,
+              235
+            ],
+            [
+              194,
+              255,
+              249
+            ],
+            [
+              171,
+              177,
+              255
+            ]
+          ],
+          "frames": [
+            "sheets/gh-echo.png"
+          ]
+        }
+      ]
+    }
+  ]
+}
