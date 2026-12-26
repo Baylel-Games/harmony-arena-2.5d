@@ -316,9 +316,9 @@ fn the_weighted_net_fits_each_body_then_returns_control() {
                 if (0.3..1.35).contains(&net) {
                     let anchor: Vec<_> = fx.still.iter().filter(|o| o.def == pins).collect();
                     assert_eq!(anchor.len(), 4);
-                    for i in 0..2 {
-                        assert!(anchor.iter().any(|o| o.pos[i] > home[i] + 5.));
-                        assert!(anchor.iter().any(|o| o.pos[i] < home[i] - 5.));
+                    for (i, &coord) in home.iter().enumerate() {
+                        assert!(anchor.iter().any(|o| o.pos[i] > coord + 5.));
+                        assert!(anchor.iter().any(|o| o.pos[i] < coord - 5.));
                     }
                     // 128 diagonals, 16 hems, 8 seam segments, 4 ground ties.
                     // A larger body uses longer lengths for the same weave.

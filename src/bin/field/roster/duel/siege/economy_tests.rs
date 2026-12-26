@@ -88,7 +88,7 @@ fn passive_xp_and_all_four_sources_are_personal_even_for_the_second_hero() {
     assert_eq!(map.kills, [0, 0, 1, 0]);
     assert_eq!(map.tower_kills, [0, 0, 1, 0]);
     assert_eq!(map.claims, [0; 4]);
-    d.players[2].roster.a.hit(MAX_TARGETS - 1, 5000., SUN);
+    d.players[2].roster.a.hit(MATCH_TARGETS - 1, 5000., SUN);
     d.step(&mut b, art(), [Command::default(); 4]);
     let m = d.siege.as_ref().unwrap();
     assert_eq!(m.takedowns, [0, 0, 1, 0]);
@@ -483,12 +483,12 @@ fn globe_is_reserved_then_open_heals_over_time_and_only_shares_with_nearby_allie
             m.collect_globes(&mut d.players);
             if t == globes::REGEN / 2 {
                 let delta = d.players[0].roster.a.hp - 50.;
-                assert!((delta - Scorch.hp() * 0.04).abs() < 0.02);
+                assert!((delta - Scorch.hp() * 0.048).abs() < 0.02);
             }
         }
         for (i, f) in d.players.iter().enumerate() {
             let expected = if i == 0 || (i == 2 && nearby) {
-                f.roster.hero().hp() * 0.08
+                f.roster.hero().hp() * 0.096
             } else {
                 0.
             };

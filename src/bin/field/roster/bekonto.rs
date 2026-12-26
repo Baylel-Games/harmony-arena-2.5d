@@ -339,6 +339,19 @@ impl Default for Hunter {
     }
 }
 impl Hunter {
+    // Recasting Q can reuse a live slot without an absent frame. Sky arrows
+    // finish their old arc harmlessly, just as when their target disappears.
+    pub(super) fn retire_target(&mut self, slot: usize) {
+        self.status[slot] = Status::default();
+        self.trapped &= !(1 << slot);
+        self.pack.retain(|dog| dog.target != slot);
+        for bolt in &mut self.bolts {
+            if bolt.sky == Some(slot) {
+                bolt.lost = true;
+            }
+        }
+    }
+
     pub(super) fn arrowhead(&self) -> Tip {
         self.tip
     }
@@ -440,13 +453,14 @@ impl Hunter {
             let last = b.pos;
             b.t += STEP;
             let u = sat(b.t / b.duration);
-            // A vanishing target leaves the bolt on its last trajectory.
-            // Never bend a live shot to an empty slot outside the map.
-            let mark = b.sky.filter(|_| a.foes.len() > 2);
+            // Each volley arrow belongs to its own target, even in a duel
+            // with summons. Extra (possibly retired) slots never change PvP.
+            let mark = b.sky.filter(|_| a.dueling);
             if let Some(i) = b.sky {
-                // Slots can be reused after a soldier dies. An old shot
-                // must never turn back toward the next wave at the base.
-                b.lost |= mark.is_some() && a.foes[i].hidden;
+                // In 1v1 Arena a hero already marked before Mirage keeps
+                // the incoming arrow. Hidden units and deserted slots lose it.
+                let duel_hero = a.arena_duel && a.hero_target(i);
+                b.lost |= a.dueling && !duel_hero && a.foes[i].hidden;
                 if !b.lost {
                     b.to = a.foes[i].body(37.);
                 }
@@ -493,7 +507,7 @@ impl Hunter {
                 // Apply the Repeater adjustment after tip rounding, including
                 // delayed venom. Sky Volley also uses a negative draw value.
                 let (base, multiplier) = if sky {
-                    (38., 0.65)
+                    (38., 0.65 * 0.70 * 0.90)
                 } else if b.draw >= 0. {
                     (42. + 38. * b.draw, 0.52)
                 } else {
@@ -866,7 +880,9 @@ impl Hunter {
                 // only receives its own arrow if the player points at it.
                 if !a.foes[i].hidden
                     && (!a.foes[i].structure || a.target == Some(i))
-                    && (a.foes.len() <= 2 || dist(a.p, p) < tempo::court(4000.))
+                    // A first pet increases the slot count, but cannot
+                    // permanently shorten a 1v1 opponent's mark range.
+                    && (a.arena_duel || !a.dueling || dist(a.p, p) < tempo::court(4000.))
                     && a.clear(a.p, p)
                 {
                     selected.push(i);
@@ -1189,14 +1205,16 @@ mod tests {
     use crate::tests::{art, start};
 
     #[test]
-    fn only_repeater_hits_and_their_venom_receive_the_damage_reduction() {
+    fn repeater_impaler_and_sky_volley_scale_their_own_impacts_and_venom() {
         let (mut scene, mut field) = start();
         for (tip, draw, sky, impact, tick) in [
             (Tip::Blast, -1., None, 14.144, 0.),
             (Tip::Frost, -1., None, 11.934, 0.),
             (Tip::Poison, -1., None, 11.492, 1.326),
             (Tip::Poison, 1., None, 33.28, 1.56),
-            (Tip::Poison, -1., Some(1), 19.5, 1.95),
+            (Tip::Blast, -1., Some(1), 15.561, 0.),
+            (Tip::Frost, -1., Some(1), 13.104, 0.),
+            (Tip::Poison, -1., Some(1), 12.285, 1.2285),
         ] {
             field.select(&mut scene, art(), Bekonto, true);
             let a = &mut field.roster.a;

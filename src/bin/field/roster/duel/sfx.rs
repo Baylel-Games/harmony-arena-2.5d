@@ -30,6 +30,16 @@ fn action(hero: Hero, slot: usize) -> Fx {
         ],
         Colossus => [Punch, Tackle, Glacier, Block, Blizzard, Fault, Roll, Leap],
         Bekonto => [Bolt, Impale, Hounds, CastNet, ArmTrap, Sky, Dodge, Hop],
+        Elder => [
+            BriarCast,
+            BarkWall,
+            PlantBud,
+            SaplingRise,
+            VineCast,
+            ForestCall,
+            LeafLaunch,
+            RootRush,
+        ],
         StarBoy => [
             Twin, Cannon, LightKick, Path, Barrage, Divine, Flicker, StarLeap,
         ],
@@ -61,6 +71,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         Colossus => [FrostHit, Crush],
         Bekonto => [Shaft, Broadhead],
         StarBoy => [Glint, StarStrike],
+        Elder => [SeedStrike, RootStrike],
     })[sound.heavy() as usize]
 }
 
@@ -370,6 +381,12 @@ impl Details {
                 edge(0, u32::from(firing), DeathRay, 0.40, 1., 66);
                 edge(1, r.voids.echoes as u32, Ray, 0.21, 0.84, 12);
             }
+            Elder => {
+                let g = &r.grove;
+                edge(0, g.bites, BloomBite, 0.32, 1., 9);
+                edge(1, g.dives, Burrow, 0.53, 1., 8);
+                edge(2, g.spears, SpearCast, 0.38, 1.1, 8);
+            }
             StarBoy => {
                 let [held, level, judgment] = r.light.action_detail();
                 edge(0, held, ChargeLight, 0.31, 1., 9);
@@ -439,6 +456,7 @@ impl Boots {
             Colossus => (ArmouredStep, 0.89, 0.15),
             Kumbaba => (SandStep, 0.92, 0.093),
             Bekonto => (LeatherStep, 1.08, 0.089),
+            Elder => (GroveStep, 0.98, 0.086),
             StarBoy => (GleamStep, 1.14, 0.074),
             Abaraku => (VoidStep, 0.91, 0.064),
             Scorch => (EmberStep, 1.02, 0.093),
@@ -1289,7 +1307,7 @@ mod tests {
     }
 
     #[test]
-    fn all_48_input_sequences_play_their_own_sound_with_cast_geometry() {
+    fn all_roster_input_sequences_play_their_own_sound_with_cast_geometry() {
         let mut missed = Vec::new();
         for hero in HEROES {
             let (mut original, mut b) = Duel::new(art(), [hero, Colossus]).unwrap();
@@ -1304,6 +1322,7 @@ mod tests {
                         "fx-ice-fork",
                         "fx-quill",
                         "fx-sun-spear",
+                        "fx-grove-leaf",
                     ][hero as usize],
                 )
                 .unwrap();
@@ -1466,7 +1485,7 @@ mod tests {
     }
 
     #[test]
-    fn all_48_main_actions_have_different_patches() {
+    fn all_main_actions_have_different_patches() {
         let mut seen = vec![];
         for h in HEROES {
             for slot in 0..8 {
@@ -1475,6 +1494,6 @@ mod tests {
                 seen.push(fx);
             }
         }
-        assert_eq!(seen.len(), 48);
+        assert_eq!(seen.len(), HEROES.len() * 8);
     }
 }

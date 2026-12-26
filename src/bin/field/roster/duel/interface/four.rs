@@ -297,6 +297,11 @@ impl Game {
                 .and_then(|r| r.route)
                 .map_or_else(String::new, |path| network_label(path).0);
             let players = d.players.each_ref().map(Box::as_ref);
+            if !self.tactical {
+                for (i, p) in players.iter().enumerate() {
+                    p.grove_bars(ui, enemy_slot(local, i, d.siege.is_some()).is_none());
+                }
+            }
             if let Some(map) = &d.siege {
                 let view = siege::TeamView {
                     players,
@@ -442,7 +447,7 @@ impl Game {
                     self.action = 2;
                 }
                 if !host {
-                    label(ui, x, by - 18., 1., CYAN, "F1-F6  CHOOSE A HERO");
+                    label(ui, x, by - 18., 1., CYAN, "F1-F6/7  CHOOSE A HERO");
                 }
                 if ready {
                     label(ui, x - 44., by + 6., 1., CYAN, "READY");

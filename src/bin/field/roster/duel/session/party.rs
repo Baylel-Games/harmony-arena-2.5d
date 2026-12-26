@@ -328,7 +328,7 @@ impl Game {
                 siege: !s.siege,
                 four: s.four,
             });
-        } else if (1..=6).contains(&k.hero.choose) {
+        } else if (1..=HEROES.len() as u8).contains(&k.hero.choose) {
             room.signal(Action::Hero(k.hero.choose - 1));
         }
     }

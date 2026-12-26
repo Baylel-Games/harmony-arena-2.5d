@@ -8,21 +8,25 @@ Bir koridorda rakibin üç kulesini dıştan içe yık. Ardından iki yolun birl
 
 ## 2’ye 2 lobi
 
-Kurucu **Tab** ile Twin Gates’i seçip **F7** ile lobi açar. **F7**’ye tekrar basarak kodu kopyalar. Diğer üç oyuncu **F8** ile kodu girer ve **Enter**’a basar. Kurucu **WEST** tarafındadır. **EAST** tarafındaki bir oyuncunun kartına tıklayarak onu yanına alabilir. **F1–F6** ile kahraman seçin. Üç misafir **Enter** ile hazır olduktan sonra kurucu **Enter** ile maçı başlatır.
+Kurucu **Tab** ile Twin Gates’i seçip **F7** ile lobi açar. **F7**’ye tekrar basarak kodu kopyalar. Diğer üç oyuncu **F8** ile kodu girer ve **Enter**’a basar. Kurucu **WEST** tarafındadır. **EAST** tarafındaki bir oyuncunun kartına tıklayarak onu yanına alabilir. **F1–F6** veya **7** ile kahraman seçin. Üç misafir **Enter** ile hazır olduktan sonra kurucu **Enter** ile maçı başlatır.
 
-Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka kendi kahramanını gösterir. Takım değiştirsen bile lobideki P1–P4 numaran sabit kalır. Takım arkadaşına saldıramazsın. **U** haritası iki takımdaki dört kahramanı ve yeniden doğma sürelerini gösterir. Görünmez rakiplerin konumu gizlenir. Kurucu **F8** ile maçı bitirip grubu lobiye döndürebilir.
+Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka kendi kahramanını gösterir. Takım değiştirsen bile lobideki P1–P4 numaran sabit kalır. Takım arkadaşına saldıramazsın. **U** haritasında takımını, görüşteki rakipleri ve yeniden doğma sürelerini takip edebilirsin. Kurucu **F8** ile maçı bitirip grubu lobiye döndürebilir.
 
 ![Twin Gates’te iki takımlı koridor mücadelesi](../preview/Harmony-Arena-2v2.png)
 
 ## İlk dakika
 
-1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına tıkla veya **1–6**’ya bas. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
+1. **Tab** ile Twin Gates’e geç. **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına tıkla veya **1–7**’ya bas. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
 2. Geri sayımda açmak istediğin ilk yeteneğe tıkla. Üzerinde **+** olan simgelerden birini seçebilirsin.
 3. **WASD** ile kuzey veya güney yoluna çık. İlk dalga önden başlar. İlk minyonlar maç saatinin yaklaşık yedinci saniyesinde ortada karşılaşır.
 4. Rakibin minyonlarını temizle, kendi birliğinle kuleye yaklaş. Önce rakip kahramana vurursan kule odağını sana çevirebilir. Kırmızı menzil çemberini ve hedef uyarısını takip et.
 5. Rakip üste yığıldıysa üç köprüden birini kullanıp alta geç. Canın azsa kendi core’unun arkasındaki **+** alanında iyileşebilirsin.
 
 Üstte her takımın üçer çubuktan oluşan iki grubu var. Soldaki grup kuzeydeki, sağdaki grup güneydeki kulelerin kalan canını gösterir. Vurulan yapı küçük haritada kısa süreliğine vurgulanır. Nişan aldığın düşmanın adı ve kalan canı haritanın altında görünür. **N TOWER 1** kuzeydeki dış kuleyi, **S TOWER 3** güneydeki iç kuleyi gösterir. Dar pencerelerde hedefin üzerindeki can çubuğunu kullan. Kule ve core, canlarının her çeyreğini kaybettiklerinde taş veya kristal parçaları döker.
+
+**Harita görüşü** takımca paylaşılır. Sen ve hayattaki takım arkadaşın 650 birim, dost minyonlar ve takımına katılan kamp birlikleri 320 birim çevreyi gösterir. Ağaç kümeleri, kayalıklar ve rakip Elder’ın sağlam dalları görüşü keser. Kuleler kendi başlarına rakibi göstermez.
+
+Rakip görüşten çıkınca işareti küçük haritadan ve **U** haritasından hemen silinir. Görünmezlik de rakibi gizler. Karanlık bölgelerdeki düşman birlikleri ve küreler görünmez. Kampın yeri sabit kalır, savaş ve yenilenme bilgisi gizlenir. Kamerayı kaydırmak bu iki haritadaki görüş alanını genişletmez.
 
 **U** taktik haritayı açar. Altın baklavalar orman kamplarını, yeşil işaretler iyileştirme kürelerini gösterir. Süre işlemeye devam eder. Sarı ok sıradaki yapıyı, elmaslar minyonları, portreler kahramanları gösterir. **LV** kişisel seviyeni, **CS** son vuruşu yaptığın minyon sayısını gösterir. Tekrar U’ya basarak veya bir saldırı başlatarak haritayı kapatabilirsin. **F9** seçim ekranına döndürür.
 
@@ -58,7 +62,7 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 
 Kuzeyde çamlar ve mor çiçekler, güneyde bakır renkli ağaçlar var. İki koridoru üç köprü birbirine bağlar. İki yan köprünün her iki ucunda birer kamp bulunur. Takımın koridoru itiyorsa karşı kıyıya geçip rakibin tarafındaki kampı da alabilirsin.
 
-Her kampta 112 canlı bir taş dev ve 68 canlı bir menzilli muhafız bekler. İlk saldırında kamp karşılık verir. Yaratıkları ayrı ayrı kestiğinde XP alırsın. Son yaratığı kim keserse iki yaratık da onun takımına katılır. Rakip son yaratığı alırsa ilk yaratıktan kazandığın XP sende kalır.
+Her kampta 112 canlı bir taş dev (**Warden**) ve 68 canlı bir menzilli muhafız (**Sprout**) bekler. İlk saldırında kamp karşılık verir. Yaratıkları ayrı ayrı kestiğinde XP alırsın. Son yaratığı kim keserse iki yaratık da onun takımına katılır. Rakip son yaratığı alırsa ilk yaratıktan kazandığın XP sende kalır.
 
 Taş dev ve muhafız, kampın bulunduğu kuzey veya güney koridoruna çıkar. İlk açık kuleye ilerleyip minyonlarınla savaşırlar. Ele geçirilen kampın yenilenmesi **80 saniye** sürer. İki muhafızdan biri hâlâ savaşıyorsa kamp onun da düşmesini bekler.
 
@@ -69,7 +73,7 @@ Taş dev ve muhafız, kampın bulunduğu kuzey veya güney koridoruna çıkar. �
 Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil küre taşır. Minyonu kimin öldürdüğünden bağımsız olarak küre yere düşer. Almak için üzerinden geç.
 
 - İlk **3 saniye** yalnızca minyonun rakip takımı alabilir. Sonraki **4 saniye** iki takım da alabilir. Yedinci saniyede küre kaybolur.
-- Küre, toplayan kahramana ve toplandığı anda **290 birim** yakınındaki canlı takım arkadaşına **5 saniyede azami canlarının %8’ini** geri verir. Örneğin 200 canlı Scorch 16, 300 canlı Colossus 24 can kazanır.
+- Küre, toplayan kahramana ve toplandığı anda **290 birim** yakınındaki canlı takım arkadaşına **5 saniyede azami canlarının %9,6’sını** geri verir. Örneğin 200 canlı Scorch 19,2, 300 canlı Colossus 28,8 can kazanır.
 - İkinci küre süreyi tazeler. İyileşme hızı sabit kalır.
 
 ![Ortada karşılaşan iki grubun yere düşen iyileştirme küreleri](../preview/Harmony-Arena-Globe.png)
@@ -86,11 +90,21 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 | Core | 656 | 27 | 25 |
 
 - **LOCKED** yazan yapı hasar almaz. Önündeki kuleyi yık. Core için iki iç kuleden birinin yıkılması yeterli.
-- **GUARDED** yazan açık yapıya minyonsuz saldırdığında hasarın azalır. Yakın dövüşçülerin daha çok risk alması ve menzilli saldırıların uzaktan kuşatma yapabilmesi hasar hesabına dahil edildi. Son minyon düştükten sonra iki saniyen daha var.
+- **GUARDED** yazan yapı açıktır. Bir dost minyon veya ele geçirilmiş kamp birliği yapının merkezine 355 birimden daha yakın olduğunda dalga desteği başlar. Son birlik ölünce ya da menzilden çıkınca destek 2 saniye daha sürer.
 - İlk iç kule düştüğünde iki taraf da core’un açıldığını görür ve duyar. Rakip core’una saldırdığında ayrı bir uyarı alırsın.
 - Düşersen **12 saniye** sonra üssünde yeniden doğarsın. Maç uzadıkça süre değişmez. Bekleme süreleri bu sırada işler. Üsten çıkarken 1,4 saniye korunursun. Saldırmak bu korumayı erken bitirir.
-- Maç sırasında veya yeniden doğmayı beklerken **F1–F6** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
-- Sonuç ekranında **F1–F6** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
+- Maç sırasında veya yeniden doğmayı beklerken **F1–F6** veya **7** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
+- Sonuç ekranında **F1–F6** veya **7** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
+
+### Yapı hasarı çarpanları
+
+| Kahraman | Desteksiz kule | Desteksiz core | Destekli kule ve core |
+|---|---:|---:|---:|
+| Kumbaba | ×0,86 | ×1,15 | ×1,75 |
+| Colossus | ×0,86 | ×1,15 | ×2,22 |
+| Diğer beş kahraman | ×0,34 | ×0,72 | ×1,00 |
+
+Kumbaba’nın koridor minyonlarına verdiği hasar 110 birime kadar ×1,45’tir. Mesafe arttıkça bu çarpan kademeli olarak düşer ve 236 birimden itibaren ×1,16 olur. Kahraman düelloları bu çarpanlardan etkilenmez.
 
 ## Minyonlar
 
@@ -108,11 +122,59 @@ Kahramana karşı tablodaki hasarın %62’sini uygularlar. Yüzbaşı diğer mi
 
 Bot kendi puanlarıyla yetenek açar. Kule savunması için koridor değiştirir. Uygun olduğunda kamp temizler ve canı azaldığında küre toplar.
 
+Elder botu Q ile küçük Treant çağırır. Minyonlara, orman yaratıklarına ve rakip kahramanlara karşı etçil bitkiler diker. Boş bir kuleye saldırırken elindeki dalları ve normal atışları kullanır. Dal duvarını rakip kahraman için saklar. Kule menzilinden uzakta, birbirine yakın minyonların üstüne Shift ile sıçrayıp dalış yapabilir.
+
 Bot rakibe nişan alırken yaklaşık 100–200 ms önce gördüğü konumları kullanır. Son iki gözleminden hareket yönünü tahmin eder. Aynı yönde koşarsan önüne ateş edebilir. Atıştan hemen önce yön değiştirerek Bekonto’nun normal oklarından kaçabilirsin. Colossus botunun R uyarısını gördüğünde buz hattından yana doğru çıkabilirsin. Çatlağın yönü ilk uyarıda sabitlenir. Colossus’u kendin oynarken hazırlık sırasında yön vermeye devam edebilirsin.
 
 Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley okları ve av köpekleri gibi hedef izlemek üzere tasarlanmış yetenekler her iki tarafta da kendi kurallarını kullanır. Bekonto botu, toplu minyonlara karşı Sky Volley açabilir ve havadayken menzilindeki kuleye de nişan alabilir.
 
 ## Denge kontrolü
+
+### 0.7.1 bot maçları
+
+Windows x64 üzerinde Rust 1.100.1 ile her eşleşmeyi hem doğudan hem batıdan oynattık. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 73 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 4,5 saniyeydi. En uzun maçta güneyden başlayan iki Kumbaba 76 dakika 14 saniye oynadı.
+
+Tabloya iki tarafın aynı kahramanı seçtiği 14 maçı katmadık. Her kahraman diğer altı kahramanın her biriyle dörder maç yaptı.
+
+| Kahraman | Kuzey | Güney | Toplam galibiyet |
+| --- | ---: | ---: | ---: |
+| Kumbaba | 12/12 | 12/12 | 24/24 |
+| Scorch | 8/12 | 8/12 | 16/24 |
+| Abar’aku | 0/12 | 1/12 | 1/24 |
+| Colossus | 3/12 | 3/12 | 6/24 |
+| Bekonto | 4/12 | 3/12 | 7/24 |
+| Star Boy | 5/12 | 5/12 | 10/24 |
+| Elder | 10/12 | 10/12 | 20/24 |
+
+Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi 7 dakika 42 saniyeydi. Kumbaba’nın takımı 87 kule yıktı ve 106 kamp aldı. Rakipleri 24 kule yıktı ve 57 kamp aldı. Kumbaba 24 maçın 16’sında rakibinden daha az kahraman öldürmesine rağmen kazandı.
+
+Elder, Kumbaba’ya dört kez yenildi. Diğer beş kahramana karşı 20 maçını da kazandı. Bu sonuçlar tek bir ortamda çalışan botların bire bir maçlarını gösteriyor. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
+
+<details>
+<summary>0.7.0 sonuçları</summary>
+
+Yedi kahramanın her birini hem batı hem doğu takımında denedik. Her eşleşmeyi bir kez kuzey, bir kez güney koridorundan başlattık. 98 maçın tamamı bir core yıkılınca bitti. Bunların 64’ü ilk 15 dakika içinde sonuçlandı. Ortanca süre 12 dakika 18,5 saniyeydi.
+
+Her kahraman, diğer altı kahramanın her biriyle dörder maç oynadı. Kuzey ve Güney sütunları başlangıç koridoruna göre galibiyetleri gösteriyor. İki tarafın aynı kahramanı seçtiği 14 maçı tabloya katmadık.
+
+| Kahraman | Kuzey | Güney | Toplam galibiyet |
+| --- | ---: | ---: | ---: |
+| Kumbaba | 12/12 | 12/12 | 24/24 |
+| Scorch | 9/12 | 9/12 | 18/24 |
+| Abar’aku | 1/12 | 1/12 | 2/24 |
+| Colossus | 1/12 | 2/12 | 3/24 |
+| Bekonto | 7/12 | 7/12 | 14/24 |
+| Star Boy | 7/12 | 6/12 | 13/24 |
+| Elder | 5/12 | 5/12 | 10/24 |
+
+Elder, Abar’aku’ya karşı dört ve Colossus’a karşı üç galibiyet aldı. Scorch, Bekonto ve Star Boy’u birer kez yendi. Kumbaba’ya karşı dört maçını da kaybetti. En kısa maçta Kumbaba, Elder’ı 3 dakika 54 saniyede yendi. En uzun maçta Elder, Star Boy’u 49 dakika 26 saniyede yendi.
+
+Bu sonuçlar botların yetenek seçimini, nişanını ve rota tercihlerini de yansıtıyor. Özellikle Kumbaba’nın 24 galibiyetini değerlendirirken insanlarla oynanan 2’ye 2 maçlara da bakmak gerekir.
+
+</details>
+
+<details>
+<summary>0.6.0 sonuçları</summary>
 
 **v0.6.0** ile altı kahramanın 36 eşleşmesini iki başlangıç koridorunda sınadık. Her iki bot da ilk maçta kuzeyden, rövanşta güneyden çıkıyor. Maç içinde koridor değiştirebiliyorlar. Her senaryo bir kez çalıştırıldı. 72 maçın tamamı bir core yıkılınca sona erdi.
 
@@ -158,16 +220,20 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 
 </details>
 
-<details>
-<summary>72 maçı yeniden çalıştırma</summary>
+</details>
 
-`lane_report` bir seferde altı kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok.
+<details>
+<summary>0.7.1 sürümünde 98 maçı yeniden çalıştırma</summary>
+
+`lane_report` bir seferde yedi kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok. İki botlu tam denemede kazanan çıkmazsa test hata verir. Süreyi artırıp o eşleşmeyi tekrar çalıştır. Kısa bir bölümü incelemek için `LANE_TRACE` ile tek kahraman seçebilirsin.
 
 ~~~powershell
 $env:DUAL_BOTS = '1'
-$env:LANE_LIMIT = '3600'
+$env:LANE_TRACE = $null
+$env:LANE_RIVALS = $null
+$env:LANE_LIMIT = '5400'
 try {
-    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy')) {
+    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder')) {
         $env:LANE_HERO = $rival
         $env:LANE_REMATCH = $null
         cargo test --release --locked --bin field lane_report -- --ignored --nocapture
@@ -189,7 +255,7 @@ try {
 </details>
 
 <details>
-<summary>Standart bir dalga ne kadar tehlikeli?</summary>
+<summary>Önceki sürümde standart bir dalga ne kadar tehlikeliydi?</summary>
 
 - İlk kılıçlılar 7,53 saniyede orta bölgeye ulaştı. İkinci grubun gelişine kadar 18,77 saniye geçti.
 - Tam canlı bir dalga, hareketsiz ve yardımsız duran Scorch’un canını beş saniyede 200’den 121,88’e indirdi. Scorch 13,70 saniyede düştü.

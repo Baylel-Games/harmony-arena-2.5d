@@ -10,11 +10,11 @@ mkdirSync(work,{recursive:true})
 mkdirSync('preview',{recursive:true})
 const run=(bin,args)=>execFileSync(bin,args,{windowsHide:true,stdio:'inherit'})
 const movie=work+'/flow.mkv'
-const scenes=['Colossus','Scorch','Kumbaba','Abaraku','Bekonto','Star Boy']
+const scenes=['Colossus','Scorch','Kumbaba','Abaraku','Bekonto','Star Boy','Elder']
 const duration=500
 const frames=scenes.length*duration
 if(!args.includes('--edit-only')){
-  run(exe,['--bench','--scene','flow','--size','802x452','--ui','keys','--video',movie,'--shot-scale','1'])
+  run(exe,['--bench','--scene','flow','--size','802x452','--ui','keys','--frames',String(frames),'--video',movie,'--shot-scale','1'])
 }
 
 const metadata=work+'/chapters.txt'
@@ -49,6 +49,6 @@ if(args.includes('--mobile')){
   run('ffmpeg',[...options,'-pass','2','-movflags','+faststart',stream])
   publish(stream,'preview/Harmony-Arena-Tempo-Mobil.mp4')
 }
-const samples=[245,651,1327,1946,2357,2987]
+const samples=[245,651,1327,1946,2357,2987,3202,3458]
 const select=samples.map(n=>'eq(n,'+n+')').join('+')
-run('ffmpeg',['-v','error','-y','-i',movie,'-vf',"select='"+select+"',tile=2x3:padding=4:color=0x0C121E",'-frames:v','1','preview/Sahada-Tempo.png'])
+run('ffmpeg',['-v','error','-y','-i',movie,'-vf',"select='"+select+"',tile=2x4:padding=4:color=0x0C121E",'-frames:v','1','preview/Sahada-Tempo.png'])

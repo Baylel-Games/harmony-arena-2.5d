@@ -190,7 +190,7 @@ async fn peer(
         let (send, mut recv) = conn.accept_bi().await.map_err(|_| CLOSED)?;
         let mut hello = [0; 17];
         recv.read_exact(&mut hello).await.map_err(|_| CLOSED)?;
-        if hello[..16] != secret || hello[16] >= 6 {
+        if hello[..16] != secret || hello[16] >= crate::net::HERO_COUNT {
             return Err(BAD);
         }
         Ok((conn, send, recv, hello[16]))

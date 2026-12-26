@@ -12,6 +12,8 @@ roster={
     'shadow':('Abaraku/Shadow_Rigged','Abaraku/Material_001_Diffuse',core+'Abaraku/','AS_Abaraku_Cast_Beam AS_Abaraku_Cast_Blast AS_Abaraku_Cast_Detonate AS_Abaraku_Cast_Eclipse AS_Abaraku_Cast_Laser AS_Abaraku_Cast_Realm AS_Abaraku_Cast_Rise AS_Abaraku_Cast_Screen AS_flyB_S0_0C AS_flyB_S1_0C AS_flyB_S2_0C AS_flyB_S3_0C AS_flyB_S4_0C AS_flyB_Z1rapid_rise00 AS_flyB_Z2descent00'),
     'ice':('Colossus/colossus','Colossus/Material_001_Diffuse',core+'Colossus/','AS_Colossus_','Idle Walk_F Run_F Jab Hook Finisher Charge LeapLoad Jump JumpAgain Fall Land IcePunch ElbowDrop GlacierWall GroundSlam Backhand Straight FaultLine'),
     'star':('RadiantStarcaster/Radiant_Starcaster_Rigged','RadiantStarcaster/Material_001_Diffuse',characters+'RadiantStarcaster/Animations/','AS_Radiant_','Idle_Starlight Run_Fwd_600 Barrage_Snap Cannon_Fire Cannon_Fire_Air Cannon_Hold Cannon_Hold_Air Cannon_Lift Cannon_Lift_Air Divine Flicker Flicker_Air Lightpath Lightpath_Air Primary_TwinPulse Volley_Cast Volley_Cast_Air Volley_Kick Warp Warp_Air'),
+    'elder':('Elder/elder','Elder/Material_001_Diffuse',core+'Elder/','AS_Elder_Cast1 AS_Elder_Cast2 AS_Elder_Cast3 AS_Mage_Elemental_Water_Conjure_01 AS_flyB_S0_0C CrawlingGhoul_IdleBurrowIntoGround CrawlingGhoul_IdleBurstOutFromGround Anim_Roll_Forward_01'),
+    'treant':('Treant/treant','Treant/Material_001_Diffuse',characters+'Treant/','AS_Treant_Swing'),
     'hunt':('Bekonto/SK_Bekonto','Bekonto/T_Bekonto_Color',characters+'Bekonto/Motion/','A_Bekonto_','RunF JumpStart JumpFall JumpEnd RollF RollB RollL RollR SkyAim SkyDive SkyFall SkyLand SkyRise SkyShot1 SkyShot2 SkyShot3 SkyShot4 SkyShot5 HeroLand'),
     'hound':('Bekonto/SunHound/SK_Hound','Bekonto/SunHound/T_Hound_Color',characters+'Bekonto/SunHound/','A_Hound_','Idle Run Bite BiteLow BiteHook Stop Death'),
     'bow':('Bekonto/SM_Emberbolt','Bekonto/T_Emberbolt_Color','',''),
@@ -83,8 +85,10 @@ def pose_track(mesh,bind,path,n):
         frames.append([transform(px.get_bone_pose(pose,b,u.AnimPoseSpaces.WORLD)) for j,k,b in track])
     save(n+'.pose.json',dict(length=round(length,6),indices=[j for j,k,b in track],frames=frames))
     log(f'{n}: {count+1} keys ({length:.3f}s), {len(track)}/{len(bind)} bones')
-def extract():
+def extract(elder_only=False):
     for name,row in roster.items():
+        if elder_only and name not in ('elder','treant'):
+            continue
         try:
             mesh=u.load_asset(characters+row[0])
             assert mesh
@@ -103,16 +107,30 @@ def extract():
                 except Exception: log(traceback.format_exc())
             # Shared humanoid launch, fall and supine poses use each mesh's
             # own bone table, including Bekonto's shorter helper chain.
-            if name in ('sand','fire','ice','shadow','star','hunt'):
+            if name in ('sand','fire','ice','shadow','star','hunt','elder'):
                 for label in ('Launch_F','Air_F','GetUp_Supine'):
                     key=name+'_knock_'+label
                     if not (out/(key+'.pose.json')).exists():
                         pose_track(mesh,bind,core+'HitReactions/Knock/AS_Knock_'+label,key)
             clips=[row[3]+key for key in row[4].split()] if len(row)>4 else row[3].split()
             for clip in clips:
-                if not (out/(clip+'.pose.json')).exists():
-                    pose_track(mesh,bind,row[2]+clip,clip)
+                # The flight stance is also named AS_flyB_S0_0C in Abaraku's pack.
+                # Preserve the skeleton-specific bone indices for every pose.
+                key = name+'_'+clip if name in ('elder','treant') else clip
+                if not (out/(key+'.pose.json')).exists():
+                    pose_track(mesh,bind,row[2]+clip,key)
+            if name in ('elder','treant'):
+                common='/Game/Arena/Core/Mannequins/Anims/Unarmed/'
+                moves={'idle':common+'MM_Idle', 'run':common+'Jog/MF_Unarmed_Jog_Fwd'}
+                if name=='elder':
+                    moves.update(jump=common+'Jump/MM_Jump', forest=characters+'Elder/Motion/AS_Elder_AncientForest')
+                else:
+                    moves['rise']=core+'Elder/CrawlingGhoul_IdleBurstOutFromGround'
+                for label,path in moves.items():
+                    pose_track(mesh,bind,path,name+'_'+label)
         except Exception: log(traceback.format_exc())
+    if elder_only:
+        return
     data=u.load_asset('/Game/Characters/Bekonto/DA_BekontoMotion')
     shots={}
     for c in data.get_editor_property('clips'):
@@ -130,7 +148,7 @@ def extract():
             if not path.startswith('/'): path='/Game/CrossbowPackAnim/Animation/UE5/'+path
             pose_track(mesh,bind,path,name+'_'+key)
     log('done')
-def inspect_kits():
+def inspect_kits(elder_only=False):
     def get(o,k):
         try:return o.get_editor_property(k)
         except Exception:return None
@@ -144,7 +162,7 @@ def inspect_kits():
                 result[k]=v
         return result
     meta={}
-    for name in ['Kumbaba','Abaraku','Colossus','FireFighter','RadiantStarcaster','Bekonto']:
+    for name in (['Elder'] if elder_only else ['Kumbaba','Abaraku','Colossus','FireFighter','RadiantStarcaster','Bekonto','Elder']):
         kit=u.load_asset('/Game/Arena/Core/Kits/DA_Kit_'+name if name!='RadiantStarcaster' else characters+'RadiantStarcaster/Animations/DA_Kit_RadiantStarcaster')
         row=props(kit,'combo_play_rate hero_max_health hero_name walk_speed_scale momentum_bonus momentum_sword_grow momentum_distance combo_montage fly_fuel_seconds fly_refill_seconds')
         meta[name]=row
@@ -170,9 +188,13 @@ def inspect_kits():
             track=get(get(m,'slot_anim_tracks')[0],'anim_track')
             for segment in get(track,'anim_segments'):
                 rec['clips'].append(props(segment,'anim_reference anim_start_time anim_end_time anim_play_rate start_pos'))
-    save('kits.json',meta)
+    save('elder.kit.json' if elder_only else 'kits.json',meta)
 args = u.SystemLibrary.get_command_line()
-if '-RosterReactionsOnly' in args:
+if '-RosterElderOnly' in args:
+    extract(elder_only=True)
+    if u.EditorAssetLibrary.does_asset_exist('/Game/Arena/Core/Kits/DA_Kit_Elder'):
+        inspect_kits(elder_only=True)
+elif '-RosterReactionsOnly' in args:
     # Fit the upper-body envelope once on the common Manny skeleton. During
     # play it can be layered over running, casting and airborne hero stacks.
     bind=json.loads((out/'fire.bind.json').read_text())

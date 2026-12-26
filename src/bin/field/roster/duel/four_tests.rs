@@ -42,7 +42,7 @@ fn each_kit_hits_the_second_enemy_in_both_modes_without_harming_allies() {
             let (mut d, mut boards) = staged([h, Colossus, Colossus, Colossus], siege);
             let ally = if siege { [24., 0.] } else { [-328., -12.] };
             d.stage([[0., 0.], [328., 0.], ally, [54., 0.]].map(|v| add(middle, v)));
-            let slot = if siege { MAX_TARGETS - 1 } else { 2 };
+            let slot = if siege { MATCH_TARGETS - 1 } else { 2 };
             assert_eq!(enemy_slot(0, 3, siege), Some(slot));
             for t in 0..107 {
                 let mut actions = [Command::default(); 4];
@@ -225,14 +225,18 @@ fn already_received_inputs_are_visible_while_one_guest_is_late() {
 
 #[test]
 fn four_clients_with_unequal_latency_match_an_unpredicted_game_on_both_maps() {
+    check_latency(HEROES4);
+    check_latency([Elder, Elder, Bekonto, Scorch]);
+}
+fn check_latency(heroes: [Hero; 4]) {
     for twin in [false, true] {
         let mut peers = Vec::new();
         for local in 0..4 {
             peers.push(Box::new(
-                Simulation::<4>::on_map(art(), HEROES4, local, twin).unwrap(),
+                Simulation::<4>::on_map(art(), heroes, local, twin).unwrap(),
             ));
         }
-        let (mut original, mut boards) = Four::new(art(), HEROES4).unwrap();
+        let (mut original, mut boards) = Four::new(art(), heroes).unwrap();
         if twin {
             original.set_siege();
         }
@@ -258,6 +262,9 @@ fn four_clients_with_unequal_latency_match_an_unpredicted_game_on_both_maps() {
                 }
                 if frame % 196 == i as u32 * 37 {
                     c.buttons |= 1 << C;
+                }
+                if heroes[i] == Elder && frame == 178 && !twin {
+                    c.buttons |= 1 << R;
                 }
                 if frame == 325 && i > 1 {
                     c = Command {

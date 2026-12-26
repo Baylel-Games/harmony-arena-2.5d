@@ -483,7 +483,7 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
     }
     assert!(f.ward.vanish > 2.);
     assert!(s.objects[f.hero].opacity < 0.5);
-    for n in 0..6 {
+    for n in 0..crate::roster::HEROES.len() {
         let mut k = Keys::default();
         k.hero.change = true;
         step(&mut f, &mut s, k, 60);
@@ -500,6 +500,7 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
                         "ice-idle",
                         "hunt-idle",
                         "star-idle",
+                        "elder-idle",
                         "kum-idle"
                     ][n]
                 )

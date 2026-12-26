@@ -313,6 +313,7 @@ impl<const N: usize> Contest<N> {
             f.world = World::new(f.roster.a.walls.colliders.clone());
             f.select(&mut scene, assets, heroes[i], false);
             f.roster.a.dueling = true;
+            f.roster.a.arena_duel = N == 2;
             f.rng = Rng(32971 + i as u64);
             let start = arena_spawn::<N>(i);
             f.roster.a.p = start;
@@ -615,6 +616,12 @@ impl<const N: usize> Contest<N> {
                 add((v * 16.).round() as i32 as u32)
             }
             a.response.digest(&mut add);
+            if a.hero == Elder {
+                f.roster.grove.digest(&mut add);
+                for t in &a.foes {
+                    t.parasite.digest(&mut add);
+                }
+            }
             add(f.combat.hits[0]);
             add(a.foes[0].hidden as u32);
             if a.hero == Scorch {
@@ -686,5 +693,7 @@ pub(crate) use session::Game;
 mod four_tests;
 #[cfg(test)]
 mod grab_tests;
+#[cfg(test)]
+mod grove_tests;
 #[cfg(test)]
 mod tests;

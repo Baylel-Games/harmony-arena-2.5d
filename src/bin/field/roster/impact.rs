@@ -82,6 +82,9 @@ impl Roster {
         if a.hero == Abaraku {
             self.voids.end_eclipse();
         }
+        if a.hero == Elder {
+            self.grove = Default::default();
+        }
         if self.ice.rolling() {
             self.ice.interrupt();
         }
@@ -317,6 +320,7 @@ impl Field {
             Bekonto => self.roster.hunter.interrupt(),
             Abaraku => self.roster.voids.interrupt(),
             StarBoy => self.roster.light.interrupt(),
+            Elder => self.roster.grove.interrupt(),
         }
         let a = &mut self.roster.a;
         a.casts.clear();

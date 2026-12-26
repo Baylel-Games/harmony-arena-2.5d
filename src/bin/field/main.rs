@@ -38,14 +38,15 @@ const DIRS: &[&str] = &[
     "assets/roster",
     "assets/techniques",
     "assets/siege",
+    "assets/grove",
 ];
-const HELP: &str = "0 opens hero select. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. H cycles heroes.
+const HELP: &str = "0 opens hero select. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder. H cycles heroes.
 Tab on the hero screen switches between Arena and Twin Gates. Use Y in Twin Gates to change your opponent, then pick a hero to play. U opens the tactical map in a match.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
-F1-F6 choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
+F1-F6 and 7 choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
 Arena supports free-for-all with three or four players. Twin Gates supports 2v2. Click an east player to team up. Both also support 1v1.
 The host can return the group to the lobby with F8 during a match.
-Esc opens audio settings, hero selection and exit. F1-F6 also switch heroes during play. M toggles mute.
+Esc opens audio settings, hero selection and exit. F1-F6 and 7 also switch heroes during play. M toggles mute.
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
@@ -53,11 +54,11 @@ Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X 
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
-Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames 4878 --wav FILE records all 49 casts.
+Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames 5673 --wav FILE records all 57 casts.
 --scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
 --bench --scene audio|music|siege-menu|siege-switch|siege-mix includes music. Other benchmarks isolate the effects.
 --bench --scene siege-push --frames 15000 previews an undefended lane up to the final scorecard.
---bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|combat|impact|breach|strafe|scorch-strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
+--bench --scene flow|fault|inferno|roster|kumbaba|skills|abaraku|colossus|bekonto|starboy|elder|combat|impact|breach|strafe|scorch-strafe|snare|snare-HERO|tour|idle|walk|run --frames N --shot FILE --shot-scale N";
 const MOBILITY: f32 = 1.30;
 // Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
 const E_RATE: f32 = 1.30;
@@ -65,7 +66,10 @@ const E_RATE: f32 = 1.30;
 // Twin Gates has two enemy heroes, seven buildings, 24 soldiers,
 // eight recruited fighters and eight shared neutral creatures.
 // The second hero uses the last slot so no projectile changes targets.
-const MAX_TARGETS: usize = 49;
+// Preserve lane indices. Two enemy Elders can each expose five flowers
+// and two Treants in slots beyond the ordinary battlefield.
+const MATCH_TARGETS: usize = 49;
+const MAX_TARGETS: usize = MATCH_TARGETS + 2 * roster::ELDER_PETS;
 type HitMask = u64;
 const _: () = assert!(MAX_TARGETS <= HitMask::BITS as usize);
 const RADIUS: f32 = 10.0;
@@ -438,6 +442,19 @@ impl Field {
                 o.opacity = 0.;
             }
             return;
+        }
+        if hero == Hero::Elder {
+            let [left, right] = self.roster.positions();
+            self.reveal_grove(
+                scene,
+                assets,
+                self.angle,
+                &[
+                    (self.position, self.roster.height() + 44.),
+                    (left, 37.),
+                    (right, 37.),
+                ],
+            );
         }
         self.draw_targets(scene);
         scene.lights.last_mut().unwrap().pos = self.position;
@@ -915,7 +932,11 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
 }
 
 fn main() {
-    susuki::ui::install_sheet(864, 272, include_bytes!("../../../assets/crest/arena.rgba"));
+    susuki::ui::install_sheet(
+        1008,
+        272,
+        include_bytes!("../../../assets/crest/arena.rgba"),
+    );
     #[cfg(not(target_arch = "wasm32"))]
     {
         files::mount(PACK).unwrap();

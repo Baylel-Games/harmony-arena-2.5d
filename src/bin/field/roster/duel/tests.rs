@@ -521,7 +521,7 @@ fn the_whole_roster_including_mirror_matches_stays_inside_the_arena() {
             assert!(hits, "no contact {h:?} {j:?}");
         }
     }
-    assert_eq!(fights, 21);
+    assert_eq!(fights, (HEROES.len() * (HEROES.len() + 1) / 2) as u64);
 }
 #[test]
 fn parry_and_invulnerability_protect_the_player_in_both_slots() {
@@ -676,7 +676,7 @@ fn rematch_hero_choices_are_reliable_and_do_not_mutate_a_checkpoint() {
         }
     }
     let invalid = Command {
-        buttons: VOTE | 7,
+        buttons: VOTE | (HEROES.len() as u16 + 1),
         ..IDLE
     };
     assert!(Command::decode(invalid.encode(0, 0, 0), 0).is_err());
@@ -893,9 +893,9 @@ fn live_choices_are_one_shot_and_cannot_vote_or_turn_into_attacks() {
         assert_eq!(pending, pick_live(StarBoy));
     }
     for n in [
-        VOTE | 7,
+        VOTE | (HEROES.len() as u16 + 1),
         SWITCH,
-        SWITCH | 7,
+        SWITCH | (HEROES.len() as u16 + 1),
         SWITCH | 0x100 | 2,
         SWITCH | HARMONY | 1,
     ] {
@@ -1022,7 +1022,7 @@ fn local_and_remote_switches_reconcile_across_both_maps() {
         for i in 0..716 {
             let cmd = std::array::from_fn(|side| {
                 if i % 83 == 5 || i == READY as u32 || i == READY as u32 + 1 {
-                    pick_live(HEROES[((i as usize / 83) + 2 * side) % 6])
+                    pick_live(HEROES[((i as usize / 83) + 2 * side) % HEROES.len()])
                 } else {
                     drive(i, side)
                 }

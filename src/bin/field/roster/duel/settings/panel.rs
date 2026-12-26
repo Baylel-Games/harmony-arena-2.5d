@@ -266,12 +266,12 @@ impl Settings {
     }
 
     fn roster(&mut self, ui: &mut Ui, input: &UiInput, l: Layout, current: Hero) {
-        let span = ((l.w - l.margin * 2.) / 6.).floor();
-        let card = if l.small { 32. } else { 51. };
+        let span = ((l.w - l.margin * 2.) / HEROES.len() as f32).floor();
+        let card = (span - 6.).min(if l.small { 32. } else { 51. });
         let row = l.tools + if l.small { 21. } else { 51. };
         let mut selected = current;
         for (i, &h) in HEROES.iter().enumerate() {
-            let center = l.w / 2. + (i as f32 - 2.5) * span;
+            let center = l.w / 2. + (i as f32 - (HEROES.len() - 1) as f32 * 0.5) * span;
             let x = (center - card * 0.5).round();
             let hot = inside(input, x - 3., row - 2., card + 6., card + 10.);
             if hot {
@@ -304,7 +304,7 @@ impl Settings {
                 row + card - 3.,
                 1.,
                 if hot || h == current { color } else { COOL },
-                &format!("F{}", i + 1),
+                h.shortcut(),
             );
         }
         if !l.small {

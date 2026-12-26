@@ -1,5 +1,7 @@
 use super::*;
 use susuki::ui::{width, Colour};
+mod vision;
+use vision::Vision;
 const TEAL: Colour = [95, 241, 216, 255];
 const RED: Colour = [255, 126, 100, 255];
 const LINE: Colour = [55, 75, 92, 245];
@@ -191,17 +193,19 @@ impl<const N: usize> Battlefield<N> {
 
     // Only the currently aimed target gets numeric HP. Keeping the readout
     // under the minimap avoids putting a number over every soldier.
-    fn inspection(&self, players: [&Field; N], local: usize) -> Option<(&'static str, f32, f32)> {
+    fn inspection(
+        &self,
+        players: [&Field; N],
+        local: usize,
+        sight: &Vision<N>,
+    ) -> Option<(&'static str, f32, f32)> {
         if self.down(local) || self.winner().is_some() {
             return None;
         }
         let enemy = 1 - (local & 1);
         let info = match self.selected[local]? {
-            Target::Hero(i) if i & 1 == enemy && !self.down(i) => {
+            Target::Hero(i) if i & 1 == enemy && sight.heroes[i] => {
                 let f = players[i];
-                if f.ward.phasing() || f.ward.concealed() {
-                    return None;
-                }
                 let hero = f.roster.hero();
                 (hero.name(), f.roster.a.hp, hero.hp())
             }
@@ -209,17 +213,17 @@ impl<const N: usize> Battlefield<N> {
                 let p = self.posts[id];
                 (POST_NAMES[p.index], p.hp, p.max)
             }
-            Target::Wild(id) => {
+            Target::Wild(id) if sight.sees(self.wild[id].p) => {
                 let u = self.wild[id];
-                (if u.bow { "SPROUT" } else { "ELDER" }, u.hp, u.max())
+                (if u.bow { "SPROUT" } else { "WARDEN" }, u.hp, u.max())
             }
-            Target::Unit(id) if self.units[id].team == enemy => {
+            Target::Unit(id) if self.units[id].team == enemy && sight.sees(self.units[id].p) => {
                 let u = self.units[id];
                 let name = if u.owner.is_some() {
                     if u.bow {
                         "SPROUT"
                     } else {
-                        "ELDER"
+                        "WARDEN"
                     }
                 } else if u.captain {
                     "CAPTAIN"
@@ -247,9 +251,10 @@ impl<const N: usize> Battlefield<N> {
         let gap = if small { 6. } else { 12. };
         let x = ui.size[0] - gap - w;
         let y = gap;
-        self.map_frame(ui, players, local, [x, y, w, h], false);
+        let sight = Vision::new(self, players, local);
+        self.map_frame(ui, players, local, [x, y, w, h], false, &sight);
         if !small {
-            if let Some((name, hp, total)) = self.inspection(players, local) {
+            if let Some((name, hp, total)) = self.inspection(players, local, &sight) {
                 let at = y + h + 4.;
                 ui.rect(x - 1., at - 1., w + 2., 21., DARK);
                 ui.rect(x, at, w, 19., INK);
@@ -274,6 +279,7 @@ impl<const N: usize> Battlefield<N> {
             local,
             ids,
         } = view;
+        let sight = Vision::new(self, players, local);
         let [sw, sh] = ui.size;
         let small = sw < 510. || sh < 288.;
         let header = if small { 25. } else { 46. };
@@ -318,7 +324,7 @@ impl<const N: usize> Battlefield<N> {
                 let detail = !small && w > 470.;
                 let health = if self.down(i) {
                     format!("{}S", self.respawn[i].div_ceil(60))
-                } else if i & 1 != local & 1 && (p.ward.concealed() || p.ward.phasing()) {
+                } else if !sight.heroes[i] {
                     "--".into()
                 } else {
                     format!(
@@ -381,7 +387,7 @@ impl<const N: usize> Battlefield<N> {
                     );
                     ui.frame(left, top + 5., photo, photo, c);
                 }
-                let hidden = i & 1 != local & 1 && (p.ward.concealed() || p.ward.phasing());
+                let hidden = !sight.heroes[i];
                 let state = if self.down(i) {
                     format!("{}S", self.respawn[i].div_ceil(60))
                 } else if hidden {
@@ -456,7 +462,7 @@ impl<const N: usize> Battlefield<N> {
         }
         let hint = if small { "U  CLOSE" } else { "U  CLOSE MAP" };
         align(ui, mid, bottom + if small { 5. } else { 9. }, PAPER, hint);
-        self.map_frame(ui, players, local, [x, y, w, h], true);
+        self.map_frame(ui, players, local, [x, y, w, h], true, &sight);
     }
 
     fn map_frame(
@@ -466,6 +472,7 @@ impl<const N: usize> Battlefield<N> {
         local: usize,
         [x, y, w, h]: [f32; 4],
         large: bool,
+        sight: &Vision<N>,
     ) {
         let loc = |p: V| {
             let d = sub(p, HOME);
@@ -545,8 +552,15 @@ impl<const N: usize> Battlefield<N> {
                 }
             }
         }
+        sight.shade(ui, [x, y, w, h]);
         for camp in 0..CAMPS {
             let p = loc(camp_center(camp));
+            if !sight.sees(camp_center(camp)) {
+                // Show the location, never a remote fight or respawn timer.
+                diamond(ui, p, if large { 5 } else { 2 }, LINE);
+                diamond(ui, p, if large { 3 } else { 1 }, INK);
+                continue;
+            }
             let timer = self.camp_timer[camp];
             if timer == 0 {
                 let r = if large { 6 } else { 2 };
@@ -566,7 +580,7 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         if large {
-            for g in &self.globes {
+            for g in self.globes.iter().filter(|g| sight.sees(g.p)) {
                 let [x, y] = loc(g.p);
                 ui.disc(x, y, 3.5, DARK);
                 ui.disc(x, y, 2.4, [113, 240, 143, 255]);
@@ -705,7 +719,7 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         for u in &self.units {
-            if u.alive() {
+            if u.alive() && (u.team == local & 1 || sight.sees(u.p)) {
                 let [x, y] = loc(u.p);
                 if u.owner.is_some() {
                     diamond(ui, [x, y], if large { 5 } else { 2 }, YELLOW);
@@ -724,11 +738,7 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(x - 1., y, 2., 2., colour(u.team, local));
             }
         }
-        let shown = |i: usize| {
-            !self.down(i)
-                && (i & 1 == local & 1
-                    || !(players[i].ward.concealed() || players[i].ward.phasing()))
-        };
+        let shown = |i: usize| sight.heroes[i];
         let posts = if large {
             self.posts
                 .iter()
@@ -1369,23 +1379,35 @@ mod tests {
             d.stage([at(-170., -ROAD), at(170., -ROAD)]);
             let players = d.players.each_ref().map(Box::as_ref);
             let m = d.siege.as_mut().unwrap();
+            let sight = Vision::new(m, players, local);
             m.selected[local] = Some(Target::Hero(enemy));
-            assert_eq!(m.inspection(players, local), Some(("KUMBABA", 250., 250.)));
+            assert_eq!(
+                m.inspection(players, local, &sight),
+                Some(("KUMBABA", 250., 250.))
+            );
             m.selected[local] = Some(Target::Post(post_id(local, 0, 1)));
-            assert_eq!(m.inspection(players, local), None);
+            assert_eq!(m.inspection(players, local, &sight), None);
             m.selected[local] = Some(Target::Post(post_id(enemy, 1, 1)));
             assert_eq!(
-                m.inspection(players, local),
+                m.inspection(players, local, &sight),
                 Some(("S TOWER 2", 605., 605.))
             );
             m.spawn(0);
             let id = enemy * TROOPS + 3;
             m.selected[local] = Some(Target::Unit(id));
-            assert_eq!(m.inspection(players, local), Some(("ARCHER", 46., 46.)));
+            assert_eq!(m.inspection(players, local, &sight), None);
+            m.units[id].p = at(0., -ROAD);
+            assert_eq!(
+                m.inspection(players, local, &sight),
+                Some(("ARCHER", 46., 46.))
+            );
             m.units[id].hurt(15.);
-            assert_eq!(m.inspection(players, local), Some(("ARCHER", 31., 46.)));
+            assert_eq!(
+                m.inspection(players, local, &sight),
+                Some(("ARCHER", 31., 46.))
+            );
             m.units[id].hurt(35.);
-            assert_eq!(m.inspection(players, local), None);
+            assert_eq!(m.inspection(players, local, &sight), None);
             // Even a stale pointer from an earlier visible frame cannot
             // expose the health of the real actor under a decoy.
             for tick in 0..38 {
@@ -1398,10 +1420,10 @@ mod tests {
             assert!(d.players[enemy].ward.concealed());
             let m = d.siege.as_mut().unwrap();
             m.selected[local] = Some(Target::Hero(enemy));
-            assert_eq!(
-                m.inspection(d.players.each_ref().map(Box::as_ref), local),
-                None
-            );
+            let players = d.players.each_ref().map(Box::as_ref);
+            let sight = Vision::new(m, players, local);
+            assert!(!sight.heroes[enemy]);
+            assert_eq!(m.inspection(players, local, &sight), None);
         }
     }
 

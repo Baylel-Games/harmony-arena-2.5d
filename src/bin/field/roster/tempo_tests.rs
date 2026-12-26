@@ -482,7 +482,7 @@ fn near_a_corner_the_camera_leaves_the_player_inside_the_court_and_off_the_hud()
 }
 
 #[test]
-fn continuous_six_hero_run_keeps_every_ultimate_and_motion_in_the_live_game() {
+fn continuous_roster_run_keeps_every_ultimate_and_motion_in_the_live_game() {
     let (mut scene, mut f) = practice(Colossus);
     f.demo = "flow".into();
     f.scripted = true;

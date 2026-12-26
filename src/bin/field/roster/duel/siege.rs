@@ -35,7 +35,7 @@ const CAMPS: usize = 4;
 const WILD: usize = CAMPS * 2;
 const LINE_UNITS: usize = 24;
 pub(super) const TROOPS: usize = LINE_UNITS + WILD;
-const _: () = assert!(2 + PER_SIDE + TROOPS + WILD == MAX_TARGETS);
+const _: () = assert!(2 + PER_SIDE + TROOPS + WILD == MATCH_TARGETS);
 pub(super) const WAVE: u32 = 18 * 60;
 const FIRST_WAVE: u32 = 48;
 // The opening patrol is already between the two outer posts. Its lead
@@ -83,21 +83,25 @@ pub(super) enum Target {
     Unit(usize),
     Wild(usize),
     Post(usize),
+    // Only lane AI and its missiles use this. Players hit summons through
+    // the separate, fixed contact slots in duel::contacts.
+    Sapling { owner: usize, cast: u32 },
 }
 impl Target {
     pub(super) fn slot(self) -> usize {
         match self {
-            Self::Hero(i) if i >= 2 => MAX_TARGETS - 1,
+            Self::Hero(i) if i >= 2 => MATCH_TARGETS - 1,
             Self::Hero(_) => 0,
             Self::Post(id) => 1 + id % PER_SIDE,
             Self::Unit(id) => 1 + PER_SIDE + id % TROOPS,
             Self::Wild(id) => 1 + PER_SIDE + TROOPS + id,
+            Self::Sapling { .. } => unreachable!("lane AI target has no map selection slot"),
         }
     }
     fn from_slot(team: usize, slot: usize) -> Self {
         if slot == 0 {
             Self::Hero(team)
-        } else if slot == MAX_TARGETS - 1 {
+        } else if slot == MATCH_TARGETS - 1 {
             Self::Hero(team + 2)
         } else if slot <= PER_SIDE {
             Self::Post(team * PER_SIDE + slot - 1)
@@ -113,6 +117,7 @@ impl Target {
             Self::Unit(i) => 11 + i as u32,
             Self::Wild(i) => 80 + i as u32,
             Self::Post(i) => 100 + i as u32,
+            Self::Sapling { owner, cast } => 0x8000_0000 | (cast << 2) | owner as u32,
         }
     }
 }
@@ -239,6 +244,36 @@ pub(super) struct Unit {
 impl Unit {
     pub fn alive(self) -> bool {
         self.hp > 0.
+    }
+    // Resolve every source of troop motion against the same snapshot as
+    // targeting. A team's own branches are absent from its collision map.
+    fn moved<const N: usize>(&self, players: &[Box<Field>; N], delta: V) -> V {
+        let advance = |side: usize, radius| {
+            players[side]
+                .roster
+                .a
+                .walls
+                .move_circle(self.p, delta, radius, HEIGHT)
+                .pos
+        };
+        if self.team != NEUTRAL {
+            return advance(self.team, 11.);
+        }
+        // A neutral has no friendly side. Shared terrain gives the same
+        // slide on both maps. At a branch, accept only a slide clear on
+        // the other map too, without giving either team priority.
+        let [west, east] = [0, 1].map(|side| advance(side, 16.));
+        if west == east {
+            return west;
+        }
+        match (
+            players[1].roster.a.free(west, 16.),
+            players[0].roster.a.free(east, 16.),
+        ) {
+            (true, false) => west,
+            (false, true) => east,
+            _ => self.p,
+        }
     }
     fn hurt(&mut self, amount: f32) -> f32 {
         let damage = amount.min(self.hp);
@@ -466,7 +501,7 @@ impl<const N: usize> Battlefield<N> {
         match t {
             Target::Post(id) => self.posts[id].alive().then_some(self.posts[id].p),
             Target::Unit(id) => self.units[id].alive().then_some(self.units[id].p),
-            Target::Hero(_) => None,
+            Target::Hero(_) | Target::Sapling { .. } => None,
             Target::Wild(i) => self.wild[i].body(),
         }
     }
@@ -493,6 +528,7 @@ impl<const N: usize> Battlefield<N> {
         f.combat.target = None;
         let a = &mut f.roster.a;
         a.dueling = true;
+        a.arena_duel = false;
         a.p = f.position;
         a.yaw = f.yaw;
         a.walls = terrain();
@@ -559,7 +595,7 @@ impl<const N: usize> Battlefield<N> {
             let span = len(delta);
             let radius = match target {
                 Target::Hero(_) => 32.,
-                Target::Unit(_) => 33.,
+                Target::Unit(_) | Target::Sapling { .. } => 33.,
                 Target::Wild(_) => 43.,
                 Target::Post(i) if self.posts[i].core() => 79.,
                 Target::Post(_) => 59.,
@@ -708,11 +744,11 @@ impl<const N: usize> Battlefield<N> {
                         // the maximum cast distance.
                         let near = smooth(sat((236. - dist(f.position, u.p)) / 126.));
                         let factor = match hero {
-                            Kumbaba => 1.16 + near * 0.51,
+                            Kumbaba => 1.16 + near * 0.29,
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
-                            Scorch => 0.88 + near * 0.19,
+                            Scorch | Elder => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
                         let p = u.p;
@@ -787,8 +823,8 @@ impl<const N: usize> Battlefield<N> {
             f.roster.a.p = f.position;
         }
         for (u, d) in self.units.iter_mut().zip(displacement) {
-            if u.alive() {
-                u.p = add(u.p, d);
+            if u.alive() && d != O {
+                u.p = u.moved(players, d);
             }
         }
     }
@@ -830,7 +866,8 @@ impl<const N: usize> Battlefield<N> {
         // much faster and keeps a ranged hero from sniping across the map.
         let rate = match attacker {
             None => 1.,
-            Some((Kumbaba | Colossus, _)) if self.pushing[id] => 2.22,
+            Some((Kumbaba, _)) if self.pushing[id] => 1.75,
+            Some((Colossus, _)) if self.pushing[id] => 2.22,
             Some(_) if self.pushing[id] => 1.,
             Some((Kumbaba | Colossus, _)) => {
                 if p.core() {

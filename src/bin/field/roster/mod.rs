@@ -4,6 +4,8 @@ use crate::strike::HitSound;
 use susuki::ui::{Ui, UiInput};
 pub(super) mod duel;
 mod effects;
+mod elder;
+pub(super) const ELDER_PETS: usize = elder::PETS;
 use effects::*;
 mod abaraku;
 mod accents;
@@ -36,19 +38,24 @@ pub(super) enum Hero {
     Colossus,
     Bekonto,
     StarBoy,
+    Elder,
 }
 use Hero::*;
-const HEROES: [Hero; 6] = [Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy];
+pub(crate) const HEROES: [Hero; 7] = [Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder];
 impl Hero {
     pub fn from_scene(scene: &str) -> Self {
         match scene {
             "kumbaba" | "kumbaba-moving" => Kumbaba,
             "starboy" | "star-boy" | "radiant" | "starcaster" => StarBoy,
+            "elder" => Elder,
             "colossus" | "breach" => Colossus,
             "abaraku" => Abaraku,
             "bekonto" | "strafe" => Bekonto,
             _ => Scorch,
         }
+    }
+    fn shortcut(self) -> &'static str {
+        ["F1", "F2", "F3", "F4", "F5", "F6", "7"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -58,6 +65,7 @@ impl Hero {
             Colossus => "COLOSSUS",
             Bekonto => "BEKONTO",
             StarBoy => "STAR BOY",
+            Elder => "ELDER",
         }
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {
@@ -76,6 +84,7 @@ impl Hero {
             Kumbaba => 250.,
             Colossus => 300.,
             Bekonto => 220.,
+            Elder => 225.,
             _ => 200.,
         }
     }
@@ -87,10 +96,11 @@ impl Hero {
             Colossus => ICE,
             Bekonto => [184, 219, 83],
             StarBoy => [255, 207, 95],
+            Elder => [153, 229, 91],
         }
     }
     pub fn new_kit(self) -> bool {
-        matches!(self, Abaraku | Colossus | Bekonto | StarBoy)
+        matches!(self, Abaraku | Colossus | Bekonto | StarBoy | Elder)
     }
 }
 type Tint = [u8; 3];
@@ -251,9 +261,15 @@ struct Dummy {
     pop: f32,
     net: f32,
     form: Option<Hero>,
+    // Q can replace a live Treant without leaving its contact slot empty.
+    sapling_id: Option<u32>,
     snare_blocked: bool,
     structure: bool,
     lane_unit: bool,
+    parasite: elder::Parasite,
+    seed_hit: bool,
+    moving_fast: bool,
+    pull_down: bool,
     hips: V,
     chest: V,
     freeze: f32,
@@ -269,10 +285,18 @@ impl Dummy {
         self.tag = s;
         self.tag_left = t
     }
+    fn hinder(&mut self, amount: f32, duration: f32) {
+        if amount >= self.slow || self.chill <= STEP {
+            self.slow = amount;
+            self.chill = duration;
+        }
+    }
     fn held(&self) -> bool {
         self.stun > 0. || self.net > 0. || self.freeze > 0.
     }
     fn tick(&mut self) {
+        self.pull_down = false;
+        self.seed_hit = false;
         self.burn.tick();
         for v in [
             &mut self.stun,
@@ -312,7 +336,12 @@ struct Pose {
 #[derive(Clone)]
 struct Arena {
     dueling: bool,
+    // Match layout stays constant when a hero summons extra units.
+    arena_duel: bool,
     dealt: Contact,
+    // Keep the Treant's single swing separate from simultaneous caster
+    // hits until the defender has checked each direction independently.
+    sapling_hit: Option<(usize, V, f32)>,
     response: impact::Response,
     hero: Hero,
     fx: Effects,
@@ -385,7 +414,9 @@ impl Arena {
         Ok(Self {
             hero,
             dueling: false,
+            arena_duel: false,
             dealt: Contact::default(),
+            sapling_hit: None,
             response: impact::Response::default(),
             fx,
             walls,
@@ -467,9 +498,11 @@ impl Arena {
         // Holds and basic attacks have their own hero-specific clocks.
         // A release must never turn into a delayed shot or a second jump.
         self.dash_direction = O;
-        if let Some(slot) = [SHIFT, C, Q, E, R]
+        // Elder's initial wall press is a cast. Only subsequent throws use
+        // the live hold state, so releasing cannot queue extra spears.
+        if let Some(slot) = [SHIFT, C, Q, E, R, B]
             .into_iter()
-            .find(|&i| self.buttons.tap[i])
+            .find(|&i| self.buttons.tap[i] && (i != B || self.hero == Elder))
         {
             self.casts.clear();
             if self.cd[slot] <= tempo::BUFFER_TIME {
@@ -547,6 +580,18 @@ impl Arena {
             (self.time / 2.5).fract()
         };
         let id = match self.hero {
+            Elder => {
+                if self.z > 0. {
+                    return Pose {
+                        id: "elder-jump",
+                        u: sat(self.air_time / 0.86),
+                    };
+                } else if moving {
+                    "elder-run"
+                } else {
+                    "elder-idle"
+                }
+            }
             StarBoy => {
                 if self.z > 0. {
                     return Pose {
@@ -748,6 +793,11 @@ impl Arena {
         }
         self.p = self.walls.push_out(self.p, RADIUS, HEIGHT)
     }
+    fn hero_target(&self, i: usize) -> bool {
+        self.foes
+            .get(i)
+            .is_some_and(|t| t.p != duel::ABSENT && (!self.dueling || t.form.is_some()))
+    }
     fn first(&self, a: V, d: V, r: f32, width: f32) -> Option<usize> {
         let b = offset(a, d, r);
         (0..self.foes.len())
@@ -819,6 +869,9 @@ impl Arena {
         } else if self.dueling && self.foes.len() > 2 && self.foes[i].p != duel::ABSENT {
             self.collateral.push((i, damage, strike));
         }
+        self.hit_feedback(i, damage, c, strike);
+    }
+    fn hit_feedback(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
         let target = &mut self.foes[i];
         target.flash = 0.19;
         target.hit_count += 1;
@@ -900,7 +953,7 @@ impl Arena {
             }
         }
     }
-    fn incoming(&mut self) {
+    fn incoming(&mut self, grove: &elder::Grove) {
         if !self.spar || self.hero == Kumbaba {
             return;
         }
@@ -931,7 +984,10 @@ impl Arena {
             }
             let at = pt(p, 39.);
             let mut end = bolt.remaining < 0. || self.walls.depth(p, 2., HEIGHT) > 0.;
-            if self.block.is_some_and(|(b, r)| dist(b, p) < r) {
+            if grove.obstacles().any(|b| b.distance(p) < 2.) {
+                self.fx.burst(at, 8, [166, 242, 87], 85.);
+                end = true;
+            } else if self.block.is_some_and(|(b, r)| dist(b, p) < r) {
                 self.block_hit += 12.;
                 self.fx.burst(at, 16, ICE, 93.);
                 end = true;
@@ -970,6 +1026,7 @@ pub(super) struct Roster {
     light: star_boy::Light,
     voids: abaraku::Shadow,
     hunter: bekonto::Hunter,
+    grove: elder::Grove,
     pub picking: bool,
     pub hover: Option<V>,
     cursor: Hero,
@@ -984,6 +1041,7 @@ impl Roster {
             light: Default::default(),
             voids: Default::default(),
             hunter: Default::default(),
+            grove: Default::default(),
             picking: false,
             cursor: hero,
             hover: None,
@@ -1040,7 +1098,7 @@ impl Roster {
             return Some(*h);
         }
         if k.hero.change {
-            return Some(HEROES[(self.hero() as usize + 1) % 6]);
+            return Some(HEROES[(self.hero() as usize + 1) % HEROES.len()]);
         }
         if k.hero.reset {
             return Some(self.hero());
@@ -1066,6 +1124,7 @@ impl Roster {
             }
             Abaraku => self.voids.step(a),
             Bekonto => self.hunter.step(a),
+            Elder => self.grove.step(a),
             Colossus => {
                 self.ice.step(a);
                 a.armored = self.ice.armored();
@@ -1088,7 +1147,12 @@ impl Roster {
         let wanted = limited(O, mul(sub(focus, a.p), 0.38 * smooth(a.z / 99.)), 136.);
         a.pan = mix(a.pan, wanted, STEP * 10.);
         let travelled = dist(a.p, before);
-        a.cycle = (a.cycle + travelled / if a.speed < 100. { 55. } else { 98. }).fract();
+        let stride = match a.hero {
+            Elder => 156.,
+            _ if a.speed < 100. => 55.,
+            _ => 98.,
+        };
+        a.cycle = (a.cycle + travelled / stride).fract();
         a.odometer += travelled;
         if a.z > 10. && a.alpha > 0.1 && !a.tumbling() {
             a.fx.ring(a.p, 13. + a.scale * 5., a.hero.color(), 0.77);
@@ -1125,7 +1189,7 @@ impl Roster {
                 }
             }
         }
-        a.incoming();
+        a.incoming(&self.grove);
         a.buttons.clear();
         combat.hits = std::array::from_fn(|i| a.foes[i].hit_count);
     }
@@ -1301,7 +1365,7 @@ impl Field {
         if let Some((at, d)) = self.combat.fire.cover_hit.take() {
             a.breach(at, d, 2., 42.)
         }
-        a.incoming();
+        a.incoming(&self.roster.grove);
     }
     // The bare court has no static scenery. Project the freshly generated
     // stack instances around the same rounded centre that Susuki renders.

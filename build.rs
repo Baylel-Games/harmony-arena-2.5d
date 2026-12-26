@@ -46,6 +46,7 @@ fn main() {
             "assets/roster",
             "assets/techniques",
             "assets/siege",
+            "assets/grove",
         ],
     );
 }

@@ -103,6 +103,47 @@ impl Field {
         let mut slot = Some(1);
         let mut goal = TARGETS[1];
         match self.roster.hero() {
+            Elder => {
+                // A single real-time take. Start by kiting, grow a wall
+                // and spend its nine branches while backing away.
+                k.hero.attack_held = (10..110).contains(&n);
+                k.hero.giant = matches!(n, 123 | 162);
+                k.skills[2] = n == 222;
+                k.hero.guard_held = (286..=602).contains(&n);
+                k.skills[0] = matches!(n, 189 | 1050);
+                k.mv = match n {
+                    18..=39 => [0., 1.],
+                    50..=71 => [0., -1.],
+                    457..=536 => [-0.81, 0.59],
+                    753..=769 => [-1., 0.],
+                    875..=914 => [-0.81, 0.59],
+                    980..=1036 => [1., -0.42],
+                    _ => O,
+                };
+                // First steer from open ground onto a target, then show
+                // the optional second press in empty space at the end.
+                k.skills[1] = matches!(n, 609 | 1110 | 1176);
+                if (609..643).contains(&n) {
+                    slot = None;
+                    goal = add(HOME, [50., 119.]);
+                } else if (780..844).contains(&n) {
+                    slot = None;
+                    goal = add(HOME, [12., -20.]);
+                } else if (844..917).contains(&n) {
+                    slot = None;
+                    goal = add(HOME, [-60., 86.]);
+                } else if (917..980).contains(&n) {
+                    slot = Some(0);
+                    goal = TARGETS[0];
+                } else if n >= 1110 {
+                    slot = None;
+                    goal = add(HOME, [-202., 156.]);
+                }
+                k.secondary = n == 783;
+                k.hero.dash = n == 856;
+                k.primary = n == 925;
+                k.hero.jump = matches!(n, 982 | 1003);
+            }
             StarBoy => {
                 k.hero.attack_held = (10..84).contains(&n);
                 k.skills[1] = n == 42;
@@ -185,10 +226,10 @@ impl Field {
         self.advance(scene, assets, &k, dt);
     }
     pub(crate) fn demo_limit(&self) -> u32 {
-        if self.roster.hero() == Abaraku {
-            1460
-        } else {
-            1000
+        match self.roster.hero() {
+            Abaraku => 1460,
+            Elder => 1280,
+            _ => 1000,
         }
     }
     pub(crate) fn roster_report(&self, cut: bool) -> bool {
@@ -213,7 +254,8 @@ impl Field {
 // A continuous 500-frame input take per fighter. Only a hero change
 // resets practice. There are no teleports or montage jumps in a take.
 pub(crate) const FLOW_TAKE: u32 = 500;
-pub(crate) const FLOW_HEROES: [Hero; 6] = [Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy];
+pub(crate) const FLOW_HEROES: [Hero; HEROES.len()] =
+    [Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder];
 
 impl Field {
     pub(crate) fn flow_demo(&mut self, scene: &mut Scene, assets: &Assets, dt: f32) {
@@ -335,6 +377,19 @@ impl Field {
                 k.hero.jump = matches!(n, 235 | 257);
                 k.secondary = n == 295;
                 k.primary = matches!(n, 336 | 361 | 389 | 417 | 443);
+            }
+            Elder => {
+                k.hero.giant = n == 4;
+                k.skills[0] = n == 31;
+                k.hero.attack_held = (44..148).contains(&n);
+                k.skills[1] = n == 157;
+                k.secondary = n == 279;
+                k.mv = match n {
+                    31..=70 => [0., 1.],
+                    78..=132 => [0., -1.],
+                    342..=398 => [-1., 0.],
+                    _ => O,
+                };
             }
             StarBoy => {
                 k.mv = match n {

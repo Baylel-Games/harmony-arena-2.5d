@@ -10,6 +10,7 @@ fn skill(slot: usize) -> Keys {
         ..Default::default()
     };
     keys.hero.giant = slot == C;
+    keys.skills[1] = slot == E;
     keys
 }
 
@@ -246,6 +247,11 @@ fn light_volley_holds_from_the_beam_through_the_kick() {
 }
 
 #[test]
+fn vine_keeps_bekonto_held_through_the_poison_and_emergence() {
+    captured([Elder, Bekonto], positions(), E, 36, &[3., 20.], false);
+}
+
+#[test]
 fn divine_punishment_holds_for_all_four_hits() {
     captured(
         [StarBoy, Bekonto],
@@ -378,13 +384,14 @@ fn flurry_commits_through_windup_cuts_and_recovery_even_when_the_caster_tries_to
 }
 
 #[test]
-fn switching_out_star_boy_releases_the_target_immediately() {
-    for (hero, slot, frames) in [(StarBoy, C, 12), (StarBoy, R, 16)] {
+fn switching_out_the_caster_releases_the_target_immediately() {
+    for (hero, slot, frames) in [(StarBoy, C, 12), (StarBoy, R, 16), (Elder, E, 39)] {
         let (mut game, mut boards) = Duel::new(art(), [hero, Bekonto]).unwrap();
         game.stage(positions());
         game.phase = Phase::Live(LIMIT);
         let k = skill(slot);
-        let attack = Command::from_keys(&k, 0., Some([1., 0.]), None, false);
+        let point = (slot == E).then_some(positions()[1]);
+        let attack = Command::from_keys(&k, 0., Some([1., 0.]), point, false);
         for n in 0..frames {
             let c = if n == 0 { attack } else { attack.hold() };
             game.step(&mut boards, art(), [c, Command::default()]);
@@ -400,11 +407,17 @@ fn switching_out_star_boy_releases_the_target_immediately() {
 #[test]
 fn every_hero_loses_control_during_a_confirmed_combo() {
     for victim in HEROES {
-        for (hero, slot, hits) in [(StarBoy, C, 35.), (StarBoy, R, 90.), (Kumbaba, R, 62.1)] {
+        for (hero, slot, hits) in [
+            (StarBoy, C, 35.),
+            (StarBoy, R, 90.),
+            (Kumbaba, R, 62.1),
+            (Elder, E, 23.),
+        ] {
             let (mut game, mut boards) = Duel::new(art(), [hero, victim]).unwrap();
             game.stage(positions());
             game.phase = Phase::Live(LIMIT);
-            let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
+            let point = (slot == E).then_some(positions()[1]);
+            let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), point, false);
             let mut duration = 0;
             for frame in 0..135 {
                 let attack = if frame == 0 { cast } else { cast.hold() };

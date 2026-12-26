@@ -2,21 +2,23 @@
 //! on the simulation clock. Rendering never advances a throw.
 use super::*;
 
-pub(super) const DOWN: [&str; 6] = [
+pub(super) const DOWN: [&str; HEROES.len()] = [
     "sand-knock",
     "fire-knock",
     "shadow-knock",
     "ice-knock",
     "hunt-knock",
     "star-knock",
+    "elder-knock",
 ];
-const RISE: [&str; 6] = [
+const RISE: [&str; HEROES.len()] = [
     "sand-getup",
     "fire-getup",
     "shadow-getup",
     "ice-getup",
     "hunt-getup",
     "star-getup",
+    "elder-getup",
 ];
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];

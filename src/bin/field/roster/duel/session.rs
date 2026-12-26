@@ -276,7 +276,7 @@ impl Game {
         match hero {
             Scorch | Abaraku | Bekonto => Colossus,
             Kumbaba => StarBoy,
-            Colossus | StarBoy => Scorch,
+            Colossus | StarBoy | Elder => Scorch,
         }
     }
     fn enter(
@@ -809,7 +809,7 @@ impl Play for Game {
                     controls[0] = Command::default();
                 }
                 if self.solo.demo == "siege-switch"
-                    && (240..=1140).contains(&t)
+                    && (240..240 + HEROES.len() as u32 * 180).contains(&t)
                     && (t - 240).is_multiple_of(180)
                 {
                     let mut keys = Keys::default();
@@ -1538,7 +1538,7 @@ mod menu_tests {
                         assert_eq!(game.twin, twin);
                     }
                 }
-                assert_eq!(heard, 49);
+                assert_eq!(heard, HEROES.len() * 8 + 1);
             }
         }
     }
@@ -1556,7 +1556,7 @@ mod menu_tests {
     #[test]
     fn soundcheck_walks_the_entire_menu_once() {
         let mut preview = hud::Audition::default();
-        let mut seen = [[false; 9]; 6];
+        let mut seen = [[false; 9]; HEROES.len()];
         for frame in 1..=hud::Audition::check_frames() {
             let hero = preview.check(frame);
             if let Some((h, slot)) = preview.pending.take() {
@@ -1579,7 +1579,7 @@ mod menu_tests {
         g.solo.roster.cursor = Scorch;
         let mut k = Keys::default();
         k.hero.spar = true;
-        for rival in [Bekonto, StarBoy, Kumbaba, Scorch, Abaraku, Colossus] {
+        for rival in [Bekonto, StarBoy, Elder, Kumbaba, Scorch, Abaraku, Colossus] {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
             assert_eq!(g.bot_hero, rival);
             assert!(g.room.is_none());
@@ -1659,8 +1659,7 @@ mod menu_tests {
             .quads
             .iter()
             .rev()
-            .filter(|q| q.uv[2..] == [40., 40.])
-            .nth(1)
+            .find(|q| q.uv[0] == Bekonto as usize as f32 * 144. && q.uv[2..] == [40., 40.])
             .unwrap()
             .rect;
         ui.clear([800., 450.]);
@@ -1900,6 +1899,137 @@ mod menu_tests {
             assert!(d.siege.as_ref().unwrap().progress[0].has(R));
             assert_eq!(d.players[0].action_counts(), [0; 8]);
         }
+    }
+
+    #[test]
+    fn rematch_centers_every_portrait_and_labels_the_clickable_elder_with_seven() {
+        let (mut g, mut scene) = start_game();
+        g.room = Some(Room::new(Scorch, 0));
+        g.enter(&mut scene, art(), Colossus).unwrap();
+        g.battle.as_mut().unwrap().view.phase = Phase::Won(0);
+        let mut ui = Ui::default();
+        let mut digit = Ui::default();
+        digit.text(0., 0., 1., [255; 4], "7");
+        for size in [[320., 180.], [440., 270.], [800., 450.]] {
+            g.rematch = None;
+            ui.clear(size);
+            g.ui(&mut ui, &UiInput::default());
+            let [panel, _, width, _] = ui
+                .quads
+                .iter()
+                .rev()
+                .find(|q| q.colour == interface::INK && q.rect[3] > 120.)
+                .unwrap()
+                .rect;
+            let cards = HEROES.map(|hero| {
+                ui.quads
+                    .iter()
+                    .rev()
+                    .find(|q| q.uv[0] == hero as usize as f32 * 144. && q.uv[2..] == [40., 40.])
+                    .unwrap()
+                    .rect
+            });
+            let [x, y, w, h] = cards[Elder as usize];
+            let left = cards[0][0] - panel;
+            let right = panel + width - x - w;
+            assert!(left > 0. && right > 0. && (right - left).abs() <= 1.);
+            assert!(cards
+                .windows(2)
+                .all(|pair| pair[0][0] + pair[0][2] < pair[1][0]));
+            let labels: Vec<_> = ui
+                .quads
+                .iter()
+                .filter(|q| (x..x + w).contains(&q.rect[0]) && q.rect[1] == y + h + 4.)
+                .map(|q| q.uv)
+                .collect();
+            assert_eq!(labels, [digit.quads[0].uv]);
+            ui.clear(size);
+            g.ui(
+                &mut ui,
+                &UiInput {
+                    pointer: Some([x + w * 0.5, y + h * 0.5]),
+                    click: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(g.rematch, Some(Elder));
+        }
+    }
+
+    #[test]
+    fn held_branch_wall_fires_nine_spears_in_the_same_time_at_different_frame_rates() {
+        for fps in [30, 60, 120] {
+            let (mut g, mut scene) = start_game();
+            let mut room = Room::new(Elder, 0);
+            room.siege = true;
+            room.offline = true;
+            g.room = Some(room);
+            g.enter(&mut scene, art(), Colossus).unwrap();
+            let d = &mut g.battle.as_mut().unwrap().view;
+            d.phase = Phase::Live(LIMIT);
+            assert!(d.siege.as_mut().unwrap().progress[0].learn(B));
+            let mut k = Keys::default();
+            k.skills[2] = true;
+            let dt = 1. / fps as f32;
+            for _ in 0..fps * 3 / 2 {
+                g.update(&mut scene, art(), &k, 0., dt);
+                k.skills[2] = false;
+            }
+            let r = &g.battle.as_ref().unwrap().view.players[0].roster;
+            assert_eq!(r.grove.branches(), 9);
+            assert_eq!(r.grove.spears, 0);
+            // Hold the real RMB action. At 30 Hz the second local step uses
+            // Command::hold(), at 120 Hz two samples merge before each step.
+            k.skills[2] = true;
+            k.hero.guard_held = true;
+            for _ in 0..fps * 51 / 10 {
+                g.update(&mut scene, art(), &k, 0., dt);
+                k.skills[2] = false;
+            }
+            let d = &g.battle.as_ref().unwrap().view;
+            let r = &d.players[0].roster;
+            assert_eq!(d.frame, 90 + 306);
+            assert_eq!(r.grove.spears, 9, "{fps} FPS");
+            assert_eq!(r.grove.branches(), 0);
+            assert_eq!(r.a.uses[Q], 0);
+            assert_eq!(r.a.uses[B], 1);
+        }
+    }
+
+    #[test]
+    fn learning_little_treant_needs_a_fresh_press_to_summon() {
+        let (mut g, mut scene) = start_game();
+        let mut room = Room::new(Elder, 0);
+        room.siege = true;
+        room.offline = true;
+        g.room = Some(room);
+        g.enter(&mut scene, art(), Colossus).unwrap();
+        g.battle.as_mut().unwrap().view.phase = Phase::Live(LIMIT);
+        let mut k = Keys {
+            sprint: true,
+            ..Default::default()
+        };
+        k.skills[0] = true;
+        for t in 0..36 {
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+            k.skills[0] = false;
+            if t == 2 {
+                k.sprint = false;
+            }
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert!(d.siege.as_ref().unwrap().progress[0].has(Q));
+        assert_eq!(d.players[0].action_counts()[Q], 0);
+        g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        k.skills[0] = true;
+        for _ in 0..49 {
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+            k.skills[0] = false;
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert_eq!(d.players[0].roster.grove.spears, 0);
+        assert!(d.players[0].roster.grove.pet(elder::SAPLING).is_some());
+        assert!(d.players[0].roster.a.cd[Q] > 9.);
     }
 
     #[test]

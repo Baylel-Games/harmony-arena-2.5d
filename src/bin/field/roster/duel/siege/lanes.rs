@@ -66,7 +66,7 @@ impl Unit {
         let spacing = self.flank() * sat((END + next * side) / 210.);
         lane_at(self.lane, next, spacing)
     }
-    fn approach(&mut self, goal: V, spacing: V) {
+    fn approach<const N: usize>(&mut self, players: &[Box<Field>; N], goal: V, spacing: V) {
         let max_speed =
             (if self.station == 3 { 167. } else { SPEED }) * (1. - self.slow.clamp(0., 0.75));
         let stride = if self.held == 0 {
@@ -75,16 +75,16 @@ impl Unit {
             O
         };
         let before = self.p;
-        self.p = add(add(self.p, stride), mul(add(spacing, self.push), UNIT_TICK));
+        let desired = add(add(self.p, stride), mul(add(spacing, self.push), UNIT_TICK));
         self.push = mul(self.push, 0.86);
         // Keep the formation in its corridor even after a hard knockback.
-        let mut v = sub(self.p, HOME);
+        let mut v = sub(desired, HOME);
         v[0] = v[0].clamp(-HALF[0] + 22., HALF[0] - 22.);
         v[1] = v[1].clamp(-HALF[1] + 22., HALF[1] - 22.);
         if v[0].abs() < FORK + 30. && self.station != 3 {
             v[1] = sign(self.lane) * (v[1] * sign(self.lane)).max(lane_y(v[0]) - 219.);
         }
-        self.p = add(HOME, v);
+        self.p = self.moved(players, sub(add(HOME, v), before));
         self.dist += dist(self.p, before);
         if len(stride) > 0.1 && self.swing == 0 {
             self.yaw = facing(stride);
@@ -93,6 +93,41 @@ impl Unit {
 }
 
 impl<const N: usize> Battlefield<N> {
+    // A summon follows the same bends as a sword minion, but isn't a wave
+    // member. It cannot grant siege support, drop a globe or yield lane XP.
+    pub(in crate::roster::duel) fn sapling_order(&self, owner: usize, p: V) -> elder::LaneOrder {
+        let team = owner & 1;
+        let lane = usize::from(p[1] > HOME[1]);
+        let mut guide = Unit {
+            p,
+            team,
+            lane,
+            file: 1,
+            ..Unit::default()
+        };
+        let enemy = 1 - team;
+        let outer = post_id(enemy, lane, 0);
+        let mut goal = guide.march(self.posts[outer].alive());
+        let mut supported = 0;
+        for id in (enemy * PER_SIDE)..((enemy + 1) * PER_SIDE) {
+            let post = self.posts[id];
+            if !post.alive() || !self.vulnerable(id) {
+                continue;
+            }
+            if self.pushing[id] {
+                supported |= 1 << Target::Post(id).slot();
+            }
+            if (post.core() || post.index / 3 == lane) && dist(p, post.p) < 148. {
+                // Wait at the first exposed post until a real wave arrives.
+                goal = if dist(p, post.p) < 57. { p } else { post.p };
+            }
+        }
+        elder::LaneOrder {
+            march: bot::waypoint(p, goal),
+            supported,
+        }
+    }
+
     pub(super) fn spawn(&mut self, seed: u32) {
         let row = (self.wave as usize % (LINE_UNITS / (2 * PACK))) * 2 * PACK;
         for team in 0..2 {
@@ -140,6 +175,21 @@ impl<const N: usize> Battlefield<N> {
         self.event(HOME, EventKind::Wave, 0, 0.);
     }
 
+    fn sapling(&self, players: &[Box<Field>; N], owner: usize) -> Option<(Target, V)> {
+        let r = &players[owner].roster;
+        if self.down(owner) || r.a.hp <= 0. {
+            return None;
+        }
+        let (p, _, _) = r.grove.pet(elder::SAPLING)?;
+        Some((
+            Target::Sapling {
+                owner,
+                cast: r.grove.sapling_id,
+            },
+            p,
+        ))
+    }
+
     fn destination(&self, players: &[Box<Field>; N], target: Target) -> Option<V> {
         match target {
             Target::Hero(i)
@@ -147,6 +197,10 @@ impl<const N: usize> Battlefield<N> {
             {
                 Some(players[i].position)
             }
+            Target::Sapling { owner, .. } => self
+                .sapling(players, owner)
+                .filter(|(current, _)| *current == target)
+                .map(|(_, p)| p),
             _ => self.body(target),
         }
     }
@@ -158,11 +212,24 @@ impl<const N: usize> Battlefield<N> {
             && !players[i].ward.phasing()
     }
 
+    // Both seats of a team share the same terrain and hostile branches.
+    // Neutral camps have no allied Elder. Test from the source's side at
+    // selection and again when the missile lands, even after its owner dies.
+    pub(super) fn clear_shot(players: &[Box<Field>; N], team: usize, from: V, to: V) -> bool {
+        let clear = |side: usize| players[side].roster.a.clear(from, to);
+        if team == NEUTRAL {
+            clear(0) && clear(1)
+        } else {
+            clear(team)
+        }
+    }
+
     fn choose(&self, u: Unit, players: &[Box<Field>; N]) -> Option<(Target, V)> {
         if u.station == 3 {
             return None;
         }
         let rival = 1 - u.team;
+        let clear = |p| Self::clear_shot(players, u.team, u.p, p);
         let mut best = CHASE;
         let mut found = None;
         for (i, t) in self.units.iter().enumerate() {
@@ -170,9 +237,19 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let d = dist(u.p, t.p);
-            if d < best {
+            if d < best && clear(t.p) {
                 best = d;
                 found = Some((Target::Unit(i), t.p));
+            }
+        }
+        for owner in (rival..N).step_by(2) {
+            let Some((target, p)) = self.sapling(players, owner) else {
+                continue;
+            };
+            let d = dist(u.p, p);
+            if d < best && usize::from(p[1] > HOME[1]) == u.lane && clear(p) {
+                best = d;
+                found = Some((target, p));
             }
         }
         let taunt = (u.team..N).step_by(2).any(|ally| {
@@ -187,7 +264,7 @@ impl<const N: usize> Battlefield<N> {
             }
             let enemy = players[j].position;
             let d = dist(u.p, enemy);
-            if d < best.min(160.) && players[j].roster.a.clear(u.p, enemy) {
+            if d < best.min(160.) && clear(enemy) {
                 best = d;
                 found = Some((Target::Hero(j), enemy));
             }
@@ -206,6 +283,7 @@ impl<const N: usize> Battlefield<N> {
             if d < best
                 && (found.is_none() || d < 65. || (index == CORE && u.captain))
                 && (index != CORE || u.station > 1)
+                && clear(post.p)
             {
                 best = d;
                 found = Some((Target::Post(id), post.p));
@@ -287,8 +365,8 @@ impl<const N: usize> Battlefield<N> {
                             Target::Post(id) if u.captain && self.posts[id].core() => 4.6,
                             Target::Post(_) if u.captain => 3.82,
                             Target::Post(_) => 1.25,
-                            Target::Unit(_) if u.captain => 1.70,
-                            Target::Unit(_) => 1.,
+                            Target::Unit(_) | Target::Sapling { .. } if u.captain => 1.70,
+                            Target::Unit(_) | Target::Sapling { .. } => 1.,
                         };
                         u.cooldown = if u.bow { 85 } else { 68 };
                         u.swing = if u.bow { 21 } else { 17 };
@@ -312,7 +390,7 @@ impl<const N: usize> Battlefield<N> {
                     goal = to;
                 }
             }
-            u.approach(goal, space);
+            u.approach(players, goal, space);
         }
         self.hero_contacts(players, &mut next);
         self.units = next;
@@ -377,12 +455,7 @@ impl<const N: usize> Battlefield<N> {
         }
         for (unit, delta) in next.iter_mut().zip(yield_to_hero) {
             if delta != O {
-                let dest = players[0]
-                    .roster
-                    .a
-                    .walls
-                    .move_circle(unit.p, limited(O, delta, 7.), 11., HEIGHT)
-                    .pos;
+                let dest = unit.moved(players, limited(O, delta, 7.));
                 if !blocked(dest) && dist(dest, unit.p) <= 7.01 {
                     unit.p = dest;
                 }
@@ -397,6 +470,7 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let rival = 1 - p.team;
+            let clear = |to| Self::clear_shot(players, p.team, p.p, to);
             p.cooldown = p.cooldown.saturating_sub(1);
             p.aggro = p.aggro.saturating_sub(1);
             p.flash = p.flash.saturating_sub(1);
@@ -405,9 +479,7 @@ impl<const N: usize> Battlefield<N> {
                 .step_by(2)
                 .filter(|&j| {
                     let enemy = players[j].position;
-                    self.visible(players, j)
-                        && dist(enemy, p.p) <= p.reach()
-                        && players[j].roster.a.clear(p.p, enemy)
+                    self.visible(players, j) && dist(enemy, p.p) <= p.reach() && clear(enemy)
                 })
                 .min_by(|&a, &b| {
                     let best = |j: usize| {
@@ -424,10 +496,20 @@ impl<const N: usize> Battlefield<N> {
             for (j, u) in self.units.iter().enumerate() {
                 if u.team == rival && u.alive() {
                     let d = dist(p.p, u.p);
-                    if d < nearest {
+                    if d < nearest && clear(u.p) {
                         nearest = d;
                         focus = Some(Target::Unit(j));
                     }
+                }
+            }
+            for owner in (rival..N).step_by(2) {
+                let Some((target, at)) = self.sapling(players, owner) else {
+                    continue;
+                };
+                let d = dist(p.p, at);
+                if d < nearest && clear(at) {
+                    nearest = d;
+                    focus = Some(target);
                 }
             }
             if let Some(j) =
@@ -464,27 +546,35 @@ impl<const N: usize> Battlefield<N> {
     }
 
     fn impact(&mut self, players: &mut [Box<Field>; N], b: Missile) {
+        if !Self::clear_shot(players, b.team, xy(b.start), b.to) {
+            return;
+        }
         match b.target {
             Target::Post(id) => {
                 self.damage_from(id, b.force, b.source, HitSound::Normal);
             }
             Target::Wild(_) => {}
-            Target::Unit(id) => {
-                let u = &mut self.units[id];
-                if !u.alive() {
-                    return;
-                }
-                u.hurt(b.force);
-                let p = u.p;
-                if !u.alive() {
-                    self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
+            Target::Unit(_) | Target::Sapling { .. } => {
+                // advance() already checked this exact body exists, including
+                // the cast ID. A summon is destructible but pays no lane XP.
+                if let Target::Unit(id) = b.target {
+                    let u = &mut self.units[id];
+                    u.hurt(b.force);
+                    if !u.alive() {
+                        self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
+                    }
+                } else if let Target::Sapling { owner, .. } = b.target {
+                    players[owner]
+                        .roster
+                        .grove
+                        .hurt_pet(elder::SAPLING, b.force);
                 }
                 let kind = if b.kind == EventKind::Tower {
                     EventKind::Stone
                 } else {
                     b.kind
                 };
-                self.event(p, kind, b.team, 0.);
+                self.event(b.to, kind, b.team, 0.);
             }
             Target::Hero(i) => {
                 let f = &mut players[i];
@@ -498,9 +588,7 @@ impl<const N: usize> Battlefield<N> {
                 if a.immune || f.ward.phasing() || a.knock.is_some() || a.hp <= 0. {
                     return;
                 }
-                if (b.kind == EventKind::Sword && (a.z > 57. || dist(xy(b.start), a.p) > 83.))
-                    || (!tower && !a.clear(xy(b.start), a.p))
-                {
+                if b.kind == EventKind::Sword && (a.z > 57. || dist(xy(b.start), a.p) > 83.) {
                     return;
                 }
                 if covered || guarded {

@@ -10,7 +10,7 @@ pub use code::Code;
 pub use state::{Action, Member, State};
 use wire::Wire;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/14";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/16";
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";
@@ -55,7 +55,7 @@ impl Lobby {
             .map_err(|_| STALLED)
     }
     fn open(hero: u8, code: Option<Code>, siege: bool, relay_only: bool) -> ResultNet<Self> {
-        if hero >= 6 {
+        if hero >= crate::net::HERO_COUNT {
             return Err("CHOOSE A HERO");
         }
         #[cfg(test)]

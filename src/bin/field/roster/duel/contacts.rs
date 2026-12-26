@@ -27,7 +27,7 @@ pub(super) fn arena_spawn<const N: usize>(seat: usize) -> V {
 // The interior slots belong to structures, soldiers and jungle camps.
 pub(super) fn enemy_slot(attacker: usize, victim: usize, siege: bool) -> Option<usize> {
     if siege {
-        ((victim ^ attacker) & 1 != 0).then_some(if victim < 2 { 0 } else { MAX_TARGETS - 1 })
+        ((victim ^ attacker) & 1 != 0).then_some(if victim < 2 { 0 } else { MATCH_TARGETS - 1 })
     } else {
         (attacker ^ victim).checked_sub(1)
     }
@@ -65,12 +65,122 @@ impl Command {
     }
 }
 
+// Summons follow the fixed hero and lane slots. A projectile in flight
+// must never be rebound to a different owner when somebody dies or swaps.
+fn base_slots<const N: usize>(siege: bool) -> usize {
+    if siege {
+        siege::Battlefield::<N>::SLOTS
+    } else if N == 2 {
+        2
+    } else {
+        3
+    }
+}
+fn pet_id(attacker: usize, extra: usize, siege: bool) -> (usize, usize) {
+    let group = extra / elder::PETS;
+    let owner = if siege {
+        1 - (attacker & 1) + 2 * group
+    } else {
+        attacker ^ (group + 1)
+    };
+    (owner, extra % elder::PETS)
+}
+
+struct Growth<const N: usize> {
+    pets: [[Option<Body>; elder::PETS]; N],
+    sapling_ids: [u32; N],
+    walls: [Vec<Collider>; N],
+}
+impl<const N: usize> Growth<N> {
+    fn sample(players: &[Box<Field>; N]) -> Self {
+        let pets = std::array::from_fn(|i| {
+            std::array::from_fn(|k| {
+                let f = &players[i];
+                if f.roster.a.hp <= 0. {
+                    return None;
+                }
+                let (p, _, scale) = f.roster.grove.pet(k)?;
+                Some(Body {
+                    p,
+                    z: 0.,
+                    scale,
+                    hidden: false,
+                    alive: true,
+                    hero: None,
+                })
+            })
+        });
+        let walls = std::array::from_fn(|i| players[i].roster.grove.obstacles().collect());
+        let sapling_ids = players.each_ref().map(|f| f.roster.grove.sapling_id);
+        Self {
+            pets,
+            sapling_ids,
+            walls,
+        }
+    }
+    fn sync(&self, f: &mut Field, i: usize, siege: bool) {
+        let enemy = |j| enemy_slot(i, j, siege).is_some();
+        let a = &mut f.roster.a;
+        // Temporary branches are always appended after the static arena.
+        // Look only at that tail, even on a large Twin Gates terrain.
+        let old = a
+            .walls
+            .colliders
+            .iter()
+            .rev()
+            .take_while(|c| c.tag == elder::BARK);
+        let fresh = self
+            .walls
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| enemy(*j))
+            .flat_map(|(_, walls)| walls);
+        if !old.map(|c| c.pos).eq(fresh.clone().rev().map(|c| c.pos)) {
+            let mut list = std::mem::take(&mut a.walls.colliders);
+            list.retain(|c| c.tag != elder::BARK);
+            list.extend(fresh.cloned());
+            a.walls = World::new(list);
+            f.ward.sync_terrain(&a.walls);
+        }
+        let base = base_slots::<N>(siege);
+        let mut count = a.foes.len();
+        for (j, pets) in self.pets.iter().enumerate() {
+            if enemy(j) && pets.iter().any(Option::is_some) {
+                let group = if siege { j / 2 } else { (i ^ j) - 1 };
+                count = count.max(base + (group + 1) * elder::PETS);
+            }
+        }
+        debug_assert!(count <= MAX_TARGETS);
+        // Keep inactive slots, including during a swap, so lingering dots,
+        // crowd control and travel masks remain indexed to the same body.
+        a.foes.resize(
+            count,
+            Dummy {
+                p: ABSENT,
+                hidden: true,
+                ..Default::default()
+            },
+        );
+        f.ward.targets.resize(count, ABSENT);
+        f.combat.fire.targets.resize(count, ABSENT);
+    }
+}
+
 fn bind<const N: usize>(
     f: &mut Field,
     i: usize,
     bodies: &[Body; N],
     map: Option<&siege::Battlefield<N>>,
+    growth: &Growth<N>,
 ) {
+    growth.sync(f, i, map.is_some());
+    if f.roster.hero() == Elder {
+        let grove = &mut f.roster.grove;
+        grove.lane = map.and_then(|m| {
+            let (p, _, _) = grove.pet(elder::SAPLING)?;
+            Some(m.sapling_order(i, p))
+        });
+    }
     let a = &mut f.roster.a;
     let legacy = !a.hero.new_kit();
     let mut solids = if legacy {
@@ -81,8 +191,31 @@ fn bind<const N: usize>(
     f.ward.hidden_targets = 0;
     f.ward.hero_targets = 0;
     f.combat.lane_targets = 0;
+    let base = base_slots::<N>(map.is_some());
     for (slot, target) in a.foes.iter_mut().enumerate() {
-        let (body, structure) = if let Some(map) = map {
+        let pet = slot >= base;
+        let (body, structure) = if pet {
+            let (j, k) = pet_id(i, slot - base, map.is_some());
+            let body = growth.pets.get(j).and_then(|row| row[k]);
+            if k == elder::SAPLING {
+                let cast = body.map(|_| growth.sapling_ids[j]);
+                if target.sapling_id.is_some() && target.sapling_id != cast {
+                    // Recasting Q can skip the vacant slot normally used to
+                    // release tracking, debuffs and per-target combo state.
+                    *target = Dummy::default();
+                    f.roster.hunter.retire_target(slot);
+                    f.roster.voids.retire_target(slot);
+                    f.roster.light.retire_target(slot);
+                    f.ward.stunned[slot] = 0.;
+                    f.combat.fire.retire_target(slot, ABSENT);
+                    if f.combat.target == Some(slot) {
+                        f.combat.target = None;
+                    }
+                }
+                target.sapling_id = cast;
+            }
+            (body, false)
+        } else if let Some(map) = map {
             map.occupant(i, slot, bodies)
         } else {
             (
@@ -107,8 +240,8 @@ fn bind<const N: usize>(
         target.scale = b.scale;
         target.hidden = b.hidden;
         target.structure = structure;
-        let minion = map.is_some() && slot > siege::PER_SIDE && slot < MAX_TARGETS - 1;
-        target.lane_unit = minion && slot <= siege::PER_SIDE + siege::TROOPS;
+        let minion = pet || (map.is_some() && slot > siege::PER_SIDE && slot < MATCH_TARGETS - 1);
+        target.lane_unit = !pet && minion && slot <= siege::PER_SIDE + siege::TROOPS;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;
@@ -164,6 +297,7 @@ impl Field {
         match self.roster.hero() {
             StarBoy => self.roster.light.held_target().map_or(0, |slot| 1 << slot),
             Kumbaba => self.ward.flurry_holds(),
+            Elder => self.roster.grove.held_target().map_or(0, |slot| 1 << slot),
             _ => 0,
         }
     }
@@ -221,6 +355,49 @@ impl<const N: usize> Contest<N> {
             })
     }
 
+    // None allows the hit. A stopped hit returns the amount reflected
+    // towards the actual attacker, which can be a summon rather than a hero.
+    fn defend(
+        &mut self,
+        victim: usize,
+        from: V,
+        damage: f32,
+        evading: bool,
+        blockable: bool,
+    ) -> Option<f32> {
+        let defender = &mut self.players[victim];
+        let label = &mut self.labels[victim];
+        if evading || defender.roster.a.immune {
+            let b = &mut defender.roster.a;
+            if damage > 0. && b.knock.is_none() {
+                label.block(self.frame, "EVADE");
+                b.lens.close_call(true);
+            }
+            return Some(0.);
+        }
+        if !blockable {
+            return None;
+        }
+        let (wall, guard) = defender.blocks_from(from);
+        let b = &mut defender.roster.a;
+        if wall {
+            b.block_hit += damage;
+            label.block(self.frame, "ICE BLOCK");
+            return Some(0.);
+        }
+        if guard {
+            label.block(self.frame, "PARRY");
+            b.lens.hurt(true);
+            b.fx.burst(b.chest(), 8, SUN, 100.);
+            return Some(if dist(from, b.p) > 80. {
+                damage * 0.65
+            } else {
+                0.
+            });
+        }
+        None
+    }
+
     pub(super) fn substep(&mut self, boards: &mut Stages<N>, live: bool) {
         let old = self.snapshot();
         let siege = self.siege.is_some();
@@ -232,9 +409,18 @@ impl<const N: usize> Contest<N> {
             })
         });
         let previous = self.players.each_ref().map(|f| f.combo_holds());
+        // A pad can launch without input. Sample control before either
+        // player ticks, including a catch made on the preceding half-frame.
+        let spring_blocked: [_; N] = std::array::from_fn(|i| {
+            self.players[i].roster.hero() == Elder && self.control(i).held()
+        });
+        let growth = Growth::sample(&self.players);
+        let base = base_slots::<N>(siege);
+        let mut pet_damage = [[0.; elder::PETS]; N];
         let mut outgoing = [[Contact::default(); N]; N];
         for (i, f) in self.players.iter_mut().enumerate() {
-            bind(f, i, &old, self.siege.as_deref());
+            bind(f, i, &old, self.siege.as_deref(), &growth);
+            f.roster.grove.spring_blocked = spring_blocked[i];
             let keys = f.input;
             f.tick(&mut boards.boards[i], &keys);
             let a = &mut f.roster.a;
@@ -248,6 +434,13 @@ impl<const N: usize> Contest<N> {
             a.collateral.retain(|&(slot, damage, strike)| {
                 if let Some(victim) = slots[i].iter().position(|v| *v == Some(slot)) {
                     outgoing[i][victim].add(damage, strike);
+                    return false;
+                }
+                if slot >= base {
+                    let (owner, k) = pet_id(i, slot - base, siege);
+                    if old[i].alive && live && owner < N && growth.pets[owner][k].is_some() {
+                        pet_damage[owner][k] += damage;
+                    }
                     return false;
                 }
                 old[i].alive && siege && live
@@ -300,6 +493,7 @@ impl<const N: usize> Contest<N> {
         let mut source = [0; N];
         let mut loudest = [0.; N];
         let mut pull = [O; N];
+        let mut grounded = [false; N];
         let mut record = |attacker: usize, victim: usize, damage: f32, strike: Strike| {
             contacts[victim].add(damage, strike);
             if damage > loudest[victim] {
@@ -308,62 +502,56 @@ impl<const N: usize> Contest<N> {
             }
         };
         for (i, row) in slots.iter().enumerate() {
+            let swing = self.players[i].roster.a.sapling_hit.take();
             for (j, &slot) in row.iter().enumerate() {
                 let Some(slot) = slot else { continue };
                 if !old[j].alive {
                     continue;
                 }
+                let active = live && old[i].alive;
+                if let Some((_, from, damage)) = swing.filter(|&(s, _, _)| active && s == slot) {
+                    if let Some(reflected) = self.defend(j, from, damage, evading[j], true) {
+                        pet_damage[i][elder::SAPLING] += reflected;
+                    } else {
+                        record(i, j, damage, Strike::touch(sub(old[j].p, from)));
+                    }
+                }
                 let contact = outgoing[i][j];
                 let incoming = contact.damage;
                 let a = &self.players[i].roster.a;
-                let defender = &self.players[j];
-                let b = &defender.roster.a;
+                let from = a.p;
                 let moved = sub(a.foes[slot].p, old[j].p);
-                let immune = b.immune || evading[j];
                 let catching = openings[i] & (1 << slot) != 0;
                 // A fire already on the victim is not a new projectile to parry.
                 let blockable =
                     (incoming > 0. && contact.strike.sound != HitSound::BurnTick) || catching;
-                let (wall, guard) = if blockable {
-                    defender.blocks_from(a.p)
+                let stopped = if active {
+                    self.defend(j, from, incoming, evading[j], blockable)
                 } else {
-                    (false, false)
+                    Some(0.)
                 };
-                if immune
-                    || wall
-                    || guard
-                    || rejected[i] & (1 << slot) != 0
-                    || !live
-                    || !old[i].alive
-                {
+                if stopped.is_some() || rejected[i] & (1 << slot) != 0 {
                     if catching {
                         rejected[i] |= 1 << slot;
                     }
-                    let delta = sub(a.p, b.p);
                     let target = &mut self.players[i].roster.a.foes[slot];
-                    *target = status[i][j];
+                    // The old seed's timer already advanced this substep.
+                    // Restoring an expired warning would detonate it again.
+                    *target = Dummy {
+                        parasite: target.parasite,
+                        ..status[i][j]
+                    };
                     target.tick();
-                    if !live || !old[i].alive {
-                        continue;
-                    }
-                    let b = &mut self.players[j].roster.a;
-                    if immune {
-                        if incoming > 0. && b.knock.is_none() {
-                            self.labels[j].block(self.frame, "EVADE");
-                            b.lens.close_call(true);
-                        }
-                    } else if wall {
-                        b.block_hit += incoming;
-                        self.labels[j].block(self.frame, "ICE BLOCK");
-                    } else if guard {
-                        self.labels[j].block(self.frame, "PARRY");
-                        b.lens.hurt(true);
-                        b.fx.burst(b.chest(), 8, SUN, 100.);
-                        if len(delta) > 80. {
-                            record(j, i, incoming * 0.65, Strike::touch(delta));
-                        }
+                    if let Some(damage) = stopped.filter(|&d| d > 0.) {
+                        let delta = sub(from, self.players[j].roster.a.p);
+                        record(j, i, damage, Strike::touch(delta));
                     }
                     continue;
+                }
+                let target = &mut self.players[i].roster.a.foes[slot];
+                grounded[j] |= target.pull_down && incoming > 0.;
+                if target.seed_hit {
+                    target.parasite = elder::Parasite::apply();
                 }
                 caught[j] |= catching;
                 record(i, j, incoming, contact.strike);
@@ -374,11 +562,23 @@ impl<const N: usize> Contest<N> {
                 }
             }
         }
+        // Q may have replaced the opening snapshot during f.tick(). This
+        // check covers both enemy hits and reflected swings in that substep.
+        for (i, row) in pet_damage.into_iter().enumerate() {
+            let grove = &mut self.players[i].roster.grove;
+            for (k, damage) in row.into_iter().enumerate() {
+                if damage > 0. && (k != elder::SAPLING || grove.sapling_id == growth.sapling_ids[i])
+                {
+                    grove.hurt_pet(k, damage);
+                }
+            }
+        }
         // Resolve all attempts together. An evasion already active on
         // contact can avoid the ray, but a pending roll cannot start later.
         for (i, f) in self.players.iter_mut().enumerate() {
             if rejected[i] != 0 {
                 match f.roster.hero() {
+                    Elder => f.roster.grove.missed(),
                     StarBoy => {
                         f.roster.light.miss_assault();
                     }
@@ -391,6 +591,10 @@ impl<const N: usize> Contest<N> {
                     }
                     _ => unreachable!(),
                 }
+            }
+            if grounded[i] && !f.roster.a.armored && f.roster.a.z > 0. {
+                f.interrupt_launch();
+                f.roster.a.land_now();
             }
             if caught[i] {
                 // Cancel the current cast and any buffered action on the
@@ -508,6 +712,10 @@ impl<const N: usize> Contest<N> {
                 target.hips = hips;
                 target.chest = chest;
                 target.snare_blocked = snare_blocked;
+                // Unassisted running is at most 2.3 units per tick. Blinks,
+                // aerial rushes and rolls are observed after collision.
+                let distance = dist(p, old[j].p);
+                target.moving_fast = !down && (distance > 3.1 || (vanished && distance > 0.1));
                 if blocked {
                     // A fully shielded hit cannot start or refresh a burn.
                     target.burn = status[i][j].burn;

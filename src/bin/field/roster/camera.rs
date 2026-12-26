@@ -105,6 +105,7 @@ impl BattleView {
             Colossus => (0.85, 1.42),
             Bekonto => (0.76, 0.78),
             StarBoy => (1.10, 0.67),
+            Elder => (0.95, 0.99),
         };
         let Some(old) = self.last.replace(pt(p, z)) else {
             return;
@@ -459,6 +460,50 @@ impl Field {
                 }
             }
             o.opacity *= 1. - fade;
+        }
+    }
+}
+
+impl Field {
+    // Tall allies can stand between the camera and a fighter even when their
+    // feet are far apart. Fade just the obstructing model in the render copy.
+    pub(crate) fn reveal_grove(
+        &self,
+        scene: &mut Scene,
+        assets: &Assets,
+        angle: f32,
+        subjects: &[(V, f32)],
+    ) {
+        if self.roster.hero() != Elder {
+            return;
+        }
+        let (s, c) = angle.sin_cos();
+        let (squash, rise) = self.tilt.to_radians().sin_cos();
+        for o in &mut scene.objects[self.hero + 1 + POOL + 2..] {
+            if o.opacity < 0.01 {
+                continue;
+            }
+            let (width, height, fade) = match assets.defs[o.def].id.as_str() {
+                "fx-grove-tree" => (42., 110., 0.76),
+                "fx-grove-branch" => (13., 82., 0.73),
+                "fx-grove-bloom" | "fx-grove-maw" | "fx-grove-bud" => (24., 42., 0.58),
+                "treant-rise" | "treant-idle" | "treant-run" | "treant-swing" => (43., 98., 0.82),
+                _ => continue,
+            };
+            let mut mask = 0.0_f32;
+            for &(p, chest) in subjects {
+                let d = sub(o.pos, p);
+                let lateral = dot(d, [c, -s]).abs();
+                let depth = dot(d, [s, c]);
+                let bottom = o.alt - depth * squash - chest * rise;
+                let top = bottom + height * rise * o.scale;
+                let overlap = smooth((width * o.scale + 24. - lateral) / 23.)
+                    * smooth((depth + width * o.scale * 0.68 + 12.) / 23.)
+                    * smooth((top + 23.) / 21.)
+                    * smooth((29. - bottom) / 19.);
+                mask = mask.max(overlap);
+            }
+            o.opacity *= 1. - fade * mask;
         }
     }
 }

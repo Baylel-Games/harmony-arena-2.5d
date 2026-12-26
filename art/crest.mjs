@@ -5,8 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 if (!process.argv[2]) throw Error("Provide the path to the Unreal project");
 const source=path.resolve(process.argv[2],"Content/UI/Portraits");
-const heroes=["Kumbaba","Scorch","Abaraku","Colossus","Bekonto","RadiantStarcaster"];
-const width=6*144,height=168+64+40;
+const heroes=["Kumbaba","Scorch","Abaraku","Colossus","Bekonto","RadiantStarcaster","Elder"];
+const width=heroes.length*144,height=168+64+40;
 const atlas=Buffer.alloc(width*height*4);
 function copy(x,y,w,h,src,filter){
   const px=execFileSync("ffmpeg",["-v","error","-i",path.join(source,src+".png"),"-filter_threads","1","-vf",filter+",scale="+w+":"+h+":flags=area","-pix_fmt","rgba","-frames:v","1","-f","rawvideo","-"]);

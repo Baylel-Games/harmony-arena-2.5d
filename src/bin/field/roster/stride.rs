@@ -22,6 +22,7 @@ impl Arena {
                 }
             }
             "star-twins" | "star-snap" => "star-run",
+            "elder-cast1" | "elder-cast2" | "elder-cast3" => "elder-run",
             _ => return None,
         };
         // Backpedal instead of turning the hips all the way away from the aim.

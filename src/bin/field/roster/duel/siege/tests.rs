@@ -299,7 +299,7 @@ fn knockouts_respawn_without_resetting_structures_or_ending_match() {
 }
 
 #[test]
-#[ignore = "balance report, play six full deterministic sieges"]
+#[ignore = "balance report, play a full deterministic siege per hero"]
 fn lane_report() {
     let dual = std::env::var_os("DUAL_BOTS").is_some();
     let rivals = std::env::var_os("LANE_RIVALS").is_some();
@@ -310,7 +310,7 @@ fn lane_report() {
     let limit = std::env::var("LANE_LIMIT")
         .ok()
         .and_then(|v| v.parse::<u32>().ok())
-        .unwrap_or(720);
+        .unwrap_or(if dual && trace.is_none() { 5400 } else { 720 });
     let enemy = std::env::var("LANE_HERO")
         .ok()
         .map_or(Scorch, |s| Hero::from_scene(&s));
@@ -402,6 +402,12 @@ fn lane_report() {
                     m.kills,
                     m.deaths
                 );
+                // Short single-hero traces may deliberately stop mid-match.
+                // A balance run may not count an unfinished game as a result.
+                if dual && trace.is_none() {
+                    assert!(m.winner().is_some(),
+                        "{h:?}/{rival:?} unfinished after {limit}s, increase LANE_LIMIT");
+                }
             });
         }
     });
@@ -520,6 +526,219 @@ fn the_core_has_the_final_word_and_rematch_starts_cleanly() {
         assert_eq!(p.roster.a.foes.len(), Siege::SLOTS);
         assert_eq!(m.progress[i], Progress::default());
         assert!(dist(p.position, base(i)) < 1.);
+    }
+}
+
+#[test]
+fn tower_sight_and_a_flying_shot_use_the_shooters_side_of_a_branch_wall() {
+    for team in 0..2 {
+        let enemy = 1 - team;
+        for owner in [team, enemy] {
+            let (mut d, mut boards) = full_kits([Elder; 2]);
+            let id = post_id(team, 0, 0);
+            let map = d.siege.as_mut().unwrap();
+            map.wave = 3;
+            let tower = map.posts[id].p;
+            let mut pos = [O; 2];
+            pos[team] = add(tower, [sign(enemy) * 48., 0.]);
+            pos[enemy] = add(tower, [sign(enemy) * 232., 0.]);
+            d.stage(pos);
+            let mut keys = Keys::default();
+            keys.skills[2] = true;
+            let cast = Command::free_point(&keys, pos[1 - owner]);
+            for frame in 0..80 {
+                let mut cmds = [Command::default(); 2];
+                if frame >= 9 {
+                    cmds[owner] = if frame == 9 { cast } else { cast.hold() };
+                }
+                d.step(&mut boards, art(), cmds);
+                if frame == 33 {
+                    let map = d.siege.as_ref().unwrap();
+                    assert_eq!(map.posts[id].focus, Some(Target::Hero(enemy)));
+                    assert!(map.shots.iter().any(|b| b.source == Actor::Post(id)));
+                }
+            }
+            let friendly = owner == team;
+            assert_eq!(d.players[team].roster.a.clear(tower, pos[enemy]), friendly);
+            let map = d.siege.as_ref().unwrap();
+            assert_eq!(
+                map.posts[id].focus,
+                friendly.then_some(Target::Hero(enemy)),
+                "team={team}, wall={owner}"
+            );
+            assert_eq!(
+                d.players[enemy].roster.a.hp,
+                Elder.hp() - if friendly { 28.75 } else { 0. }
+            );
+        }
+    }
+}
+
+#[test]
+fn allied_archers_see_and_hit_through_a_partners_wall_but_not_enemy_branches() {
+    for owner in [2, 3] {
+        let (mut d, mut boards) = Contest::new(art(), [Scorch, Scorch, Elder, Elder]).unwrap();
+        d.set_siege();
+        d.phase = Phase::Live(LIMIT);
+        let m = d.siege.as_mut().unwrap();
+        m.wave = 3;
+        assert!(m.progress[owner].learn(B));
+        let pos = [base(0), base(1), at(-130., -ROAD), at(68., -ROAD)];
+        d.stage(pos);
+        let mut keys = Keys::default();
+        keys.skills[2] = true;
+        let mut cmd = Command::free_point(&keys, pos[owner ^ 1]);
+        for _ in 0..65 {
+            let mut input = [Command::default(); 4];
+            input[owner] = cmd;
+            d.step(&mut boards, art(), input);
+            cmd = cmd.hold();
+        }
+        let map = d.siege.as_mut().unwrap();
+        let origin = at(-82., -ROAD);
+        map.units[0] = Unit {
+            team: 0,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            bow: true,
+            p: origin,
+            ..Unit::default()
+        };
+        map.advance(&mut d.players);
+        let arrow = map.shots.iter().any(|b| b.target == Target::Hero(3));
+        assert_eq!(arrow, owner == 2);
+        // The archer's side sees its partner's wall as open. A neutral
+        // shooter at that same location is stopped by either wall.
+        assert!(!Battlefield::clear_shot(
+            &d.players, NEUTRAL, origin, pos[3]
+        ));
+        map.units[0].held = u8::MAX;
+        for _ in 0..28 {
+            map.advance(&mut d.players);
+        }
+        let hit = Elder.hp() - d.players[3].roster.a.hp;
+        assert!((hit - if owner == 2 { 9. * 0.62 } else { 0. }).abs() < 0.001);
+    }
+}
+
+// Grow a real wall, then keep the same collision snapshot while advancing
+// just the siege actors. Changing the caster's seat must not move the wall.
+fn wall_at(owner: usize, center: V) -> Duel {
+    let (mut d, mut boards) = full_kits([Elder; 2]);
+    d.siege.as_mut().unwrap().wave = 3;
+    let mut pos = [base(0), base(1)];
+    pos[owner] = add(center, [tempo::body(230.), 0.]);
+    d.stage(pos);
+    let mut keys = Keys::default();
+    keys.skills[2] = true;
+    let mut input = [Command::default(); 2];
+    input[owner] = Command::free_point(&keys, center);
+    for _ in 0..65 {
+        d.step(&mut boards, art(), input);
+        input[owner] = input[owner].hold();
+    }
+    assert_eq!(d.players[owner].roster.grove.branches(), 9);
+    assert!(!d.players[owner ^ 1].roster.a.free(center, 1.));
+    d
+}
+
+#[test]
+fn returning_warden_is_stopped_by_either_teams_branch_wall() {
+    let spawn = Unit::neutral(0).p;
+    let center = add(spawn, [45., 0.]);
+    let start = add(spawn, [90., 0.]);
+    let stops = [0, 1].map(|owner| {
+        let mut d = wall_at(owner, center);
+        let m = d.siege.as_mut().unwrap();
+        m.wild[0].p = start;
+        for _ in 0..80 {
+            m.jungle_turn(&d.players);
+        }
+        let stop = m.wild[0].p;
+        assert!(
+            stop[0] < start[0] && stop[0] > center[0],
+            "owner={owner}, stop={stop:?}"
+        );
+        assert!(d.players[owner ^ 1].roster.a.free(stop, 16.));
+        stop
+    });
+    assert_eq!(stops[0], stops[1]);
+}
+
+#[test]
+fn marching_swords_pass_only_their_own_branch_wall() {
+    let center = at(0., -ROAD);
+    for owner in 0..2 {
+        let initial = wall_at(owner, center);
+        for team in 0..2 {
+            let mut d = initial.clone();
+            let mut pos = [base(0), base(1)];
+            pos[team ^ 1] = add(center, [-sign(team) * 92., 0.]);
+            d.stage(pos);
+            let m = d.siege.as_mut().unwrap();
+            let id = team * TROOPS;
+            m.units[id] = Unit {
+                team,
+                file: 1,
+                hp: MAX_SWORD_HP,
+                p: add(center, [sign(team) * 74., 0.]),
+                ..Unit::default()
+            };
+            for _ in 0..80 {
+                m.advance(&mut d.players);
+            }
+            let stop = m.units[id].p;
+            let crossed = (stop[0] - center[0]) * sign(team) < 0.;
+            assert_eq!(
+                crossed,
+                team == owner,
+                "team={team}, wall={owner}, stop={stop:?}"
+            );
+            assert_eq!(
+                d.players[team].roster.a.clear(stop, pos[team ^ 1]),
+                team == owner
+            );
+            assert!(d.players[team].roster.a.free(stop, 11.));
+        }
+    }
+}
+
+#[test]
+fn a_yielding_or_displaced_sword_uses_its_own_teams_branch_wall_map() {
+    let center = at(0., -ROAD);
+    let start = add(center, [-24., 0.]);
+    for owner in 0..2 {
+        let initial = wall_at(owner, center);
+        for team in 0..2 {
+            for yield_to_hero in [true, false] {
+                let mut d = initial.clone();
+                d.stage([add(start, [-18., 0.]), base(1)]);
+                let m = d.siege.as_mut().unwrap();
+                let id = team * TROOPS;
+                m.units[id] = Unit {
+                    team,
+                    held: 20,
+                    hp: MAX_SWORD_HP,
+                    p: start,
+                    ..Unit::default()
+                };
+                if yield_to_hero {
+                    d.players[0].input.mv = [1., 0.];
+                    m.advance(&mut d.players);
+                } else {
+                    let slot = Target::Unit(id).slot();
+                    d.players[team ^ 1].roster.a.foes[slot].p = add(start, [7., 0.]);
+                    m.after_strikes(&mut d.players);
+                }
+                let stop = m.units[id].p;
+                assert!(d.players[team].roster.a.free(stop, 11.));
+                assert_eq!(
+                    stop == add(start, [7., 0.]),
+                    team == owner,
+                    "team={team}, wall={owner}, yield={yield_to_hero}, stop={stop:?}"
+                );
+            }
+        }
     }
 }
 
@@ -661,6 +880,58 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
             assert_eq!(f.action_counts(), [0; 8]);
         }
+    }
+}
+
+#[test]
+fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
+    for hero in HEROES {
+        let (solo, core, wave) = match hero {
+            Kumbaba => (0.86, 1.15, 1.75),
+            Colossus => (0.86, 1.15, 2.22),
+            _ => (0.34, 0.72, 1.),
+        };
+        for supported in [false, true] {
+            let mut m = Siege::default();
+            m.posts[post_id(1, 1, 2)].hp = 0.;
+            for (id, rate) in [(post_id(1, 0, 0), solo), (core_id(1), core)] {
+                m.pushing[id] = supported;
+                let before = m.posts[id].hp;
+                m.damage_post(id, 100., Some((hero, HitSound::Normal)));
+                let dealt = before - m.posts[id].hp;
+                let expected = 100. * if supported { wave } else { rate };
+                assert!(
+                    (dealt - expected).abs() < 0.01,
+                    "{hero:?} {id} dealt {dealt}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn kumbaba_close_wave_bonus_falls_off_without_changing_distant_hits() {
+    let (mut d, _) = match_with([Kumbaba, Scorch]);
+    let origin = at(0., -ROAD);
+    d.stage([origin, base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    for (i, range) in [85., 173., 250.].into_iter().enumerate() {
+        let id = TROOPS + i;
+        m.units[id] = Unit {
+            team: 1,
+            p: add(origin, [range, 0.]),
+            hp: MAX_SWORD_HP,
+            ..Unit::default()
+        };
+        let a = &mut d.players[0].roster.a;
+        let slot = Target::Unit(id).slot();
+        a.foes[slot].p = m.units[id].p;
+        a.hit(slot, 10., [255; 3]);
+    }
+    m.after_strikes(&mut d.players);
+    for (i, expected) in [14.5, 13.05, 11.6].into_iter().enumerate() {
+        let dealt = MAX_SWORD_HP - m.units[TROOPS + i].hp;
+        assert!((dealt - expected).abs() < 0.01, "slot {i} dealt {dealt}");
     }
 }
 
@@ -1050,7 +1321,7 @@ fn one_sky_volley_cannot_concentrate_a_whole_wave_on_the_hero() {
     assert_eq!(d.players[0].roster.hunter.salvos, 1);
     let hp = d.players[1].roster.a.hp;
     assert!(
-        (hp - (Scorch.hp() - 38. * 0.65)).abs() < 0.1,
+        (hp - (Scorch.hp() - 15.561)).abs() < 0.1,
         "hero has {hp} HP"
     );
     let m = d.siege.as_ref().unwrap();
@@ -1247,7 +1518,10 @@ fn towers_respond_to_the_actual_aggressor_on_either_team_in_two_vs_two() {
             d.siege.as_ref().unwrap().posts[id].focus,
             Some(Target::Unit(unit))
         );
-        d.players[enemy + 2].roster.a.hit(MAX_TARGETS - 1, 12., SUN);
+        d.players[enemy + 2]
+            .roster
+            .a
+            .hit(MATCH_TARGETS - 1, 12., SUN);
         d.step(&mut boards, art(), [Command::default(); 4]);
         let map = d.siege.as_ref().unwrap();
         assert_eq!(map.posts[id].focus, Some(Target::Hero(enemy + 2)));
@@ -1521,6 +1795,260 @@ fn bot_repeater_aims_from_recent_motion_and_can_be_dodged() {
 }
 
 #[test]
+fn treant_obeys_the_second_enemy_slot_until_the_link_breaks_then_fights_the_wave() {
+    let (mut original, mut boards) = Contest::new(art(), [Scorch, Scorch, Elder, StarBoy]).unwrap();
+    original.set_siege();
+    original.phase = Phase::Live(LIMIT);
+    let m = original.siege.as_mut().unwrap();
+    m.wave = 3;
+    assert!(m.progress[2].learn(Q));
+    let origin = at(0., -ROAD);
+    let rival = add(origin, [61., 0.]);
+    original.stage([base(0), base(1), add(origin, [-480., 0.]), rival]);
+    let mut keys = Keys::default();
+    keys.skills[0] = true;
+    let mut summon = Command::free_point(&keys, origin);
+    for _ in 0..26 {
+        original.step(
+            &mut boards,
+            art(),
+            [
+                Command::default(),
+                Command::default(),
+                summon,
+                Command::default(),
+            ],
+        );
+        summon = summon.hold();
+    }
+    let p = original.players[2]
+        .roster
+        .grove
+        .pet(elder::SAPLING)
+        .unwrap()
+        .0;
+    assert!(dist(p, origin) < 0.1);
+    for (range, ordered) in [(550., true), (551., false)] {
+        let mut d = original.clone();
+        let owner = add(p, [-range, 0.]);
+        d.stage([base(0), base(1), owner, rival]);
+        d.siege.as_mut().unwrap().units[TROOPS] = Unit {
+            team: 1,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            p: add(p, [-53., 0.]),
+            ..Unit::default()
+        };
+        let focus = Command::from_keys(&Keys::default(), 0., Some([1., 0.]), Some(rival), true);
+        for _ in 0..48 {
+            d.step(
+                &mut boards,
+                art(),
+                [
+                    Command::default(),
+                    Command::default(),
+                    focus,
+                    Command::default(),
+                ],
+            );
+        }
+        let m = d.siege.as_ref().unwrap();
+        assert_eq!(m.selected[2], Some(Target::Hero(3)));
+        assert_eq!(
+            d.players[3].roster.a.hp,
+            StarBoy.hp() - if ordered { 9. } else { 0. }
+        );
+        assert_eq!(m.units[TROOPS].hp < MAX_SWORD_HP, !ordered);
+        assert_eq!(d.players[2].roster.a.uses[Q], 1);
+        assert_eq!(d.players[2].roster.grove.spears, 0);
+    }
+}
+
+#[test]
+fn treant_takes_minion_fire_but_a_flying_arrow_does_not_transfer_to_a_new_cast() {
+    let (mut d, mut boards) = full_kits([Elder, Scorch]);
+    d.siege.as_mut().unwrap().wave = 3;
+    let origin = at(0., -ROAD);
+    d.stage([add(origin, [-400., 0.]), base(1)]);
+    let mut keys = Keys::default();
+    keys.skills[0] = true;
+    let mut summon = Command::free_point(&keys, origin);
+    for _ in 0..26 {
+        d.step(&mut boards, art(), [summon, Command::default()]);
+        summon = summon.hold();
+    }
+    let m = d.siege.as_mut().unwrap();
+    m.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        hp: MAX_SWORD_HP,
+        bow: true,
+        p: add(origin, [150., 0.]),
+        ..Unit::default()
+    };
+    m.advance(&mut d.players);
+    let shot = m.shots.iter().find(|b| b.kind == EventKind::Arrow).unwrap();
+    assert_eq!(shot.target, Target::Sapling { owner: 0, cast: 1 });
+    for (replacement, expected) in [(false, 56.), (true, 65.)] {
+        let mut branch = d.clone();
+        if replacement {
+            branch.players[0].roster.grove.sapling_id += 1;
+        }
+        let map = branch.siege.as_mut().unwrap();
+        for _ in 0..24 {
+            map.advance(&mut branch.players);
+        }
+        assert!(map.shots.is_empty());
+        let (_, ratio, _) = branch.players[0].roster.grove.pet(elder::SAPLING).unwrap();
+        assert!((ratio * 65. - expected).abs() < 0.001);
+    }
+}
+
+#[test]
+fn treant_pushes_the_correct_lane_without_granting_itself_structure_support() {
+    for (owner, lane) in [(0, 0), (1, 1)] {
+        let (mut d, mut boards) = full_kits([Elder; 2]);
+        d.siege.as_mut().unwrap().wave = 3;
+        let enemy = 1 - owner;
+        let sign = sign(enemy);
+        let id = post_id(enemy, lane, 0);
+        let post = d.siege.as_ref().unwrap().posts[id];
+        let here = add(post.p, [-sign * 640., 0.]);
+        let origin = add(post.p, [-sign * 200., 0.]);
+        let mut positions = [base(0), base(1)];
+        positions[owner] = here;
+        d.stage(positions);
+        let mut keys = Keys::default();
+        keys.skills[0] = true;
+        for frame in 0..260 {
+            let mut cmds = [Command::default(); 2];
+            if frame == 0 {
+                cmds[owner] = Command::free_point(&keys, origin);
+            } else if frame == 25 {
+                d.stage([base(0), base(1)]);
+            } else if frame == 152 {
+                let m = d.siege.as_mut().unwrap();
+                let (pos, hp, _) = d.players[owner].roster.grove.pet(elder::SAPLING).unwrap();
+                assert!(
+                    matches!(m.posts[id].focus, Some(Target::Sapling { owner: i, .. }) if i == owner)
+                );
+                assert!((hp * 65. - 2.5).abs() < 0.001);
+                assert!(
+                    dist(pos, post.p) < 64.,
+                    "owner {owner}, treant {pos:?}, post {:?}",
+                    post.p
+                );
+                assert_eq!(m.posts[id].hp, post.hp);
+                assert!(!m.pushing[id]);
+                // A friendly wave can supply the bonus, but stays outside
+                // of shooting and melee range so only the Treant does damage.
+                m.units[owner * TROOPS] = Unit {
+                    p: add(post.p, [-sign * 340., 0.]),
+                    team: owner,
+                    lane,
+                    held: u8::MAX,
+                    hp: MAX_SWORD_HP,
+                    ..Unit::default()
+                };
+            }
+            d.step(&mut boards, art(), cmds);
+        }
+        let m = d.siege.as_ref().unwrap();
+        assert!(m.pushing[id]);
+        assert!(d.players[owner].roster.grove.pet(elder::SAPLING).is_none());
+        assert_eq!(m.posts[id].hp, post.hp - 9.);
+        assert_eq!(m.posts[id + 1].hp, m.posts[id + 1].max);
+    }
+}
+
+#[test]
+fn elder_bot_uses_a_leaf_to_dive_on_a_packed_wave() {
+    let (mut d, mut boards) = full_kits([Elder, Colossus]);
+    let p = at(-285., -ROAD);
+    d.stage([p, base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    for j in 0..3 {
+        m.units[TROOPS + j] = Unit {
+            team: 1,
+            lane: 0,
+            hp: MAX_SWORD_HP,
+            held: u8::MAX,
+            p: add(p, [235., (j as f32 - 1.) * 33.]),
+            ..Unit::default()
+        };
+    }
+    for _ in 0..110 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(c.unassisted());
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let f = &d.players[0].roster;
+    assert_eq!(f.a.uses[SHIFT], 1);
+    assert_eq!(f.grove.dives, 1);
+    for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 3] {
+        assert!(soldier.hp <= MAX_SWORD_HP - 25.);
+    }
+}
+
+#[test]
+fn elder_bot_breaks_its_basic_chain_to_raise_a_wall_and_throw_branches() {
+    let (mut d, mut boards) = full_kits([Elder, Colossus]);
+    let p = at(-165., -ROAD);
+    let q = at(165., -ROAD);
+    d.stage([p, q]);
+    for slot in [R, E, C, SHIFT] {
+        d.players[0].roster.a.cd[slot] = 12.;
+    }
+    d.step(&mut boards, art(), [attack(p, q, 0), Command::default()]);
+    for _ in 0..300 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        assert!(c.unassisted());
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let f = &d.players[0].roster;
+    assert!(f.a.uses[L] > 0);
+    assert_eq!(f.a.uses[B], 1);
+    assert_eq!(f.a.uses[Q], 1);
+    assert!(f.grove.spears >= 2);
+}
+
+#[test]
+fn elder_bot_saves_blooms_and_cover_for_enemies_instead_of_an_empty_tower() {
+    let (mut d, mut boards) = full_kits([Elder, Scorch]);
+    let fort = post_id(1, 0, 0);
+    let tower = d.siege.as_ref().unwrap().posts[fort].p;
+    let p = add(tower, [-370., 0.]);
+    d.stage([p, base(1)]);
+    for _ in 0..150 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        let k = c.keys();
+        assert!(c.unassisted() && k.hero.attack_held);
+        assert!(!k.hero.giant && !k.skills[2]);
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    let post = d.siege.as_ref().unwrap().posts[fort];
+    assert!(post.hp < post.max);
+
+    // Re-evaluate the same sight line when a soldier arrives.
+    let m = d.siege.as_mut().unwrap();
+    m.units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        hp: MAX_SWORD_HP,
+        p: add(p, [205., 0.]),
+        ..Unit::default()
+    };
+    let mut bloom = false;
+    for _ in 0..45 {
+        let c = d.siege.as_ref().unwrap().bot(&d, 0);
+        bloom |= c.keys().hero.giant;
+        d.step(&mut boards, art(), [c, Command::default()]);
+    }
+    assert!(bloom);
+}
+
+#[test]
 fn bekonto_bot_uses_a_wave_to_attack_the_tower_without_a_hero_lock() {
     let (mut d, mut boards) = full_kits([Bekonto, Scorch]);
     let fort = post_id(1, 0, 0);
@@ -1628,7 +2156,10 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
     assert_eq!(m.posts[fort].hp, tower.hp);
     assert_eq!(m.units[TROOPS].hp, MAX_SWORD_HP);
     assert!((Bekonto.hp() - game.players[3].roster.a.hp - 62.1).abs() < 0.001);
-    assert_eq!(game.players[0].roster.a.foes[MAX_TARGETS - 1].hit_count, 5);
+    assert_eq!(
+        game.players[0].roster.a.foes[MATCH_TARGETS - 1].hit_count,
+        5
+    );
     assert!(!game.captured(3));
 }
 

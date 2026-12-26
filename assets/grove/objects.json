@@ -1,0 +1,679 @@
+{
+ "refs": [
+  {
+   "turn": 35,
+   "t": 1.3
+  },
+  {
+   "turn": 200,
+   "t": 2.7
+  },
+  {
+   "turn": 0,
+   "t": 0
+  }
+ ],
+ "background": [
+  26,
+  31,
+  39
+ ],
+ "objects": [
+  {
+   "id": "fx-grove-leaf",
+   "w": 32,
+   "h": 16,
+   "count": 8,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/leaf.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-seed",
+   "w": 20,
+   "h": 20,
+   "count": 13,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/seed.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-stone",
+   "w": 28,
+   "h": 28,
+   "count": 18,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/stone.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-moss",
+   "w": 32,
+   "h": 32,
+   "count": 21,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/moss.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-fruit",
+   "w": 42,
+   "h": 42,
+   "count": 26,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/fruit.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-spear",
+   "w": 22,
+   "h": 86,
+   "count": 14,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/spear.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-branch",
+   "w": 42,
+   "h": 42,
+   "count": 61,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/branch.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-spring",
+   "w": 104,
+   "h": 104,
+   "count": 23,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/spring.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-stem",
+   "w": 64,
+   "h": 64,
+   "count": 28,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/stem.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-bud",
+   "w": 56,
+   "h": 66,
+   "count": 42,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/bud.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-bloom",
+   "w": 56,
+   "h": 66,
+   "count": 42,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/bloom.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-maw",
+   "w": 56,
+   "h": 66,
+   "count": 42,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/maw.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-tendril",
+   "w": 18,
+   "h": 62,
+   "count": 14,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/tendril.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-claw",
+   "w": 54,
+   "h": 72,
+   "count": 32,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/claw.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-thorn",
+   "w": 46,
+   "h": 46,
+   "count": 59,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/thorn.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-grove-tree",
+   "w": 106,
+   "h": 102,
+   "count": 93,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "paletteBank": 13,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       240,
+       163
+      ],
+      [
+       198,
+       255,
+       105
+      ]
+     ],
+     "frames": [
+      "sheets/tree.png"
+     ]
+    }
+   ]
+  }
+ ]
+}

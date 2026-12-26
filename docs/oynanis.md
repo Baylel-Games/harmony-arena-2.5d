@@ -4,15 +4,15 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–6** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–7** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** veya **7** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
 **Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
 
-Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** veya **7** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
 ## Maçta kahraman değiştir
 
-Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken **F1–F6** tuşlarını kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
+Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
 
 Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te düştükten **12 saniye** sonra son seçtiğin kahramanla üssünde doğarsın.
 
@@ -46,6 +46,7 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 | F4 | Colossus | 300 | Boşluk tuşunu basılı tut. İniş noktasını görüp bırak. Zirveye yakınken hedefe nişan alıp sol tıkla dal. |
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
+| 7 | Elder | 225 | Q ile küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -55,7 +56,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6 veya H | F1–F6 ile maçta veya antrenmanda kahraman seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7, H | İlk altı kahramanı F1–F6 ile, Elder’ı rakam tuşu 7 ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
@@ -111,24 +112,61 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 ### Bekonto
 
-- **Sol tık** Repeater’ın dokuz okunu kullanır. Üç ok türünde de normal saldırı hasarı %15 azaldı. Zehirli normal okun zamanla verdiği hasar da buna dahil. Impaler ve Sky Volley hasarları değişmedi. Şarjör boşalınca kendiliğinden dolar. **1** zehir, **2** buz, **3** patlayıcı ok seçer. **Sağ tık** Impaler’ı gerer. Bırakınca hedef geri savrulur. Savrulmayı Y açıkken dene.
+- **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+- **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
 - **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
-- **R** Sky Volley sırasında her sol tık menzildeki düşmanlara birer ok gönderir. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur. Üçüncü salvodan sonra yana geçersin. **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+- **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık menzildeki düşmanlara birer ok gönderir. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
+  - Arena düellosunda ok havadayken Kumbaba Mirage kullanırsa önceden atılmış ok onu takip eder. Twin Gates ve serbest Arena’da gizlenmek takibi keser. Daha önce çağrılan birimler bu kuralı değiştirmez.
+- **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+
+| Ok seçimi | Sol tık isabeti | R isabeti |
+| --- | ---: | ---: |
+| **1** Zehir | 11,492 | 12,285 |
+| **2** Buz | 11,934 | 13,104 |
+| **3** Patlayıcı | 14,144 | 15,561 |
+
+Tablo tek okun hasarını zırh uygulanmadan önce gösterir. Beş patlayıcı ok aynı hedefe isabet ederse R toplam **77,805** hasar verir.
+
+Zehir, yapılara işlemez. Diğer hedeflere yarım saniyede bir, toplam altı kez ek hasar verir. Her seferinde sol tık için 1,326, R için 1,2285 hasar uygulanır. Aynı hedefe yeni bir zehirli ok isabet ettiğinde kalan zehir vuruşu sayısı altıya döner.
 
 ### Star Boy
 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 1.181,25 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
 - **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
 - **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
 
+### Elder
+
+![Elder, ağaç devi ve üç etçil bitkisi Kadim Orman içinde](../preview/AFOR-Elder.png)
+
+**E ile siperin etrafından yakala.** Sarmaşık 0,3 saniyede filizlenir. İmleci önde tutup yavaşça yana kaydırarak ucu döndür. Sarmaşık zeminde en çok 840 birim ilerler. Takım arkadaşlarını, bitkileri ve minyonları geçer. İlk rakip kahramana değdiğinde onu tutar ve Elder aynı yolu yer altından izler. Tutulan rakip her yarım saniyede 3 hasar alır. Yerden çıkış çevreye 20 hasar verir ve yakalanan kahramanı 1 saniye sersemletir.
+
+Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin bekleme süresi 6 saniye.
+
+- **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
+- **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak her 0,58 saniyede bir dal fırlatırsın. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
+  - Dost kule ve minyonlar dalların arasından ateş edebilir. Rakip kuleler ve minyonlar duvarın arkasındaki hedefi göremez. İsabetten önce araya duvar girmesi de atışı durdurur.
+  - Dost minyonlar duvardan geçebilir. Sağlam dallar rakip minyonları itildiklerinde bile durdurur. Tarafsız kamp yaratıkları iki takımın da dallarına takılır.
+- **Q** ile en fazla 500 birim uzağa 65 canlı küçük bir Treant çağır. 12 saniye yaşar, her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki küçük Treant’ın yerini yenisi alır. R ile çağırdığın büyük Treant ayrı kalır.
+  - **LINK** sırasında Treant ile aranda en fazla 550 birim var. Bir rakibe, minyona veya kamp yaratığına nişan alarak Treant’ı o hedefe yönlendir.
+  - Twin Gates’te uzaklaştığında Treant **PUSH** durumuna geçer. En yakın koridordan ilerler. Geçerli bir hedef göstermediğinde de koridordaki rakiplere saldırır. Kule ve core’a ancak yapı açıksa ve dost dalga desteği varsa vurabilir. Tek başına bu desteği sağlayamaz.
+  - Rakip kahramanlar, minyonlar ve kuleler küçük Treant’a saldırabilir. Öldüğünde XP vermez, küre düşürmez.
+  - Yeni Treant 65 canla başlar. Öncekini takip eden oklar ve üzerindeki zehir yeni Treant’a geçmez.
+  - Kumbaba, küçük Treant’ın darbesini ona dönükken savuşturabilir. Vuruş anında aralarındaki mesafe 80 birimi aşarsa hasarın %65’i küçük Treant’a döner.
+  - Arena’da koridor yok. Uzaklaştığında **GUARD** durumunda yakınındaki rakiplerle savaşır, ortalık sakinse sana döner.
+- **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitki 10 saniye yaşar. Isırık 10 hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
+- **R** ile 15 saniyeliğine üç bitki ve bir ağaç devi çağırırsın. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 30 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
+- **Shift** ile bir sıçrama yaprağı yerleştir. Üzerine basıp yükseldikten sonra **sol tık** ile işaretlediğin yere dal ve çevreye 25 hasar ver.
+- **Boşluk** ile zıpla. Havada ikinci kez yön vermeden basarsan bir daldan güç alıp yükselirsin. Yön vererek basarsan köklerin üzerinde ileri atılırsın.
+
 ### Yakalanınca ne olur?
 
-Star Boy’un C veya R ışını ya da Kumbaba’nın R’si seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
+Star Boy’un C veya R ışını, Kumbaba’nın R’si ya da Elder’ın E sarmaşığı seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
 
 ## Hareketi ve etki alanını dene
 

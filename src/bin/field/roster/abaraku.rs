@@ -86,6 +86,12 @@ pub(super) struct Shadow {
     pub(super) echoes: usize,
 }
 impl Shadow {
+    pub(super) fn retire_target(&mut self, slot: usize) {
+        if let Some(mark) = self.marks.get_mut(slot) {
+            *mark = Mark::default();
+        }
+    }
+
     fn pose(&mut self, clip: &'static str, span: f32) {
         self.pose = Some((clip, 0., span))
     }

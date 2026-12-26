@@ -2,7 +2,7 @@
 //! human. No direct damage, invulnerability, altered speed or free casts.
 use super::*;
 mod navigation;
-use navigation::waypoint;
+pub(super) use navigation::waypoint;
 
 // Ten visual samples per second. The newest sample is still being
 // processed: the bot aims from what it could have seen 100–200 ms ago.
@@ -47,6 +47,7 @@ impl Sight {
             Bekonto => distance / tempo::court(8200.),
             Scorch => distance / tempo::FIRE_SPEED,
             StarBoy => 0.11,
+            Elder => 0.17,
             _ => 0.,
         };
         let age = (time - self.at + SAMPLE + 1) as f32 / 60.;
@@ -212,7 +213,8 @@ impl Siege {
             match a.hero {
                 Scorch | StarBoy => keys.skills[1] = true,
                 Kumbaba => keys.skills[0] = true,
-                Colossus => keys.hero.giant = true,
+                Elder if self.progress[i].has(Q) && a.ready(Q) => keys.skills[0] = true,
+                Colossus | Elder => keys.hero.giant = true,
                 Abaraku => keys.skills[2] = true,
                 Bekonto => keys.hero.number = 3,
             }
@@ -273,6 +275,7 @@ impl Siege {
         let attack_range = match hero {
             Kumbaba => f.ward.next_slash_radius(),
             Colossus => 77.,
+            Elder => 730.,
             _ => 520.,
         };
         let ahead = rel[0] * side;
@@ -300,7 +303,7 @@ impl Siege {
                     ..Keys::default()
                 };
                 k.hero.dash = dist(p, bridge) > 358.
-                    && !matches!(hero, Colossus)
+                    && !matches!(hero, Colossus | Elder)
                     && self.time.is_multiple_of(63);
                 return Command::free_point(&k, bridge);
             }
@@ -328,7 +331,7 @@ impl Siege {
             fort.p
         };
         let mut enemy = None;
-        let mut best = if melee { 451. } else { 510. };
+        let mut best = if melee { 451. } else { attack_range - 10. };
         let mut kind = Focus::Road;
         let mut bow = false;
         if dist_to_post < best && a.clear(p, fort.p) {
@@ -370,7 +373,7 @@ impl Siege {
             && ((fort.core() && (press || !melee))
                 || (press
                     && (kind != Focus::Rival
-                        || (hero == Bekonto && escorted && enemy_dist > 195.)
+                        || (matches!(hero, Bekonto | Elder) && escorted && enemy_dist > 195.)
                         || fort.hp < 146.
                         || (escorted && close_to_post))))
         {
@@ -593,6 +596,64 @@ impl Siege {
                         keys.hero.guard_held = period % 305 < 45;
                         keys.skills[2] = period % 305 == 1;
                     }
+                    Elder => {
+                        let rival = kind == Focus::Rival;
+                        // Blooms cannot bite structures. Keep attacking a bare post,
+                        // saving the wall for a fight, but spend existing branches.
+                        let fight = matches!(kind, Focus::Soldier | Focus::Rival);
+                        let summon = self.progress[i].has(Q)
+                            && a.ready(Q)
+                            && d < 550.
+                            && (fight || escorted);
+                        if rival && self.progress[i].has(R) && a.ready(R) && a.z <= 0. {
+                            keys.secondary = period.is_multiple_of(SAMPLE);
+                        } else if kind == Focus::Soldier
+                            && self.progress[i].has(SHIFT)
+                            && a.ready(SHIFT)
+                            && a.z <= 0.
+                            && !low
+                            && !danger
+                            && d < 370.
+                            && dist(q, fort.p) > fort.reach() + 60.
+                            && self.units.iter().any(|u| {
+                                u.team != i && u.alive() && (1.0..70.).contains(&dist(q, u.p))
+                            })
+                        {
+                            // Step onto a nearby leaf; the normal held attack
+                            // will aim the aerial dive at the wave on takeoff.
+                            point = offset(p, towards(p, q), tempo::court(250.));
+                            keys.mv = towards(p, q);
+                            keys.hero.dash = period.is_multiple_of(SAMPLE);
+                        } else if summon && period.is_multiple_of(SAMPLE) {
+                            keys.skills[0] = true;
+                        } else if fight && a.ready(C) && d < 570. && chance(period + 7) {
+                            keys.hero.giant = true;
+                        } else if a.ready(E)
+                            && rival
+                            && d < 420.
+                            && !low
+                            && dist_to_post > 658.
+                            && chance(period + 22)
+                        {
+                            keys.skills[1] = true;
+                        } else if f.roster.grove.branches() > 0 {
+                            keys.hero.guard_held = true;
+                        } else if rival
+                            && self.progress[i].has(B)
+                            && a.ready(B)
+                            && a.z <= 0.
+                            && d > 156.
+                            && period % 105 < 52
+                        {
+                            // Let the arm recover and request a wall at the
+                            // bot's visual cadence, even after a long throw.
+                            keys.hero.attack_held = false;
+                            keys.primary = false;
+                            keys.skills[2] = period.is_multiple_of(SAMPLE);
+                        } else if rival && d < 128. && a.ready(SHIFT) && chance(period + 42) {
+                            keys.hero.dash = true;
+                        }
+                    }
                     StarBoy => {
                         keys.skills[1] = chance(period);
                         keys.hero.giant = kind == Focus::Rival && d < 257. && chance(period + 21);
@@ -674,6 +735,7 @@ impl Siege {
         } else if dist(p, goal) > 238.
             && !waiting
             && period.is_multiple_of(168)
+            && hero != Elder
             && (hero != Scorch || enemy_dist > 1120.)
             && (hero != Colossus || rel[1].abs() > BANK + 85.)
         {
