@@ -944,9 +944,12 @@ fn main() {
         files::mount(PACK).unwrap();
         // Resolve the practice scene before Susuki packs the texture atlas.
         #[cfg(feature = "ghoul")]
-        if app::parse_with(DIRS, std::env::args().skip(1), HELP)
-            .is_ok_and(|args| matches!(args.scene.as_deref(), Some("ghoul" | "ghoul-film")))
-        {
+        if app::parse_with(DIRS, std::env::args().skip(1), HELP).is_ok_and(|args| {
+            matches!(
+                args.scene.as_deref(),
+                Some("ghoul" | "ghoul-film" | "ghoul-motion")
+            )
+        }) {
             return app::main_with(
                 ghoul::DIRS,
                 "AFOR   /   Master Ghoul",

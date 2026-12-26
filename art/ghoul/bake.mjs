@@ -2,7 +2,7 @@
 // Run from the repository root. See docs/ghoul.md for the source interchange format.
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs'
 import {load,setup,names} from './mesh.mjs'
-import {master} from './master.mjs'
+import {master,settle} from './master.mjs'
 import {effects} from './effects.mjs'
 import {tank,prepareTank,imp} from './minions.mjs'
 import {sculpt,swatch,dz} from '../volume.mjs'
@@ -85,7 +85,9 @@ function bakeClip(i,m,clip,n){
  const paths=[],marks=[],samples=[]
  let xx=0,yy=0,zz=0
  for(let f=0;f<n;f++){
-  const pose=[master,tank,imp][i](m,clip,f/(loop?n:n-1))
+  const pose=clip.endsWith('-ease')
+    ? settle(m,clip.split('-')[0],f)
+    : [master,tank,imp][i](m,clip,f/(loop?n:n-1))
   const p=m.points.slice()
   for(let j=0;j<p.length;j+=6){
    const [x,y,z]=pose(p[j],p[j+1],p[j+2],j/6)
@@ -93,7 +95,13 @@ function bakeClip(i,m,clip,n){
    zz=max(zz,p[j+2]=max(0,z*scale))
   }
   samples.push(p)
-  marks.push(bones[i].map(a=>pose(...a).map(u=>round(u*scale*100)/100)))
+  const sockets=bones[i].map(a=>pose(...a))
+  if (id==='gh-run'||id==='gh-walk') {
+    // Ankle positions use the leg label (the long claws share their X range).
+    const leg=m.labels.indexOf(0)
+    for (const x of [-31,31]) sockets.push(pose(x,-17,2,leg))
+  }
+  marks.push(sockets.map(a=>a.map(u=>round(u*scale*100)/100)))
  }
  const size={w:ceil(xx+1)*2,h:ceil(yy+1)*2,count:ceil(zz/dz)+1}
  if(size.w>4096||!Number.isFinite(xx+yy+zz))throw Error('Pose failed '+id)
@@ -111,6 +119,9 @@ for(let i=0;i<3;i++){
  if(i===1)prepareTank(mesh)
  for(const [clip,n] of Object.entries(actions[i]))bakeClip(i,mesh,clip,n)
 }
+const ghoul=load(names[0])
+setup(ghoul)
+for (const gait of ['walk','run']) bakeClip(0,ghoul,gait+'-ease',36)
 effects(objects)
 write(root+'tracks.json',JSON.stringify(tracks)+'\n')
 write(root+'objects.json',JSON.stringify({refs,background,objects},null,2)+'\n')

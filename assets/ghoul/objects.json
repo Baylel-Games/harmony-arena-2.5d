@@ -111,9 +111,9 @@
     },
     {
       "id": "gh-run",
-      "w": 88,
-      "h": 102,
-      "count": 53,
+      "w": 104,
+      "h": 114,
+      "count": 54,
       "indexed": true,
       "paletteBank": 14,
       "view": 256,
@@ -185,9 +185,9 @@
     },
     {
       "id": "gh-walk",
-      "w": 88,
+      "w": 102,
       "h": 86,
-      "count": 52,
+      "count": 53,
       "indexed": true,
       "paletteBank": 14,
       "view": 256,
@@ -1668,6 +1668,178 @@
             "sheets/imp-burst-9.png",
             "sheets/imp-burst-10.png",
             "sheets/imp-burst-11.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-walk-ease",
+      "w": 98,
+      "h": 74,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-walk-ease-0.png",
+            "sheets/gh-walk-ease-1.png",
+            "sheets/gh-walk-ease-2.png",
+            "sheets/gh-walk-ease-3.png",
+            "sheets/gh-walk-ease-4.png",
+            "sheets/gh-walk-ease-5.png",
+            "sheets/gh-walk-ease-6.png",
+            "sheets/gh-walk-ease-7.png",
+            "sheets/gh-walk-ease-8.png",
+            "sheets/gh-walk-ease-9.png",
+            "sheets/gh-walk-ease-10.png",
+            "sheets/gh-walk-ease-11.png",
+            "sheets/gh-walk-ease-12.png",
+            "sheets/gh-walk-ease-13.png",
+            "sheets/gh-walk-ease-14.png",
+            "sheets/gh-walk-ease-15.png",
+            "sheets/gh-walk-ease-16.png",
+            "sheets/gh-walk-ease-17.png",
+            "sheets/gh-walk-ease-18.png",
+            "sheets/gh-walk-ease-19.png",
+            "sheets/gh-walk-ease-20.png",
+            "sheets/gh-walk-ease-21.png",
+            "sheets/gh-walk-ease-22.png",
+            "sheets/gh-walk-ease-23.png",
+            "sheets/gh-walk-ease-24.png",
+            "sheets/gh-walk-ease-25.png",
+            "sheets/gh-walk-ease-26.png",
+            "sheets/gh-walk-ease-27.png",
+            "sheets/gh-walk-ease-28.png",
+            "sheets/gh-walk-ease-29.png",
+            "sheets/gh-walk-ease-30.png",
+            "sheets/gh-walk-ease-31.png",
+            "sheets/gh-walk-ease-32.png",
+            "sheets/gh-walk-ease-33.png",
+            "sheets/gh-walk-ease-34.png",
+            "sheets/gh-walk-ease-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-run-ease",
+      "w": 98,
+      "h": 92,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 14,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-run-ease-0.png",
+            "sheets/gh-run-ease-1.png",
+            "sheets/gh-run-ease-2.png",
+            "sheets/gh-run-ease-3.png",
+            "sheets/gh-run-ease-4.png",
+            "sheets/gh-run-ease-5.png",
+            "sheets/gh-run-ease-6.png",
+            "sheets/gh-run-ease-7.png",
+            "sheets/gh-run-ease-8.png",
+            "sheets/gh-run-ease-9.png",
+            "sheets/gh-run-ease-10.png",
+            "sheets/gh-run-ease-11.png",
+            "sheets/gh-run-ease-12.png",
+            "sheets/gh-run-ease-13.png",
+            "sheets/gh-run-ease-14.png",
+            "sheets/gh-run-ease-15.png",
+            "sheets/gh-run-ease-16.png",
+            "sheets/gh-run-ease-17.png",
+            "sheets/gh-run-ease-18.png",
+            "sheets/gh-run-ease-19.png",
+            "sheets/gh-run-ease-20.png",
+            "sheets/gh-run-ease-21.png",
+            "sheets/gh-run-ease-22.png",
+            "sheets/gh-run-ease-23.png",
+            "sheets/gh-run-ease-24.png",
+            "sheets/gh-run-ease-25.png",
+            "sheets/gh-run-ease-26.png",
+            "sheets/gh-run-ease-27.png",
+            "sheets/gh-run-ease-28.png",
+            "sheets/gh-run-ease-29.png",
+            "sheets/gh-run-ease-30.png",
+            "sheets/gh-run-ease-31.png",
+            "sheets/gh-run-ease-32.png",
+            "sheets/gh-run-ease-33.png",
+            "sheets/gh-run-ease-34.png",
+            "sheets/gh-run-ease-35.png"
           ],
           "parts": []
         }

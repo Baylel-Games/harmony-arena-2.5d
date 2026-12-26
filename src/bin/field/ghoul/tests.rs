@@ -218,3 +218,69 @@ fn practice_pack_fits_the_same_atlas_budget_and_all_clips_have_sockets() {
     assert_eq!(largest_wave, 10);
     assert!(game.pet.is_some() && game.imps.is_empty());
 }
+
+#[test]
+fn locomotion_tracks_transfer_weight_and_keep_each_planted_foot_still() {
+    let game = Practice::new(false);
+    for (name, stride, stance) in [("gh-walk", 66., 0.542), ("gh-run", 108., 0.314)] {
+        let frames = &game.tracks[name];
+        let count = frames.len();
+        for (start, socket) in [(0, 7), (count / 2, 8)] {
+            let contact = frames[start][socket];
+            for i in 1..=(stance * count as f32) as usize {
+                let [x, y, z] = frames[(start + i) % count][socket];
+                assert!((x - contact[0]).abs() < 0.02);
+                assert!((z - contact[2]).abs() < 0.02);
+                let world_y = y + stride * i as f32 / count as f32;
+                assert!((world_y - contact[1]).abs() < 0.02);
+            }
+        }
+        // The crest rides above the shoulders. Confirm a change in both
+        // width and elevation, not just swinging the arms beneath a fixed torso.
+        for axis in [0, 2] {
+            let range = frames.iter().map(|frame| frame[6][axis]);
+            let low = range.clone().fold(f32::INFINITY, f32::min);
+            let high = range.fold(f32::NEG_INFINITY, f32::max);
+            assert!(
+                high - low > 5.,
+                "{name} crest axis {axis} only moved {}",
+                high - low
+            );
+        }
+    }
+}
+
+#[test]
+fn starting_and_settling_preserve_control_and_do_not_slide() {
+    for (walk, clip, blend) in [
+        (true, "gh-walk", "gh-walk-ease"),
+        (false, "gh-run", "gh-run-ease"),
+    ] {
+        let mut game = Practice::new(false);
+        let keys = Keys {
+            mv: [1., 0.],
+            sprint: walk,
+            ..Keys::default()
+        };
+        for _ in 0..4 {
+            game.step(&keys, STEP)
+        }
+        assert_eq!(game.pose().0, blend);
+        for _ in 0..24 {
+            game.step(&keys, STEP)
+        }
+        assert_eq!(game.pose().0, clip);
+        let pos = game.pos;
+        let phase = game.stride;
+        wait(&mut game, 6);
+        assert_eq!(game.pose().0, blend);
+        assert_eq!(game.pos, pos);
+        assert_eq!(game.stride, phase);
+        press(&mut game, |k| k.primary = true);
+        wait(&mut game, 1);
+        assert_eq!(game.pose().0, "gh-left");
+        assert_eq!(game.stride_weight, 0.);
+        wait(&mut game, 90);
+        assert_eq!(game.pose().0, "gh-idle");
+    }
+}

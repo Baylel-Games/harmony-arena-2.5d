@@ -92,11 +92,13 @@ struct Practice {
     buffer: Option<(usize, f32)>,
     gait: usize,
     stride: f32,
+    stride_weight: f32,
     jumps: u8,
     from_z: f32,
     time: f32,
     spar: bool,
     film: bool,
+    motion_study: bool,
     frames: u32,
     angle: f32,
     tilt: f32,
@@ -108,6 +110,10 @@ struct Practice {
 pub(super) fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     let mut scene = meadow::arena().scene;
     let mut game = Practice::new(args.scene.as_deref() == Some("ghoul-film"));
+    if args.bench && args.scene.as_deref() == Some("ghoul-motion") {
+        game.motion_study = true;
+        game.pos = [530., 455.];
+    }
     game.draw(&mut scene, assets);
     let court = include_str!("arena.wgsl").replace("v.x-180.,u.y+26.", "v.x-54.,u.y-90.");
     let base = include_str!("field_light.wgsl").replace("fn shade(", "fn original_shade(");
@@ -157,11 +163,13 @@ impl Practice {
             buffer: None,
             gait: 0,
             stride: 0.,
+            stride_weight: 0.,
             jumps: 0,
             from_z: 0.,
             time: 0.,
             spar: false,
             film,
+            motion_study: false,
             frames: 0,
             angle: 0.,
             tilt: TILT,
@@ -193,16 +201,31 @@ impl Practice {
         let t = self.elapsed;
         let z = self.height();
         if self.action == 0 {
-            return match self.gait {
-                0 => ("gh-idle", self.time / 2.5, true, 0., self.yaw),
-                g => (
-                    if g == 1 { "gh-walk" } else { "gh-run" },
-                    self.stride,
-                    true,
-                    0.,
-                    self.yaw,
-                ),
-            };
+            let level = (self.stride_weight * 4.).round() as usize;
+            if level == 0 {
+                return ("gh-idle", self.time / 2.5, true, 0., self.yaw);
+            }
+            let walking = self.gait == 1;
+            if level < 4 {
+                // Three partial poses per phase, shared by starts and stops.
+                let clip = if walking {
+                    "gh-walk-ease"
+                } else {
+                    "gh-run-ease"
+                };
+                let n = self.tracks[clip].len();
+                let phases = n / 3;
+                let phase = (self.stride * phases as f32).round() as usize % phases;
+                let index = phase * 3 + level - 1;
+                return (clip, index as f32 / (n - 1) as f32, false, 0., self.yaw);
+            }
+            return (
+                if walking { "gh-walk" } else { "gh-run" },
+                self.stride,
+                true,
+                0.,
+                self.yaw,
+            );
         }
         if self.action == 7 {
             return if t < 1.24 {
@@ -534,21 +557,36 @@ impl Practice {
                 .pos;
         }
         let d = len(sub(self.pos, old));
-        self.gait = if d < 0.01 {
-            0
-        } else if speed < 150. {
-            1
-        } else {
-            2
-        };
-        if self.gait != 0 && self.action == 0 {
-            let last = self.stride;
-            self.stride += d / if self.gait == 1 { 66. } else { 108. };
-            if (self.stride * 2.).floor() != (last * 2.).floor() {
-                self.sounds.play(Cue::Step);
-                self.burst(self.pos, 1., Kind::Dust)
+        if self.action != 0 {
+            self.stride_weight = 0.;
+            self.gait = 0;
+        } else if d < 0.01 {
+            // Keep the last moving phase through the follow-through, even
+            // against a wall. Movement itself stops on the input frame.
+            decay(&mut self.stride_weight, dt / 0.115);
+            if self.stride_weight == 0. {
+                self.gait = 0;
             }
-            self.stride = self.stride.fract()
+        } else {
+            self.gait = if speed < 150. { 1 } else { 2 };
+            self.stride_weight = (self.stride_weight + dt / 0.086).min(1.);
+            let last = self.stride;
+            let (clip, stride) = if self.gait == 1 {
+                ("gh-walk", 66.)
+            } else {
+                ("gh-run", 108.)
+            };
+            let next = last + d / stride;
+            if next >= 1. || (last < 0.5 && next >= 0.5) {
+                // Contacts occur at phase zero and half a cycle. Place the
+                // scuff under the actual arriving heel even during a turn.
+                let (phase, index) = if next >= 1. { (0., 7) } else { (0.5, 8) };
+                let [x, y, _] = self.socket(clip, phase, true, index, self.pos, 0., self.yaw);
+                let back = (next - phase).fract() * stride;
+                self.sounds.play(Cue::Step);
+                self.burst(sub([x, y], mul(unit(v), back)), 1., Kind::Dust);
+            }
+            self.stride = next.fract();
         }
         if self.action != 0 && self.elapsed + 0.00001 >= LENGTH[self.action] {
             self.action = 0;
@@ -579,6 +617,9 @@ impl Practice {
 
 impl Practice {
     fn lens(&self) -> f32 {
+        if self.motion_study {
+            return 2.85 - 0.62 * smooth(0., 2., self.frames as f32 / 60.);
+        }
         if !self.film {
             return if self.closer { 1.96 } else { 1.08 };
         }
@@ -605,6 +646,18 @@ impl Play for Practice {
         let mut k = Keys::default();
         let n = self.frames;
         let t = n as f32 / 60.;
+        if self.motion_study {
+            // Fixed travel in world space, independently of the camera orbit.
+            self.angle = -0.36 - 1.21 * smooth(0.9, 3.8, t) + 1.73 * smooth(6.6, 10.4, t);
+            self.tilt = 21. + 12. * smooth(4.5, 6.6, t);
+            if (24..438).contains(&n) || (474..605).contains(&n) {
+                let yaw = -1.57 * smooth(5.15, 5.51, t) - 1.57 * smooth(6.61, 7., t)
+                    + 2.36 * smooth(7.76, 8.15, t);
+                k.mv = screen_to_world(dir(yaw), -self.angle);
+                k.sprint = n < 156 || n >= 539;
+            }
+            return self.advance(sc, a, &k, dt);
+        }
         self.angle = -0.64
             + 0.86 * smooth(0., 3.5, t)
             + 2.37 * smooth(3.45, 5.85, t)
@@ -653,7 +706,7 @@ impl Play for Practice {
         self.advance(sc, a, &k, dt)
     }
     fn done(&self) -> bool {
-        self.frames >= 1380
+        self.frames >= if self.motion_study { 660 } else { 1380 }
     }
     fn report(&self, _: bool) -> bool {
         println!(
@@ -766,7 +819,7 @@ impl Play for Practice {
             self.cd,
             self.action,
             self.spar,
-            self.film,
+            self.film || self.motion_study,
         );
         ui.zoom = saved;
         app::Ask::Nothing

@@ -240,6 +240,7 @@ impl Practice {
             0.
         };
         let shadow = self.shadow();
+        let stride = self.stride_weight * if self.gait == 1 { 0.5 } else { 1. };
         // Curls of dark flame trail from the crest and both wrists. Separate motion
         // periods prevent a visible reset when the underlying breathing clip loops.
         if shadow < 1. {
@@ -264,8 +265,10 @@ impl Practice {
                         (1. - shadow) * (0.85 - j as f32 * 0.17),
                     );
                     let o = sc.objects.last_mut().unwrap();
-                    o.pitch = f.cos() * 0.31;
-                    o.roll = 0.36 * f.sin();
+                    // Air drag bends the flames away from travel, in world
+                    // space. Keep the bases fixed to the posed wrist/crest.
+                    o.pitch = f.cos() * 0.31 - stride * 0.81 * (yaw - o.turn).cos();
+                    o.roll = 0.36 * f.sin() + stride * 0.81 * (yaw - o.turn).sin();
                 }
             }
             // Eye glints fixed to the skull through turns, pitch and jaw extension.

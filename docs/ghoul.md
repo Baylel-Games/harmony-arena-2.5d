@@ -23,12 +23,13 @@ WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve
 
 ## Çekim ve test
 
-Aşağıdaki iki komut aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Video kaydı için FFmpeg gerekir.
+Üç çekim de aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Üçüncü çekim yürüyüş, koşu, dönüş ve duruşu 11 saniyelik sabit bir rotada gösterir. Video kaydı için FFmpeg gerekir.
 
 ```sh
 cargo test --release --locked --features ghoul --bin field
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-film --frames 1380 --size 962x542 --video ghoul.mkv --wav ghoul.wav
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul --frames 1380 --size 962x542 --video practice.mkv --wav practice.wav
+cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-motion --frames 660 --size 962x542 --video motion.mkv --wav motion.wav
 ```
 
 Sahne kendi doku atlasını kullanır. Varsayılan derlemede paket kapalıdır. Karakter henüz kahraman seçiminde, tarayıcıda veya çevrimiçi maçlarda yer almıyor. Hareketsiz hedeflerle yapılan bu test, hareketli bir rakibin kökten kaçışını veya takım dengesini ölçmez.
@@ -43,6 +44,8 @@ node art/ghoul/bake.mjs
 node art/ghoul/sound.mjs /path/to/ghoul-effects.wav
 ```
 
-Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini ortak eksenlere aktarır. `master.mjs` ve `minions.mjs` her karede eklem çevresindeki ağırlıklara göre yüzeyi hareket ettirir. `bake.mjs` bu pozları alttan yukarıya yatay dilimlere ayırır. Pençe, bilek ve baş konumları aynı pozdan hesaplanarak `tracks.json` dosyasına yazılır. Susuki 20 klipteki 654 pozu bu dilimlerden oluşturur. Dönüş ve yükseklik oyun sırasında uygulanır.
+Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini ortak eksenlere aktarır. `master.mjs` ve `minions.mjs` her karede eklem çevresindeki ağırlıklara göre yüzeyi hareket ettirir. `bake.mjs` bu pozları alttan yukarıya yatay dilimlere ayırır. Pençe, bilek, baş ve ayak konumları aynı pozdan hesaplanarak `tracks.json` dosyasına yazılır. Susuki 20 klipteki 654 pozu ve 72 geçiş pozunu bu dilimlerden oluşturur. Dönüş ve yükseklik oyun sırasında uygulanır.
+
+Yürüyüşte 66, koşuda 108 birimlik yol bir adım döngüsüne karşılık gelir. Göğüs yükü taşıyan ayağın üzerine kayarken omuzlar kalçanın tersine döner. Baş ve bilekler hareketi gecikmeli izler. Yere basan ayak tozu ve adım sesini tetikler. Başlangıç ve duruş için her iki yürüyüş biçiminde de döngünün 12 noktasına üçer ara poz eklendi. Tuş bırakılınca hareket hemen durur ve gövde son adımın ağırlığını üzerinden atar.
 
 Ses bankası, 18 saniyelik özgün efekt kaydı (48 kHz, stereo, 16 bit PCM) ve AFOR’un mevcut efektlerini kullanır. Ham kayıt ve FBX arşivleri depoya dahil değildir.

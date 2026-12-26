@@ -12,14 +12,124 @@ function turn(x, y, a, b, t) {
   return [a + (x-a)*c - (y-b)*s, b + (x-a)*s + (y-b)*c]
 }
 const seconds = {
-  idle:2.5, run:.45, walk:1.1, left:.64, right:.64, call:.76, point:.60,
+  idle:2.5, left:.64, right:.64, call:.76, point:.60,
   grasp:.82, swarm:2.2, sink:.24, rise:.26, jump:.78, scream:2.65, hit:.38,
 }
+// Sweep the foot rearward at court speed during contact. A Hermite return
+// matches that velocity at both ends, with the heel folding behind the knee.
+function stridePose(mesh, run, u) {
+  const phase = tau*u
+  const stance = run ? .314 : .542
+  const stride = (run ? 108 : 66)/.74
+  const cycle = phase - PI*stance
+  const load = -cos(cycle + .24)
+  const reach = -sin(cycle + .46)
+  const drive = .5 - .5*cos(2*phase - (run ? 1.28 : 1.48))
+  const rebound = .5 - .5*cos(2*phase - (run ? 1.79 : 1.93))
+  const drop = run ? -3.4 + 10.5*drive : -2.6 + 7.6*drive
+  const roll = -load*(run ? .17 : .135)
+  const twist = reach*(run ? .30 : .224)
+  const lean = run ? -.223+.181*rebound : -.14+.125*rebound
+  const sway = load*(run ? 5.1 : 5.85)
+  const thrust = run ? 6+3.7*sin(phase*2-.08) : 1+2.35*sin(phase*2-.47)
+  const limbs = [-1,1].map(s => {
+    const a = (u + (s===1 ? .5 : 0))%1
+    const q = max(0,(a-stance)/(1-stance))
+    const fold = sin(PI*q)**2
+    const lead = -s*sin(cycle - .18)
+    const catchUp = -s*sin(cycle - .61)
+    const toe = a < stance ? (.5*stance - a)*stride
+      : stride*(stance*(ramp(q,0,1)-.5) - (1-stance)*q*(1-q)*(1-2*q))
+    return {
+      toe, lift: fold*(run ? 22 : 11)*(1+.33*sin(tau*q)),
+      pitch: -fold*(run ? .88 : .47)*(1+.48*sin(tau*q)),
+      knee: (run ? 11 : 7)*fold*(1-.64*sin(tau*q)) + (1-drive)*4,
+      swing: (run ? .56 : .37)*lead-.13,
+      elbow: (run ? .32 : .18) + (run ? .18 : .105)*lead,
+      wrist: (run ? .31 : .19)*catchUp - .13,
+      spread: .044 + (run ? .133 : .075)*(1-lead*lead) - .064*lead,
+      cross: (run ? .25 : .16)*max(0,catchUp),
+    }
+  })
+  return (X,Y,Z,i=-1) => {
+    const s = X<0 ? -1 : 1, ax=abs(X), limb=limbs[+(s>0)]
+    const label = i<0 ? +(ax>25) : mesh.labels[i]
+    const arm = Z<=55 && label>=0 ? label : ramp(ax,12,25)*ramp(Z,73,55)
+    const head = ramp(Y,4,19)*ramp(Z,69,50)*(1-arm)
+    const leg = (1-arm)*(1-head)*ramp(ax,4,16)*ramp(Z,44,17)
+    const sole = leg*ramp(Z,26,9)
+    const hip = (1-arm)*(1-head)*ramp(Z,9,29)
+    const rib = max(arm,head,ramp(Z,25,61))
+    const body = max(arm,head,hip)
+    let x=X,y=Y,z=Z
+
+    if (leg) {
+      const knee = leg*ramp(Z,8,21)*ramp(Z,40,20)
+      ;[y,z]=turn(y,z,-18,5,sole*limb.pitch)
+      x-=s*((run ? 10 : 6)*sole + 2*knee)
+      y+=limb.toe*(sole+.48*(leg-sole)) + knee*limb.knee
+      z+=limb.lift*(sole+.58*(leg-sole)) - (1-drive)*knee*3
+    }
+    if (arm) {
+      const fingers=arm*ramp(Z,31,16)
+      ;[y,z]=turn(y,z,-1,26,limb.wrist*fingers)
+      ;[y,z]=turn(y,z,-6,48,limb.elbow*arm*ramp(Z,57,38))
+      ;[x,z]=turn(x,z,18*s,63,s*limb.spread*arm)
+      ;[y,z]=turn(y,z,-4,63,limb.swing*arm)
+      ;[x,y]=turn(x,y,20*s,-3,s*limb.cross*arm)
+      // The wrist clears the paving as the loaded shoulder dips.
+      z+=arm*ramp(Z,58,18)*((run ? 1.7 : 1.4) + 2.8*max(0,s*load))
+    }
+
+    // Oppose the pelvis and rib cage. Carry the hands with the shoulder
+    // sockets, but let gravity keep the long forearms hanging below them.
+    const pelvis = -.16*reach*hip*(1-rib)
+    ;[x,y]=turn(x,y,0,-15,pelvis)
+    ;[y,z]=turn(y,z,-15,38,lean*rib*(1-.72*arm))
+    ;[x,z]=turn(x,z,0,40,roll*rib*(1-.54*arm))
+    ;[x,y]=turn(x,y,0,-9,twist*rib*(1-.54*arm))
+    x+=sway*body
+    y+=thrust*rib
+    z+=drop*body*(.59+.41*rib)
+    // Keep the skull looking forward as the shoulders roll. A delayed
+    // recovery puts the loose crest a fraction of a step behind the spine.
+    if (head) {
+      ;[x,y]=turn(x,y,sway,2,-.68*twist*head)
+      z+=head*(-lean*26 - 1.9*sin(2*phase-1.6))
+    }
+    if (Z>77) {
+      const plume=ramp(Z,77,99)
+      x+=plume*(7.5*cos(cycle-.8)-4.2*sin(cycle-.45))
+      y+=plume*((run ? -13 : -6)+4.3*sin(2*phase-1.7))
+      z-=plume*(run ? 5.4 : 2.7)*(1-rebound)
+    }
+    return [x,y+16,max(0,z)]
+  }
+}
+
+// Bake short transitions at each of twelve points in the stride. Blending
+// before voxelisation keeps a single opaque surface and matching sockets.
+export function settle(mesh, clip, frame) {
+  const phase = Math.floor(frame/3)/12
+  const amount = (frame%3 + 1)/4
+  const idle = master(mesh, 'idle', 0)
+  const moving = stridePose(mesh, clip==='run', phase)
+  const pass = 4*amount*(1-amount)
+  return (x,y,z,i) => {
+    const rest = idle(x,y,z,i)
+    const step = moving(x,y,z,i)
+    const p = rest.map((v,k)=>v+(step[k]-v)*amount)
+    // Flex the knees as the stance opens or closes.
+    p[2] = max(0,p[2] - 3.8*pass*ramp(z,8,42))
+    return p
+  }
+}
+
 export function master(mesh, clip, u) {
+  if (clip === 'run' || clip === 'walk') return stridePose(mesh, clip === 'run', u)
   if (!Object.hasOwn(seconds, clip)) throw Error('Unknown ghoul action: '+clip)
   const t = u*seconds[clip], phase = u*tau
   const p = (a,b,c,d) => ramp(t,a,b)*(1-ramp(t,c,d))
-  const run = clip === 'run', gait = run || clip === 'walk'
   const idle = clip === 'idle'
   // Positive X is the creature's left, facing +Y.
   const side = clip === 'left' ? 1 : clip === 'right' ? -1 : 0
@@ -46,46 +156,35 @@ export function master(mesh, clip, u) {
   const hit = clip === 'hit' ? p(0,.075,.091,.339) : 0
   const recoil = clip === 'hit' ? p(.091,.178,.197,.38) : 0
   const breath = idle ? sin(phase) : 0
-  const rhythm = gait ? cos(phase*2) : 0
   const shake = scream * sin((t-.6)*tau*4.85)
   const crouched = .54*wind + .74*inhale + .5*gasp + .81*slam + shadow + crouch + .46*recoil + .34*beckon
   const bend = .77*scream + .23*hammer + .14*spin - .12*crouched + .18*hit + .025*shake
-  const weight = gait ? sin(phase+(run?.58:0)) : 0
-  const sway = side*(4.4*wind-5.8*follow) + 1.15*breath + weight*(run?2.45:3.74) + 3.2*hit - 3*point
+  const sway = side*(4.4*wind-5.8*follow) + 1.15*breath + 3.2*hit - 3*point
   const twist = side*(-.33*wind + .328*follow + .078*rake) + .19*hit - .151*point
-    + .087*call + (gait ? .154*weight : .036*breath) + .03*shake
+    + .087*call + .036*breath + .03*shake
   const heave = 1.48*breath + 6.7*scream + .7*shake - 8*crouched + 4*hammer
-    + (gait ? (run?2.95:1.57)*(1+rhythm) : 0) + 2.4*spin + 1.36*billow
-  const surge = 6.8*rake + 5.2*slam - 3*wind - 6.7*hit + 1.1*breath + (run?6:gait?2:0)
+    + 2.4*spin + 1.36*billow
+  const surge = 6.8*rake + 5.2*slam - 3*wind - 6.7*hit + 1.1*breath
   const opening = .16*breath+.6*rake+.65*slam+.5*hit+scream+.07*shake+.65*spin
-  const plume = idle || gait ? sin(phase) : 0
+  const plume = idle ? sin(phase) : 0
   const arms = [], feet = []
   for (const s of [-1,1]) {
     const active = s===side, slash = active?rake:0, prep = active?wind:0
     const stretch = active?grow:0, off = side&&!active?rake:0, order = s===-1?point:0
-    // Keep the sole travelling backward at exactly the movement speed
-    // throughout stance. Recover the heel first, then swing to toe contact.
-    const a = (u + (s===1?.5:0)) % 1, stance = run?.314:.542
-    const stride = (run?108:66)/.74, back = stance*.5*stride
-    const q = max(0,(a-stance)/(1-stance))
-    const lift = sin(PI*q)**2
-    const foot = a<stance ? back-a*stride : back*(2*ramp(q,0,1)-1)-sin(tau*q)*(run?5.8:3.8)
     feet.push({
-      y:gait?foot:(s===1?10:-12)*jump + (s===1?-15:-8)*spin,
-      z:gait?lift*(run?22:11)*(1+.36*sin(tau*q)):(s===1?9:18)*jump+(s===1?17:10)*spin+2.55*s*billow,
-      pitch:gait?-lift*(run?.72:.38):-.35*jump-.54*spin,
+      y:(s===1?10:-12)*jump + (s===1?-15:-8)*spin,
+      z:(s===1?9:18)*jump+(s===1?17:10)*spin+2.55*s*billow,
+      pitch:-.35*jump-.54*spin,
     })
     arms.push({
       grow:stretch,
       wrist: .2*slash + .31*beckon + .156*order + .19*hammer - .156*spin + .045*breath,
-      elbow: .192*slash + .34*prep + .31*order + .41*hammer + .52*beckon + .105*jump + .17*scream
-        + (gait?.18+.128*weight*s:0),
+      elbow: .192*slash + .34*prep + .31*order + .41*hammer + .52*beckon + .105*jump + .17*scream,
       spread: .37*prep + .21*off + .433*hammer + .26*scream + .11*inhale + .15*shadow
         + .027*breath*s + .87*spin + .13*s*billow + .28*jump + .13*hit + .16*call + .066*gather,
       swing: 1.062*slash - .485*prep - .305*off + .19*scream + .93*hammer
         + 1.25*order + .62*call - .265*beckon + .23*slam + .29*gather + .14*shadow
-        + .33*spin + jump*(.36+s*.32) + .32*hit + .05*breath*s
-        - (gait ? (run?.47:.31)*s*sin(phase-stance*PI-.21) : 0),
+        + .33*spin + jump*(.36+s*.32) + .32*hit + .05*breath*s,
       across: slash*(-.537+1.83*sweep) - .38*prep + .27*order + .47*beckon
         + .15*slam - .28*spin - .165*hit + .038*breath,
     })
@@ -104,7 +203,7 @@ export function master(mesh, clip, u) {
       ;[y,z]=turn(y,z,-19,5,leg*foot.pitch)
       y+=leg*foot.y
       z+=leg*foot.z
-      x-=s*leg*(gait?(run?10:4):jump*7+spin*9)
+      x-=s*leg*(jump*7+spin*9)
     }
     if (arm>0) {
       const fingers = ramp(Z,34,19)*arm
@@ -128,7 +227,7 @@ export function master(mesh, clip, u) {
     }
     if (Z>80) {
       const trail=ramp(Z,80,99)
-      x+=trail*(3.25*plume+6*weight-19*twist+4*shake)
+      x+=trail*(3.25*plume-19*twist+4*shake)
       y+=trail*(crouched*5-7*hit-3.2*rake+2.1*breath-4*spin+3*billow)
     }
     ;[y,z]=turn(y,z,-12,56,bend*upper*(1-arm*.92))
