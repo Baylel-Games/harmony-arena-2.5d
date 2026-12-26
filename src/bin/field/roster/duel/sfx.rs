@@ -31,7 +31,14 @@ fn action(hero: Hero, slot: usize) -> Fx {
         Colossus => [Punch, Tackle, Glacier, Block, Blizzard, Fault, Roll, Leap],
         Bekonto => [Bolt, Impale, Hounds, CastNet, ArmTrap, Sky, Dodge, Hop],
         Elder => [
-            BriarCast, BarkWall, PlantBud, SpearCast, VineCast, ForestCall, LeafLaunch, RootRush,
+            BriarCast,
+            BarkWall,
+            PlantBud,
+            SaplingRise,
+            VineCast,
+            ForestCall,
+            LeafLaunch,
+            RootRush,
         ],
         StarBoy => [
             Twin, Cannon, LightKick, Path, Barrage, Divine, Flicker, StarLeap,

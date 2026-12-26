@@ -2,7 +2,7 @@
 //! human. No direct damage, invulnerability, altered speed or free casts.
 use super::*;
 mod navigation;
-use navigation::waypoint;
+pub(super) use navigation::waypoint;
 
 // Ten visual samples per second. The newest sample is still being
 // processed: the bot aims from what it could have seen 100–200 ms ago.
@@ -213,6 +213,7 @@ impl Siege {
             match a.hero {
                 Scorch | StarBoy => keys.skills[1] = true,
                 Kumbaba => keys.skills[0] = true,
+                Elder if self.progress[i].has(Q) && a.ready(Q) => keys.skills[0] = true,
                 Colossus | Elder => keys.hero.giant = true,
                 Abaraku => keys.skills[2] = true,
                 Bekonto => keys.hero.number = 3,
@@ -600,7 +601,10 @@ impl Siege {
                         // Blooms cannot bite structures. Keep attacking a bare post,
                         // saving the wall for a fight, but spend existing branches.
                         let fight = matches!(kind, Focus::Soldier | Focus::Rival);
-                        let spears = self.progress[i].has(Q) && a.ready(Q);
+                        let summon = self.progress[i].has(Q)
+                            && a.ready(Q)
+                            && d < 550.
+                            && (fight || escorted);
                         if rival && self.progress[i].has(R) && a.ready(R) && a.z <= 0. {
                             keys.secondary = period.is_multiple_of(SAMPLE);
                         } else if kind == Focus::Soldier
@@ -620,6 +624,8 @@ impl Siege {
                             point = offset(p, towards(p, q), tempo::court(250.));
                             keys.mv = towards(p, q);
                             keys.hero.dash = period.is_multiple_of(SAMPLE);
+                        } else if summon && period.is_multiple_of(SAMPLE) {
+                            keys.skills[0] = true;
                         } else if fight && a.ready(C) && d < 570. && chance(period + 7) {
                             keys.hero.giant = true;
                         } else if a.ready(E)
@@ -630,10 +636,8 @@ impl Siege {
                             && chance(period + 22)
                         {
                             keys.skills[1] = true;
-                        } else if f.roster.grove.branches() > 0
-                            && (spears || f.roster.grove.throwing())
-                        {
-                            keys.skills[0] = true;
+                        } else if f.roster.grove.branches() > 0 {
+                            keys.hero.guard_held = true;
                         } else if rival
                             && self.progress[i].has(B)
                             && a.ready(B)
@@ -641,8 +645,8 @@ impl Siege {
                             && d > 156.
                             && period % 105 < 52
                         {
-                            // A wall can't be buffered during a basic throw. Let the
-                            // arm recover, then try RMB at the bot's visual cadence.
+                            // Let the arm recover and request a wall at the
+                            // bot's visual cadence, even after a long throw.
                             keys.hero.attack_held = false;
                             keys.primary = false;
                             keys.skills[2] = period.is_multiple_of(SAMPLE);

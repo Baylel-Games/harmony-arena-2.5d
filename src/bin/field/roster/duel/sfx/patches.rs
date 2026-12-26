@@ -27,6 +27,7 @@ cues! {
     BriarCast 416 { [LeafSpray] 82 128 0; [Sheaf,Cord,GrassNorth,GrassSouth] 34 137 6; [BloomSnap] 36 142 47; }
     BarkWall 1180 { [RootRise] 78 145 0; [GrassEast,GrassWest] 42 110 64; [RootCrack] 33 131 216; [LeafSpray] 46 86 415; }
     PlantBud 518 { [LeafSpray] 66 128 0; [Dirt,GrassWest] 51 84 14; [BloomSnap] 46 101 81; }
+    SaplingRise 906 { [Dirt,GrassEast] 51 101 0; [RootRise] 62 174 95; [RootCrack] 35 156 229; [LeafSpray] 49 116 315; }
     SpearCast 528 { [VineLash] 72 135 0; [LeafSpray] 41 143 14; [Whip,Cord] 42 121 18; }
     VineCast 930 { [VineLash] 83 92 0; [LeafSpray] 61 85 36; [RootCrack] 26 170 130; }
     ForestCall 2110 { [RootRise] 90 83 0; [Boulder,Granite] 49 76 41; [VineLash] 48 73 253; [RootCrack] 59 98 483; [LeafSpray] 56 68 798; }

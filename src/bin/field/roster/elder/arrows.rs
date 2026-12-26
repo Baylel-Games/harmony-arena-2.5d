@@ -148,9 +148,6 @@ impl Grove {
             .as_ref()
             .map_or(0, |w| w.mask.count_ones() as usize)
     }
-    pub(in crate::roster) fn throwing(&self) -> bool {
-        self.volley && self.branches() > 0
-    }
     pub(super) fn plan_wall(&self, a: &mut Arena) {
         let w = Wall {
             age: 0.,
@@ -183,7 +180,6 @@ impl Grove {
             a.say("NEED OPEN GROUND");
         } else {
             self.wall = Some(w);
-            self.volley = false;
         }
     }
     fn wall_step(&mut self, a: &mut Arena) {
@@ -201,21 +197,18 @@ impl Grove {
             a.fx.piece("grove-branch", pt(p, 0.), growth, yaw, WHITE, 1.);
         }
         if w.age >= 8.5 || w.mask == 0 {
-            self.volley = false;
             self.wall = None;
         }
     }
-    pub(super) fn arm_branch(&mut self, a: &mut Arena) -> Option<usize> {
+    pub(super) fn arm_branch(&mut self, a: &mut Arena) -> Option<V> {
         let w = self.wall.as_mut()?;
         let i = ORDER.into_iter().find(|&i| w.height(i) > 0.3)?;
         w.mask &= !(1 << i);
-        a.fx.burst(pt(w.slot(i).0, 18.), 6, LEAF, 77.);
-        Some(i)
+        let base = w.slot(i).0;
+        a.fx.burst(pt(base, 18.), 6, LEAF, 77.);
+        Some(base)
     }
-    pub(super) fn lift_branch(&self, a: &mut Arena, i: Option<usize>, u: f32) {
-        let base = i
-            .and_then(|k| self.wall.as_ref().map(|w| w.slot(k).0))
-            .unwrap_or_else(|| offset(a.p, side(a.aim), 23.));
+    pub(super) fn lift_branch(&self, a: &mut Arena, base: V, u: f32) {
         let hand = a.socket(1);
         let p = mix3(pt(base, 26.), raise(hand, 6.), smooth(u));
         let mut o = a.fx.obj("grove-spear", p, 0.75, a.yaw, WHITE, 1.);
@@ -240,7 +233,7 @@ impl Grove {
         );
         a.fx.glow(at, COLORS[k], 0.5 * u);
     }
-    pub(super) fn launch(&mut self, a: &mut Arena, k: usize, branch: Option<usize>) {
+    pub(super) fn launch(&mut self, a: &mut Arena, k: usize) {
         let spear = k == 3;
         let hand = a.socket(usize::from(k != 1));
         let speed = if spear {
@@ -267,7 +260,7 @@ impl Grove {
         let to = aim
             .map(|i| a.foes[i].body(34.))
             .unwrap_or_else(|| pt(offset(a.p, a.aim, range), 34.));
-        if branch.is_some() {
+        if spear {
             a.fx.shock(xy(from), 16., SAP, 0.16);
         }
         let time = dist(xy(from), xy(to)).hypot(from[2] - to[2]).max(4.) / speed;

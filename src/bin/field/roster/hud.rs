@@ -153,7 +153,7 @@ impl Hero {
                 "Briar Volley",
                 "Branch Wall",
                 "Carnivorous Bloom",
-                "Branch Spear",
+                "Little Treant",
                 "Burrowing Vine",
                 "Ancient Forest",
                 "Leaf Spring",
@@ -227,9 +227,9 @@ impl Hero {
             ],
             Elder => [
                 "Third hit plants a parasite. A dash triggers a root.",
-                "Raise nine branches for 8s. Hold Q to throw them.",
+                "Tap to grow a wall. Hold RMB to throw its branches.",
                 "Plant two biting blooms. Both recharge together.",
-                "Hold to throw wall branches. Cast alone for one spear.",
+                "65 HP. Fights your target within 550, else pushes lane.",
                 "Steer with mouse. Catch a hero or recast to burrow.",
                 "Summon a Treant and three blooms. Punish jumps inside.",
                 "Bounce on the leaf. Click in the air to dive.",
@@ -248,6 +248,10 @@ impl Hero {
         })[slot]
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
+        if self == Elder && i == Q {
+            treant_mark(ui, x, y, d, c);
+            return;
+        }
         if i == 8 {
             ui.image([x, y, d, d], [40., 232., 32., 32.], c);
             return;
@@ -265,6 +269,47 @@ impl Hero {
         )
     }
 }
+// The original Q atlas cell depicts spears, now part of RMB. Use the same
+// ivory, learned and cooldown tints for the sapling on every skill bar.
+fn treant_mark(ui: &mut Ui, x: f32, y: f32, d: f32, c: Colour) {
+    const MASK: [&[u8; 18]; 18] = [
+        b"..................",
+        b"..........###.....",
+        b"....###..####.....",
+        b"....####.###......",
+        b"..#..###.#...#..#.",
+        b"..##....##...#.##.",
+        b"..###.######.###..",
+        b"...############...",
+        b"....##########....",
+        b"....#...##...#....",
+        b"....##..##..##....",
+        b"....##########....",
+        b"...###.####.###...",
+        b"...##..####..##...",
+        b"..##..##..##..##..",
+        b".....###..###.....",
+        b"....##......##....",
+        b"..................",
+    ];
+    let pixel = |origin: f32, n: usize| (origin + d * n as f32 / MASK.len() as f32).round();
+    for (row, line) in MASK.iter().enumerate() {
+        let top = pixel(y, row);
+        let mut i = 0;
+        while i < line.len() {
+            let start = i;
+            while i < line.len() && line[i] == b'#' {
+                i += 1;
+            }
+            if i > start {
+                let left = pixel(x, start);
+                ui.rect(left, top, pixel(x, i) - left, pixel(y, row + 1) - top, c);
+            }
+            i += 1;
+        }
+    }
+}
+
 /// Menu-only feedback. Keep auditions out of gameplay and its rollback state.
 #[derive(Default)]
 pub(crate) struct Audition {

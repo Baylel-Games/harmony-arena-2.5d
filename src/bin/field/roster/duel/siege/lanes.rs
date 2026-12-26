@@ -93,6 +93,41 @@ impl Unit {
 }
 
 impl<const N: usize> Battlefield<N> {
+    // A summon follows the same bends as a sword minion, but isn't a wave
+    // member. It cannot grant siege support, drop a globe or yield lane XP.
+    pub(in crate::roster::duel) fn sapling_order(&self, owner: usize, p: V) -> elder::LaneOrder {
+        let team = owner & 1;
+        let lane = usize::from(p[1] > HOME[1]);
+        let mut guide = Unit {
+            p,
+            team,
+            lane,
+            file: 1,
+            ..Unit::default()
+        };
+        let enemy = 1 - team;
+        let outer = post_id(enemy, lane, 0);
+        let mut goal = guide.march(self.posts[outer].alive());
+        let mut supported = 0;
+        for id in (enemy * PER_SIDE)..((enemy + 1) * PER_SIDE) {
+            let post = self.posts[id];
+            if !post.alive() || !self.vulnerable(id) {
+                continue;
+            }
+            if self.pushing[id] {
+                supported |= 1 << Target::Post(id).slot();
+            }
+            if (post.core() || post.index / 3 == lane) && dist(p, post.p) < 148. {
+                // Wait at the first exposed post until a real wave arrives.
+                goal = if dist(p, post.p) < 57. { p } else { post.p };
+            }
+        }
+        elder::LaneOrder {
+            march: bot::waypoint(p, goal),
+            supported,
+        }
+    }
+
     pub(super) fn spawn(&mut self, seed: u32) {
         let row = (self.wave as usize % (LINE_UNITS / (2 * PACK))) * 2 * PACK;
         for team in 0..2 {
@@ -140,6 +175,21 @@ impl<const N: usize> Battlefield<N> {
         self.event(HOME, EventKind::Wave, 0, 0.);
     }
 
+    fn sapling(&self, players: &[Box<Field>; N], owner: usize) -> Option<(Target, V)> {
+        let r = &players[owner].roster;
+        if self.down(owner) || r.a.hp <= 0. {
+            return None;
+        }
+        let (p, _, _) = r.grove.pet(elder::SAPLING)?;
+        Some((
+            Target::Sapling {
+                owner,
+                cast: r.grove.sapling_id,
+            },
+            p,
+        ))
+    }
+
     fn destination(&self, players: &[Box<Field>; N], target: Target) -> Option<V> {
         match target {
             Target::Hero(i)
@@ -147,6 +197,10 @@ impl<const N: usize> Battlefield<N> {
             {
                 Some(players[i].position)
             }
+            Target::Sapling { owner, .. } => self
+                .sapling(players, owner)
+                .filter(|(current, _)| *current == target)
+                .map(|(_, p)| p),
             _ => self.body(target),
         }
     }
@@ -173,6 +227,19 @@ impl<const N: usize> Battlefield<N> {
             if d < best {
                 best = d;
                 found = Some((Target::Unit(i), t.p));
+            }
+        }
+        for owner in (rival..N).step_by(2) {
+            let Some((target, p)) = self.sapling(players, owner) else {
+                continue;
+            };
+            let d = dist(u.p, p);
+            if d < best
+                && usize::from(p[1] > HOME[1]) == u.lane
+                && players[owner].roster.a.clear(u.p, p)
+            {
+                best = d;
+                found = Some((target, p));
             }
         }
         let taunt = (u.team..N).step_by(2).any(|ally| {
@@ -287,8 +354,8 @@ impl<const N: usize> Battlefield<N> {
                             Target::Post(id) if u.captain && self.posts[id].core() => 4.6,
                             Target::Post(_) if u.captain => 3.82,
                             Target::Post(_) => 1.25,
-                            Target::Unit(_) if u.captain => 1.70,
-                            Target::Unit(_) => 1.,
+                            Target::Unit(_) | Target::Sapling { .. } if u.captain => 1.70,
+                            Target::Unit(_) | Target::Sapling { .. } => 1.,
                         };
                         u.cooldown = if u.bow { 85 } else { 68 };
                         u.swing = if u.bow { 21 } else { 17 };
@@ -430,6 +497,16 @@ impl<const N: usize> Battlefield<N> {
                     }
                 }
             }
+            for owner in (rival..N).step_by(2) {
+                let Some((target, at)) = self.sapling(players, owner) else {
+                    continue;
+                };
+                let d = dist(p.p, at);
+                if d < nearest && players[owner].roster.a.clear(p.p, at) {
+                    nearest = d;
+                    focus = Some(target);
+                }
+            }
             if let Some(j) =
                 seen.filter(|&j| (p.aggro > 0 && p.aggressor == Some(j)) || focus.is_none())
             {
@@ -469,22 +546,27 @@ impl<const N: usize> Battlefield<N> {
                 self.damage_from(id, b.force, b.source, HitSound::Normal);
             }
             Target::Wild(_) => {}
-            Target::Unit(id) => {
-                let u = &mut self.units[id];
-                if !u.alive() {
-                    return;
-                }
-                u.hurt(b.force);
-                let p = u.p;
-                if !u.alive() {
-                    self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
+            Target::Unit(_) | Target::Sapling { .. } => {
+                // advance() already checked this exact body exists, including
+                // the cast ID. A summon is destructible but pays no lane XP.
+                if let Target::Unit(id) = b.target {
+                    let u = &mut self.units[id];
+                    u.hurt(b.force);
+                    if !u.alive() {
+                        self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
+                    }
+                } else if let Target::Sapling { owner, .. } = b.target {
+                    players[owner]
+                        .roster
+                        .grove
+                        .hurt_pet(elder::SAPLING, b.force);
                 }
                 let kind = if b.kind == EventKind::Tower {
                     EventKind::Stone
                 } else {
                     b.kind
                 };
-                self.event(p, kind, b.team, 0.);
+                self.event(b.to, kind, b.team, 0.);
             }
             Target::Hero(i) => {
                 let f = &mut players[i];

@@ -112,7 +112,6 @@ pub(crate) struct Game {
     saved: Option<Box<Scene>>,
     reel: Option<Box<reel::Reel>>,
     input: Command,
-    block_held_q: bool,
     elapsed: f32,
     audio: sfx::Bus,
     audition: hud::Audition,
@@ -174,7 +173,6 @@ impl Game {
             saved: None,
             reel: None,
             input: Command::default(),
-            block_held_q: false,
             elapsed: 0.,
             audio: sfx::Bus::default(),
             audition: hud::Audition::default(),
@@ -437,9 +435,6 @@ impl Game {
                 // A HUD click, including a disabled icon, consumes the mouse
                 // press until release and must never leak an auto attack.
                 self.settings.block_mouse |= k.hero.attack_held || k.hero.guard_held;
-                // Learning with Ctrl+Q consumes the whole key press, even
-                // if Ctrl is released first or a render frame sends no tick.
-                self.block_held_q |= slot == Q && k.hero.q_held;
                 let mut cmd = if progress.available(slot) {
                     Command::learn(slot)
                 } else {
@@ -656,19 +651,6 @@ impl Play for Game {
         // Freeze local play in the menu. A network client must continue
         // sending neutral ticks and reconciling its peer at the normal rate.
         let mut keys = *k;
-        // Repeat Q only for the local Elder, before networking and ability
-        // gates. Each held tick uses the existing Q bit in replay packets.
-        self.block_held_q &= k.hero.q_held;
-        if self.block_held_q {
-            keys.skills[0] = false;
-        } else if k.hero.q_held
-            && self.local_match().map_or_else(
-                || self.solo.roster.hero() == Elder,
-                |(hero, _)| hero == Elder,
-            )
-        {
-            keys.skills[0] = true;
-        }
         if self.settings.open {
             let ctx = self.options();
             keys = Keys::default();
@@ -1920,7 +1902,7 @@ mod menu_tests {
     }
 
     #[test]
-    fn holding_q_to_learn_branch_spear_needs_a_fresh_press_to_throw() {
+    fn learning_little_treant_needs_a_fresh_press_to_summon() {
         let (mut g, mut scene) = start_game();
         let mut room = Room::new(Elder, 0);
         room.siege = true;
@@ -1933,7 +1915,6 @@ mod menu_tests {
             ..Default::default()
         };
         k.skills[0] = true;
-        k.hero.q_held = true;
         for t in 0..36 {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
             k.skills[0] = false;
@@ -1945,12 +1926,15 @@ mod menu_tests {
         assert!(d.siege.as_ref().unwrap().progress[0].has(Q));
         assert_eq!(d.players[0].action_counts()[Q], 0);
         g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        k.skills[0] = true;
         for _ in 0..49 {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
+            k.skills[0] = false;
         }
         let d = &g.battle.as_ref().unwrap().view;
-        assert_eq!(d.players[0].roster.grove.spears, 1);
-        assert!(d.players[0].roster.a.cd[Q] > 11.);
+        assert_eq!(d.players[0].roster.grove.spears, 0);
+        assert!(d.players[0].roster.grove.pet(elder::SAPLING).is_some());
+        assert!(d.players[0].roster.a.cd[Q] > 9.);
     }
 
     #[test]

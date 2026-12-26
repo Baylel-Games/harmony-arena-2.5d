@@ -711,7 +711,7 @@ impl Painter<'_> {
         let tower = b.kind == EventKind::Tower;
         let height = match b.target {
             Target::Hero(t) => players[t].roster.a.z + 39.,
-            Target::Unit(_) | Target::Wild(_) => 25.,
+            Target::Unit(_) | Target::Wild(_) | Target::Sapling { .. } => 25.,
             Target::Post(_) => 43.,
         };
         let arc = |v: f32| {

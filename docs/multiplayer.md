@@ -4,7 +4,7 @@
 
 ## Kodu paylaş ve katıl
 
-Tüm oyuncular aynı **v0.7.0** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
+Tüm oyuncular aynı **v0.7.1** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
 
 | Lobide | İşlem |
 |---|---|
@@ -47,7 +47,7 @@ Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyunc
 
 Tahmin sınırı 1’e 1 için 20, üç ve dört kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/15`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/16`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 
@@ -68,7 +68,9 @@ Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–7 ar
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
 
-Elder’ın **E** sarmaşığı her adımda komuttaki zemin noktasına doğru döner. **Q** basılıyken aynı komut biti tekrar gönderilir. Bütün oyuncular dal duvarını, mermileri ve bitkileri kendi simülasyonlarında hesaplar. Twin Gates 2v2’de 49–54 ve 55–60 numaralı hedef yuvaları iki rakibin C bitkilerine ve R çağrılarına ayrılır. Bunlar kahraman veya koridor minyonu sayılmaz. Dallar sadece rakiplerin çarpışma haritasına eklenir.
+Elder’ın **E** sarmaşığı her adımda komuttaki zemin noktasına doğru döner. **Q** küçük Treant’ı çağırır. Sağ tık duvarı kurar, sağ tuşun basılı olduğu kareler dalların ne zaman fırlatılacağını belirler. Tüm oyuncular duvarı, mermileri ve çağrılan birimleri kendi simülasyonlarında hesaplar. Twin Gates 2v2’de 49–55 ve 56–62 numaralı hedef yuvaları iki rakibin C bitkilerine, R çağrılarına ve küçük Treant’larına ayrılır. Bunlar kahraman veya koridor minyonu sayılmaz. Dallar sadece rakiplerin çarpışma haritasına eklenir.
+
+Küçük harita ve U ile açılan taktik harita, yerel oyuncunun takımına göre çizilir. İki takımın gördüğü işaretler farklı olabilir. Görüş filtresi simülasyondaki hedef yuvalarını değiştirmez.
 
 ## Grup maçlarının testleri
 
@@ -94,6 +96,8 @@ try {
 `timing stage` satırında her süreç için bekleme sayısı, ardışık en uzun bekleme ve toplam bekleme ayrı yazılır. Bunlar yerel tahmin sınırına gelindiğinde ilerlemeyen görüntü karelerinin sürelerinden hesaplanır. Ağ gecikmesini ise `rtt` alanı gösterir. İlk sahne Arena, ikincisi Twin Gates, sonuncusu iki kişilik düellodur.
 
 ### Dört kişilik Windows x64 denemesi · 25 Aralık 2026
+
+**v0.7.1** denemesinde aynı bilgisayardaki dört ayrı oyun süreci, Elder’ın Q ile küçük Treant çağırdığını doğruladı. Arena’da 493. karede, Twin Gates 2v2’de 813. karede tüm oyuncuların durumları eşleşti. Aynı lobide üç kişilik Arena ve iki kişilik düelloya geçildi. İki durumda da 265. karede kalan oyuncuların durumları eşleşti. Ayrı bir tam maç denemesinde dört oyuncu Arena’da ve Twin Gates’te kazananı doğruladı. Her iki rövanş da başladı.
 
 **v0.7.0** denemesinde kurucu ve üç misafir aynı Windows bilgisayarında ayrı süreçlerle kodlu lobiye girdi. Misafirlerden biri Elder’ı 7 ile seçti. Arena’da 493. karede, Twin Gates 2v2’de 813. karede bütün katılımcıların doğruladığı durumlar eşleşti. Sırasıyla üç kişilik Arena ve iki kişilik düelloya geçildi. Her iki maçta da 265. karede kalan oyuncuların durumları eşleşti. Tam maç denemesinde dört oyuncu hem Arena hem de Twin Gates için aynı kazananı gördü ve her iki rövanş da başladı.
 

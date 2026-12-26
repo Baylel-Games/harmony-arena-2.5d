@@ -67,7 +67,7 @@ const E_RATE: f32 = 1.30;
 // eight recruited fighters and eight shared neutral creatures.
 // The second hero uses the last slot so no projectile changes targets.
 // Preserve lane indices. Two enemy Elders can each expose five flowers
-// and one Treant in slots beyond the ordinary battlefield.
+// and two Treants in slots beyond the ordinary battlefield.
 const MATCH_TARGETS: usize = 49;
 const MAX_TARGETS: usize = MATCH_TARGETS + 2 * roster::ELDER_PETS;
 type HitMask = u64;

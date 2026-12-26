@@ -308,7 +308,6 @@ pub struct HeroKeys {
     pub giant: bool,
     pub jump: bool,
     pub space_held: bool,
-    pub q_held: bool,
     pub guard_held: bool,
     pub change: bool,
     pub harmony: bool,
@@ -1294,7 +1293,6 @@ impl Demo {
         let mut hero = std::mem::take(&mut self.hero_keys);
         hero.guard_held = hero_mode && self.held.right_down;
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
-        hero.q_held = hero_mode && self.held.keys.contains(&KeyCode::KeyQ);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
         let sprint = if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0

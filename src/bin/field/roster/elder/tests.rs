@@ -67,25 +67,75 @@ fn wall_has_nine_independent_colliders_and_can_pause_throws() {
     let (mut s, mut f) = practice();
     tap(&mut s, &mut f, B, 135);
     assert_eq!(f.roster.grove.obstacles().count(), 9);
-    tap(&mut s, &mut f, Q, 112);
+    tap(&mut s, &mut f, B, 112);
     assert_eq!(f.roster.grove.obstacles().count(), 8);
     near(f.roster.a.foes[1].damage, 12.);
-    tick(&mut s, &mut f, key(Q), 570);
+    let mut held = Keys::default();
+    held.hero.guard_held = true;
+    tick(&mut s, &mut f, held, 570);
     tick(&mut s, &mut f, Keys::default(), 50);
     assert_eq!(f.roster.grove.spears, 9);
     assert_eq!(f.roster.grove.branches(), 0);
     near(f.roster.a.foes[1].damage, 108.);
-    assert_eq!(f.roster.a.uses[Q], 1);
-    assert!(!f.roster.a.ready(Q));
+    assert_eq!(f.roster.a.uses[B], 1);
+    assert_eq!(f.roster.a.uses[Q], 0);
+    assert!(f.roster.a.ready(Q));
+    assert!(!f.roster.a.ready(B));
+    near(f.roster.a.total[B], 12.);
 }
 #[test]
-fn q_first_grants_one_spear_and_does_not_consume_a_later_wall() {
+fn holding_from_wall_placement_stops_on_release_and_never_automatically_recasts() {
     let (mut s, mut f) = practice();
-    tick(&mut s, &mut f, key(Q), 211);
-    near(f.roster.a.foes[1].damage, 12.);
-    tap(&mut s, &mut f, B, 132);
-    tick(&mut s, &mut f, key(Q), 30);
+    let mut held = key(B);
+    held.hero.guard_held = true;
+    tick(&mut s, &mut f, held, 1);
+    held.skills[2] = false;
+    tick(&mut s, &mut f, held, 188);
+    tick(&mut s, &mut f, Keys::default(), 131);
+    assert_eq!(f.roster.grove.spears, 1);
+    assert_eq!(f.roster.a.charges[B], Some(8));
+    assert_eq!(f.roster.a.charges[Q], None);
+    tap(&mut s, &mut f, Q, 72);
+    assert_eq!(f.roster.grove.branches(), 8);
+    assert!(f.roster.grove.pet(SAPLING).is_some());
+    tick(&mut s, &mut f, held, 1190);
+    assert_eq!(f.roster.grove.spears, 9);
+    assert_eq!(f.roster.a.uses[B], 1);
+    assert!(f.roster.a.ready(B));
+}
+#[test]
+fn pressing_wall_during_the_end_of_q_buffers_a_single_wall_without_a_throw() {
+    let (mut s, mut f) = practice();
+    tap(&mut s, &mut f, Q, 40);
+    tap(&mut s, &mut f, B, 170);
+    assert_eq!(f.roster.a.uses[Q], 1);
+    assert_eq!(f.roster.a.uses[B], 1);
     assert_eq!(f.roster.grove.branches(), 9);
+    assert_eq!(f.roster.grove.spears, 0);
+    assert!(f.roster.grove.pet(SAPLING).is_some());
+}
+
+#[test]
+fn q_spawns_one_killable_treant_with_a_separate_lifetime_and_cooldown() {
+    let (mut s, mut f) = practice();
+    tap(&mut s, &mut f, Q, 146);
+    near(f.roster.a.total[Q], 10.);
+    assert_eq!(f.roster.grove.spears, 0);
+    near(f.roster.a.foes[1].damage, 9.);
+    assert_eq!(f.roster.a.foes[1].slow, 0.);
+    f.roster.grove.hurt_pet(SAPLING, 64.);
+    near(f.roster.grove.pet(SAPLING).unwrap().1, 1. / 65.);
+    tap(&mut s, &mut f, Q, 1060);
+    assert_eq!(f.roster.a.uses[Q], 1);
+    assert!(f.roster.a.ready(Q));
+    let mut expired = f.clone();
+    tick(&mut s, &mut expired, Keys::default(), 271);
+    assert!(expired.roster.grove.pet(SAPLING).is_none());
+    tap(&mut s, &mut f, Q, 94);
+    assert_eq!(f.roster.a.uses[Q], 2);
+    near(f.roster.grove.pet(SAPLING).unwrap().1, 1.);
+    f.roster.grove.hurt_pet(SAPLING, 65.);
+    assert!(f.roster.grove.pet(SAPLING).is_none());
 }
 #[test]
 fn paired_blooms_share_recharge_without_sharing_health_or_plant_position() {
@@ -160,7 +210,8 @@ fn forest_is_independent_of_c_and_expires_as_one_group() {
     tap(&mut s, &mut f, C, 60);
     tap(&mut s, &mut f, C, 59);
     tap(&mut s, &mut f, R, 157);
-    assert!((0..PETS).all(|k| f.roster.grove.pet(k).is_some()));
+    assert!((0..SAPLING).all(|k| f.roster.grove.pet(k).is_some()));
+    assert!(f.roster.grove.pet(SAPLING).is_none());
     let g = &mut f.roster.grove;
     g.hurt_pet(3, 37.5);
     g.hurt_pet(5, 79.);

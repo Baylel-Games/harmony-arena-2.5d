@@ -483,12 +483,12 @@ fn globe_is_reserved_then_open_heals_over_time_and_only_shares_with_nearby_allie
             m.collect_globes(&mut d.players);
             if t == globes::REGEN / 2 {
                 let delta = d.players[0].roster.a.hp - 50.;
-                assert!((delta - Scorch.hp() * 0.04).abs() < 0.02);
+                assert!((delta - Scorch.hp() * 0.048).abs() < 0.02);
             }
         }
         for (i, f) in d.players.iter().enumerate() {
             let expected = if i == 0 || (i == 2 && nearby) {
-                f.roster.hero().hp() * 0.08
+                f.roster.hero().hp() * 0.096
             } else {
                 0.
             };

@@ -547,7 +547,7 @@ impl Grove {
         self.travel.vine.as_ref().and_then(|v| v.target)
     }
     pub(in crate::roster) fn recast(&self, i: usize) -> bool {
-        (i == Q && self.throwing())
+        (i == B && self.branches() > 0)
             || (i == E
                 && self
                     .travel

@@ -46,7 +46,7 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 | F4 | Colossus | 300 | Boşluk tuşunu basılı tut. İniş noktasını görüp bırak. Zirveye yakınken hedefe nişan alıp sol tıkla dal. |
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
-| 7 | Elder | 225 | Sağ tıkla duvar kur. Q’yu basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
+| 7 | Elder | 225 | Q ile küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -148,7 +148,12 @@ C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakını
 Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin bekleme süresi 6 saniye.
 
 - **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
-- **Sağ tık** ile önünde en fazla dokuz daldan bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Rakipler ve atışları sağlam dallarda durur. **Q**’yu basılı tutarak dalları ortadan başlayıp birer birer fırlat. Her dal 12 hasar verir, duvarda da bir boşluk açar. Q’yu bırakıp duvar kaybolmadan devam edebilirsin. Twin Gates’te önce Q’yu açarsan duvar olmadan da tek mızrak atabilirsin.
+- **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak her 0,58 saniyede bir dal fırlatırsın. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
+- **Q** ile en fazla 500 birim uzağa 65 canlı küçük bir Treant çağır. 12 saniye yaşar, her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki küçük Treant’ın yerini yenisi alır. R ile çağırdığın büyük Treant ayrı kalır.
+  - **LINK** sırasında Treant ile aranda en fazla 550 birim var. Bir rakibe, minyona veya kamp yaratığına nişan alarak Treant’ı o hedefe yönlendir.
+  - Twin Gates’te uzaklaştığında Treant **PUSH** durumuna geçer. En yakın koridordan ilerler. Geçerli bir hedef göstermediğinde de koridordaki rakiplere saldırır. Kule ve core’a ancak yapı açıksa ve dost dalga desteği varsa vurabilir. Tek başına bu desteği sağlayamaz.
+  - Rakip kahramanlar, minyonlar ve kuleler küçük Treant’a saldırabilir. Öldüğünde XP vermez, küre düşürmez.
+  - Arena’da koridor yok. Uzaklaştığında **GUARD** durumunda yakınındaki rakiplerle savaşır, ortalık sakinse sana döner.
 - **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitki 10 saniye yaşar. Isırık 10 hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
 - **R** ile 15 saniyeliğine üç bitki ve bir ağaç devi çağırırsın. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 30 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
 - **Shift** ile bir sıçrama yaprağı yerleştir. Üzerine basıp yükseldikten sonra **sol tık** ile işaretlediğin yere dal ve çevreye 25 hasar ver.

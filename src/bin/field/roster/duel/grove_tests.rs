@@ -68,14 +68,14 @@ fn hostile_wall_blocks_shots_and_movement_until_the_branch_is_spent() {
             Elder.hp(),
             "{opponent:?} shot went through bark"
         );
-        play(&mut d, &mut b, 0, at(Q, them), 45);
+        play(&mut d, &mut b, 0, at(B, them), 45);
         assert_eq!(count(&d), 8);
         assert!(d.players[1].roster.a.clear(them, me));
         // A single gap clears a ray. A fireball starts at Scorch's
         // kicking foot and needs room for its entire radius.
         if opponent == Scorch {
             for _ in 0..2 {
-                play(&mut d, &mut b, 0, at(Q, them), 39);
+                play(&mut d, &mut b, 0, at(B, them), 39);
             }
             assert_eq!(count(&d), 6);
         }
@@ -102,7 +102,7 @@ fn heroes_can_walk_through_a_spent_section_of_an_enemy_wall() {
     assert!(d.players[1].position[0] - me[0] > 108.);
     assert!(d.players[1].position[0] - me[0] < 150.);
     for _ in 0..3 {
-        play(&mut d, &mut b, 0, at(Q, them), 39);
+        play(&mut d, &mut b, 0, at(B, them), 39);
     }
     play(&mut d, &mut b, 1, walk, 24);
     assert!(d.players[1].position[0] - me[0] < 75.);
@@ -148,12 +148,16 @@ fn two_enemy_forests_use_disjoint_slots_and_never_award_troop_xp() {
         true,
         [[-325., -115.], [245., -145.], [-325., 115.], [245., 145.]],
     );
-    for t in 0..131 {
+    for t in 0..167 {
         let mut cmds = [Command::default(); 4];
-        if matches!(t, 0 | 27 | 54) {
+        if matches!(t, 0 | 27 | 54 | 86) {
             for j in [1, 3] {
                 cmds[j] = at(
-                    if t == 54 { R } else { C },
+                    match t {
+                        54 => Q,
+                        86 => R,
+                        _ => C,
+                    },
                     add(d.players[j].position, [-159., 0.]),
                 );
             }
@@ -173,9 +177,9 @@ fn two_enemy_forests_use_disjoint_slots_and_never_award_troop_xp() {
                     .grove
                     .pet(k)
                     .unwrap_or_else(|| panic!("missing pet {k} on {owner}"));
-                // Contacts use the opening snapshot. Only the treant can
+                // Contacts use the opening snapshot. Only the two Treants can
                 // walk between that snapshot and the end of the substep.
-                if k == elder::PETS - 1 {
+                if k >= 5 {
                     assert!(dist(t.p, p) <= tempo::court(1050.) * STEP + 0.001);
                 } else {
                     assert_eq!(t.p, p);

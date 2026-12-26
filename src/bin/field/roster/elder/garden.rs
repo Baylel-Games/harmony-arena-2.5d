@@ -1,13 +1,17 @@
-//! C charges and R summons are separate. A plant has one stable contact
+//! C, Q and R summons are separate. A plant has one stable contact
 //! slot for its whole lifetime, even when the earlier of two blooms dies.
 use super::*;
 
-pub(in crate::roster) const PETS: usize = 6;
+mod sapling;
+pub(in crate::roster) use sapling::LaneOrder;
+pub(super) use sapling::CAST_RANGE;
+pub(in crate::roster) const PETS: usize = 7;
 pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.);
 const FOREST_TIME: f32 = 15.;
 const SNARE_WINDUP: f32 = 0.26;
 const TREANT: usize = 5;
-const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 80.];
+pub(in crate::roster) const SAPLING: usize = 6;
+const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 80., 65.];
 const SITES: [V; 3] = [[0.323, -0.584], [0.279, 0.564], [-0.588, 0.138]];
 
 #[derive(Clone, Copy)]
@@ -374,15 +378,23 @@ impl Garden {
     // At ground level the cursor often points directly under a hero.
     // Spread casts onto the closest clear patch, within the spell's
     // original reach. Two simultaneous blooms should read as two units.
-    fn site(&self, a: &Arena, goal: V, giant: bool) -> V {
-        let gap = if giant { 78. } else { 50. };
-        let radius = if giant { 18. } else { 12. };
-        let max = tempo::court(if giant { 3200. } else { 2700. });
+    fn site(&self, a: &Arena, goal: V, index: usize) -> V {
+        let (gap, radius, max, start) = match index {
+            // The giant flanks, the sapling stands on Elder's side of the
+            // target and the two blooms take opposite diagonals.
+            TREANT => (78., 18., tempo::court(3200.), 0.),
+            SAPLING => (54., RADIUS, CAST_RANGE, PI),
+            _ => {
+                let sign = if self.pets[0].is_some() { 1. } else { -1. };
+                (50., 12., tempo::court(2700.), sign * PI / 6.)
+            }
+        };
         let free = |p| {
             dist(p, a.p) >= gap
                 && dist(p, a.p) <= max + 0.1
                 && a.free(p, radius)
                 && a.clear(goal, p)
+                && (index != SAPLING || a.clear(a.p, p))
                 && !a.foes.iter().any(|t| !t.hidden && dist(t.p, p) < gap)
                 && !self.pets.iter().flatten().any(|t| dist(t.p, p) < gap)
         };
@@ -391,14 +403,6 @@ impl Garden {
         }
         for r in [gap + 1., gap * 1.52, gap * 2.] {
             for j in 0..12 {
-                // Grow beyond the target first so the giant flanks it, with
-                // the two ordinary blooms spread on opposite diagonals.
-                let sign = if !giant && self.pets[0].is_some() {
-                    1.
-                } else {
-                    -1.
-                };
-                let start = if giant { 0. } else { sign * PI / 6. };
                 let yaw = a.yaw
                     + start
                     + ((j + 1) / 2) as f32 * PI / 6. * if j % 2 == 0 { 1. } else { -1. };
@@ -416,19 +420,24 @@ impl Garden {
             (_, None) => 1,
             (Some(x), Some(y)) => usize::from(y.age > x.age),
         };
-        let p = self.site(a, p, false);
+        let p = self.site(a, p, i);
         self.pets[i] = Some(Pet::new(i, p, a.yaw));
         a.fx.shock(p, 36., LEAF, 0.22);
         a.fx.debris("grove-leaf", pt(p, 2.), 7, WHITE, 105.);
     }
     pub(super) fn summon(&mut self, a: &mut Arena, p: V) {
         self.forest = Some(Forest::new(a, p));
-        self.pets[2..].fill(None);
-        self.pets[TREANT] = Some(Pet::new(TREANT, self.site(a, p, true), a.yaw));
+        self.pets[2..=TREANT].fill(None);
+        self.pets[TREANT] = Some(Pet::new(TREANT, self.site(a, p, TREANT), a.yaw));
         a.fx.shock(p, FOREST_RADIUS, SAP, 0.52);
         a.fx.debris("grove-leaf", pt(p, 18.), 20, WHITE, 250.);
     }
-    pub(super) fn step(&mut self, a: &mut Arena, held: Option<usize>) -> u32 {
+    pub(super) fn step(
+        &mut self,
+        a: &mut Arena,
+        held: Option<usize>,
+        lane: Option<LaneOrder>,
+    ) -> u32 {
         if let Some(f) = &mut self.forest {
             f.step(a);
             for (j, &site) in SITES.iter().enumerate() {
@@ -439,7 +448,7 @@ impl Garden {
                 }
             }
             if f.age >= FOREST_TIME {
-                self.pets[2..].fill(None);
+                self.pets[2..=TREANT].fill(None);
                 self.forest = None;
             }
         }
@@ -447,20 +456,22 @@ impl Garden {
         for (i, p) in self.pets.iter_mut().enumerate() {
             let Some(pet) = p else { continue };
             pet.age += STEP;
-            if pet.hp <= 0. || (i < 2 && pet.age >= 10.) {
+            let remaining = match i {
+                0 | 1 => 10. - pet.age,
+                SAPLING => sapling::LIFETIME - pet.age,
+                _ => FOREST_TIME - self.forest.as_ref().map_or(0., |f| f.age),
+            };
+            if pet.hp <= 0. || remaining <= 0. {
                 a.fx.debris("grove-leaf", pt(pet.p, 20.), 7, WHITE, 100.);
                 *p = None;
                 continue;
             }
             dec(&mut pet.cooldown);
             dec(&mut pet.flash);
-            let remaining = if i < 2 {
-                10. - pet.age
-            } else {
-                FOREST_TIME - self.forest.as_ref().map_or(0., |f| f.age)
-            };
             let growth = smooth(pet.age / 0.29) * smooth(remaining / 0.31);
-            if i == TREANT {
+            if i == SAPLING {
+                pet.little_treant(a, held, lane, growth);
+            } else if i == TREANT {
                 pet.treant(a, held, growth);
             } else {
                 bites += pet.bloom(a, held, i >= 2, growth);
@@ -509,7 +520,11 @@ impl Grove {
         (p.hp > 0.).then_some((
             p.p,
             p.hp / VITALITY[index],
-            if index == TREANT { 1.38 } else { 0.78 },
+            match index {
+                TREANT => 1.38,
+                SAPLING => 0.73,
+                _ => 0.78,
+            },
         ))
     }
     pub(in crate::roster) fn hurt_pet(&mut self, index: usize, damage: f32) {

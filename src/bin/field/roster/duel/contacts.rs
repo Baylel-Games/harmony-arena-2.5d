@@ -168,6 +168,13 @@ fn bind<const N: usize>(
     growth: &Growth<N>,
 ) {
     growth.sync(f, i, map.is_some());
+    if f.roster.hero() == Elder {
+        let grove = &mut f.roster.grove;
+        grove.lane = map.and_then(|m| {
+            let (p, _, _) = grove.pet(elder::SAPLING)?;
+            Some(m.sapling_order(i, p))
+        });
+    }
     let a = &mut f.roster.a;
     let legacy = !a.hero.new_kit();
     let mut solids = if legacy {

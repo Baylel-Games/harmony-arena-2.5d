@@ -7,7 +7,7 @@ pub(super) const SHARE: f32 = 290.;
 pub(super) const RESERVED: u32 = 3 * 60;
 pub(super) const LIFETIME: u32 = 7 * 60;
 pub(super) const REGEN: u16 = 5 * 60;
-pub(super) const FRACTION: f32 = 0.08;
+pub(super) const FRACTION: f32 = 0.096;
 
 #[derive(Clone, Copy)]
 pub(super) struct Globe {

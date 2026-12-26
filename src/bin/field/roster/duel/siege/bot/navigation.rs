@@ -99,7 +99,7 @@ impl Paths {
     }
 }
 
-pub(super) fn waypoint(from: V, to: V) -> V {
+pub(in crate::roster::duel::siege) fn waypoint(from: V, to: V) -> V {
     static PATHS: OnceLock<Paths> = OnceLock::new();
     PATHS.get_or_init(Paths::new).next(from, to)
 }

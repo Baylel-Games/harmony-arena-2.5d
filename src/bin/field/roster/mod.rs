@@ -490,9 +490,11 @@ impl Arena {
         // Holds and basic attacks have their own hero-specific clocks.
         // A release must never turn into a delayed shot or a second jump.
         self.dash_direction = O;
-        if let Some(slot) = [SHIFT, C, Q, E, R]
+        // Elder's initial wall press is a cast. Only subsequent throws use
+        // the live hold state, so releasing cannot queue extra spears.
+        if let Some(slot) = [SHIFT, C, Q, E, R, B]
             .into_iter()
-            .find(|&i| self.buttons.tap[i])
+            .find(|&i| self.buttons.tap[i] && (i != B || self.hero == Elder))
         {
             self.casts.clear();
             if self.cd[slot] <= tempo::BUFFER_TIME {

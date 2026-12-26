@@ -51,9 +51,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 }
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/17";
-pub(crate) const PREFIX: &str = "HA17-";
-pub(crate) const TWIN_PREFIX: &str = "TG16-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/18";
+pub(crate) const PREFIX: &str = "HA18-";
+pub(crate) const TWIN_PREFIX: &str = "TG17-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 // Siege is negotiated once, never inferred from the guest's menu. A duel
 // invite and its handshake remain byte-compatible with the arena release.
@@ -223,7 +223,7 @@ impl Invite {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-",
+            "TG15-", "HA17-", "TG16-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -448,7 +448,7 @@ mod tests {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-",
+            "TG15-", "HA17-", "TG16-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -462,14 +462,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA17-",
-            "TG16-",
-            "TG16-0123456789",
+            "HA18-",
+            "TG17-",
+            "TG17-0123456789",
             "http://localhost/",
-            "HA17-0123456789",
+            "HA18-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA17-{}", B64.encode([255u8; 49])),
+            &format!("HA18-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -505,7 +505,7 @@ mod tests {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-",
+            "TG15-", "HA17-", "TG16-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

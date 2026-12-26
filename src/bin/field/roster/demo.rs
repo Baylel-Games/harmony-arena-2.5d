@@ -108,8 +108,9 @@ impl Field {
                 // and spend its nine branches while backing away.
                 k.hero.attack_held = (10..110).contains(&n);
                 k.hero.giant = matches!(n, 123 | 162);
-                k.skills[2] = n == 204;
-                k.skills[0] = (272..=593).contains(&n);
+                k.skills[2] = n == 222;
+                k.hero.guard_held = (286..=602).contains(&n);
+                k.skills[0] = matches!(n, 189 | 1050);
                 k.mv = match n {
                     18..=39 => [0., 1.],
                     50..=71 => [0., -1.],
@@ -379,6 +380,7 @@ impl Field {
             }
             Elder => {
                 k.hero.giant = n == 4;
+                k.skills[0] = n == 31;
                 k.hero.attack_held = (44..148).contains(&n);
                 k.skills[1] = n == 157;
                 k.secondary = n == 279;

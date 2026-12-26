@@ -83,6 +83,9 @@ pub(super) enum Target {
     Unit(usize),
     Wild(usize),
     Post(usize),
+    // Only lane AI and its missiles use this. Players hit summons through
+    // the separate, fixed contact slots in duel::contacts.
+    Sapling { owner: usize, cast: u32 },
 }
 impl Target {
     pub(super) fn slot(self) -> usize {
@@ -92,6 +95,7 @@ impl Target {
             Self::Post(id) => 1 + id % PER_SIDE,
             Self::Unit(id) => 1 + PER_SIDE + id % TROOPS,
             Self::Wild(id) => 1 + PER_SIDE + TROOPS + id,
+            Self::Sapling { .. } => unreachable!("lane AI target has no map selection slot"),
         }
     }
     fn from_slot(team: usize, slot: usize) -> Self {
@@ -113,6 +117,7 @@ impl Target {
             Self::Unit(i) => 11 + i as u32,
             Self::Wild(i) => 80 + i as u32,
             Self::Post(i) => 100 + i as u32,
+            Self::Sapling { owner, cast } => 0x8000_0000 | (cast << 2) | owner as u32,
         }
     }
 }
@@ -466,7 +471,7 @@ impl<const N: usize> Battlefield<N> {
         match t {
             Target::Post(id) => self.posts[id].alive().then_some(self.posts[id].p),
             Target::Unit(id) => self.units[id].alive().then_some(self.units[id].p),
-            Target::Hero(_) => None,
+            Target::Hero(_) | Target::Sapling { .. } => None,
             Target::Wild(i) => self.wild[i].body(),
         }
     }
@@ -560,7 +565,7 @@ impl<const N: usize> Battlefield<N> {
             let span = len(delta);
             let radius = match target {
                 Target::Hero(_) => 32.,
-                Target::Unit(_) => 33.,
+                Target::Unit(_) | Target::Sapling { .. } => 33.,
                 Target::Wild(_) => 43.,
                 Target::Post(i) if self.posts[i].core() => 79.,
                 Target::Post(_) => 59.,
@@ -709,7 +714,7 @@ impl<const N: usize> Battlefield<N> {
                         // the maximum cast distance.
                         let near = smooth(sat((236. - dist(f.position, u.p)) / 126.));
                         let factor = match hero {
-                            Kumbaba => 1.16 + near * 0.51,
+                            Kumbaba => 1.16 + near * 0.29,
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
@@ -831,7 +836,8 @@ impl<const N: usize> Battlefield<N> {
         // much faster and keeps a ranged hero from sniping across the map.
         let rate = match attacker {
             None => 1.,
-            Some((Kumbaba | Colossus, _)) if self.pushing[id] => 2.22,
+            Some((Kumbaba, _)) if self.pushing[id] => 1.75,
+            Some((Colossus, _)) if self.pushing[id] => 2.22,
             Some(_) if self.pushing[id] => 1.,
             Some((Kumbaba | Colossus, _)) => {
                 if p.core() {

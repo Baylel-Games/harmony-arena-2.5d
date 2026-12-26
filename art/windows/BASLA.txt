@@ -1,5 +1,5 @@
 HARMONY ARENA   /   BAYLEL GAMES
-2.5D    /    v0.7.0    /    Windows x64
+2.5D    /    v0.7.1    /    Windows x64
 
 Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
 
@@ -81,6 +81,8 @@ TWIN GATES   /   İKİ KORİDOR
   daha az hasar alır. LOCKED yazan yapı için önce dıştakini yık.
   Bir kule seni hedef alınca uyarı sesi gelir. Kule altındaki
   rakibe vurursan kule odağını sana çevirebilir.
+• İki haritada da yalnızca takımının gördüğü rakipler görünür.
+  Kahramanlar 650, minyonlar 320 birim çevreyi gösterir.
 • U ile büyük haritayı aç veya kapat. Sarı ok sıradaki kuleyi
   gösterir. Üstteki küçük çubuklardan kulelerin canını izle.
   Vurulan kule haritada parıldar. Nişan aldığın hedefin canını
@@ -92,7 +94,7 @@ TWIN GATES   /   İKİ KORİDOR
   üzerinden geç. İlk 3 saniye rakip minyonun düşürdüğü küreyi
   sadece senin takımın alabilir. Dört saniye daha yerde kalır.
   Küre sana ve yakındaki takım arkadaşına 5 saniyede azami
-  canınızın %8’ini geri verir. Yeni küre süreyi yeniler.
+  canınızın %9,6’sını geri verir. Yeni küre süreyi yeniler.
 • Canın azalınca kendi core’unun gerisindeki artı işaretli alana
   dön. Düşersen 12 saniye sonra doğarsın. Bekleme süreleri
   işlemeye devam eder. XP kazanmayı sürdürürsün.
@@ -130,7 +132,9 @@ maç devam eder. Bot maçı ve antrenman duraklar.
 5  Bekonto    C ile av köpeklerini 6,2 saniyeliğine yolla.
               Q ile ağ at. 1–3 oku değiştirir.
 6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
-7  Elder      Sağ tıkla duvar kur, Q’yu basılı tutarak dalları at.
+7  Elder      Sağ tıkla duvar kur, basılı tutarak dalları at.
+              Q ile 65 canlı küçük Treant çağır. 550 birim içinde
+              nişan aldığın hedefe saldırır. Uzaklaşınca koridoru iter.
               C ile bitki dik, R ile orman çağır. E ile sarmaşığı
               farenle yönlendir. Rakip kahramana değince yanına
               çıkarsın. Iskalarsan tekrar E ile ucuna gidebilirsin.

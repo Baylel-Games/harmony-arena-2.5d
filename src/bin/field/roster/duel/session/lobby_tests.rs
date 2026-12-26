@@ -379,7 +379,7 @@ fn full_matches_and_rematches_finish_from_only_gameplay_commands() {
     }
 }
 
-const OPENERS: [usize; 4] = [Q, C, E, C];
+const OPENERS: [usize; 4] = [Q, C, E, Q];
 
 fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) -> u32 {
     let host = player_id == 0;
@@ -667,6 +667,15 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                         assert!(
                             map.progress[seat].has(key),
                             "client {id} missing skill on seat {seat}"
+                        );
+                    }
+                    // The short run sends Q with a simulated hitch and checks
+                    // that the remote Elder actually summoned a body on every
+                    // client. In the full victory run the defenders stand still.
+                    if !long {
+                        assert!(
+                            m.confirmed.players[3].roster.grove.sapling_id > 0,
+                            "client {id} missed Elder's Q"
                         );
                     }
                     println!(
