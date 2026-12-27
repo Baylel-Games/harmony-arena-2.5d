@@ -1,6 +1,8 @@
 use super::*;
 use super::{camera::View, sync::Match};
-use crate::net::{Link, Notice, Route};
+use crate::net::Route;
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
+use crate::net::{Link, Notice};
 use std::sync::mpsc::TryRecvError;
 mod party;
 mod weather;
@@ -20,6 +22,7 @@ pub(super) struct Room {
     pub invite: Option<String>,
     pub note: &'static str,
     pub error: Option<&'static str>,
+    #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
     pub link: Option<Link>,
     pub party: Option<Party>,
     pub route: Option<Route>,
@@ -39,6 +42,7 @@ impl Room {
                 "CONNECTING"
             },
             error: None,
+            #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
             link: None,
             party: None,
             route: None,
@@ -61,7 +65,9 @@ impl Room {
                 })
             };
             self.note = if copied {
-                if cfg!(target_arch = "wasm32") {
+                if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+                    "SHARE THE ROOM CODE"
+                } else if cfg!(target_arch = "wasm32") {
                     "SHARE THE INVITE LINK"
                 } else {
                     "CODE COPIED"
@@ -71,6 +77,7 @@ impl Room {
             };
         }
     }
+    #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
     fn open(&mut self, text: &str) -> Result<(), &'static str> {
         let hero = self.hero as u8;
         self.link = Some(if self.side == 0 {
@@ -241,6 +248,28 @@ impl Game {
     fn in_match(&self) -> bool {
         self.battle.is_some() || self.three.is_some() || self.four.is_some()
     }
+    #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+    fn play_menu(&self) -> Option<(V, V)> {
+        // Use the same logical coordinates for drawing and consuming combat
+        // clicks. Keep the compact button below the local player's XP toast.
+        if !self.hud || self.tactical || self.preview || self.options().hero.is_none() {
+            return None;
+        }
+        let [w, h] = self.size;
+        if w > 610. {
+            return Some(([40., h - 25.], [56., 17.]));
+        }
+        let tight = w < 490. || h < 295.;
+        let gap = if tight { 6. } else { 12. };
+        let card = if tight { 36. } else { 46. };
+        let xp = if self.in_match() && self.twin {
+            36.
+        } else {
+            0.
+        };
+        let y = gap + card + xp + 4.;
+        Some(([gap + 28., y], [56., 17.]))
+    }
     fn local_match(&self) -> Option<(Hero, Phase)> {
         fn hero_and_phase<const N: usize>(m: &sync::Simulation<N>) -> (Hero, Phase) {
             (m.view.players[m.local].roster.hero(), m.view.phase)
@@ -322,6 +351,7 @@ impl Game {
     }
     fn poll(&mut self, scene: &mut Scene, assets: &Assets) -> Result<(), &'static str> {
         self.poll_party(scene, assets)?;
+        #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
         while let Some(r) = &mut self.room {
             let Some(link) = &r.link else { break };
             let notice = match link.from_net.try_recv() {
@@ -564,6 +594,12 @@ impl sfx::Bus {
     }
 }
 impl Play for Game {
+    #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+    fn paused(&self) -> bool {
+        // Freeze scene time (weather, animation and cinematics) too. A room
+        // still needs to exchange ticks, even when local input is suppressed.
+        crate::browser::paused() && !self.options().online
+    }
     fn text_input(&mut self, key: app::TextKey<'_>) -> bool {
         self.edit_code(key)
     }
@@ -644,6 +680,14 @@ impl Play for Game {
         }
     }
     fn update(&mut self, scene: &mut Scene, assets: &Assets, k: &Keys, angle: f32, dt: f32) {
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let neutral = Keys::default();
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let k = if crate::browser::paused() {
+            &neutral
+        } else {
+            k
+        };
         if let Some(r) = &mut self.reel {
             r.tick(scene, assets, dt);
             return;
@@ -679,9 +723,24 @@ impl Play for Game {
             keys.hero.attack_held = false;
             keys.hero.guard_held = false;
         }
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        if let (Some([px, py]), Some(([x, y], [w, h]))) = (keys.hero.click_at, self.play_menu()) {
+            if (px - x).abs() < w * 0.5 && (y..y + h).contains(&py) {
+                keys.primary = false;
+                keys.hero.click_at = None;
+                keys.hero.attack_held = false;
+                self.settings.block_mouse = true;
+            }
+        }
         let k = &keys;
         #[cfg(target_arch = "wasm32")]
         self.browser_input(scene);
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        if self.action == 3 && self.room.is_none() {
+            self.action = 0;
+            self.leave(scene);
+            return;
+        }
         let action = std::mem::take(&mut self.action).max(k.hero.online);
         if (k.hero.trailer || action == 4) && self.room.is_none() && self.solo.hero == 0 {
             if let Ok(reel) = reel::Reel::new(assets, self.size) {
@@ -1012,6 +1071,28 @@ impl Play for Game {
         }
     }
     fn ui(&mut self, ui: &mut Ui, input: &UiInput) -> app::Ask {
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let inactive = UiInput::default();
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let input = {
+            let ctx = self.options();
+            let editing = self
+                .room
+                .as_ref()
+                .and_then(|r| r.party.as_ref())
+                .is_some_and(|p| p.edit.is_some());
+            crate::browser::frame(
+                self.in_match() || (!ctx.room && !ctx.picker),
+                ctx.online,
+                self.settings.open,
+                editing,
+            );
+            if crate::browser::paused() {
+                &inactive
+            } else {
+                input
+            }
+        };
         self.size = ui.size;
         if self.snare || self.observer.is_some() {
             return app::Ask::Nothing;
@@ -1072,6 +1153,13 @@ impl Play for Game {
         if self.has_menu() {
             let ctx = self.options();
             let clicked = ctx.picker && !was_open && self.settings.launcher(ui, input);
+            #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+            let clicked = clicked
+                || (!was_open
+                    && playing
+                    && self.play_menu().is_some_and(|([x, y], size)| {
+                        interface::button(ui, input, x, y, size, interface::COOL, "P  MENU")
+                    }));
             if self.settings.update(raw, clicked) {
                 self.input = Command::default();
                 self.action = 0;

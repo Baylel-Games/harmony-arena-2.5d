@@ -29,6 +29,7 @@ impl Match {
     pub fn new(assets: &Assets, heroes: [Hero; 2], local: usize) -> Result<Self, String> {
         Self::on_map(assets, heroes, local, false)
     }
+    #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
     pub fn ingest(&mut self, data: Packet) -> Result<(), &'static str> {
         self.receive(1 - self.local, data)
     }

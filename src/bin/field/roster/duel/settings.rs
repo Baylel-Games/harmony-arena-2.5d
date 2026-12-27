@@ -177,7 +177,10 @@ impl Settings {
         }
         self.muted = sound.muted();
         let gain = |v: u8| v as f32 * 0.01;
-        sound.volume(gain(self.levels.master));
+        let master = gain(self.levels.master);
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let master = if crate::browser::muted() { 0.0 } else { master };
+        sound.volume(master);
         sound.effects_volume(if reel { 0. } else { gain(self.levels.effects) });
         sound.music_volume(if music && !reel {
             gain(self.levels.music)

@@ -20,6 +20,10 @@ node art/web/serve.mjs
 
 `http://127.0.0.1:8787/` adresini aç. Yayın için `out/web` içeriğini HTTPS üzerinde aynı klasör yapısıyla sun. Tüm parçalar ve `pkg/snippets` gereklidir.
 
+### Playgama paketi
+
+[Playgama sürümü ve testleri](art/playgama/README.md) ayrı bir `out/playgama` klasörü kullanır. Bu sürümde F7 ile özel bir oda açılır, F8 ile sekiz karakterlik kod girilir. P menüyü açar. Odalar yalnızca Playgama sürümündeki oyuncuları bir araya getirir.
+
 ## Oyun
 
 Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Dört arkadaş aynı kodla lobiye girip **Arena’da herkes herkese** veya **Twin Gates’te 2’ye 2** oynayabilir. İki haritada da çevrim içi 1’e 1 seçeneği var. Yedi kahramanı antrenmanda veya Twin Gates’te bota karşı deneyebilirsin.

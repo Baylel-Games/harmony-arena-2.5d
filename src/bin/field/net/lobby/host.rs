@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+pub(super) mod playgama;
+
 struct Peer {
     serial: u64,
     out: async_channel::Sender<Wire>,
@@ -17,16 +20,16 @@ enum Mail {
 
 // Serial numbers distinguish an old stream draining its last notifications
 // from a new friend who has just been assigned the very same player number.
-struct Host<'a> {
+struct Host {
     state: State,
-    tx: &'a Inbox,
+    tx: Inbox,
     peers: [Option<Peer>; 4],
     serial: u64,
     frames: [u32; 4],
     activity: Instant,
 }
 
-impl Host<'_> {
+impl Host {
     fn current(&self, id: usize, serial: u64) -> bool {
         self.peers[id].as_ref().is_some_and(|p| p.serial == serial)
     }
@@ -155,7 +158,7 @@ fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
     let (source, mut sender) = async_channel::channel(4);
     let mut host = Host {
         state,
-        tx: &tx,
+        tx: tx.clone(),
         peers: [
             None,
             None,
@@ -179,6 +182,7 @@ fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
     }
 }
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 async fn peer(
     incoming: iroh::endpoint::Incoming,
     secret: [u8; 16],
@@ -229,6 +233,7 @@ async fn peer(
     res
 }
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 pub(super) async fn serve(
     ep: &Endpoint,
     state: State,
@@ -242,7 +247,7 @@ pub(super) async fn serve(
     tokio::pin!(serve);
     let mut host = Host {
         state,
-        tx,
+        tx: tx.clone(),
         peers: Default::default(),
         serial: 0,
         frames: [0; 4],

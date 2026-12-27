@@ -11,6 +11,9 @@ pub(super) const CYAN: Colour = [103, 234, 216, 255];
 pub(super) const ROSE: Colour = [255, 133, 110, 255];
 
 fn network_label(route: crate::net::Route) -> (String, Colour) {
+    if route.region == "PLAYGAMA" {
+        return ("PLAYGAMA RELAY".into(), CYAN);
+    }
     let path = if route.direct {
         "DIRECT".to_owned()
     } else if route.region.is_empty() {
@@ -76,9 +79,13 @@ impl Game {
     pub(super) fn entry_ui(&mut self, ui: &mut Ui, input: &UiInput) {
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        let rooms = crate::browser::available();
+        #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
+        let rooms = true;
         if self.solo.roster.picking {
             let trailer = !self.twin || w >= 488.;
-            let n = 3. + (trailer as u8 + self.twin as u8) as f32;
+            let n = 1. + if rooms { 2. } else { 0. } + (trailer as u8 + self.twin as u8) as f32;
             let bw = ((w - 10.) / n).floor().min(143.) - 4.;
             let bh = if h < 315. { 15. } else { 21. };
             let y = h - bh - if h < 315. { 5. } else { 9. };
@@ -118,33 +125,37 @@ impl Game {
                 }
             }
             let host = first + dx * if self.twin { 2. } else { 1. };
-            if button(
-                ui,
-                input,
-                host,
-                y,
-                [bw, bh],
-                CYAN,
-                if tight { "F7 HOST" } else { "F7  CREATE LOBBY" },
-            ) {
+            if rooms
+                && button(
+                    ui,
+                    input,
+                    host,
+                    y,
+                    [bw, bh],
+                    CYAN,
+                    if tight { "F7 HOST" } else { "F7  CREATE LOBBY" },
+                )
+            {
                 self.action = 1;
             }
-            if button(
-                ui,
-                input,
-                host + dx,
-                y,
-                [bw, bh],
-                CYAN,
-                if tight { "F8 JOIN" } else { "F8  JOIN CODE" },
-            ) {
+            if rooms
+                && button(
+                    ui,
+                    input,
+                    host + dx,
+                    y,
+                    [bw, bh],
+                    CYAN,
+                    if tight { "F8 JOIN" } else { "F8  JOIN CODE" },
+                )
+            {
                 self.action = 2;
             }
             if trailer
                 && button(
                     ui,
                     input,
-                    host + 2. * dx,
+                    host + if rooms { 2. * dx } else { 0. },
                     y,
                     [bw, bh],
                     BONE,
@@ -153,7 +164,7 @@ impl Game {
             {
                 self.action = 4;
             }
-        } else if w > 390. {
+        } else if rooms && w > 390. {
             let y = if h < 295. || w < 490. { 38. } else { 67. };
             let dx = if h < 295. || w < 490. { 6. } else { 12. };
             let l = w - dx - 127.;
@@ -530,6 +541,7 @@ impl Game {
             && w > 610.
             && matches!(d.phase, Phase::Ready(_) | Phase::Live(_))
         {
+            #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
             ui.label(17., h - 20., 1., COOL, "ESC  MENU");
             if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
                 ui.label(88., h - 20., 1., BONE, "F8 LOBBY");

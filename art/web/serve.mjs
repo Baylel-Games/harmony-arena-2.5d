@@ -4,8 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "out", "web");
-const port = Number(process.argv[2] || process.env.PORT || 8787);
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "out", process.argv.includes("--playgama") ? "playgama" : "web");
+const port = Number(process.argv.slice(2).find(arg => !arg.startsWith("--")) || process.env.PORT || 8787);
 const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm", ".png": "image/png", ".svg": "image/svg+xml" };
 http.createServer((req, res) => {
   let name;

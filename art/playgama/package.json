@@ -1,0 +1,8 @@
+{
+  "name": "afor-playgama",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@playgama/bridge": "2.5.3"
+  }
+}

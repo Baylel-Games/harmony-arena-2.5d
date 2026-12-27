@@ -2,15 +2,30 @@
 //! assigns stable player ids, commits the roster before forwarding controls,
 //! and sends an ordered, sender-tagged copy of each input to every other peer.
 use super::*;
+#[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+pub use host::playgama::{Code, Lobby};
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 mod code;
 mod host;
 mod state;
 mod wire;
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 pub use code::Code;
 pub use state::{Action, Member, State};
 use wire::Wire;
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 const GAME: &[u8] = b"baylel/harmony-arena/lobby/16";
+pub const CODE_LEN: usize = if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+    8
+} else {
+    12
+};
+pub const CODE_BLANK: &str = if CODE_LEN == 8 {
+    "---- ----"
+} else {
+    "---- ---- ----"
+};
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";
@@ -25,15 +40,18 @@ pub enum Event {
 }
 
 type Inbox = mpsc::SyncSender<Event>;
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 type Controls = async_channel::Receiver<(u32, Action)>;
 type ResultNet<T> = Result<T, &'static str>;
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 pub struct Lobby {
     pub events: mpsc::Receiver<Event>,
     outbound: async_channel::Sender<(u32, Action)>,
     stop: Option<oneshot::Sender<()>>,
 }
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 impl Drop for Lobby {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
@@ -42,6 +60,7 @@ impl Drop for Lobby {
     }
 }
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 impl Lobby {
     pub fn host(hero: u8, siege: bool, relay_only: bool) -> ResultNet<Self> {
         Self::open(hero, None, siege, relay_only)
@@ -107,6 +126,7 @@ impl Lobby {
 
 // One reader and one writer per connection. Never cancel and restart a
 // partially read frame when the other direction has data ready to send.
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 async fn transport<T>(
     (conn, mut send, mut recv): (Connection, SendStream, RecvStream),
     mut outbound: async_channel::Receiver<T>,
@@ -177,6 +197,7 @@ async fn transport<T>(
     tokio::select! {result=reader=>result,result=writer=>result,_=paths=>Ok(())}
 }
 
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 async fn guest(ep: &Endpoint, code: Code, hero: u8, tx: &Inbox, rx: Controls) -> ResultNet<()> {
     let establish = async {
         let invite = code.lookup(ep).await?;

@@ -568,7 +568,11 @@ impl Field {
                         ui.rect(sym, center_y - 3., 1., 7., color);
                     }
                 }
-                let names = if tab_w >= 135. {
+                #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+                let rooms = crate::browser::available();
+                #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
+                let rooms = true;
+                let names = if rooms && tab_w >= 135. {
                     ["ARENA  /  FFA", "TWIN GATES  /  2V2"]
                 } else {
                     ["ARENA", "TWIN GATES"]
@@ -590,6 +594,12 @@ impl Field {
                     "PUSH ONE LANE   /   BREAK THE ENEMY CORE"
                 } else {
                     "PRACTICE   /   ONLINE 1V1 OR FREE FOR ALL"
+                };
+                #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+                let info = if !*twin && !crate::browser::available() {
+                    "PRACTICE"
+                } else {
+                    info
                 };
                 mid(ui, cx, y + bar_h + 9., 1., [156, 183, 208, 255], info);
             }
@@ -1407,8 +1417,13 @@ impl Field {
         if self.roster.picking {
             return "Select a hero    1-7".into();
         }
+        let menu = if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+            "P"
+        } else {
+            "ESC"
+        };
         format!(
-            "{}   WASD move   CTRL walk   F1-F6/7 heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7 heroes   {menu} menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }
