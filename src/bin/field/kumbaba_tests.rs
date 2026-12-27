@@ -45,6 +45,33 @@ fn three_swings_and_single_hit_per_cut() {
 }
 
 #[test]
+fn ground_combo_loops_at_the_same_pace_on_hold_and_buffered_clicks() {
+    for hz in [30, 60, 120] {
+        let interval = 2 * hz / 5; // 0.4 seconds between swing starts
+        for hold in [true, false] {
+            let (mut scene, mut f) = practice();
+            f.position = along(TARGETS[1], [-1., 0.], 58.);
+            for frame in 0..6 * interval {
+                let mut keys = Keys::default();
+                keys.hero.attack_held = hold;
+                // Queue each subsequent cut 0.1 seconds before it can start.
+                keys.primary = frame == 0
+                    || (!hold && frame < 5 * interval && frame % interval == 3 * interval / 4);
+                step(&mut f, &mut scene, keys, hz);
+                assert_eq!(
+                    f.ward.swings.iter().sum::<u32>(),
+                    1 + frame / interval,
+                    "hz {hz}, hold {hold}, frame {frame}"
+                );
+            }
+            step(&mut f, &mut scene, Keys::default(), hz);
+            assert_eq!(f.ward.swings, [2, 2, 2]);
+            assert_eq!(f.combat.hits, [0, 6]);
+        }
+    }
+}
+
+#[test]
 fn next_slash_radius_tracks_the_combo_window_and_momentum() {
     let (_, mut f) = practice();
     let w = &mut f.ward;
@@ -222,6 +249,7 @@ fn flurry_in_practice_ignores_swaps_and_does_not_buffer_a_late_dash() {
         ..Default::default()
     };
     step(&mut f, &mut scene, keys, 120);
+    assert_eq!(f.ward.recharge(5), (25., 25.));
     keys.secondary = false;
     keys.hero.choose = Hero::Bekonto as u8 + 1;
     keys.hero.dash = true;

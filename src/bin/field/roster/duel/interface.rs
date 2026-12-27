@@ -450,7 +450,25 @@ impl Game {
                 if w >= 530. {
                     label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
                 }
-                for (p, index, color) in [(&**me, local, CYAN), (&**them, 1 - local, ROSE)] {
+                if !hidden && me.combat.target == Some(0) {
+                    me.combat.highlight(ui, marks);
+                }
+                if !hidden && enemy.hurt > 0. && !tight {
+                    let [px, py] = over;
+                    ui.rect(
+                        px - 16.,
+                        py - 49.,
+                        32. * sat(enemy.hp / enemy.hero.hp()),
+                        2.,
+                        ROSE,
+                    );
+                }
+                // Read the actual timers on the other player's target. A grab
+                // alone should not show a stun badge.
+                for (p, index, color, status) in [
+                    (&**me, local, CYAN, &enemy.foes[0]),
+                    (&**them, 1 - local, ROSE, &me.roster.a.foes[0]),
+                ] {
                     if (index != local && p.ward.concealed())
                         || p.ward.phasing()
                         || p.roster.knocked_out()
@@ -473,10 +491,31 @@ impl Game {
                     } else {
                         l + 45.
                     };
-                    let py = py.max(top + 5.);
+                    let badge = if status.stun > 0. {
+                        "STUNNED"
+                    } else {
+                        "ROOTED"
+                    };
+                    let badge_half = width(badge, 1.) * 0.5 + 4.;
+                    let show_badge = matches!(d.phase, Phase::Live(_))
+                        && (status.stun > 0. || status.net > 0.)
+                        && a.hp > 0.
+                        && (0.0..=w).contains(&px);
+                    let top = if show_badge {
+                        // On compact screens the score sits below both panels.
+                        top.max(if w < 421. { sy + 20. } else { l + bh + 17. })
+                    } else {
+                        top
+                    };
+                    let py = py.max(top + if show_badge { 19. } else { 5. });
                     for i in 0..4 {
                         let n = i as f32;
                         ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                    }
+                    let badge_x = px.clamp(badge_half, (w - badge_half).max(badge_half));
+                    if show_badge {
+                        ui.rect(badge_x - badge_half, py - 19., badge_half * 2., 12., INK);
+                        label(ui, badge_x, py - 17., 1., GOLDEN, badge);
                     }
                     let hit = d.labels[index];
                     let age = d.frame.saturating_sub(hit.at);
@@ -503,9 +542,20 @@ impl Game {
                         tint[3] = (255. * sat((34 - age) as f32 / 10.)) as u8;
                         let sz = if tight || msg.len() > 5 { 1. } else { 2. };
                         let len = width(&msg, sz);
-                        let ox = if index == local { -1. } else { 1. } * 12.;
-                        let x = (px + ox - len / 2.).clamp(2., (w - len - 2.).max(2.));
-                        let y = (py - 9. - sz * 7. - age as f32 * 0.48).max(top);
+                        let mut cx = px + if index == local { -12. } else { 12. };
+                        let mut y = py - 9. - sz * 7. - age as f32 * 0.48;
+                        if show_badge {
+                            // Reserve the first row for control. In a tight
+                            // crop let damage float beside the badge instead.
+                            y -= 14.;
+                            if top + sz * 7. + 6. > py - 19. {
+                                let side = if badge_x < w * 0.5 { 1. } else { -1. };
+                                cx = badge_x + side * (badge_half + len * 0.5 + 6.);
+                            }
+                            y = y.max(top + 2.);
+                        }
+                        let x = (cx - len / 2.).clamp(3., (w - len - 3.).max(3.));
+                        let y = y.max(top);
                         ui.rect(
                             x.round() - 3.,
                             y.round() - 2.,
@@ -530,19 +580,6 @@ impl Game {
                     let len = width(cc, 1.) + 10.;
                     ui.rect(l, l + bh + 2., len, 13., INK);
                     label(ui, l + len * 0.5, l + bh + 5., 1., ROSE, cc);
-                }
-                if !hidden && me.combat.target == Some(0) {
-                    me.combat.highlight(ui, marks);
-                }
-                if !hidden && enemy.hurt > 0. && !tight {
-                    let [px, py] = over;
-                    ui.rect(
-                        px - 16.,
-                        py - 49.,
-                        32. * sat(enemy.hp / enemy.hero.hp()),
-                        2.,
-                        ROSE,
-                    );
                 }
                 if w > 665. {
                     ui.label(w - 82., h - 21., 1., COOL, "F9  LEAVE");

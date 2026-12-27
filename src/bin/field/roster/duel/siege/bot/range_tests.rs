@@ -11,7 +11,7 @@ fn ranged_bots_approach_before_shooting_and_respect_the_reach_limit() {
         let reach = 450.;
         assert_eq!(attack_range(&d.players[0]), reach);
         // Keep the delayed sighting fixed across every button cadence.
-        d.stage([HOME, add(HOME, [451., 0.])]);
+        d.stage([HOME, add(HOME, [676., 0.])]);
         let mut bot = ArenaBot::default();
         for frame in 0..=64 {
             d.frame = frame;
@@ -30,6 +30,21 @@ fn ranged_bots_approach_before_shooting_and_respect_the_reach_limit() {
                 _ => {}
             }
         }
+        // Skills can fire on approach without starting a basic attack.
+        d.stage([HOME, add(HOME, [675., 0.])]);
+        let mut cast = false;
+        for frame in 65..=130 {
+            d.frame = frame;
+            let k = bot.command(&d, 0).keys();
+            assert!(!k.primary && !k.hero.attack_held, "{hero:?}");
+            cast |= match hero {
+                Scorch | StarBoy => k.skills[1],
+                Bekonto => k.skills[0],
+                Abaraku | Elder => k.secondary,
+                _ => unreachable!(),
+            };
+        }
+        assert!(cast, "{hero:?} never used a skill at range");
         // Isolate normal attacks from a ready net or wall.
         d.players[0].roster.a.cd[B..].fill(5.);
         for gap in [reach + 1., reach] {

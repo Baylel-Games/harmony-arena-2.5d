@@ -2,7 +2,7 @@
 //! point, never toward a client camera or the nearest hidden actor.
 use super::*;
 
-const RANGE: f32 = tempo::RANGED_REACH;
+const RANGE: f32 = tempo::SKILL_REACH;
 const SPEED: f32 = 476.;
 // Parking the tip should still give the original time to catch a crossing.
 const GUIDE_TIME: f32 = 840. / SPEED;

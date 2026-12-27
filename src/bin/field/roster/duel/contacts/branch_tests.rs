@@ -56,7 +56,8 @@ fn varek_stake_and_flame_respect_the_last_branch_and_the_open_gap() {
             play(&mut d, &mut b, 1, at(slot, elder), 24);
             let damage = if slot == C { 34. } else { 30. };
             if slot == C {
-                assert_eq!(d.control(0).net > 0., open);
+                assert_eq!(d.control(0).stun > 0., open);
+                assert_eq!(d.players[1].roster.a.shield > 0., open);
                 assert_eq!(d.players[1].roster.varek.cast.unwrap().hit, open);
             } else {
                 play(&mut d, &mut b, 1, at(L, elder), 50);

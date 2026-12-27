@@ -28,7 +28,7 @@ fn pillar(f: &mut Field, at: V) {
 
 #[test]
 fn varek_all_three_lashes_gain_reach_without_extra_power_or_tracking_after_contact() {
-    for (range, damage) in [(253.8, 56.), (291.87, 56.), (292., 0.)] {
+    for (range, damage) in [(291.87, 56.), (335.6505, 56.), (336., 0.)] {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-range, 0.], O]);
         play(&mut d, &mut b, 0, whip(false, O), 80);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
@@ -45,33 +45,31 @@ fn varek_all_three_lashes_gain_reach_without_extra_power_or_tracking_after_conta
 }
 
 #[test]
-fn varek_snare_has_one_contact_reels_to_gap_and_replays_identically() {
+fn varek_whipnado_deals_six_pulses_without_capturing_and_replays_identically() {
     for siege in [false, true] {
-        for (range, gap, damage) in [(425., 145., 16.), (90., 90., 16.), (426., 426., 0.)] {
+        for range in [240., 241.] {
             let (mut d, mut b) = game([Varek, Scorch], siege, [[-range, 0.], O]);
             let [start, victim] = d.players.each_ref().map(|f| f.position);
-            play(&mut d, &mut b, 0, at(B, victim), 13);
+            let per_turn = if range <= 240. { 6.6125 } else { 0. };
+            play(&mut d, &mut b, 0, at(B, victim), 14);
             assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
-            assert!(!d.captured(1));
-            play(&mut d, &mut b, 0, Command::default(), 1);
-            assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
-            assert_eq!(d.captured(1), damage > 0.);
-            assert_eq!(d.players[0].roster.a.total[B], 8.);
-            play(&mut d, &mut b, 0, Command::default(), 4);
-            near(dist(start, d.players[1].position), range);
             let mut replay = d.clone();
             for state in [&mut d, &mut replay] {
-                play(state, &mut b, 0, Command::default(), 8);
-                near(dist(start, state.players[1].position), (range + gap) * 0.5);
-                play(state, &mut b, 0, Command::default(), 8);
-                near(dist(start, state.players[1].position), gap);
-                assert!(!state.captured(1));
-                assert_eq!(state.players[1].roster.a.hp, Scorch.hp() - damage);
-                if damage > 0. {
-                    let c = state.players[0].roster.varek.cast.unwrap();
-                    near(dist(c.goal, state.players[1].position), 0.);
-                    assert!(c.hit);
+                for turn in 1..=6 {
+                    play(state, &mut b, 0, Command::default(), 1);
+                    let hp = state.players[1].roster.a.hp;
+                    let expected = Scorch.hp() - per_turn * turn as f32;
+                    assert!((hp - expected).abs() < 0.0001, "turn {turn}: {hp} vs {expected}");
+                    assert!(!state.captured(1));
+                    near(dist(start, state.players[1].position), range);
+                    let frames = if turn == 6 { 15 } else { 29 };
+                    play(state, &mut b, 0, Command::default(), frames);
+                    assert_eq!(state.players[1].roster.a.hp, hp);
                 }
+                let actor = &state.players[0].roster;
+                assert!(actor.varek.cast.is_none());
+                assert_eq!(actor.a.total[B], 8.);
+                assert_eq!(actor.a.uses[B], 1);
                 play(state, &mut b, 0, at(L, victim), 1);
                 assert_eq!(state.players[0].roster.a.uses[L], 1);
             }
@@ -81,76 +79,72 @@ fn varek_snare_has_one_contact_reels_to_gap_and_replays_identically() {
 }
 
 #[test]
-fn varek_snare_stops_on_first_enemy_in_a_lane_and_can_reel_a_minion() {
+fn varek_whipnado_hits_enemies_on_both_sides_and_lane_troops_but_not_allies() {
     let (mut d, mut b) = game(
         [Varek, Scorch, Saya, Elder],
         true,
-        [[-415., 0.], O, [-318., 0.], [-102., 0.]],
+        [O, [-184., 0.], [0., 160.], [184., 0.]],
     );
-    let [start, far, ally, ..] = d.players.each_ref().map(|f| f.position);
-    let mut minion = d.clone();
-    play(&mut d, &mut b, 0, at(B, far), 34);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
-    assert_eq!(d.players[2].roster.a.hp, Saya.hp());
-    assert_eq!(d.players[2].position, ally);
-    assert_eq!(d.players[3].roster.a.hp, Elder.hp() - 16.);
-    near(dist(start, d.players[3].position), 145.);
-
+    let [start, target, ..] = d.players.each_ref().map(|f| f.position);
     let id = siege::TROOPS * 2 - 1;
-    let u = &mut minion.siege.as_mut().unwrap().units[id];
+    let u = &mut d.siege.as_mut().unwrap().units[id];
     u.team = 1;
-    u.p = add(start, [250., 0.]);
+    u.p = add(start, [0., -160.]);
     u.hp = 80.;
-    play(&mut minion, &mut b, 0, at(B, far), 34);
-    let u = minion.siege.as_ref().unwrap().units[id];
-    assert!(u.hp > 0. && u.hp < 80.);
-    near(dist(start, u.p), 145.);
-    assert_eq!(minion.players[3].roster.a.hp, Elder.hp());
+    play(&mut d, &mut b, 0, at(B, target), 15);
+    assert!((Scorch.hp() - d.players[1].roster.a.hp - 6.6125).abs() < 0.0001);
+    assert_eq!(d.players[2].roster.a.hp, Saya.hp());
+    assert!((Elder.hp() - d.players[3].roster.a.hp - 6.6125).abs() < 0.0001);
+    assert!(d.siege.as_ref().unwrap().units[id].hp < 80.);
 }
 
 #[test]
-fn varek_snare_interrupts_a_live_dash_and_releases_on_cover_stun_or_swap() {
-    let (mut d, mut b) = game([Varek; 2], false, [[-398., 0.], O]);
+fn varek_whipnado_moves_at_ninety_percent_and_can_end_early() {
+    let (mut d, mut b) = game([Varek, Scorch], false, [[-190., 0.], O]);
     let start = d.players[0].position;
-    play(&mut d, &mut b, 0, at(B, HOME), 5);
-    play(&mut d, &mut b, 1, at(SHIFT, start), 9);
-    assert!(d.players[1].position[0] < HOME[0]);
-    assert_eq!(d.players[1].roster.a.hp, Varek.hp() - 16.);
-    assert!(d.players[1].roster.varek.cast.is_none());
-    assert!(d.captured(1));
-    play(&mut d, &mut b, 1, switch_to(Saya), 5);
-    assert_eq!(d.players[1].roster.hero(), Varek);
-    for cancel in 0..3 {
+    let mut keys = Keys::default();
+    keys.skills[2] = true;
+    keys.mv = [0., 1.];
+    play(&mut d, &mut b, 0, Command::free_point(&keys, HOME), 10);
+    near(dist(d.players[0].position, start), 252. * 0.9 / 6.);
+    for cancel in [B, SHIFT, Q] {
         let mut state = d.clone();
-        let prior = state.players[1].position;
-        match cancel {
-            0 => pillar(&mut state.players[0], add(start, [170., 0.])),
-            1 => state.players[1].roster.a.foes[0].stun = 0.3,
-            _ => play(&mut state, &mut b, 0, switch_to(Saya), 1),
+        if cancel == Q {
+            state.players[1].roster.a.foes[0].stun = 0.3;
         }
-        play(&mut state, &mut b, 0, Command::default(), 18);
-        assert!(!state.captured(1));
-        assert!(dist(prior, state.players[1].position) < 6.);
+        play(&mut state, &mut b, 0, at(cancel, HOME), 1);
+        let actor = &state.players[0].roster;
+        if cancel == SHIFT {
+            assert_eq!(actor.varek.cast.unwrap().kind, varek::Move::Pursuit);
+        } else {
+            assert!(actor.varek.cast.is_none());
+        }
+        assert_eq!(actor.a.uses[B], 1);
+        assert!(actor.a.cd[B] > 7.);
+        play(&mut state, &mut b, 0, Command::default(), 40);
+        assert_eq!(state.players[1].roster.a.hp, Scorch.hp());
     }
 }
 
 #[test]
-fn varek_parry_or_cover_prevents_snare_and_miss_releases_at_frame_28() {
+fn varek_whipnado_respects_parry_and_checks_cover_each_turn() {
     for blocked in [true, false] {
-        let (mut d, mut b) = game([Varek, Saya], false, [[-290., 0.], O]);
+        let (mut d, mut b) = game([Varek, Saya], false, [[-210., 0.], O]);
         let start = d.players[0].position;
         if blocked {
-            pillar(&mut d.players[0], add(start, [145., 0.]));
+            pillar(&mut d.players[0], add(start, [105., 0.]));
         } else {
             play(&mut d, &mut b, 1, at(E, start), 1);
         }
-        play(&mut d, &mut b, 0, at(B, HOME), 28);
+        play(&mut d, &mut b, 0, at(B, HOME), 15);
         assert_eq!(d.players[1].roster.a.hp, Saya.hp());
         assert_eq!(d.players[1].roster.swallow.parries, (!blocked) as u32);
         assert!(!d.captured(1));
-        assert!(!d.players[0].roster.varek.cast.unwrap().hit);
-        play(&mut d, &mut b, 0, at(L, HOME), 1);
-        assert_eq!(d.players[0].roster.a.uses[L], 1);
+        if blocked {
+            d.players[0].roster.a.walls = d.players[1].roster.a.walls.clone();
+            play(&mut d, &mut b, 0, Command::default(), 30);
+            assert!((Saya.hp() - d.players[1].roster.a.hp - 6.6125).abs() < 0.0001);
+        }
     }
 }
 
@@ -240,11 +234,12 @@ fn varek_pursuit_stops_at_walls_recharges_in_sequence_and_survives_live_switch()
     play(&mut swapped, &mut b, 0, switch_to(Varek), 1);
     assert_eq!(swapped.players[0].roster.hero(), Varek);
     assert_eq!(swapped.players[0].roster.a.charges[SHIFT], Some(0));
-    play(&mut d, &mut b, 0, Command::default(), 265);
+    // At 60 Hz each charge takes 270 frames. We already played 35 above.
+    play(&mut d, &mut b, 0, Command::default(), 270 - 35);
     assert_eq!(d.players[0].roster.a.charges[SHIFT], Some(0));
     play(&mut d, &mut b, 0, Command::default(), 1);
     assert_eq!(d.players[0].roster.a.charges[SHIFT], Some(1));
-    play(&mut d, &mut b, 0, Command::default(), 299);
+    play(&mut d, &mut b, 0, Command::default(), 270 - 1);
     assert_eq!(d.players[0].roster.a.charges[SHIFT], Some(1));
     play(&mut d, &mut b, 0, Command::default(), 1);
     assert_eq!(d.players[0].roster.a.charges[SHIFT], Some(2));

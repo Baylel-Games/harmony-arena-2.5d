@@ -43,8 +43,13 @@ Rakip görüşten çıkınca işareti küçük haritadan ve **U** haritasından 
 Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. Her yeni seviye bir puan daha verir. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca. Kumbaba’nın Tab yeteneği R ile birlikte gelir.
 
 - Simgedeki **+** işaretine tıkla ya da **Ctrl** ile yetenek tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu, **Ctrl+Boşluk** ile özel zıplamayı açarsın.
-- [Varek](oynanis.md#varek) için **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** açılabilir. **Ctrl+sağ tık** ile zinciri, **Ctrl+Shift** ile iki haklı atılmayı, **Ctrl+Boşluk** ile havada kırbaç vurup rakibin üzerinden yükselmeyi öğrenirsin. İlk zıplama ücretsizdir. **4. seviyeden** itibaren **Ctrl+R** ile Kıyamet Çanı’nı açabilirsin. Çan rakip kahramanları ve minyonları işaretler. Yapılara hasar vermez.
-- Puan biriktirebilirsin. 7. seviyeye kadar toplam yedi puan kazanırsın. Bekonto’nun ok seçimi her zaman serbesttir.
+- [Varek](oynanis.md#varek) için **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** açılabilir.
+  - **Ctrl+sağ tık** ile Whipnado’yu aç. Kırbacın 3 saniye boyunca 240 birim içindeki rakiplere altı kez vurur. Vuruş başına 6,6125, altı isabette toplam 39,675 temel hasar verirsin.
+  - **Ctrl+C** ile Gümüş Kazık’ı aç. İleri atılırken dokunulmazsın. İsabet edersen rakibi 0,8 saniye sersemletip geriye takla atarsın. Takla sırasında hasar alabilirsin. Yapı dışındaki bir hedefin canını azaltan her kazık, kalkanını 30 puana yeniler. Kalkan hasar aldıkça tükenir ve birikmez.
+  - **Ctrl+Shift** ile iki atılma hakkı kazanırsın. Her 4,5 saniyede bir hak dolar. **Ctrl+Boşluk** ile havada kırbaç vurup rakibin üzerinden yükselmeyi öğrenirsin. İlk zıplama ücretsizdir.
+  - **4. seviyeden** itibaren **Ctrl+R** ile Kıyamet Çanı’nı açabilirsin. Çan rakip kahramanları ve minyonları işaretler. Yapılara hasar vermez.
+- [Bekonto](oynanis.md#bekonto) ile **Ctrl+E** tuşlarına basarak kapanları aç. Köprü girişini tutmak için merkez kapanı en fazla 277,875 birim uzağa yerleştir. Dış kapanlar merkezden 126,4 birim uzağa kurulur. Ok tipini değiştirmek için puan harcamazsın.
+- Puan biriktirebilirsin. 7. seviyeye kadar toplam yedi puan kazanırsın.
 - Takım arkadaşınla ayrı ayrı XP kazanırsınız. Pasif olarak her saniye **2 XP** alırsın. Yeniden doğmayı beklerken bu artış devam eder. Ele geçirdiğin kamp yaratıklarının yaptığı son vuruşlar sana yazılır.
 - Hayattayken **550 birim** yakınında bir rakip minyon ölürse **8 XP** kazanırsın. Mesafe, minyon öldüğü anda yerdeki konumunuzdan ölçülür. Kule ya da dost minyon son vuruşu yapsa bile menzildeki her takım arkadaşı ayrı ayrı 8 XP alır.
 - Son vuruşu sen yaparsan mesafeden bağımsız olarak **toplam 12 XP** kazanırsın. Örneğin koridorda iki arkadaşsanız ve minyonu sen kesersen sen 12, yakındaki arkadaşın 8 XP alır. Minyon sayacı (CS) yalnızca son vuruşu yapana yazılır.

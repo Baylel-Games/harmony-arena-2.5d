@@ -132,9 +132,8 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
         let start = f.position;
         repeat(&mut scene, &mut f, k, 120);
         let expected = match hero {
-            Kumbaba => 276.,
             Colossus => 216.,
-            Saya | Varek => 252.,
+            Kumbaba | Saya | Varek => 252.,
             _ => 240.,
         };
         assert!((dist(f.position, start) - expected).abs() < 0.1, "{hero:?}");
@@ -149,8 +148,8 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
 
 #[test]
 fn inferno_keeps_its_ue_expansion_and_front_only_hits_at_every_rate() {
-    close(inferno::NOSE + inferno::TRAVEL, 450.);
-    close(inferno::TRAVEL / inferno::SPEED, (2000. - 118.) / 4300.);
+    close(inferno::NOSE + inferno::TRAVEL, 675.);
+    close(inferno::TRAVEL / inferno::SPEED, (3000. - 118.) / 4300.);
     close(inferno::radius(0.), 21.15);
     close(inferno::radius(inferno::OPEN), 94.5);
     assert!(!inferno::crosses(0., 7., 6., 64., 15.));
@@ -353,7 +352,13 @@ fn the_far_edge_of_a_released_lane_stays_clear_of_the_skill_bar() {
         f.demo = demo.into();
         f.scripted = true;
         f.display_keys = true;
-        for _ in 0..if demo == "inferno" { 89 } else { 94 } {
+        // Inferno starts at frame 18 and leaves the hand 41 frames later.
+        let frames = if demo == "inferno" {
+            18 + 41 + (60. * inferno::TRAVEL / inferno::SPEED).ceil() as usize
+        } else {
+            94
+        };
+        for _ in 0..frames {
             f.auto(&mut scene, art(), 0., 1. / 60.);
         }
         assert_eq!(f.combat.hits, [1, 1]);

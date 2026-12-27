@@ -58,12 +58,12 @@ fn bell_status(frame: f32, count: usize) -> Option<String> {
     if count == 0 || !(varek::BELL_HIT..varek::BELL_STRIKE).contains(&frame) {
         return None;
     }
-    // Round up to the next tenth so the last live frames never read 0.0s.
-    let left = |until: f32| ((until - frame) / 6.).ceil() / 10.;
+    // Show the locked 0.35s window in 0.05s steps, always rounding up.
+    let left = |until: f32, step: f32| ((until - frame) / step).ceil() * step / 60.;
     Some(if frame < varek::BELL_LOCK {
-        format!("MARKS {count}   {:.1}S", left(varek::BELL_LOCK))
+        format!("MARKS {count}   {:.1}S", left(varek::BELL_LOCK, 6.))
     } else {
-        format!("JUDGMENT   {:.1}S", left(varek::BELL_STRIKE))
+        format!("JUDGMENT   {:.2}S", left(varek::BELL_STRIKE, 3.))
     })
 }
 
@@ -121,7 +121,7 @@ impl Hero {
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
             Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
             Ghoul => "RMB summons Frostbone. Mark a foe with C, then strike with LMB.",
-            Varek => "RMB pulls foes in. Shift follows WASD or aim.",
+            Varek => "RMB spins the whip. Tap again to stop.",
         }
     }
     fn moves(self) -> [&'static str; 8] {
@@ -212,7 +212,7 @@ impl Hero {
             ],
             Varek => [
                 "Chain Lash",
-                "Chain Snare",
+                "Whipnado",
                 "Silver Stake",
                 "Divine Judgment",
                 "Holy Water",
@@ -281,7 +281,7 @@ impl Hero {
                 "Hold to draw. Fire into a wall for extra impact damage.",
                 "Send three hounds to hunt for 6.2 seconds.",
                 "Trap the first enemy caught in the net.",
-                "Lay seven traps. Plates and wires stun for 0.91s on contact.",
+                "Place 7 traps up to 278 away. Plates and wires stun for 0.91s.",
                 "Click five times in the air. Each volley seeks all targets.",
                 "Roll with WASD. Three charges and a short speed boost.",
                 "Press Space again in the air for a second jump.",
@@ -292,7 +292,7 @@ impl Hero {
                 "Plant two biting blooms. Both recharge together.",
                 "Two Treants, 65 HP each. Follow your aim within 550 or push.",
                 "Catch a hero. Press E again within 1.5s to burrow.",
-                "Summon a giant Treant and five blooms. Punish jumps inside.",
+                "Summon a giant Treant and five blooms. Root heroes inside for 1s at release.",
                 "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
                 "Jump again to spring up. Add WASD to rush forward.",
             ],
@@ -317,13 +317,13 @@ impl Hero {
                 "Press again in air. Hover for 0.4s, then glide or click to dive.",
             ],
             Varek => [
-                "Lashes 1 and 2 hit the first foe touched by any link. Lash 3 sweeps.",
-                "Reach 425. Stop the first foe's dash and pull them within 145.",
-                "Reach 396. Deal 34, push 50 forward, root for 0.6s and flip back 160.",
+                "Reach 335.65. Lashes 1 and 2 hit the first foe. Lash 3 sweeps.",
+                "Spin for 3s. Radius 240, 13.225 DPS, -10% speed. RMB or dash to stop.",
+                "Invulnerable leap. Hit for 34, stun for 0.8s and gain 30 shield.",
                 "Call down a holy cross. Hits enemies within 105 of your aim.",
-                "Aim up to 338. Slow 40% for 3s or click in flight for a wave dealing 30.",
-                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.5s.",
-                "Dash 210 with WASD or aim, even in air. Two charges, 5s each.",
+                "Aim up to 405.6. Slow 40% for 3s or click in flight for a wave dealing 30.",
+                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.35s.",
+                "Dash 210 with WASD or aim, even in air. Two charges, 4.5s each.",
                 "Press Space in air. Bounce off a foe within 150 and cast E.",
             ],
         })[slot]
@@ -336,8 +336,8 @@ impl Hero {
         // Both the picker and the match HUD can fit 49 characters at 320px.
         [
             "Lashes 1-2 hit the first foe touched by any link.",
-            "Stop a dash. Pull from 425 to within 145.",
-            "Push 50 forward, root for 0.6s, flip back 160.",
+            "Spin 3s, 13.225 DPS, -10% speed. RMB to stop.",
+            "Invulnerable leap. Stun 0.8s, gain 30 shield.",
             "Strike within 105 of your aim.",
             "Slow 40% for 3s or click midair for 30 damage.",
             "Mark foes within 480 for 20. Seals hit for 55.",
@@ -346,6 +346,10 @@ impl Hero {
         ][slot]
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
+        if self == Varek && i == B {
+            pixel_mark(ui, x, y, d, c, &WHIPNADO_MARK);
+            return;
+        }
         if self == Elder && i == Q {
             pixel_mark(ui, x, y, d, c, &TREANT_MARK);
             return;
@@ -371,9 +375,29 @@ impl Hero {
         )
     }
 }
-// The original atlas cells depict Elder's old spears and Colossus' bomb.
+// Replace old atlas cells for abilities with new silhouettes.
 // Apply the same learned and cooldown tints as the other skill icons.
 type SkillMark = [&'static [u8; 18]; 18];
+const WHIPNADO_MARK: SkillMark = [
+    b"..................",
+    b".....########.....",
+    b"...############...",
+    b"..###........###..",
+    b".##....####....##.",
+    b".##..########..##.",
+    b"..###........###..",
+    b"....##########....",
+    b"......######..###.",
+    b"...##........###..",
+    b"....##########....",
+    b"......######......",
+    b"............##....",
+    b"......#######.....",
+    b"........###.......",
+    b"......##..........",
+    b".....##...........",
+    b"..................",
+];
 const FIST_MARK: SkillMark = [
     b"..................",
     b"........##........",
@@ -1678,14 +1702,15 @@ fn varek_bell_hud_tracks_marks_and_ground_judgment() {
     assert_eq!(bell_status(29.5, 1), None);
     assert_eq!(bell_status(30., 0), None);
     assert_eq!(bell_status(30., 2).as_deref(), Some("MARKS 2   0.6S"));
-    assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.5S"));
-    assert_eq!(bell_status(95.5, 2).as_deref(), Some("JUDGMENT   0.1S"));
-    assert_eq!(bell_status(96., 2), None);
+    assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.35S"));
+    assert_eq!(bell_status(86.5, 2).as_deref(), Some("JUDGMENT   0.05S"));
+    assert_eq!(bell_status(87., 2), None);
 }
 
 #[test]
 fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
     assert_eq!(Varek.slots(), &[L, B, C, Q, E, R, SHIFT, JUMP]);
+    assert_eq!(Varek.moves()[B], "Whipnado");
     assert_eq!(Varek.moves()[R], "Doom Bell");
     assert_eq!(Varek.moves()[JUMP], "Vault");
     for size in [[320., 180.], [480., 270.], [800., 450.]] {
@@ -1702,9 +1727,9 @@ fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
         }
     }
     assert_eq!(pursuit_bars([0., 0.]), [1., 1.]);
-    assert_eq!(pursuit_bars([0., 2.5]), [1., 0.5]);
-    assert_eq!(pursuit_bars([7.5, 2.5]), [0.5, 0.]);
-    assert_eq!(pursuit_bars([5., 10.]), [0., 0.]);
+    assert_eq!(pursuit_bars([0., 2.25]), [1., 0.5]);
+    assert_eq!(pursuit_bars([6.75, 2.25]), [0.5, 0.]);
+    assert_eq!(pursuit_bars([4.5, 9.]), [0., 0.]);
 }
 
 #[test]

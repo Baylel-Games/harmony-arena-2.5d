@@ -27,7 +27,7 @@ fn action(hero: Hero, slot: usize) -> Fx {
         Varek => {
             return match slot {
                 L => ChainDraw,
-                B => SnareCast,
+                B => WhipUncoil,
                 SHIFT => ChainVault,
                 C => StakeDraw,
                 Q => HolySeal,
@@ -436,16 +436,11 @@ impl Details {
                 edge(3, active(Flip, 22.), StakeDrive, 0.59, 1., 12);
                 edge(4, active(Flip, 30.), HunterTurn, 0.38, 1., 12);
                 edge(5, active(Flip, 68.), HunterLand, 0.36, 1., 12);
-                let bound = c.is_some_and(|s| s.kind == Snare && s.hit);
-                edge(7, u32::from(bound), SnareCatch, 0.53, 1., 12);
-                edge(
-                    8,
-                    u32::from(bound) * active(Snare, 18.),
-                    SnarePull,
-                    0.38,
-                    1.,
-                    12,
-                );
+                // Start the sweep just ahead of contact, once per turn.
+                let turns = c
+                    .filter(|s| s.kind == Whipnado)
+                    .map_or(0, |s| (s.f / varek::WHIPNADO_PERIOD + 0.65) as u32);
+                edge(7, turns, WhipOrbit, 0.37, 1., 12);
                 edge(9, active(Pursuit, 6.), VaultRush, 0.43, 1., 8);
                 // A late packet can skip the downswing entirely. Never
                 // stack an out-of-date crack on top of the rebound.

@@ -48,11 +48,12 @@ use Action::*;
 const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
-const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
+const CD: [f32; 9] = [14., 6., 6., 10., 25., 8., 4., 2.5, 12.];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;
 const CLEAVE: f32 = 0.40;
+const SLASH_INTERVAL: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -613,7 +614,8 @@ impl Ward {
                 Free | Rush => Some(0),
                 Whirl if free => Some(0),
                 Recover(i) if self.time < 0.24 => Some(i + 1),
-                Slash(i) if i < 2 && self.time >= 0.3999 => Some(i + 1),
+                // Chain through the longer third swing's recovery only on attack input.
+                Slash(i) if self.time + 0.0001 >= SLASH_INTERVAL => Some((i + 1) % 3),
                 _ => None,
             };
             if let Some(i) = next {

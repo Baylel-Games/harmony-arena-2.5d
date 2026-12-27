@@ -354,7 +354,6 @@ impl Field {
             StarBoy => self.roster.light.held_target().map_or(0, |slot| 1 << slot),
             Kumbaba => self.ward.flurry_holds(),
             Elder => self.roster.grove.held_target().map_or(0, |slot| 1 << slot),
-            Varek => self.roster.varek.held_target().map_or(0, |slot| 1 << slot),
             _ => 0,
         }
     }
@@ -621,12 +620,11 @@ impl<const N: usize> Contest<N> {
                 f.roster.a.immune = false;
             }
         }
-        let mut caught = [false; N];
+        let mut interrupt = [false; N];
         let mut contacts = [Contact::default(); N];
         let mut source = [0; N];
         let mut loudest = [0.; N];
         let mut pull = [O; N];
-        let mut chain_drag = [O; N];
         let mut grounded = [false; N];
         let mut record = |attacker: usize, victim: usize, damage: f32, strike: Strike| {
             contacts[victim].add(damage, strike);
@@ -759,17 +757,12 @@ impl<const N: usize> Contest<N> {
                 if target.seed_hit {
                     target.parasite = elder::Parasite::apply();
                 }
-                caught[j] |= catching;
+                interrupt[j] |= catching;
                 record(i, j, incoming, contact.strike);
                 // Overlapping pulls use the stronger displacement, never
                 // two full steps in one tick or the last caster in the loop.
                 if len(moved) > len(pull[j]) {
                     pull[j] = moved;
-                }
-                if self.players[i].roster.varek.held_target() == Some(slot)
-                    && len(moved) > len(chain_drag[j])
-                {
-                    chain_drag[j] = moved;
                 }
             }
         }
@@ -784,6 +777,24 @@ impl<const N: usize> Contest<N> {
                 }
             }
         }
+        // Grant Silver Stake's shield and stun only after parries, immunity
+        // and cover have resolved. Check absorption before control can
+        // interrupt a roll or a channel, using the same combined hit below.
+        for (i, row) in slots.iter().enumerate() {
+            let Some(slot) = self.players[i].roster.varek.pending_stake() else {
+                continue;
+            };
+            let Some(j) = row.iter().position(|&s| s == Some(slot)) else {
+                continue; // Practice targets and lane units resolve on contact.
+            };
+            let victim = &self.players[j].roster.a;
+            if contacts[j].damage * victim.reduction > victim.total_shield() {
+                varek::Hunter::confirm_stake(&mut self.players[i].roster.a, slot);
+                interrupt[j] = true;
+            } else {
+                self.players[i].roster.varek.reject_stake(slot);
+            }
+        }
         // Resolve all attempts together. An evasion already active on
         // contact can avoid the ray, but a pending roll cannot start later.
         for (i, f) in self.players.iter_mut().enumerate() {
@@ -791,7 +802,6 @@ impl<const N: usize> Contest<N> {
                 match f.roster.hero() {
                     Saya => f.roster.swallow.missed_grab(&mut f.roster.a),
                     Elder => f.roster.grove.missed(),
-                    Varek => f.roster.varek.miss_snare(),
                     StarBoy => {
                         f.roster.light.miss_assault();
                     }
@@ -809,7 +819,7 @@ impl<const N: usize> Contest<N> {
                 f.interrupt_launch();
                 f.roster.a.land_now();
             }
-            if caught[i] {
+            if interrupt[i] {
                 // Cancel the current cast and any buffered action on the
                 // very first 120 Hz substep, including a roll in startup.
                 f.interrupt_launch();
@@ -849,10 +859,8 @@ impl<const N: usize> Contest<N> {
                 pull[i] = drag;
             }
             // A capture suppresses other forces, including a queued slide.
-            // Only the captor's own reel can move the immobilized body.
-            let delta = if pinned { chain_drag[i] } else { pull[i] };
-            if delta != O && !a.tumbling() {
-                f.position = a.walls.move_circle(f.position, delta, RADIUS, HEIGHT).pos;
+            if !pinned && pull[i] != O && !a.tumbling() {
+                f.position = a.walls.move_circle(f.position, pull[i], RADIUS, HEIGHT).pos;
             }
             a.p = f.position;
             if hit.damage > 0. && !a.immune {

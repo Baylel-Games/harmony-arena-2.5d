@@ -412,6 +412,21 @@ fn forest_is_independent_of_c_and_expires_as_one_group() {
 }
 
 #[test]
+fn forest_ignores_nonheroes_and_never_shortens_a_longer_root() {
+    let (_, mut f) = practice();
+    let a = &mut f.roster.a;
+    a.dueling = true;
+    a.foes[0].p = HOME;
+    a.foes[0].form = None;
+    a.foes[1].p = add(HOME, [40., 0.]);
+    a.foes[1].form = Some(Scorch);
+    a.foes[1].net = 1.5;
+    f.roster.grove.garden.summon(a, HOME);
+    assert_eq!(a.foes[0].net, 0.);
+    assert_eq!(a.foes[1].net, 1.5);
+}
+
+#[test]
 fn larger_forest_and_all_five_flowers_stay_in_bounds_against_a_wall() {
     use susuki::{assets::Solid, collide::Collider};
     let (mut s, mut f) = practice();
@@ -429,7 +444,15 @@ fn larger_forest_and_all_five_flowers_stay_in_bounds_against_a_wall() {
     f.combat.skills.ground = Some(center);
     f.roster.a.foes[0].p = add(center, [0., 369.]);
     f.roster.a.foes[1].p = add(center, [0., -370.]);
-    tap(&mut s, &mut f, R, 158);
+    tap(&mut s, &mut f, R, 59);
+    assert_eq!(f.roster.a.foes[0].net, 0.);
+    tick(&mut s, &mut f, Keys::default(), 1);
+    let inside = f.roster.a.foes[0];
+    assert_eq!(inside.tag, "ROOTED");
+    assert_eq!(inside.tag_left, 1.);
+    assert_eq!(inside.net, 1.);
+    assert_eq!(f.roster.a.foes[1].net, 0.);
+    tick(&mut s, &mut f, Keys::default(), 98);
     let a = &f.roster.a;
     near(garden::FOREST_RADIUS, 369.6);
     near(a.foes[0].slow, 0.20);

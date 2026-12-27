@@ -2,7 +2,7 @@
 //! field, and a target may be struck only once by the moving flame front.
 use super::*;
 
-pub(in crate::roster) const TOSS_REACH: f32 = 338.;
+pub(in crate::roster) const TOSS_REACH: f32 = 338. * 1.20;
 pub(super) const TOSS_SPACING: f32 = 130.;
 pub(super) const TOSS_STAGGER: f32 = 6.;
 pub(super) const LAND: f32 = 66.;

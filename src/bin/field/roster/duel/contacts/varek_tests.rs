@@ -182,7 +182,7 @@ fn varek_strafes_through_a_released_lash_but_cannot_walk_through_cover() {
 #[test]
 fn varek_water_centres_on_the_cursor_from_underfoot_to_maximum_in_both_maps() {
     for siege in [false, true] {
-        for offset_to_cursor in [O, [2., 0.], [75., 100.], [338., 0.], [520., 0.]] {
+        for offset_to_cursor in [O, [2., 0.], [75., 100.], [405., 0.], [406., 0.], [520., 0.]] {
             let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], [260., 0.]]);
             let start = d.players[0].position;
             let mut keys = Keys::default();
@@ -192,8 +192,8 @@ fn varek_water_centres_on_the_cursor_from_underfoot_to_maximum_in_both_maps() {
             let command = Command::from_keys(&keys, 0., Some([0., -1.]), Some(cursor), false);
             play(&mut d, &mut b, 0, command, 1);
             let w = d.players[0].roster.varek.water.unwrap();
-            let gap = len(offset_to_cursor).min(338.);
-            let middle = limited(start, cursor, 338.);
+            let gap = len(offset_to_cursor).min(405.6);
+            let middle = limited(start, cursor, 405.6);
             near(dist(w.centres[1], middle), 0.);
             near(len(w.axis), 1.);
             for (i, lateral) in [(0, -130.), (2, 130.)] {
@@ -328,7 +328,65 @@ fn varek_water_hits_late_arrivals_immediately_without_exceeding_forty() {
 }
 
 #[test]
-fn varek_stake_contact_root_and_flip_in_arena_and_gates() {
+fn varek_stake_stops_a_roll_in_startup_but_respects_an_active_evade() {
+    for siege in [false, true] {
+        for early in [false, true] {
+            let (mut d, mut b) = game([Varek, Bekonto], siege, [[-246., 0.], O]);
+            let [hunter, victim] = d.players.each_ref().map(|p| p.position);
+            let lead = if early { 8 } else { 1 };
+            play(&mut d, &mut b, 0, at(C, victim), 22 - lead);
+            play(&mut d, &mut b, 1, at(SHIFT, hunter), lead);
+            assert_eq!(d.players[1].roster.a.uses[SHIFT], 1);
+            if early {
+                assert!(d.players[1].roster.a.immune);
+                assert_eq!(d.players[1].roster.a.hp, Bekonto.hp());
+                assert_eq!(d.control(1).stun, 0.);
+                continue;
+            }
+            near(d.control(1).stun, 0.8);
+            assert_eq!(d.players[1].roster.a.hp, Bekonto.hp() - 34.);
+            play(&mut d, &mut b, 0, Command::default(), 10);
+            assert!(d.control(1).stun > 0.);
+            assert!(!d.players[1].roster.a.immune, "roll entered evade during stun");
+        }
+    }
+}
+
+#[test]
+fn varek_stake_discards_a_buffered_roll_or_spell_on_the_contact_tick() {
+    for (victim, slot) in [(Bekonto, SHIFT), (Abaraku, Q)] {
+        let (mut d, mut b) = game([victim, Varek], false, [O, [-246., 0.]]);
+        play(&mut d, &mut b, 1, at(C, HOME), 21);
+        let hunter = d.players[1].position;
+        d.players[0].roster.a.cd[slot] = 0.10;
+        play(&mut d, &mut b, 0, at(slot, hunter), 1);
+        near(d.control(0).stun, 0.8);
+        play(&mut d, &mut b, 0, Command::default(), 15);
+        assert!(d.players[0].roster.a.ready(slot), "{victim:?} cast during stun");
+        assert_eq!(d.players[0].roster.a.uses[slot], 0);
+        play(&mut d, &mut b, 0, Command::default(), 33);
+        assert_eq!(d.control(0).stun, 0.);
+        play(&mut d, &mut b, 0, at(slot, hunter), 1);
+        assert_eq!(d.players[0].roster.a.uses[slot], 1);
+    }
+}
+
+#[test]
+fn varek_stake_stun_survives_the_casters_switch_to_kumbaba() {
+    let (mut d, mut b) = game([Varek, Bekonto], false, [[-246., 0.], O]);
+    play(&mut d, &mut b, 0, at(C, HOME), 22);
+    d.switch_hero(0, Kumbaba);
+    assert_eq!(d.players[0].roster.hero(), Kumbaba);
+    play(&mut d, &mut b, 0, Command::default(), 24);
+    near(d.control(1).stun, 0.4);
+    let hunter = d.players[0].position;
+    play(&mut d, &mut b, 1, at(SHIFT, hunter), 24);
+    assert_eq!(d.players[1].roster.a.uses[SHIFT], 0);
+    assert_eq!(d.control(1).stun, 0.);
+}
+
+#[test]
+fn varek_stake_contact_stun_shield_and_flip_in_arena_and_gates() {
     for siege in [false, true] {
         let (mut d, mut b) = game([Varek, Scorch], siege, [[-396., 0.], O]);
         let [start, enemy] = d.players.each_ref().map(|f| f.position);
@@ -340,7 +398,8 @@ fn varek_stake_contact_root_and_flip_in_arena_and_gates() {
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
         play(&mut d, &mut b, 0, Command::default(), 1);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 34.);
-        near(d.control(1).net, 0.6);
+        near(d.control(1).stun, 0.8);
+        assert_eq!(d.players[0].roster.a.shield, 30.);
         near(d.players[0].position[0], start[0] + 334.);
         near(dist(d.players[0].position, enemy), 62.);
         assert_eq!(d.players[0].roster.a.total[C], 7.);
@@ -350,7 +409,9 @@ fn varek_stake_contact_root_and_flip_in_arena_and_gates() {
         play(&mut d, &mut b, 0, at(JUMP, enemy), 19);
         near(d.players[0].roster.a.z, 0.);
         near(d.players[0].position[0], start[0] + 334. - 160.);
-        assert_eq!(d.control(1).net, 0.);
+        near(d.control(1).stun, 2. / 60.);
+        play(&mut d, &mut b, 0, Command::default(), 2);
+        assert_eq!(d.control(1).stun, 0.);
         assert_eq!(d.players[0].roster.a.uses[JUMP], 0);
     }
 }
@@ -365,7 +426,8 @@ fn varek_stake_miss_or_parry_never_launches_the_flip() {
         let guard = if parry { at(E, me) } else { Command::default() };
         play(&mut d, &mut b, 1, guard, 7);
         assert_eq!(d.players[1].roster.a.hp, Saya.hp());
-        assert_eq!(d.control(1).net, 0.);
+        assert_eq!(d.control(1).stun, 0.);
+        assert_eq!(d.players[0].roster.a.shield, 0.);
         assert!(!d.players[0].roster.varek.cast.unwrap().hit);
         play(&mut d, &mut b, 0, Command::default(), 12);
         assert_eq!(d.players[0].roster.a.z, 0.);
@@ -383,10 +445,10 @@ fn varek_stake_stops_short_of_near_targets_and_keeps_the_cast_heading() {
         (45., 0., 0., 34.),
         (120., 0., 58., 34.),
         (240., 41., 178., 34.),
-        (240., 45., 178., 34.),
-        (240., 46., 334., 0.),
-        (393., -44., 331., 34.),
-        (394., -45., 334., 0.),
+        (240., 55., 178., 34.),
+        (240., 56., 334., 0.),
+        (392., -55., 330., 34.),
+        (393., -55., 334., 0.),
     ] {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-range, 0.], [0., lateral]]);
         let start = d.players[0].position;
@@ -396,6 +458,25 @@ fn varek_stake_stops_short_of_near_targets_and_keeps_the_cast_heading() {
         near(d.players[0].position[0], start[0] + travel);
         near(d.players[0].position[1], start[1]);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
+    }
+}
+
+#[test]
+fn varek_stake_grazes_one_foe_in_the_wider_corridor_but_cannot_pierce_cover() {
+    let (mut d, mut b) = game(
+        [Varek, Scorch, Saya],
+        false,
+        [[-240., 0.], [0., 48.], [18., 0.]],
+    );
+    let mut blocked = d.clone();
+    pillar(&mut blocked.players[0], add(HOME, [-120., 0.]));
+    for (state, damage) in [(&mut d, 34.), (&mut blocked, 0.)] {
+        play(state, &mut b, 0, at(C, HOME), 22);
+        assert_eq!(state.players[1].roster.a.hp, Scorch.hp() - damage);
+        assert_eq!(state.control(1).stun > 0., damage > 0.);
+        assert_eq!(state.players[2].roster.a.hp, Saya.hp());
+        assert_eq!(state.control(2).stun, 0.);
+        assert_eq!(state.players[0].roster.a.shield > 0., damage > 0.);
     }
 }
 
@@ -415,7 +496,7 @@ fn varek_stake_refreshes_the_gap_at_takeoff_and_cannot_pass_a_closing_enemy() {
 
 #[test]
 fn varek_cover_screens_whip_stake_bottles_and_fire() {
-    for (slot, reach) in [(L, 168.), (C, 396.), (E, 338.)] {
+    for (slot, reach) in [(L, 335.), (C, 396.), (E, 405.)] {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-reach, 0.], O]);
         pillar(&mut d.players[0], add(HOME, [-reach * 0.5, 0.]));
         play(&mut d, &mut b, 0, at(slot, HOME), 24);
@@ -461,7 +542,7 @@ fn varek_control_cancels_the_stake_and_an_interrupted_flip_still_lands() {
     play(&mut frozen, &mut b, 0, Command::default(), 40);
     assert_eq!(frozen.players[1].roster.a.hp, Colossus.hp());
     assert!(frozen.players[0].roster.varek.cast.is_none());
-    assert_eq!(frozen.control(1).net, 0.);
+    assert_eq!(frozen.control(1).stun, 0.);
     assert!(!frozen.players[0].roster.a.ready(C));
     play(&mut d, &mut b, 0, Command::default(), 27);
     assert!(d.players[0].roster.a.z > 60.);

@@ -84,9 +84,8 @@ impl Hero {
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {
         match self {
-            Kumbaba => base * 1.15,
             Colossus => base * 0.9,
-            Saya | Varek => base * 1.05,
+            Kumbaba | Saya | Varek => base * 1.05,
             _ => base,
         }
     }
@@ -968,8 +967,8 @@ impl Arena {
         to: Point,
         radius: f32,
         mark: Option<usize>,
-        // Feet at release, not today's position or the end of the weapon.
-        origin: Option<V>,
+        // Feet at release and the reach of this particular shot.
+        limit: Option<(V, f32)>,
     ) -> (Point, Option<usize>, bool) {
         let steps = (dist(xy(from), xy(to)).hypot(from[2] - to[2]) / 2.)
             .ceil()
@@ -988,7 +987,7 @@ impl Arena {
             };
             if let Some(id) = candidate {
                 let body = &self.foes[id];
-                if origin.is_none_or(|o| dist(o, body.p) <= tempo::RANGED_REACH + 0.001)
+                if limit.is_none_or(|(origin, reach)| dist(origin, body.p) <= reach + 0.001)
                     && p[2] + radius >= body.z
                     && p[2] <= body.body(66.)[2] + radius
                     && self.clear(xy(last), body.p)
@@ -1552,7 +1551,8 @@ impl Field {
                 a.react(hit, Strike::blow(d, 1, 25., 860.), d);
             }
             for (i, t) in self.ward.stunned.iter().take(a.foes.len()).enumerate() {
-                a.foes[i].stun = *t
+                // A stun applied before switching to Kumbaba still ticks in prepare().
+                a.foes[i].stun = a.foes[i].stun.max(*t);
             }
         }
         if let Some((at, d)) = self.combat.fire.cover_hit.take() {

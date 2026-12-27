@@ -10,27 +10,33 @@ pub(super) use model::Chain;
 pub(super) mod show;
 mod vault;
 mod water;
+mod whipnado;
 pub(super) use water::TOSS_REACH as WATER_REACH;
 use water::*;
 
 const DF: f32 = STEP * 60.;
-pub(super) const WHIP_REACH: f32 = 188. * 1.35 * 1.15;
+pub(super) const WHIP_REACH: f32 = 188. * 1.35 * 1.15 * 1.15;
 pub(super) const BELL_REACH: f32 = 480.;
 pub(super) const BELL_RADIUS: f32 = 78.;
-pub(super) const BELL_CD: f32 = 42.;
+pub(super) const BELL_CD: f32 = 35.;
 pub(super) const BELL_HIT: f32 = 30.;
 pub(super) const BELL_RECOVER: f32 = 40.;
 pub(super) const BELL_LOCK: f32 = 66.;
-pub(super) const BELL_STRIKE: f32 = 96.;
-pub(super) const SNARE_REACH: f32 = 425.;
+pub(super) const BELL_STRIKE: f32 = BELL_LOCK + 21.;
+pub(super) const WHIPNADO_RADIUS: f32 = 240.;
+pub(super) const WHIPNADO_PERIOD: f32 = 30.;
+const WHIPNADO_FRAMES: f32 = 180.;
+const WHIPNADO_DAMAGE: f32 = 5.75 * 1.15;
 pub(super) const PURSUIT_REACH: f32 = 210.;
-pub(super) const PURSUIT_REFILL: f32 = 5.;
+pub(super) const PURSUIT_REFILL: f32 = 4.5;
 pub(super) const VAULT_REACH: f32 = 150.;
 pub(super) const VAULT_RECOVER: f32 = 11.;
 pub(super) const STAKE_REACH: f32 = 396.;
 const STAKE_PUSH: f32 = 50.;
+const STAKE_STUN: f32 = 0.8;
+pub(super) const STAKE_SHIELD: f32 = 30.;
 const STAKE_GAP: f32 = 62.;
-const STAKE_WIDTH: f32 = 45.;
+const STAKE_WIDTH: f32 = 55.;
 const SEAL_RADIUS: f32 = 105.;
 const SEAL_CORE: f32 = 48.;
 
@@ -57,7 +63,7 @@ pub(super) enum Move {
     Cut,
     Stake,
     Flip,
-    Snare,
+    Whipnado,
     Pursuit,
     Vault,
     Bell,
@@ -69,11 +75,11 @@ use Move::*;
 pub(super) fn demo(k: &mut Keys, frame: u32) {
     k.skills[1] = matches!(frame, 5 | 504);
     k.primary = frame == 33;
-    k.skills[0] = matches!(frame, 103 | 640);
+    k.skills[0] = frame == 103;
     k.hero.attack_held = matches!(frame, 176..=265 | 825..=930);
     k.hero.giant = frame == 312;
     k.hero.jump = matches!(frame, 408 | 749 | 764);
-    k.skills[2] = frame == 713;
+    k.skills[2] = frame == 560;
     k.hero.dash = frame == 795;
     k.secondary = frame == 941;
     k.mv = match frame {
@@ -196,6 +202,10 @@ impl Hunter {
         if self.cast.is_some_and(|c| c.kind == Cut) {
             return "HOLY FLAME".into();
         }
+        if let Some(c) = self.cast.filter(|c| c.kind == Whipnado) {
+            let left = ((WHIPNADO_FRAMES - c.f) / 6.).ceil() / 10.;
+            return format!("WHIPNADO  {left:.1}S");
+        }
         if self.next == 2 {
             return "LMB   CLEAVE".into();
         }
@@ -234,11 +244,29 @@ impl Hunter {
                     .is_some_and(|c| matches!(c.kind, Stake | Flip | Pursuit | Vault)))
         {
             self.interrupt();
+            a.immune = false;
             a.casts.clear();
             a.buttons = Buttons::default();
             a.vel = O;
             a.vz = a.vz.min(0.);
         }
+    }
+    // Heroes can still defend after both sides have stepped. A confirmed
+    // contact becomes Flip on the next half-frame, so this fires only once.
+    pub(super) fn pending_stake(&self) -> Option<usize> {
+        self.cast.filter(|c| c.kind == Stake && c.hit)?.target
+    }
+    pub(super) fn confirm_stake(a: &mut Arena, slot: usize) {
+        let t = &mut a.foes[slot];
+        if t.structure {
+            return;
+        }
+        t.stun = t.stun.max(STAKE_STUN);
+        t.tag("STUNNED", t.stun);
+        a.shield = a.shield.max(STAKE_SHIELD);
+        let chest = a.chest();
+        a.fx.flash(chest, 22., GOLD);
+        a.fx.burst(chest, 7, GOLD, 83.);
     }
     pub(super) fn reject_stake(&mut self, slot: usize) {
         // A duel confirms the contact only after both players have stepped.
@@ -256,9 +284,6 @@ impl Hunter {
         if let Some(c) = &mut self.cast {
             if c.target == Some(slot) {
                 c.target = None;
-                if c.kind == Snare {
-                    c.hit = false;
-                }
             }
         }
         if let Some(w) = &mut self.water {
@@ -275,7 +300,7 @@ impl Hunter {
         // one. Its clock remains independent of later movement and stuns.
         self.advance_bell(a);
         for r in &mut self.refills {
-            // The queued deadline can span ten seconds. Tick it in whole
+            // The queued deadline can span nine seconds. Tick it in whole
             // substeps to keep a long sequence of spends exactly on tempo.
             *r = ((*r / STEP).round() - 1.).max(0.) * STEP;
         }
@@ -327,7 +352,15 @@ impl Hunter {
                 Cut => c.f >= 69.,
                 Flip => c.f >= 69.,
                 Stake => false,
-                Snare => c.f >= if c.hit { 34. } else { 28. },
+                Whipnado => {
+                    if a.buttons.tap[B] && !dash {
+                        self.cast = None;
+                        self.buffered = 0.;
+                        a.casts.clear();
+                        return;
+                    }
+                    dash
+                }
                 Pursuit => c.f >= 17.,
                 Vault => c.f >= VAULT_RECOVER,
                 Bell => c.f >= BELL_RECOVER,
@@ -390,8 +423,8 @@ impl Hunter {
             c.goal = offset(c.start, c.axis, BELL_REACH);
             a.start(R, BELL_CD, "DOOM BELL");
         } else if a.want(B) {
-            c.kind = Snare;
-            a.start(B, 8., "CHAIN SNARE");
+            c.kind = Whipnado;
+            a.start(B, 8., "WHIPNADO");
         } else if a.buttons.tap[JUMP] && !self.mobility_blocked {
             self.cast = None;
             self.next = 0;
@@ -502,7 +535,23 @@ impl Hunter {
                 96.
             }
             Toss | Cut => 120.,
-            Snare => self.advance_snare(a, &mut c),
+            Whipnado => {
+                a.vel = mul(a.mv, 0.9 * a.speed);
+                a.move_by(mul(a.vel, STEP));
+                // One hit halfway through each revolution, including the first.
+                if c.f % WHIPNADO_PERIOD == WHIPNADO_PERIOD / 2. {
+                    for i in 0..a.foes.len() {
+                        let t = a.foes[i];
+                        if t.z <= a.z + 60.
+                            && dist(a.p, t.p) <= WHIPNADO_RADIUS + 0.001
+                            && a.clear(a.p, t.p)
+                        {
+                            self.hit(a, i, Whipnado, a.p, WHIPNADO_DAMAGE, HitSound::Normal);
+                        }
+                    }
+                }
+                WHIPNADO_FRAMES
+            }
             Pursuit => self.advance_pursuit(a, &mut c),
             Vault => self.advance_vault(a, &mut c),
             Bell => {
@@ -518,6 +567,8 @@ impl Hunter {
                     c.goal = Self::stake_goal(a, c.axis);
                 }
                 if c.f > 10. && c.f <= 22. {
+                    // Only the forward leap is protected. The wind-up and flip are open.
+                    a.immune = true;
                     let step = dist(c.start, c.goal) * (stake_phase(c.f) - stake_phase(c.f - DF));
                     // A body can enter the path after takeoff. Stop short
                     // without pursuing a sideways dodge or passing through.
@@ -582,11 +633,6 @@ impl Hunter {
         let strike = Strike::touch(towards(from, t.p)).from(from).sounding(sound);
         self.impacts.push((kind, t.body(34.)));
         a.strike(i, amount, Varek.color(), strike);
-    }
-    fn pin(t: &mut Dummy, duration: f32) {
-        if !t.snare_blocked && !t.structure {
-            t.net = t.net.max(duration);
-        }
     }
     fn lash(&mut self, a: &mut Arena, c: &mut Cast, damage: f32) {
         if c.kind != Lash3 {
@@ -669,7 +715,9 @@ impl Hunter {
         if let Some(i) = Self::first(a, c.axis, STAKE_GAP.hypot(STAKE_WIDTH), STAKE_WIDTH) {
             if dist(c.start, a.foes[i].p) <= STAKE_REACH + 0.001 {
                 self.hit(a, i, Stake, a.p, 34., HitSound::Glass);
-                Self::pin(&mut a.foes[i], 0.6);
+                if !a.dueling || !a.hero_target(i) {
+                    Self::confirm_stake(a, i);
+                }
                 c.flight.from = pt(a.foes[i].p, a.foes[i].z);
                 c.hit = true;
                 c.target = Some(i);
@@ -677,11 +725,11 @@ impl Hunter {
         }
     }
     fn push_stake(a: &mut Arena, c: &Cast) {
-        // Wait for the contact resolver to confirm the stake and root.
+        // Wait for the contact resolver to confirm the stake and stun.
         // Each substep spends only its own share, even against new cover.
         let Some(i) = c.target else { return };
         let t = a.foes[i];
-        if t.net <= 0. || t.snare_blocked || t.structure || (!a.dueling && !a.spar) {
+        if t.stun <= 0. || t.snare_blocked || t.structure || (!a.dueling && !a.spar) {
             return;
         }
         let step = stake_push_phase(c.f) - stake_push_phase(c.f - DF);

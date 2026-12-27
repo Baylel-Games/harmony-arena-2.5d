@@ -153,8 +153,14 @@ fn arena_hud<const N: usize>(
     } else {
         format!("P{}  /  YOU  {} OF 2", ids[local] + 1, d.score[local])
     };
-    let width = width(&status, 1.) + 8.;
-    ui.rect(tx - width * 0.5, ty + 10. + 7. * size, width, 13., INK);
+    let status_width = width(&status, 1.) + 8.;
+    ui.rect(
+        tx - status_width * 0.5,
+        ty + 10. + 7. * size,
+        status_width,
+        13.,
+        INK,
+    );
     label(ui, tx, ty + 13. + 7. * size, 1., TINT[ids[local]], &status);
     if !tight && !net.is_empty() {
         label(ui, lx + bw * 0.5, row + 3., 1., COOL, net);
@@ -173,7 +179,7 @@ fn arena_hud<const N: usize>(
             &format!("SPECTATING   /   {alive} ALIVE"),
         );
     }
-    let mut occupied = Vec::<V>::new();
+    let mut occupied = Vec::<(V, f32)>::new();
     for (i, f) in d.players.iter().enumerate() {
         if f.roster.a.hp <= 0. || f.ward.phasing() || (i != local && f.ward.concealed()) {
             continue;
@@ -185,7 +191,24 @@ fn arena_hud<const N: usize>(
         );
         let c = TINT[ids[i]];
         let span = if tight { 30. } else { 42. };
-        let top = if px > lx - 23. {
+        let cc = d.control(i);
+        let text = if cc.freeze > 0. {
+            "FROZEN".into()
+        } else if cc.stun > 0. {
+            "STUNNED".into()
+        } else if cc.net > 0. {
+            "ROOTED".into()
+        } else if i == local {
+            "YOU".into()
+        } else {
+            format!("P{}", ids[i] + 1)
+        };
+        let half = (width(&text, 1.) + 6.).max(span + 2.) * 0.5;
+        if px < -half || px > w + half {
+            continue;
+        }
+        let px = px.clamp(half, (w - half).max(half));
+        let top = if px + half > lx - 2. {
             row + if tight || net.is_empty() { 14. } else { 27. }
         } else if px < if w < 400. { 134. } else { 193. } {
             gap + if tight { 51. } else { 61. }
@@ -198,26 +221,14 @@ fn arena_hud<const N: usize>(
         for _ in 0..3 {
             if occupied
                 .iter()
-                .all(|q| (px - q[0]).abs() > span + 4. || (y - q[1]).abs() > 15.)
+                .all(|&(q, r)| (px - q[0]).abs() > half + r + 2. || (y - q[1]).abs() > 15.)
             {
                 break;
             }
             y += 16.;
         }
-        occupied.push([px, y]);
-        let cc = d.control(i);
-        let text = if cc.freeze > 0. {
-            "FROZEN".into()
-        } else if cc.stun > 0. {
-            "STUN".into()
-        } else if cc.net > 0. {
-            "NET".into()
-        } else if i == local {
-            "YOU".into()
-        } else {
-            format!("P{}", ids[i] + 1)
-        };
-        ui.rect(px - span * 0.5 - 1., y - 13., span + 2., 16., INK);
+        occupied.push(([px, y], half));
+        ui.rect(px - half, y - 13., half * 2., 16., INK);
         label(
             ui,
             px,

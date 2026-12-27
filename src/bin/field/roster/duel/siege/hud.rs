@@ -1115,7 +1115,8 @@ impl<const N: usize> Battlefield<N> {
             if !visible(ui, p) {
                 continue;
             }
-            if N > 2 {
+            let cc = contacts::control(&players, i, true);
+            if N > 2 || cc.stun > 0. {
                 p = bar_position(ui.size, p, small, &occupied);
             }
             occupied[i] = Some(p);
@@ -1152,15 +1153,14 @@ impl<const N: usize> Battlefield<N> {
                     ui.rect(p[0] - 4. + j, p[1] + 7. + j, 9. - 2. * j, 1., tone);
                 }
             }
-            let cc = contacts::control(&players, i, true);
             let name = if self.safe[i] > 0 {
                 "SAFE"
-            } else if cc.net > 0. {
-                "NETTED"
             } else if cc.freeze > 0. {
                 "FROZEN"
             } else if cc.stun > 0. {
-                "STUN"
+                "STUNNED"
+            } else if cc.net > 0. {
+                "ROOTED"
             } else if i != local {
                 a.hero.name()
             } else {
@@ -1168,7 +1168,10 @@ impl<const N: usize> Battlefield<N> {
             };
             if !name.is_empty() {
                 let tag;
-                let name = if N > 2 && i != local {
+                // Compact lanes reserve 56 px per bar. Omit the player
+                // number only when the full status would exceed that width.
+                let crowded = small && width(name, 1.) + width("P1 ", 1.) + 8. > 56.;
+                let name = if N > 2 && i != local && !(crowded && cc.held()) {
                     tag = if small && !cc.held() && self.safe[i] == 0 {
                         format!("P{}", ids[i] + 1)
                     } else {

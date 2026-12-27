@@ -22,7 +22,7 @@ impl Hunter {
                 }
                 Move::Judgment => judgment::draw(a, c),
                 Move::Stake | Move::Flip => stake(a, c),
-                Move::Snare => tether::snare(a, c),
+                Move::Whipnado => whipnado::draw(a, c),
                 Move::Pursuit => tether::pursuit(a, c),
                 Move::Vault => tether::vault(a, c),
                 Move::Bell => bell::swing(a, c),
@@ -37,7 +37,7 @@ impl Hunter {
             water::draw(&mut a.fx, w);
         }
         for &(kind, p) in &self.impacts {
-            if kind == Move::Bell && self.impacts.len() > 5 {
+            if matches!(kind, Move::Bell | Move::Whipnado) && self.impacts.len() > 5 {
                 a.fx.flash(p, 18., IVORY);
             } else {
                 contact(&mut a.fx, kind, p);
@@ -95,7 +95,7 @@ fn contact(fx: &mut Effects, kind: Move, p: Point) {
         Move::Lash3 => (SCARLET, IVORY, 31., 11),
         Move::Judgment => (GOLD, IVORY, 23., 6),
         Move::Stake | Move::Flip => (CRIMSON, PEARL, 33., 14),
-        Move::Snare => (GOLD, IVORY, 20., 8),
+        Move::Whipnado => (SCARLET, IVORY, 23., 9),
         Move::Pursuit => (ICE, PEARL, 16., 5),
         Move::Vault => (ICE, PEARL, 22., 7),
         Move::Bell => (GOLD, IVORY, 26., 4),
@@ -133,7 +133,7 @@ fn contact(fx: &mut Effects, kind: Move, p: Point) {
     }
 }
 
-fn ribbon(fx: &mut Effects, a: Point, b: Point, hot: bool, alpha: f32) {
+pub(super) fn ribbon(fx: &mut Effects, a: Point, b: Point, hot: bool, alpha: f32) {
     let delta = sub(xy(b), xy(a));
     let height = b[2] - a[2];
     let scale = len(delta).hypot(height) / 100.;
@@ -280,9 +280,9 @@ fn stake(a: &mut Arena, c: &Cast) {
     if !c.hit {
         return;
     }
-    // The pinned mark stays under the victim while the hunter recoils.
-    let pin = gate(f, 21., 23., 50., 58.);
-    if let Some(target) = victim.filter(|t| t.net > 0. && pin > 0.) {
+    // The mark follows the stunned victim through the recoil.
+    let pin = gate(f, 22., 24., 62., 70.);
+    if let Some(target) = victim.filter(|t| t.stun > 0. && pin > 0.) {
         let t = (f - 22.) * 0.07;
         fx.ring(target.p, 24., CRIMSON, pin * 0.9);
         for i in 0..3 {

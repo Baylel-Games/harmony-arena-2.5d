@@ -90,7 +90,8 @@ fn varek_show_contacts_follow_live_inputs_at_two_yaws() {
                 assert!((dist(a.p, dummy.p) - 196.).abs() < 2.);
             }
             if frame == 57 {
-                assert!(dummy.net > 0. && dummy.hit_count == 1);
+                assert!(dummy.stun > 0. && dummy.hit_count == 1);
+                assert_eq!(a.shield, 30.);
                 assert!((dist(a.p, dummy.p) - 62.).abs() < 0.1);
             }
             if frame == 84 {

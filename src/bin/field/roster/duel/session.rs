@@ -797,7 +797,7 @@ impl Game {
             }
             let mut next =
                 Command::from_keys(k, angle, self.aim.heading, self.aim.point, self.aim.lock);
-            // E wins over Bell, Snare, a basic attack or a jump, even when
+            // E wins over Bell, Whipnado, a basic attack or a jump, even when
             // those taps arrive in separate render frames of the same tick.
             let taps = (self.input.buttons | next.buttons) & (VOTE | TAP_MASK);
             let lower: u16 = (1 << R) | (1 << B) | (1 << L) | (1 << JUMP);
@@ -2731,7 +2731,7 @@ mod menu_tests {
     }
 
     #[test]
-    fn varek_chain_bell_pursuit_and_vault_can_be_learned_and_cast_over_the_input_stream() {
+    fn varek_whipnado_bell_pursuit_and_vault_can_be_learned_and_cast_over_the_input_stream() {
         for slot in [B, R, SHIFT, JUMP] {
             let (mut game, _) = start_game();
             game.twin = true;
@@ -2791,9 +2791,15 @@ mod menu_tests {
                 assert!(command.aim_from(r.a.p).unwrap()[1] > 0.99);
                 assert!(r.varek.cast.is_some_and(|c| c.kind == varek::Move::Bell));
                 assert_eq!(r.a.total[R], varek::BELL_CD);
+            } else if slot == B {
+                assert!(r
+                    .varek
+                    .cast
+                    .is_some_and(|c| c.kind == varek::Move::Whipnado));
             } else if slot == SHIFT {
                 assert!(r.varek.cast.is_some_and(|c| c.axis[0] > 0.99));
                 assert_eq!(r.a.charges[SHIFT], Some(1));
+                assert_eq!(r.a.total[SHIFT], 4.5);
             } else if slot == JUMP {
                 // The ground jump is free. Only a fresh press in the air starts Vault.
                 assert!(r.a.z > 0.);
@@ -3177,7 +3183,7 @@ mod menu_tests {
     }
 
     #[test]
-    fn varek_ground_toss_keeps_free_aim_when_snare_or_bell_shares_its_input_tick() {
+    fn varek_ground_toss_keeps_free_aim_when_whipnado_or_bell_shares_its_input_tick() {
         let (mut g, _) = start_game();
         g.twin = true;
         let mut m = Match::on_map(art(), [Varek, Scorch], 0, true).unwrap();
@@ -3218,7 +3224,7 @@ mod menu_tests {
             assert_eq!(r.a.uses[R], 0);
             assert!(dist(r.varek.water.unwrap().centres[1], floor) < 0.05);
         }
-        // An unavailable E must not take over a ready Snare's heading.
+        // An unavailable E must not take over Whipnado's starting direction.
         m.view.players[0].roster.a.cd[E] = 4.;
         let mut both = Keys::default();
         both.skills[1] = true;
@@ -3293,6 +3299,58 @@ mod menu_tests {
         g.gather(&m, &click(ui.over(floor, 0.)), 1.1);
         assert_eq!(g.input.buttons & LOCK, 0);
         assert!(dist(at(g.input), floor) < 3.);
+    }
+
+    #[test]
+    fn stake_stun_is_visible_above_the_victim_from_both_seats() {
+        check_control_badge(Varek, C, 22, "STUNNED", 48);
+    }
+
+    #[test]
+    fn forest_root_is_visible_above_the_victim_from_both_seats() {
+        check_control_badge(Elder, R, 30, "ROOTED", 60);
+    }
+
+    fn check_control_badge(hero: Hero, slot: usize, windup: usize, text: &str, duration: usize) {
+        use crate::roster::duel::kit_tests::{at, game, play};
+
+        let (mut g, _) = start_game();
+        g.hud = true;
+        g.camera.zoom = 1.;
+        let (mut d, mut b) = game([hero, Scorch], false, [[-246., 0.], O]);
+        play(&mut d, &mut b, 0, at(slot, HOME), windup);
+        assert!(d.control(1).held());
+        g.battle = Some(Box::new(Match::from_contest(d, b, 0)));
+
+        // Compare the rendered glyphs, not the status in the top-left panel.
+        let mut sample = Ui::default();
+        sample.text(0., 0., 1., interface::GOLDEN, text);
+        let badge = |ui: &Ui| {
+            ui.quads.windows(sample.quads.len()).find_map(|row| {
+                (row[0].colour == interface::GOLDEN
+                    && row.iter().zip(&sample.quads).all(|(a, b)| a.uv == b.uv))
+                .then_some(row[0].rect)
+            })
+        };
+        let mut ui = Ui::default();
+        ui.view.center = app::whole(HOME);
+        (ui.view.squash, ui.view.rise) = app::tilted(33.);
+        for seat in 0..2 {
+            g.battle.as_mut().unwrap().local = seat;
+            for size in [[320., 180.], [800., 450.]] {
+                ui.clear(size);
+                g.battle_ui(&mut ui, &UiInput::default());
+                let [x, y, ..] = badge(&ui).unwrap();
+                let center = x + susuki::ui::width(text, 1.) * 0.5;
+                assert!((center - size[0] * 0.5).abs() <= 1.);
+                assert!(y > 0. && y + 7. < size[1] * 0.5);
+            }
+        }
+        let m = g.battle.as_mut().unwrap();
+        play(&mut m.view, &mut m.boards, 0, Command::default(), duration);
+        ui.clear([800., 450.]);
+        g.battle_ui(&mut ui, &UiInput::default());
+        assert!(badge(&ui).is_none());
     }
 
     #[test]

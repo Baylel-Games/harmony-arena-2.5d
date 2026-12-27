@@ -124,7 +124,7 @@ fn varek_bell_flail_and_ribbon_share_the_480_unit_sweep() {
 
 #[test]
 fn varek_visual_contacts_track_near_and_extended_ranges() {
-    for d in [114., 188., 253.8, 291.87] {
+    for d in [114., 188., 253.8, 291.87, WHIP_REACH] {
         let (mut scene, mut f) = training();
         f.roster.a.foes[1].p = add(HOME, [0., d]);
         f.combat.target = Some(1);
@@ -147,31 +147,49 @@ fn varek_visual_contacts_track_near_and_extended_ranges() {
     }
 }
 #[test]
-fn varek_pursuit_and_snare_share_the_visual_tip_with_their_effects() {
-    for slot in [B, SHIFT] {
-        let (mut scene, mut f) = training();
-        f.combat.target = Some(1);
-        f.roster.a.foes[1].p = add(HOME, [0., 395.]);
-        let mut count = 0;
-        for n in 1..=56 {
-            let mut k = Keys::default();
-            k.skills[2] = slot == B && n == 1;
-            k.hero.dash = slot == SHIFT && n == 1;
-            f.advance(&mut scene, art(), &k, 1. / 60.);
-            let a = &f.roster.a;
-            if let Some(c) = f.roster.varek.cast {
-                let tip = a.whip.as_ref().unwrap().p[BALL];
-                let projected = tether(a, &c, c.f);
-                assert!(
-                    distance(tip, projected) < 0.04,
-                    "mace separated from its glow at {n} in {:?}, {tip:?} vs {projected:?}",
-                    c.kind
-                );
-                count += 1;
-            }
-        }
-        assert!(count >= 25);
+fn varek_pursuit_shares_the_visual_tip_with_its_effects() {
+    let (mut scene, mut f) = training();
+    f.combat.target = Some(1);
+    f.roster.a.foes[1].p = add(HOME, [0., 395.]);
+    for n in 1..=25 {
+        let mut k = Keys::default();
+        k.hero.dash = n == 1;
+        f.advance(&mut scene, art(), &k, 1. / 60.);
+        let a = &f.roster.a;
+        let c = f.roster.varek.cast.unwrap();
+        let tip = a.whip.as_ref().unwrap().p[BALL];
+        let projected = tether(a, &c, c.f);
+        assert!(
+            distance(tip, projected) < 0.04,
+            "mace separated from its glow at {n}"
+        );
     }
+}
+
+#[test]
+fn varek_whipnado_tip_tracks_the_moving_radius_and_six_beats() {
+    let (mut scene, mut f) = training();
+    let mut beats = 0;
+    for n in 1..=179 {
+        let mut k = Keys::default();
+        k.skills[2] = n == 1;
+        k.mv = if n < 80 { [0., 1.] } else { [0., -1.] };
+        f.advance(&mut scene, art(), &k, 1. / 60.);
+        let a = &f.roster.a;
+        let c = f.roster.varek.cast.unwrap();
+        assert_eq!(c.kind, Whipnado);
+        let rope = &a.whip.as_ref().unwrap().p;
+        assert!(distance(rope[0], a.socket(6)) < 0.04);
+        let tip = xy(rope[BALL]);
+        if (10..=170).contains(&n) {
+            assert!((dist(tip, a.p) - 240.).abs() < 0.04);
+        }
+        if n % 30 == 15 {
+            assert!(dist(tip, offset(a.p, c.axis, 240.)) < 0.04);
+            beats += 1;
+        }
+    }
+    assert_eq!(beats, 6);
 }
 
 #[test]
@@ -214,9 +232,9 @@ fn varek_cut_intersects_all_glasses_on_near_far_and_airborne_tosses() {
         (0., false),
         (20., false),
         (162., false),
-        (338., false),
+        (TOSS_REACH, false),
         (90., true),
-        (338., true),
+        (TOSS_REACH, true),
     ] {
         let (mut scene, mut f) = training();
         f.combat.target = Some(1);

@@ -51,9 +51,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 }
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/35";
-pub(crate) const PREFIX: &str = "HA35-";
-pub(crate) const TWIN_PREFIX: &str = "TG36-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/36";
+pub(crate) const PREFIX: &str = "HA36-";
+pub(crate) const TWIN_PREFIX: &str = "TG37-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 // Leave four bits for hero IDs.
 const TWIN_FLAG: u8 = 1 << 4;
@@ -227,7 +227,7 @@ impl Invite {
             "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
             "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
             "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-",
+            "HA34-", "TG35-", "HA35-", "TG36-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -456,7 +456,7 @@ mod tests {
             "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
             "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
             "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-",
+            "HA34-", "TG35-", "HA35-", "TG36-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -470,14 +470,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA35-",
-            "TG36-",
-            "TG36-0123456789",
+            "HA36-",
+            "TG37-",
+            "TG37-0123456789",
             "http://localhost/",
-            "HA35-0123456789",
+            "HA36-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA35-{}", B64.encode([255u8; 49])),
+            &format!("HA36-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -517,7 +517,7 @@ mod tests {
             "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
             "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
             "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-",
+            "HA34-", "TG35-", "HA35-", "TG36-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

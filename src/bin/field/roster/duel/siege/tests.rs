@@ -879,7 +879,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             f.roster.a.total[R] = 45.;
             f.roster.a.cd[C] = 3.;
             f.combat.skills.cooldown[2] = 25.;
-            f.ward.cooldown[4] = 14.;
+            f.ward.inherit_recharge(R, f.ward.recharge(R).1);
             f.roster.a.hp = 0.;
             f.roster.check_impact(f.position, 0.);
         }
@@ -900,7 +900,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             assert_eq!(a.cd[C], 0.);
             assert_eq!(a.total[R], 45.);
             assert!((a.cd[R] - 33.).abs() < 0.05, "{:?}: {}", a.hero, a.cd[R]);
-            assert!((f.ward.cooldown[4] - 2.).abs() < 0.05);
+            assert!((f.ward.recharge(R).0 - 13.).abs() < 0.05);
             assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
             assert_eq!(f.action_counts(), [0; 8]);
         }
@@ -937,7 +937,7 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
 #[test]
 fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
     // At 173 the lane falloff is halfway between its two endpoints.
-    // The target's body radius must not turn a 292-unit miss into a hit.
+    // The target's body radius must not turn a 336-unit miss into a hit.
     for side in [0, 1] {
         let foe = 1 - side;
         let (initial, mut boards) = match_with([Varek; 2]);
@@ -945,8 +945,8 @@ fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
         for (range, expected) in [
             (110., 15. * 1.32),
             (173., 15. * 1.10),
-            (291., 15. * 0.88),
-            (292., 0.),
+            (335., 15. * 0.88),
+            (336., 0.),
         ] {
             let mut d = initial.clone();
             let mut start = [base(0), base(1)];
@@ -972,6 +972,38 @@ fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
             );
             assert_eq!(d.players[side].action_counts()[L], 1);
         }
+    }
+}
+
+#[test]
+fn varek_bot_saves_whipnado_for_a_wave_and_hits_both_sides_of_the_lane() {
+    let (mut d, mut boards) = full_kits([Varek, Scorch]);
+    let p = at(0., -ROAD);
+    d.stage([p, base(1)]);
+    d.siege.as_mut().unwrap().units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        hp: MAX_SWORD_HP,
+        held: u8::MAX,
+        p: add(p, [94., 0.]),
+        ..Default::default()
+    };
+    assert!(!d.siege.as_ref().unwrap().bot(&d, 0).keys().skills[2]);
+    let map = d.siege.as_mut().unwrap();
+    map.units[TROOPS + 1] = Unit {
+        p: add(p, [-98., 0.]),
+        ..map.units[TROOPS]
+    };
+    for frame in 0..45 {
+        let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
+        let k = cmd.keys();
+        assert_eq!(k.skills[2], frame == 0);
+        assert!(!k.hero.dash && !k.primary && !k.hero.attack_held);
+        d.step(&mut boards, art(), [cmd, Command::default()]);
+    }
+    assert_eq!(d.players[0].roster.a.uses[B], 1);
+    for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 2] {
+        assert!((MAX_SWORD_HP - soldier.hp - 2. * 6.6125 * 1.32).abs() < 0.0001);
     }
 }
 

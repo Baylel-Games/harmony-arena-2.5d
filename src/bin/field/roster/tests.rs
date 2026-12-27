@@ -129,18 +129,21 @@ fn varek_training_accepts_one_vault_per_jump() {
 }
 
 #[test]
-fn varek_training_can_reel_a_dummy_then_spend_a_pursuit_charge() {
+fn varek_training_whipnado_spares_distant_dummy_and_can_dash_out() {
     let (mut scene, mut f) = practice(Varek);
     let p = f.roster.a.p;
     f.combat.target = Some(1);
     f.roster.a.foes[1].p = add(p, [320., 0.]);
     f.roster.a.foes[0].p = add(p, [0., 180.]);
     repeat(&mut scene, &mut f, press(B), 68);
-    assert_eq!(f.roster.a.foes[1].damage, 16.);
-    close(dist(f.roster.a.foes[1].p, p), 145.);
+    let first_hit = f.roster.a.foes[0].damage;
+    assert!((first_hit - 6.6125).abs() < 0.0001);
+    assert_eq!(f.roster.a.foes[1].damage, 0.);
+    close(dist(f.roster.a.foes[1].p, p), 320.);
     let mut keys = press(SHIFT);
     keys.mv = [-1., 0.];
     repeat(&mut scene, &mut f, keys, 34);
+    assert_eq!(f.roster.a.foes[0].damage, first_hit);
     assert_eq!(f.roster.a.uses[SHIFT], 1);
     assert_eq!(f.roster.a.charges[SHIFT], Some(1));
     assert!(f.roster.a.p[0] < p[0] - 100.);
@@ -1305,7 +1308,7 @@ fn a_perimeter_wire_can_be_dodged_before_arming_but_not_after_contact() {
         f.combat.aim = Some([1., 0.]);
         // The midpoint of the edge joining slots 1 and 2 is outside both jaws.
         let normal = polar(-PI / 6.);
-        let midpoint = offset(center, normal, tempo::area(632.) * (PI / 6.).cos());
+        let midpoint = offset(center, normal, 126.4 * (PI / 6.).cos());
         f.roster.a.foes[1].p = midpoint;
         repeat(&mut s, &mut f, press(E), 40);
         assert_eq!(f.combat.hits, [0, 0]);

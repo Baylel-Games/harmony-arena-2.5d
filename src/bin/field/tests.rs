@@ -611,7 +611,7 @@ fn skills_replay_on_the_courtyard() {
 
 #[test]
 fn arena_is_clear_and_both_fighters_run_by_default() {
-    for (sand, run, walk) in [(false, RUN, WALK), (true, 276., 72.45)] {
+    for (sand, run, walk) in [(false, RUN, WALK), (true, 252., 66.15)] {
         let (mut scene, mut f) = start();
         if sand {
             f.select(&mut scene, art(), Hero::Kumbaba, false);
@@ -648,9 +648,9 @@ fn arena_is_clear_and_both_fighters_run_by_default() {
 #[test]
 fn kumbaba_keeps_his_speed_on_diagonals_jumps_and_guard() {
     for (jump, guard, speed) in [
-        (false, false, 276.),
-        (true, false, 276.),
-        (false, true, 207.),
+        (false, false, 252.),
+        (true, false, 252.),
+        (false, true, 189.),
     ] {
         let (mut scene, mut f) = start();
         f.select(&mut scene, art(), Hero::Kumbaba, true);

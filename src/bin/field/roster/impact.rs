@@ -375,7 +375,10 @@ impl Field {
             StarBoy => self.roster.light.interrupt(),
             Elder => self.roster.grove.interrupt(),
             Saya => self.roster.swallow.interrupt(),
-            Varek => self.roster.varek.interrupt(),
+            Varek => {
+                self.roster.varek.interrupt();
+                self.roster.a.immune = false;
+            }
             Ghoul => self.roster.master.interrupt(),
         }
         let a = &mut self.roster.a;
