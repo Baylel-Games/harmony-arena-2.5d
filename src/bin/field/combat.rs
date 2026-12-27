@@ -516,7 +516,7 @@ impl Combat {
         }
         true
     }
-    pub fn draw(&self, scene: &mut Scene, tilt: f32) {
+    pub fn draw(&self, scene: &mut Scene, tilt: f32) -> std::ops::Range<usize> {
         self.fire.draw(
             scene,
             tilt,
@@ -525,7 +525,7 @@ impl Combat {
                 let q = shot.at(shot.along + 1.);
                 (p, facing([q[0] - p[0], q[1] - p[1]]), shot.kind)
             }),
-        );
+        )
     }
     pub fn pointer_at<const N: usize>(
         &mut self,

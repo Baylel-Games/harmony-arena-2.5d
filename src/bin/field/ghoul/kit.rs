@@ -33,6 +33,13 @@ pub(crate) fn transition(phase: f32, level: usize, frames: usize) -> f32 {
     let frame = (phase * phases as f32).round() as usize % phases * 3 + level - 1;
     frame as f32 / (frames - 1) as f32
 }
+pub(crate) const GUARD_HP: f32 = 200.;
+pub(crate) fn rake_damage(marked: bool) -> f32 {
+    const BASE: f32 = 17.;
+    const HUNT_BONUS: f32 = 5.;
+    BASE + if marked { HUNT_BONUS } else { 0. }
+}
+
 pub(crate) const RISE: f32 = 0.72;
 pub(crate) const PUNCH: f32 = 0.94;
 pub(crate) const CONTACT: f32 = 0.50;

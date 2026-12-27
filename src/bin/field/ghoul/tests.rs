@@ -92,7 +92,7 @@ fn hunt_commits_the_target_on_press_even_when_buffered() {
     wait(&mut game, 6);
     assert_eq!(game.mark, Some(0));
     wait(&mut game, 44);
-    for hp in [231., 217.] {
+    for hp in [228., 211.] {
         press(&mut game, |k| k.primary = true);
         wait(&mut game, 80);
         assert_eq!(game.foes[0].hp, hp);
@@ -129,7 +129,7 @@ fn hunt_and_unused_bonus_end_on_death_before_respawn() {
     wait(&mut game, 25);
     assert_eq!(game.foes[0].hp, 250.);
     wait(&mut game, 12);
-    assert_eq!(game.foes[0].hp, 236.);
+    assert_eq!(game.foes[0].hp, 233.);
 }
 
 #[test]
@@ -242,15 +242,15 @@ fn wail_holds_both_targets_continuously_for_four_pulses_then_releases() {
 fn rake_alternates_and_hits_each_target_once_at_contact() {
     let mut game = Practice::new(false);
     game.pos = HOME;
-    for (expected_action, hp) in [(1, 250.), (2, 236.), (1, 222.)] {
+    for (expected_action, hp) in [(1, 250.), (2, 233.), (1, 216.)] {
         press(&mut game, |k| k.primary = true);
         wait(&mut game, 34);
         assert_eq!(game.action, expected_action);
         assert_eq!(game.foes.map(|f| f.hp), [hp; 2]);
         wait(&mut game, 1);
-        assert_eq!(game.foes.map(|f| f.hp), [hp - 14.; 2]);
+        assert_eq!(game.foes.map(|f| f.hp), [hp - 17.; 2]);
         wait(&mut game, 44);
-        assert_eq!(game.foes.map(|f| f.hp), [hp - 14.; 2]);
+        assert_eq!(game.foes.map(|f| f.hp), [hp - 17.; 2]);
         assert_eq!(game.action, 0);
     }
 }
@@ -263,15 +263,15 @@ fn recall_keeps_damage_and_only_death_starts_the_twelve_second_cooldown() {
     wait(&mut game, 96);
     let original = game.pet.unwrap().pos;
     game.struck(true);
-    assert_eq!(game.pet.unwrap().hp, 135.);
+    assert_eq!(game.pet.unwrap().hp, 185.);
     game.aim = [1000., 800.];
     press(&mut game, call);
     wait(&mut game, 96);
     let recalled = game.pet.unwrap();
     assert!(len(sub(recalled.pos, original)) > 120.);
-    assert_eq!(recalled.hp, 135.);
+    assert_eq!(recalled.hp, 185.);
     assert_eq!(game.cd[1], 0.);
-    for _ in 0..9 {
+    for _ in 0..13 {
         game.struck(true);
     }
     assert!(game.pet.is_none());
@@ -284,7 +284,7 @@ fn recall_keeps_damage_and_only_death_starts_the_twelve_second_cooldown() {
     assert_eq!(game.cd[1], 0.);
     press(&mut game, call);
     wait(&mut game, 40);
-    assert_eq!(game.pet.unwrap().hp, 150.);
+    assert_eq!(game.pet.unwrap().hp, 200.);
 }
 
 fn practice_assets() -> Assets {
@@ -469,7 +469,7 @@ fn minion_feet_cancel_forward_travel_but_only_imps_bound() {
 #[test]
 fn frostbone_punch_reaches_the_target_at_half_a_second() {
     let game = Practice::new(false);
-    let fist = |t: f32| game.socket("be-punch", t / 0.94, false, 1, [0.; 2], 0., 0.);
+    let fist = |t: f32| game.joint("be-punch", t / 0.94, false, 1, [0.; 2], 0., 0.);
     let [x, y, z] = fist(0.50);
     assert!(len([x, y - 75.]) < 8. && z > 32.);
     assert!(y - fist(0.26)[1] > 60.);

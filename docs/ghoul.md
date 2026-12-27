@@ -20,9 +20,9 @@ WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve
 
 | Tuş | Hareket | Denenecek davranış |
 | --- | --- | --- |
-| Sol tık veya J | Rake | Basılı tutunca sol ve sağ pençe sırayla büyür. Her savuruş 110 birim içinde 150° tarar. Pençe 0,29 saniye sonra hedefe değer. |
-| Sağ tık | Call / Recall | 150 canlı Frostbone’u çağırır. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
-| C | Hunt | Tuşa bastığın anda imlece en yakın canlı rakibi seçer. Frostbone gerekirse diğer rakibin etrafından dolaşır. İşaret dört saniye sürer ve ilk pençe isabetine beş ek hasar verir. Hedef ölürse işaret ve kalan bonus silinir. |
+| Sol tık veya J | Rake | Basılı tutunca sol ve sağ pençe sırayla büyür. Her savuruş 110 birim içinde 150° tarar. Pençe 0,29 saniye sonra hedefe değer ve 17 hasar verir. |
+| Sağ tık | Call / Recall | 200 canlı Frostbone’u çağırır. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
+| C | Hunt | Tuşa bastığın anda imlece en yakın canlı rakibi seçer. Frostbone gerekirse diğer rakibin etrafından dolaşır. İşaret dört saniye sürer ve ilk pençe isabetine beş ek hasar verir (toplam 22). Hedef ölürse işaret ve kalan bonus silinir. |
 | Q | Black Grasp | Yerde ilerleyen karanlık 0,45 saniye sonra 68 birim içindeki rakipleri 1,1 saniye kökler. |
 | E | Homecoming | Ghoul havalanıp döner. 280 birim ötedeki on Voidbone merkeze koşar. Her biri ilk temas ettiği canlı rakibin yanında anında patlar. Her rakip ilk üç patlamadan 12’şer hasar alır. |
 | Shift | Shadow | Yere girdikten sonra bir saniye boyunca hasar almaz ve %25 daha hızlı ilerler. |

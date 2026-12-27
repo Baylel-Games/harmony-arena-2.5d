@@ -232,7 +232,7 @@ fn title(ui: &mut Ui, hp: f32, pet: Option<f32>, spar: bool) {
             86.,
             6.,
             2.,
-            life / 150.,
+            life / crate::ghoul_kit::GUARD_HP,
             [105, 167, 248, 255],
             TRACK,
         );

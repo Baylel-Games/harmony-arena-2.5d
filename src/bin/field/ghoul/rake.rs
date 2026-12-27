@@ -55,7 +55,7 @@ pub(super) fn filament(
     }
 }
 
-impl Practice {
+impl Visuals<'_> {
     pub(super) fn rake(&self, sc: &mut Scene, a: &Assets) {
         let t = self.elapsed;
         if !(IGNITE..RELEASE + LIFE).contains(&t) {
@@ -66,7 +66,7 @@ impl Practice {
             2 => ("gh-right", 1),
             _ => return,
         };
-        let last = (self.tracks[clip].len() - 1) as f32;
+        let last = (a.defs[a.def(clip).unwrap()].paints[0].frames.len() - 1) as f32;
         let dt = SWING / last;
         let first = ((t - LIFE).max(IGNITE) / dt).round() as usize;
         let front = (t.min(RELEASE) / dt).round() as usize;
@@ -82,7 +82,8 @@ impl Practice {
             let when = sample as f32 * dt * 0.5;
             let mark = |index| {
                 let at = |f: usize| {
-                    self.socket(clip, f as f32 / last, false, index, self.pos, 0., self.yaw)
+                    self.socket
+                        .joint(clip, f as f32 / last, false, index, self.pos, 0., self.yaw)
                 };
                 if half {
                     midpoint([frame - 1, frame, frame + 1, frame + 2].map(at))

@@ -196,6 +196,8 @@ pub struct Globals {
     pub tiles2: [f32; 4],
     /// Shadows on the ground: px either side of a shadow's edge that are dithered (0: a hard edge), unused.
     pub shadow: [f32; 4],
+    /// Optional per-player inputs to the game's light pass, independent of wind and map markers.
+    pub player_fx: [[[f32; 4]; 7]; 6],
 }
 
 /// When in a frame a game's own pass is asked for (`Renderer::draw_with`).

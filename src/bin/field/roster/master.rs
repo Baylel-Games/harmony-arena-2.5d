@@ -3,8 +3,10 @@
 use super::*;
 use crate::ghoul_kit as kit;
 
+use crate::ghoul_visuals::{fx, Burst, Imp, Kind, State, Visuals};
+use kit::GUARD_HP;
+
 const SOUL: Tint = [90, 233, 239];
-const GUARD_HP: f32 = 150.;
 
 #[derive(Clone, Copy)]
 struct Cast {
@@ -27,16 +29,6 @@ pub(super) struct Guardian {
     swing: Option<(usize, f32)>,
 }
 
-#[derive(Clone, Copy)]
-struct Runner {
-    p: V,
-    goal: V,
-    yaw: f32,
-    phase: f32,
-    hit: Option<usize>,
-    fade: f32,
-}
-
 #[derive(Clone, Default)]
 pub(super) struct Master {
     cast: Option<Cast>,
@@ -47,12 +39,69 @@ pub(super) struct Master {
     bonus: bool,
     spawn: u32,
     pub(super) pet: Option<Guardian>,
-    runners: Vec<Runner>,
+    runners: Vec<Imp>,
+    bursts: Vec<Burst>,
 }
 
-// Frostbone can occupy the first mobile summon slot. A player can never
-// own both kits, and swapping heroes already retires the old summons.
+impl crate::ghoul_visuals::Sockets for Effects {
+    fn joint(&self, id: &str, u: f32, looping: bool, slot: usize, p: V, z: f32, yaw: f32) -> Point {
+        let u = if looping { u.rem_euclid(1.) } else { u };
+        self.socket(id, u, pt(p, z), yaw, 1., slot)
+    }
+}
+
 impl Roster {
+    fn ghoul_visuals(&self) -> Visuals<'_> {
+        let a = &self.a;
+        let m = &self.master;
+        let pose = a.current();
+        let cast = m.cast;
+        let site = cast.map_or(a.p, |c| c.goal);
+        Visuals {
+            socket: &a.fx,
+            pose: (pose.id, pose.u, false, a.z, a.yaw),
+            pos: a.p,
+            yaw: cast.map_or(a.yaw, |c| c.yaw),
+            time: a.time,
+            action: cast.map_or(0, |c| c.clip),
+            elapsed: cast.map_or(0., |c| c.age),
+            shadow: 1. - a.alpha,
+            stride: (a.speed / 200.).clamp(0., 1.),
+            goal: site,
+            summon: site,
+            fx: &m.bursts,
+        }
+    }
+
+    pub(crate) fn ghoul_lighting(&self) -> [[f32; 4]; 7] {
+        self.ghoul_visuals()
+            .lighting(self.master.pet.map(|g| (g.p, g.flash)))
+    }
+
+    pub(crate) fn draw_ghoul_fx(&self, sc: &mut Scene, assets: &Assets) {
+        let a = &self.a;
+        let m = &self.master;
+        self.ghoul_visuals().effects(sc, assets);
+        for (i, foe) in a.foes.iter().enumerate() {
+            if foe.p != duel::ABSENT && !foe.hidden && !foe.structure {
+                // The roster already draws shared stun stars.
+                fx::target(sc, assets, foe.p, foe.net, 0., m.mark == Some(i), a.time);
+            }
+        }
+        if let Some(g) = m.pet {
+            if let Some((_, age)) = g.swing {
+                fx::trail(sc, assets, age, 0.34, kit::CONTACT, |t| {
+                    a.fx.socket("be-punch", t / kit::PUNCH, pt(g.p, 0.), g.yaw, 1., 1)
+                });
+            }
+        }
+        for r in &m.runners {
+            r.draw(sc, assets, &a.fx);
+        }
+    }
+
+    // Frostbone can occupy the first mobile summon slot. A player can never
+    // own both kits, and swapping heroes already retires the old summons.
     pub(super) fn summon(&self, k: usize) -> Option<(V, f32, f32)> {
         if self.hero() == Ghoul && k == elder::SAPLING {
             let g = self.master.pet?;
@@ -78,7 +127,7 @@ impl Roster {
             g.hp -= damage;
             g.flash = 0.18;
             if g.hp <= 0. {
-                self.a.fx.shock(g.p, 62., SOUL, 0.4);
+                self.master.bursts.push(Burst::new(g.p, 22., Kind::Blast));
                 self.master.pet = None;
                 self.a.cd[B] = 12.;
                 self.a.total[B] = 12.;
@@ -136,10 +185,24 @@ impl Master {
             }
         }
         for r in &self.runners {
-            for v in [r.p[0], r.p[1], r.goal[0], r.goal[1], r.fade] {
+            for v in [
+                r.pos[0],
+                r.pos[1],
+                r.goal[0],
+                r.goal[1],
+                if matches!(r.state, State::Running) {
+                    0.
+                } else {
+                    r.age
+                },
+            ] {
                 add(q(v));
             }
-            add(r.hit.map_or(0, |i| i as u32 + 1));
+            add(if let State::Hit(i) = r.state {
+                i as u32 + 1
+            } else {
+                0
+            });
         }
     }
 
@@ -148,6 +211,7 @@ impl Master {
         {
             a.jump_used = a.z > 0.;
             a.start(JUMP, 0., if a.jump_used { "DOUBLE JUMP" } else { "JUMP" });
+            self.bursts.push(Burst::new(a.p, a.z + 2., Kind::Dust));
             a.jump(274.);
             return;
         }
@@ -231,6 +295,10 @@ impl Master {
     }
 
     pub(super) fn step(&mut self, a: &mut Arena) {
+        self.bursts.retain_mut(|burst| {
+            burst.age += STEP;
+            burst.age < 0.65
+        });
         dec(&mut self.hunt);
         if self.hunt <= 0.
             || self
@@ -240,10 +308,6 @@ impl Master {
             self.mark = None;
             self.bonus = false;
             self.hunt = 0.;
-        }
-        if let Some(i) = self.mark {
-            a.fx.ring(a.foes[i].p, 30., SOUL, 0.85);
-            a.fx.star(a.foes[i].body(89.), 6., SOUL, 1.);
         }
         if !a.tumbling() {
             if self.cast.is_none() {
@@ -266,7 +330,7 @@ impl Master {
             }
         }
         if let Some(g) = &mut self.pet {
-            g.step(a, self.mark);
+            g.step(a, self.mark, &mut self.bursts);
         }
         self.swarm(a);
     }
@@ -280,13 +344,6 @@ impl Master {
         }
         match c.clip {
             1 | 2 => {
-                let claw = a.socket(c.clip);
-                if (0.15..0.42).contains(&t) {
-                    let theta = c.yaw + (if c.clip == 1 { 1. } else { -1. }) * (0.29 - t) * 9.;
-                    let end = offset(a.p, polar(theta), 110.);
-                    a.fx.streak(claw, pt(end, 37.), 3., SOUL, 0.92);
-                    a.fx.star(pt(end, 37.), 5., ICE, 0.82);
-                }
                 if cross_at(t, 0.29) {
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
@@ -300,7 +357,8 @@ impl Master {
                             if marked {
                                 self.bonus = false;
                             }
-                            a.hit(i, if marked { 19. } else { 14. }, SOUL);
+                            a.hit(i, kit::rake_damage(marked), SOUL);
+                            self.bursts.push(Burst::new(f.p, 44., Kind::Hit));
                         }
                     }
                 }
@@ -320,7 +378,7 @@ impl Master {
                     rise: kit::RISE,
                     flash: 0.,
                 });
-                a.fx.shock(c.goal, 72., SOUL, 0.46);
+                self.bursts.push(Burst::new(c.goal, 2., Kind::Summon));
             }
             4 if cross_at(t, 0.27) => {
                 if let Some(i) = c.victim.filter(|&i| a.hero_target(i) && !a.foes[i].hidden) {
@@ -331,14 +389,8 @@ impl Master {
                 }
             }
             5 => {
-                if t < 0.45 {
-                    let p = mix(a.p, c.goal, sat(t / 0.45));
-                    a.fx.streak(pt(a.p, 3.), pt(p, 3.), 7., VOID, 0.76);
-                    a.fx.ring(c.goal, 68., SOUL, 0.75);
-                }
                 if cross_at(t, 0.45) && a.clear(a.p, c.goal) {
-                    a.fx.shock(c.goal, 68., SOUL, 0.44);
-                    a.fx.burst(pt(c.goal, 3.), 19, VOID, 112.);
+                    self.bursts.push(Burst::new(c.goal, 4., Kind::Root));
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
                         if dist(f.p, c.goal) <= 68. && f.z < 45. && a.clear(c.goal, f.p) {
@@ -352,26 +404,24 @@ impl Master {
             }
             6 => {
                 (a.z, a.yaw) = kit::swarm_transform(c.yaw, t);
-                if a.z > 18. && pulse(t, 0.07) {
-                    a.trail(SOUL, 0.38, 0.19);
-                }
                 if cross_at(t, 0.59) {
                     self.runners.clear();
                     for i in 0..10 {
                         let theta = c.yaw + TAU * i as f32 / 10.;
                         let p = a.reach(a.p, polar(theta), kit::RING, 2.);
-                        self.runners.push(Runner {
-                            p,
+                        self.runners.push(Imp {
+                            pos: p,
                             goal: a.p,
                             yaw: theta + PI,
                             phase: (i as f32 * 0.382).fract(),
-                            hit: None,
-                            fade: 0.,
+                            state: State::Running,
+                            age: 0.,
                         });
-                        a.fx.shock(p, 24., SOUL, 0.25);
+                        self.bursts.push(Burst::new(p, 2., Kind::Dust));
                     }
                 }
                 if cross_at(t, 2.05) {
+                    self.bursts.push(Burst::new(a.p, 2., Kind::Punch));
                     a.land_now();
                 }
             }
@@ -386,14 +436,15 @@ impl Master {
                 } else {
                     a.set("gh-sink", sat(t / 0.24));
                 }
-                a.fx.ring(a.p, 29., SOUL, 0.94);
-                a.fx.orb(pt(a.p, 3.), 14., NIGHT, 0.84);
+                if cross_at(t, 1.24) {
+                    self.bursts.push(Burst::new(a.p, 3., Kind::Summon));
+                }
             }
             9 => {
                 let mouth = a.socket(5);
-                a.fx.orb(mouth, 3. + sat(t / 0.6) * 6., SOUL, 0.9);
                 if (0..4).any(|j| cross_at(t, 0.6 + j as f32 * 0.4125)) {
-                    a.fx.shock(a.p, 180., SOUL, 0.4);
+                    self.bursts
+                        .push(Burst::new(xy(mouth), mouth[2], Kind::Voice));
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
                         if dist(f.p, a.p) <= 180. && !f.structure && a.clear(a.p, f.p) {
@@ -410,13 +461,12 @@ impl Master {
     fn swarm(&mut self, a: &mut Arena) {
         for j in 0..self.runners.len() {
             let mut r = self.runners[j];
-            if r.fade > 0. {
-                r.fade += STEP;
-            } else {
+            r.age += STEP;
+            if matches!(r.state, State::Running) {
                 let forward = polar(r.yaw);
-                let left = dist(r.p, r.goal);
+                let left = dist(r.pos, r.goal);
                 let step = (kit::RUSH * STEP).min(left);
-                let next = offset(r.p, forward, step);
+                let next = offset(r.pos, forward, step);
                 let hit = a
                     .foes
                     .iter()
@@ -429,16 +479,22 @@ impl Master {
                                 Some(Elder | Ghoul) => 24.,
                                 _ => 15.,
                             };
-                        let d = kit::contact(r.p, forward, step, f.p, radius)?;
-                        let p = offset(r.p, forward, d);
+                        let d = kit::contact(r.pos, forward, step, f.p, radius)?;
+                        let p = offset(r.pos, forward, d);
                         a.clear(p, f.p).then_some((i, p, d))
                     })
                     .min_by(|x, y| x.2.total_cmp(&y.2));
                 if let Some((i, p, _)) = hit {
-                    r.p = p;
-                    r.hit = Some(i);
-                    r.fade = STEP;
-                    if self.runners.iter().filter(|o| o.hit == Some(i)).count() < 3 {
+                    r.pos = p;
+                    r.state = State::Hit(i);
+                    r.age = STEP;
+                    if self
+                        .runners
+                        .iter()
+                        .filter(|o| matches!(o.state, State::Hit(n) if n == i))
+                        .count()
+                        < 3
+                    {
                         a.strike(
                             i,
                             12.,
@@ -446,35 +502,32 @@ impl Master {
                             Strike::touch(forward).from(p).sounding(HitSound::Meteor),
                         );
                     }
-                    a.fx.shock(p, 42., SOUL, 0.29);
+                    let core = a.fx.socket("imp-burst", 0., pt(p, 0.), r.yaw, 1., 0);
+                    self.bursts.push(Burst::new(xy(core), core[2], Kind::Blast));
                 } else if left <= step || !a.free(next, 2.) {
-                    r.fade = STEP;
+                    r.state = State::Fading;
+                    r.age = STEP;
+                    self.bursts.push(Burst::new(r.pos, 7., Kind::Fizzle));
                 } else {
-                    r.p = next;
+                    r.pos = next;
                     r.phase = (r.phase + step / kit::IMP_STRIDE).fract();
                 }
-            }
-            let duration = if r.hit.is_some() { kit::POP } else { kit::FADE };
-            if r.fade < duration {
-                let mut o = if r.hit.is_some() {
-                    a.fx.pose("imp-burst", r.fade / duration, pt(r.p, 0.), r.yaw, 1.)
-                } else {
-                    a.fx.pose("imp-run", r.phase, pt(r.p, 0.), r.yaw, 1.)
-                };
-                o.opacity = 1. - sat(r.fade / duration).powi(3);
-                a.fx.still.push(o);
             }
             self.runners[j] = r;
         }
         // Keep early contacts in the per-cast hit cap until the last imp fades.
-        if self.runners.iter().all(|r| r.fade >= kit::POP) {
+        if self
+            .runners
+            .iter()
+            .all(|r| !matches!(r.state, State::Running) && r.age >= kit::POP)
+        {
             self.runners.clear();
         }
     }
 }
 
 impl Guardian {
-    fn step(&mut self, a: &mut Arena, mark: Option<usize>) {
+    fn step(&mut self, a: &mut Arena, mark: Option<usize>, bursts: &mut Vec<Burst>) {
         dec(&mut self.cooldown);
         dec(&mut self.flash);
         dec(&mut self.rise);
@@ -503,7 +556,9 @@ impl Guardian {
                     } else {
                         a.strike(i, 12., ICE, strike);
                     }
-                    a.fx.shock(f.p, 38., SOUL, 0.26);
+                    let hand =
+                        a.fx.socket("be-punch", pose.1, pt(self.p, 0.), self.yaw, 1., 1);
+                    bursts.push(Burst::new(xy(hand), hand[2], Kind::Punch));
                 }
             }
             self.swing = (t < kit::PUNCH).then_some((i, t));
