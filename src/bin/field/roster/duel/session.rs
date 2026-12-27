@@ -3,6 +3,8 @@ use super::{camera::View, sync::Match};
 use crate::net::{Link, Notice, Route};
 use std::sync::mpsc::TryRecvError;
 mod party;
+#[cfg(target_arch = "wasm32")]
+mod web_menu;
 mod weather;
 use party::Party;
 
@@ -123,6 +125,8 @@ impl Room {
     }
 }
 pub(crate) struct Game {
+    #[cfg(target_arch = "wasm32")]
+    menu_visible: Option<bool>,
     pub(super) solo: Box<Field>,
     pub(super) room: Option<Room>,
     pub(super) battle: Option<Box<Match>>,
@@ -228,6 +232,8 @@ impl Game {
             three: None,
             four: None,
             six: None,
+            #[cfg(target_arch = "wasm32")]
+            menu_visible: None,
             action: 0,
             twin,
             tactical: false,
@@ -1025,9 +1031,17 @@ impl Play for Game {
                 None => {}
             }
         }
-        let k = &keys;
         #[cfg(target_arch = "wasm32")]
-        self.browser_input(scene);
+        {
+            self.browser_input(scene);
+            if self.web_picker() {
+                keys = Keys::default();
+                if self.menu_input() {
+                    return;
+                }
+            }
+        }
+        let k = &keys;
         let action = std::mem::take(&mut self.action).max(k.hero.online);
         if (k.hero.trailer || action == 4) && self.room.is_none() && self.solo.hero == 0 {
             if let Ok(reel) = reel::Reel::new(assets, self.size) {
@@ -1419,6 +1433,10 @@ impl Play for Game {
     }
     fn ui(&mut self, ui: &mut Ui, input: &UiInput) -> app::Ask {
         self.size = ui.size;
+        #[cfg(target_arch = "wasm32")]
+        if self.present_menu() {
+            return app::Ask::Nothing;
+        }
         if self.snare || self.observer.is_some() {
             return app::Ask::Nothing;
         }

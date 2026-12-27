@@ -96,6 +96,21 @@ fn caps(ui: &mut Ui, x: f32, y: f32, span: f32, label: &str) {
     mid(ui, x, y, 1., SAND, label)
 }
 impl Hero {
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn web_profile(self) -> serde_json::Value {
+        let mut moves = self.moves().to_vec();
+        let mut help: Vec<_> = (0..moves.len()).map(|slot| self.advice(slot)).collect();
+        if self.supports_slot(8) {
+            moves.push("Glass Cataclysm");
+            help.push("Press Tab to cast. In Twin Gates, learn Sand Flurry to unlock it.");
+        }
+        serde_json::json!({
+            "name": if self == Ghoul { "MASTER GHOUL" } else { self.name() },
+            "type": self.speciality(), "hp": self.hp() as u16,
+            "moves": moves, "help": help,
+        })
+    }
+
     fn speciality(self) -> &'static str {
         match self {
             Kumbaba => "SAND",

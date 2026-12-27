@@ -1926,10 +1926,21 @@ pub fn web_in(dir: &str, title: &str, pack: &[u8], make: Make<'static>) {
 /// `--pack` wrote) holds them all.
 #[cfg(target_arch = "wasm32")]
 pub fn web_with(dirs: &[&str], title: &str, pack: &[u8], make: Make<'static>) {
+    web_mounted(dirs, title, crate::files::mount(pack), make);
+}
+
+/// Use an embedded pack without allocating a second copy of every file.
+#[cfg(target_arch = "wasm32")]
+pub fn web_static(dirs: &[&str], title: &str, pack: &'static [u8], make: Make<'static>) {
+    web_mounted(dirs, title, crate::files::mount_static(pack), make);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_mounted(dirs: &[&str], title: &str, mounted: Result<(), String>, make: Make<'static>) {
     let dirs: Vec<String> = dirs.iter().map(|d| d.to_string()).collect();
     console_error_panic_hook::set_once();
     let start = || -> Result<(), String> {
-        crate::files::mount(pack)?;
+        mounted?;
         let query = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
         let mut list = Vec::new();
         for pair in query.trim_start_matches('?').split('&').filter(|p| !p.is_empty()) {

@@ -985,6 +985,6 @@ fn main() {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (HELP, files::mount);
-        app::web_with(DIRS, "AFOR — Ancient Fighters of The Realm", PACK, &make);
+        app::web_static(DIRS, "AFOR — Ancient Fighters of The Realm", PACK, &make);
     }
 }

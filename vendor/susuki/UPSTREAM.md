@@ -13,5 +13,6 @@ Susuki 0.2.0 includes the upstream model cache, moving stack batches (PR #8), pr
 - `src/scene.rs` retains per-object animated layer ranges and keeps partial objects out of static instancing. `src/scene.rs` and `src/collide.rs` make the deterministic state clonable for rollback.
 - `src/sound.rs` exposes separate user gains for clips and looping music. Clip gain changes fade on the audio thread, including clips already in flight. The master still controls the entire mix, including the independent cinematic score.
 - `src/ui.rs` and `src/shaders/ui.wgsl` retain the custom RGBA UI sheet, hero portraits and skill icons.
+- The browser uses `app::web_static` and `files::mount_static` to borrow the embedded pack. In `src/assets.rs`, the browser encodes each indexed object into the atlas as it loads, so it only needs one object's temporary RGBA pixels at a time. The native loader retains its parallel decoding path.
 
 The game owns network connections, the duel simulation and all trailer direction. The code lives in `src/bin/field/net.rs` and `src/bin/field/roster/duel` at the project root. Updating the engine requires carrying the local integration points forward and checking both the upstream examples and the Harmony Arena tests.

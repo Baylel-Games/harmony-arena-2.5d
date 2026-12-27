@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{OnceLock, RwLock};
 
-fn mounted() -> &'static RwLock<Option<HashMap<String, Vec<u8>>>> {
-    static PACK: OnceLock<RwLock<Option<HashMap<String, Vec<u8>>>>> = OnceLock::new();
+type Mounted = HashMap<String, std::borrow::Cow<'static, [u8]>>;
+fn mounted() -> &'static RwLock<Option<Mounted>> {
+    static PACK: OnceLock<RwLock<Option<Mounted>>> = OnceLock::new();
     PACK.get_or_init(|| RwLock::new(None))
 }
 
@@ -22,6 +23,15 @@ fn name(path: &Path) -> String {
 
 /// From now on every `read` comes from this pack and never from the disk.
 pub fn mount(pack: &[u8]) -> Result<(), String> {
+    mount_with(pack, |bytes| std::borrow::Cow::Owned(bytes.to_vec()))
+}
+
+/// A pack embedded in the binary already lives for the whole application.
+pub fn mount_static(pack: &'static [u8]) -> Result<(), String> {
+    mount_with(pack, std::borrow::Cow::Borrowed)
+}
+
+fn mount_with<'a>(pack: &'a [u8], store: impl Fn(&'a [u8]) -> std::borrow::Cow<'static, [u8]>) -> Result<(), String> {
     let short = || "the pack is cut short".to_string();
     let mut at = 0usize;
     let number = |at: &mut usize| -> Result<usize, String> {
@@ -35,7 +45,7 @@ pub fn mount(pack: &[u8]) -> Result<(), String> {
         let file = String::from_utf8(pack.get(at..at + n).ok_or_else(short)?.to_vec()).map_err(|e| e.to_string())?;
         at += n;
         let n = number(&mut at)?;
-        files.insert(file, pack.get(at..at + n).ok_or_else(short)?.to_vec());
+        files.insert(file, store(pack.get(at..at + n).ok_or_else(short)?));
         at += n;
     }
     *mounted().write().map_err(|e| e.to_string())? = Some(files);
@@ -44,7 +54,7 @@ pub fn mount(pack: &[u8]) -> Result<(), String> {
 
 pub fn read(path: &Path) -> Result<Vec<u8>, String> {
     if let Some(files) = mounted().read().map_err(|e| e.to_string())?.as_ref() {
-        return files.get(&name(path)).cloned().ok_or_else(|| format!("{}: not in the pack", path.display()));
+        return files.get(&name(path)).map(|data| data.to_vec()).ok_or_else(|| format!("{}: not in the pack", path.display()));
     }
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }

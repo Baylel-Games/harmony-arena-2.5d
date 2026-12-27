@@ -48,9 +48,19 @@ for (let at = 0; at < bytes.length; at += PART) {
   fs.writeFileSync(path.join(pkg, name), chunk);
   parts.push(name);
 }
+// wasm-bindgen reuses inline0.js when exports change. A returning player
+// must fetch the snippets that match the entry module, even on a same-version release.
+const loader = path.join(pkg, "field.js");
+fs.writeFileSync(loader, fs.readFileSync(loader, "utf8").replace(
+  /(from ['"]\.\/snippets\/[^'"]+\.js)(['"])/g, "$1?v=" + parts[0] + "$2",
+));
 const version = /^version = "(.+)"$/m.exec(fs.readFileSync(path.join(root, "Cargo.toml"), "utf8"))[1];
 fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: bytes.length, parts }));
 for (const file of ["index.html", "favicon.svg"]) {
   fs.copyFileSync(path.join(here, file), path.join(out, file));
+}
+fs.cpSync(path.join(here, "menu"), path.join(out, "menu"), { recursive: true });
+for (const hero of ["saya", "varek", "ghoul"]) {
+  fs.copyFileSync(path.join(here, "..", hero + "_ui.png"), path.join(out, "menu", hero + ".png"));
 }
 console.log(`built out/web: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);

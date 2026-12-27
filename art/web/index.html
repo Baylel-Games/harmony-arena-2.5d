@@ -6,29 +6,129 @@
 <title>AFOR — Ancient Fighters of The Realm · Baylel Games</title>
 <meta name="description" content="Play AFOR — Ancient Fighters of The Realm online with friends in Arena and Twin Gates.">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-<style>
-  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
-  #status:not(:empty) { position: fixed; left: 50%; top: 3%; transform: translateX(-50%); padding: 8px 16px; background: #0d0b14; color: #fff; font: 16px/1.4 system-ui, sans-serif; pointer-events: none; }
-  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; justify-items: center; color: #e9e2d0; font: 16px system-ui, sans-serif; background: #0d0b14; text-align: center; }
-  #load h1 { margin: 0; font: 900 clamp(4rem,10vw,8rem)/1 system-ui, sans-serif; letter-spacing: .04em; color: #ffcd73; }
-  #load p { margin: 0 0 20px; font-size: clamp(1rem, 3vw, 1.5rem); }
-  #what { max-width: min(56ch, 86vw); text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
-  #bar { width: min(80vw, 360px); height: 8px; border: 1px solid #6b5f4a; }
-  #retry { font: inherit; color: #ffd396; background: transparent; padding: 8px 20px; border: 1px solid; cursor: pointer; }
-  #fill { width: 0; height: 100%; background: #e0a84a; }
-</style>
+<link rel="preload" href="./menu/castles.webp" as="image">
+<link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./menu/menu.css?v=pr7">
 </head>
 <body>
-<canvas id="game" tabindex="0" aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
-<div id="load"><h1>AFOR</h1><p>Ancient Fighters of The Realm</p><div id="what" role="status">Checking WebGPU</div><div id="bar"><div id="fill"></div></div><button hidden id="retry">Try again</button></div>
+<canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
+<main id="menu" tabindex="-1" aria-label="AFOR">
+
+<section class="stage modes" aria-label="Choose mode" data-key="modes" hidden>
+  <div class="art"></div>
+  <button class="launch return" data-go="start"><i class="arr"></i>Title</button>
+  <h1 class="between">Choose mode</h1>
+  <button class="launch audio" data-action="audio">Audio<i class="arr"></i></button>
+  <div class="maps">
+    <div class="map arena" role="group" aria-label="Arena">
+      <button data-path="online">
+        <span class="landscape"><strong>Arena</strong><span>1v1 <i class="sigil"></i> Free for all</span></span>
+        <span class="path">Create lobby</span>
+      </button>
+      <button data-path="solo" class="path">Practice</button>
+    </div>
+    <div class="map siege" role="group" aria-label="Twin Gates">
+      <button data-path="online">
+        <span class="landscape"><strong>Twin Gates</strong><span>1v1 <i class="sigil"></i> 2v2 <i class="sigil"></i> 3v3</span></span>
+        <span class="path">Create lobby</span>
+      </button>
+      <button data-path="solo" class="path">Vs bots</button>
+    </div>
+  </div>
+  <button class="launch join" data-action="join"><i class="sigil"></i>Join with code <kbd>F8</kbd></button>
+</section>
+<section class="stage hall" aria-label="Fighter selection" data-key="hall" hidden>
+  <div class="art"></div>
+  <div class="roster-tabs" role="tablist" aria-label="Fighter information">
+    <button role="tab" id="fighters-tab" aria-selected="true" aria-controls="fighters-panel">Fighters</button>
+    <button role="tab" id="abilities-tab" aria-selected="false" aria-controls="abilities-panel" tabindex="-1">Abilities</button>
+    <kbd aria-hidden="true">Tab</kbd>
+  </div>
+  <div class="tools">
+    <button id="mode" title="Choose mode">Arena</button>
+    <button id="more" aria-haspopup="dialog"><i class="bars"></i> Menu</button>
+    <button id="bot" hidden title="Change opponent (Y)"></button>
+  </div>
+  <div id="fighters-panel" role="tabpanel" aria-labelledby="fighters-tab">
+    <div class="crest"><div class="wordmark" role="img" aria-label="AFOR"></div><span>Choose your fighter</span></div>
+    <div class="stone" aria-hidden="true">
+      <div class="column"></div><div class="aura"></div><div class="star"></div><div class="spirit"></div><div class="actor"></div>
+    </div>
+    <div class="statues"></div>
+    <div class="identity" aria-live="polite">
+      <div class="between hero"></div>
+      <div class="profile"><span class="element"></span><i class="sigil"></i><span class="hp"></span></div>
+    </div>
+  </div>
+  <div id="abilities-panel" role="tabpanel" aria-labelledby="abilities-tab" hidden>
+    <h2 class="guide-hero" aria-live="polite"></h2>
+    <div class="guide" tabindex="0" role="region" aria-label="Attacks and abilities"></div>
+  </div>
+  <div class="faces" role="group" aria-label="Fighters"></div>
+  <button type="button" class="launch team" data-action="team" hidden>3v3 bots<i class="arr"></i></button>
+  <button type="button" class="launch return" data-go="modes"><i class="arr"></i>Modes</button>
+  <button type="button" class="launch forward"><span>Practice</span><i class="arr"></i></button>
+</section>
+<section class="stage start" aria-label="Title screen" data-key="start">
+  <div class="art"><div class="torches" aria-hidden="true"></div></div>
+  <div class="mast">
+    <div class="wordmark" role="img" aria-label="AFOR"></div>
+    <div class="sub">Ancient Fighters of the Realm</div>
+    <div class="between"><i class="sigil"></i></div>
+  </div>
+  <div id="load">
+    <div id="what" role="status">Checking WebGPU</div>
+    <div id="bar" role="progressbar" aria-label="Game download"><div id="fill"></div></div>
+    <button hidden id="retry">Try again</button>
+  </div>
+  <button type="button" class="launch" hidden data-go="modes"><i class="sigil"></i>Start Game<i class="sigil"></i></button>
+  <div class="brand studio">A game by<div><img src="./menu/baylel.webp" alt="Baylel Games"></div></div>
+  <div class="brand engine">Powered by<div><img class="susuki" src="./menu/susuki.svg" alt="Susuki"></div></div>
+</section>
+<template id="ability">
+  <article class="skill">
+    <img alt="" width="480" height="270">
+    <div>
+      <h3><kbd class="binding"></kbd><span class="name"></span></h3>
+      <p class="desc"></p>
+    </div>
+  </article>
+</template>
+  <dialog id="options" aria-label="Game menu">
+    <button id="close" aria-label="Close menu">×</button>
+    <div class="between">AFOR</div>
+    <button id="switch"><span>Modes</span><span id="map"></span></button>
+    <button data-action="host">Create lobby <kbd>F7</kbd></button>
+    <button data-action="join">Join code <kbd>F8</kbd></button>
+    <button data-action="trailer">Trailer <kbd>F10</kbd></button>
+    <button data-action="audio">Audio settings <i class="arr"></i></button>
+  </dialog>
+</main>
 <div id="status" role="status"></div>
 <script type="module">
+  import { menu } from "./menu/menu.js?v=pr7";
+  window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");
   const retry = document.getElementById("retry");
   retry.onclick = () => location.reload();
-  const fail = (text) => { load.style.display = "grid"; document.getElementById("bar").style.display = "none"; what.textContent = text; retry.hidden = false; };
+  const bar = document.getElementById("bar");
+  const fail = (text) => {
+    menu.failed();
+    bar.hidden = true;
+    what.textContent = text;
+    retry.hidden = false;
+    retry.focus();
+  };
+  // Susuki reports adapter and pipeline errors on the status element before
+  // the first frame. Invite notifications after startup are transient.
+  const status = document.getElementById("status");
+  new MutationObserver(() => {
+    if (!load.hidden && status.textContent) {
+      fail(status.textContent);
+      status.textContent = "";
+    }
+  }).observe(status, { childList: true });
   // Keep the browser from opening Help, search or caret browsing during play.
   canvas.addEventListener("keydown", event => {
     if (!event.metaKey && !event.altKey && !event.ctrlKey && /^(F[1-9]|F10|Tab|Space)$/.test(event.code)) event.preventDefault();
@@ -51,7 +151,7 @@
   // The parts are listed by the build. Each is fetched with one shared progress bar.
   async function download(parts, total) {
     const bytes = new Uint8Array(total);
-    let at = 0;
+    let at = 0, previous = -1;
     for (const part of parts) {
       const response = await fetch(part);
       if (!response.ok) throw new Error("could not download the game (" + response.status + ")");
@@ -61,9 +161,13 @@
         if (done) break;
         bytes.set(value, at);
         at += value.length;
-        const progress = Math.floor(at / total * 100) + "%";
-        document.getElementById("fill").style.width = progress;
-        what.textContent = "Loading game · " + progress;
+        const percent = Math.floor(at / total * 100);
+        if (percent !== previous) {
+          previous = percent;
+          bar.setAttribute("aria-valuenow", percent);
+          document.getElementById("fill").style.width = percent + "%";
+          what.textContent = "Loading game · " + percent + "%";
+        }
       }
     }
     if (at !== total) throw new Error("the download is incomplete");
@@ -79,9 +183,10 @@
       const response = await fetch("./pkg/parts.json", { cache: "no-cache" });
       if (!response.ok) throw new Error("Could not load the game manifest.");
       const list = await response.json();
+      menu.warmup();
       const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size);
       what.textContent = "Starting";
-      const { default: init } = await import("./pkg/field.js?v=" + list.version);
+      const { default: init } = await import("./pkg/field.js?v=" + list.parts[0]);
       // A Rust panic in a task reaches the page only as an error event.
       const onError = (e) => {
         const text = String(e.reason ?? e.error ?? e.message ?? "");
@@ -89,15 +194,14 @@
       };
       addEventListener("error", onError);
       addEventListener("unhandledrejection", onError);
-      addEventListener("click", () => canvas.focus());
+      canvas.addEventListener("pointerdown", () => canvas.focus({preventScroll:true}));
       try {
         await init({ module_or_path: bytes });
       } catch (e) {
         // the window library leaves its start by throwing on purpose; anything else is a real error
         if (!String(e).includes("Using exceptions for control flow")) throw e;
       }
-      load.style.display = "none";
-      canvas.focus();
+      // The menu becomes interactive on the first game frame, after GPU setup.
     } catch (e) {
       fail(String(e.message || e));
     }
