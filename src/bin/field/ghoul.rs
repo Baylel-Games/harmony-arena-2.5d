@@ -1,6 +1,6 @@
-//! Playable, local Master Ghoul practice room. The feature keeps this experimental
-//! kit, asset pack and control scheme out of the networked roster.
+//! Standalone Master Ghoul practice room and recorded sequences.
 use super::*;
+use crate::ghoul_kit::*;
 use std::collections::HashMap;
 use susuki::ui::{Ui, UiInput};
 mod fx;
@@ -16,23 +16,6 @@ use spar::Foe;
 
 pub(super) const DIRS: &[&str] = &["assets/roster", "assets/techniques", "assets/ghoul"];
 const PADS: [V; 2] = [[946., 1090.], [1054., 1090.]];
-// Action IDs are shared with the floor shader and the HUD.
-const LENGTH: [f32; 11] = [
-    0., 0.64, 0.64, 0.76, 0.60, 0.82, 2.2, 1.50, 0.78, 2.65, 0.38,
-];
-const CLIPS: [&str; 11] = [
-    "gh-idle",
-    "gh-left",
-    "gh-right",
-    "gh-call",
-    "gh-point",
-    "gh-grasp",
-    "gh-swarm",
-    "gh-sink",
-    "gh-jump",
-    "gh-scream",
-    "gh-hit",
-];
 fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1]]
 }
@@ -51,17 +34,8 @@ fn unit(v: V) -> V {
 fn dir(yaw: f32) -> V {
     [-yaw.sin(), yaw.cos()]
 }
-fn smooth(a: f32, b: f32, x: f32) -> f32 {
-    let u = ((x - a) / (b - a)).clamp(0., 1.);
-    u * u * (3. - 2. * u)
-}
 fn decay(t: &mut f32, dt: f32) {
     *t = (*t - dt).max(0.)
-}
-// Shared by the body, ghost silhouettes and trails at their own sample times.
-fn swarm_transform(yaw: f32, t: f32) -> (f32, f32) {
-    let altitude = 87. * smooth(0.16, 0.56, t) * (1. - smooth(1.72, 2.05, t));
-    (altitude, yaw + TAU * 2. * smooth(0.19, 1.99, t))
 }
 fn sample(n: usize, u: f32, looped: bool) -> usize {
     if looped {
@@ -69,13 +43,6 @@ fn sample(n: usize, u: f32, looped: bool) -> usize {
     } else {
         (u.clamp(0., 1.) * (n - 1) as f32).round() as usize
     }
-}
-// The baker emits three weight levels at each of twelve stride phases.
-fn transition(phase: f32, level: usize, frames: usize) -> f32 {
-    debug_assert!((1..=3).contains(&level));
-    let phases = frames / 3;
-    let frame = (phase * phases as f32).round() as usize % phases * 3 + level - 1;
-    frame as f32 / (frames - 1) as f32
 }
 type Tracks = HashMap<String, Vec<Vec<[f32; 3]>>>;
 struct Practice {

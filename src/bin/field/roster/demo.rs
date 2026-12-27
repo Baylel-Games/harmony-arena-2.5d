@@ -98,11 +98,17 @@ impl Field {
         self.advance(scene, assets, &k, dt);
     }
     pub(crate) fn roster_demo(&mut self, scene: &mut Scene, assets: &Assets, dt: f32) {
+        if self.demo == "varek-show" {
+            return self.varek_show(scene, assets, dt);
+        }
         let n = self.frames;
         let mut k = Keys::default();
         let mut slot = Some(1);
         let mut goal = TARGETS[1];
         match self.roster.hero() {
+            Saya => saya::demo(&mut k, n),
+            Varek => varek::demo(&mut k, n),
+            Ghoul => master::demo(&mut k, n),
             Elder => {
                 // A single real-time take. Start by kiting, grow a wall
                 // and spend its nine branches while backing away.
@@ -120,9 +126,8 @@ impl Field {
                     980..=1036 => [1., -0.42],
                     _ => O,
                 };
-                // First steer from open ground onto a target, then show
-                // the optional second press in empty space at the end.
-                k.skills[1] = matches!(n, 609 | 1110 | 1176);
+                // Confirm a catch with a second press, then ride a miss.
+                k.skills[1] = matches!(n, 609 | 691 | 1110 | 1176);
                 if (609..643).contains(&n) {
                     slot = None;
                     goal = add(HOME, [50., 119.]);
@@ -137,7 +142,8 @@ impl Field {
                     goal = TARGETS[0];
                 } else if n >= 1110 {
                     slot = None;
-                    goal = add(HOME, [-202., 156.]);
+                    // The longer rush ends farther east. Keep this escape clear of the active spring.
+                    goal = add(HOME, [80., -475.]);
                 }
                 k.secondary = n == 783;
                 k.hero.dash = n == 856;
@@ -165,7 +171,7 @@ impl Field {
                 k.hero.giant = n == 161;
                 k.hero.jump = n == 202;
                 k.hero.space_held = (202..252).contains(&n);
-                k.skills[1] = n == 373;
+                k.skills[1] = matches!(n, 373 | 559);
                 k.hero.attack_held = (440..565).contains(&n);
                 k.skills[2] = n == 608;
                 if n >= 600 {
@@ -226,15 +232,26 @@ impl Field {
         self.advance(scene, assets, &k, dt);
     }
     pub(crate) fn demo_limit(&self) -> u32 {
+        if self.demo == "varek-show" {
+            return varek::show::FRAMES;
+        }
         match self.roster.hero() {
             Abaraku => 1460,
             Elder => 1280,
+            Varek => 1080,
             _ => 1000,
         }
     }
     pub(crate) fn roster_report(&self, cut: bool) -> bool {
+        if self.demo == "varek-show" {
+            return self.varek_show_report(cut);
+        }
         let a = &self.roster.a;
-        let attacks = a.uses.iter().all(|&n| n > 0);
+        let attacks = if a.hero == Varek {
+            a.hero.slots().iter().all(|&i| a.uses[i] > 0)
+        } else {
+            a.uses.iter().all(|&n| n > 0)
+        };
         let damage = a.foes.iter().map(|f| f.hit_count).sum::<u32>();
         let ok = a.p.iter().all(|x| x.is_finite())
             && a.z.is_finite()
@@ -254,8 +271,9 @@ impl Field {
 // A continuous 500-frame input take per fighter. Only a hero change
 // resets practice. There are no teleports or montage jumps in a take.
 pub(crate) const FLOW_TAKE: u32 = 500;
-pub(crate) const FLOW_HEROES: [Hero; HEROES.len()] =
-    [Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder];
+pub(crate) const FLOW_HEROES: [Hero; HEROES.len()] = [
+    Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+];
 
 impl Field {
     pub(crate) fn flow_demo(&mut self, scene: &mut Scene, assets: &Assets, dt: f32) {
@@ -378,11 +396,14 @@ impl Field {
                 k.secondary = n == 295;
                 k.primary = matches!(n, 336 | 361 | 389 | 417 | 443);
             }
+            Saya => saya::demo(&mut k, n),
+            Varek => varek::demo(&mut k, n),
+            Ghoul => master::demo(&mut k, n),
             Elder => {
                 k.hero.giant = n == 4;
                 k.skills[0] = n == 31;
                 k.hero.attack_held = (44..148).contains(&n);
-                k.skills[1] = n == 157;
+                k.skills[1] = matches!(n, 157 | 211);
                 k.secondary = n == 279;
                 k.mv = match n {
                     31..=70 => [0., 1.],

@@ -1,4 +1,4 @@
-//! Q shares the Forest rig, but has its own body, clock and orders.
+//! Both Q Treants share the Forest rig, with independent bodies and orders.
 use super::*;
 
 pub(super) const LIFETIME: f32 = 12.;
@@ -17,28 +17,57 @@ pub(in crate::roster) struct LaneOrder {
 }
 
 impl Garden {
-    pub(in crate::roster::elder) fn sapling(&mut self, a: &mut Arena, goal: V) {
-        if let Some(old) = self.pets[SAPLING].take() {
-            a.fx.debris("grove-leaf", pt(old.p, 34.), 6, LEAF, 85.);
+    pub(in crate::roster::elder) fn sapling(&mut self, a: &mut Arena, goal: V) -> bool {
+        // Keep the original cursor position, but account for movement and
+        // walls that appeared between the button press and the release.
+        let goal = a.reach(
+            a.p,
+            towards(a.p, goal),
+            dist(a.p, goal).min(CAST_RANGE),
+            12.,
+        );
+        // Plan both sites before retiring the old pair or emitting effects.
+        let old: [_; SAPLINGS] = std::array::from_fn(|j| self.pets[SAPLING + j].take());
+        for i in SAPLING..PETS {
+            let Some(site) = self.site(a, goal, i) else {
+                self.pets[SAPLING..].copy_from_slice(&old);
+                return false;
+            };
+            self.pets[i] = Some(Pet::new(i, site, a.yaw));
         }
-        let site = self.site(a, goal, SAPLING);
-        self.pets[SAPLING] = Some(Pet::new(SAPLING, site, a.yaw));
-        a.fx.shock(site, 45., SAP, 0.31);
-        a.fx.debris("grove-leaf", pt(site, 6.), 12, WHITE, 128.);
+        for pet in old.iter().flatten() {
+            a.fx.debris("grove-leaf", pt(pet.p, 34.), 6, LEAF, 85.);
+        }
+        for pet in self.pets[SAPLING..].iter().flatten() {
+            a.fx.shock(pet.p, 45., SAP, 0.31);
+            a.fx.debris("grove-leaf", pt(pet.p, 6.), 12, WHITE, 128.);
+        }
+        true
     }
 }
 
 impl Grove {
     pub(in crate::roster::elder) fn sapling_hint(&self, a: &Arena) -> Option<String> {
-        let pet = self.garden.pets[SAPLING]?;
-        let order = if pet.linked(a) {
+        let mut alive = self.garden.pets[SAPLING..]
+            .iter()
+            .flatten()
+            .filter(|p| p.hp > 0.);
+        let pet = alive.next()?;
+        let other = alive.next();
+        let count = if other.is_some() { 2 } else { 1 };
+        let order = if other.is_some_and(|p| p.linked(a) != pet.linked(a)) {
+            "SPLIT"
+        } else if pet.linked(a) {
             "LINK"
-        } else if self.lane.is_some() {
+        } else if self.lane.iter().any(Option::is_some) {
             "PUSH"
         } else {
             "GUARD"
         };
-        (pet.hp > 0.).then(|| format!("{}  {:.1}S", order, (LIFETIME - pet.age).max(0.)))
+        Some(format!(
+            "{count} {order}  {:.1}S",
+            (LIFETIME - pet.age).max(0.)
+        ))
     }
 }
 
@@ -112,6 +141,8 @@ impl Pet {
         held: Option<usize>,
         lane: Option<LaneOrder>,
         growth: f32,
+        index: usize,
+        partner: Option<V>,
     ) {
         let mut pose = "treant-idle";
         let mut frame = (self.age / 2.2).fract();
@@ -134,7 +165,7 @@ impl Pet {
                 {
                     let strike = Strike::touch(sub(t.p, self.p));
                     if a.dueling && a.hero_target(swing.slot) {
-                        a.sapling_hit = Some((swing.slot, self.p, DAMAGE));
+                        a.sapling_hit[index] = Some((swing.slot, self.p, DAMAGE));
                         a.hit_feedback(swing.slot, DAMAGE, LEAF, strike);
                     } else {
                         a.strike(swing.slot, DAMAGE, LEAF, strike);
@@ -171,9 +202,27 @@ impl Pet {
             } else if d > stop {
                 let speed = if target.is_some() { 184. } else { 144. };
                 let step = (speed * STEP).min(d - stop);
+                // Steer around the sibling while chasing the same body.
+                // A soft flank keeps narrow passages traversable.
+                let mut heading = axis;
+                if let Some(partner) = partner {
+                    let delta = sub(self.p, partner);
+                    let gap = len(delta);
+                    if gap < 45. && (gap < 0.01 || dot(axis, delta) < 0.) {
+                        let cross = dot(side(axis), delta);
+                        let sign = if cross.abs() > 0.01 {
+                            cross.signum()
+                        } else if index == 0 {
+                            1.
+                        } else {
+                            -1.
+                        };
+                        heading = dir(offset(axis, side(axis), sign * (45. - gap) / 18.));
+                    }
+                }
                 let next = a
                     .walls
-                    .move_circle(self.p, mul(axis, step), RADIUS, HEIGHT)
+                    .move_circle(self.p, mul(heading, step), RADIUS, HEIGHT)
                     .pos;
                 let travel = dist(self.p, next);
                 self.p = next;

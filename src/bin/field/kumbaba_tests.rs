@@ -48,25 +48,25 @@ fn three_swings_and_single_hit_per_cut() {
 fn next_slash_radius_tracks_the_combo_window_and_momentum() {
     let (_, mut f) = practice();
     let w = &mut f.ward;
-    assert_eq!(w.next_slash_radius(), 150.);
+    assert_eq!(w.next_slash_radius(), 112.5);
     w.charge(MOMENTUM_RANGE);
-    assert!((w.next_slash_radius() - 201.).abs() < 0.01);
+    assert!((w.next_slash_radius() - 150.75).abs() < 0.01);
     w.momentum = 0.;
-    for (i, radius) in [(0, 158.), (1, 166.)] {
+    for (i, radius) in [(0, 118.5), (1, 124.5)] {
         w.start(Slash(i), HOME, UNIT);
         assert_eq!(w.next_slash_radius(), radius);
         w.start(Recover(i), HOME, UNIT);
         assert_eq!(w.next_slash_radius(), radius);
         w.time = 0.25;
-        assert_eq!(w.next_slash_radius(), 150.);
+        assert_eq!(w.next_slash_radius(), 112.5);
     }
 }
 
 #[test]
-fn ground_slashes_double_forward_and_diagonal_reach_without_hitting_behind() {
+fn ground_slashes_trim_forward_and_diagonal_reach_without_hitting_behind() {
     let (mut scene, mut f) = practice();
     let origin = add(HOME, [-300., 220.]);
-    for (i, radius) in [150., 158., 166.].into_iter().enumerate() {
+    for (i, radius) in [112.5, 118.5, 124.5].into_iter().enumerate() {
         for momentum in [0., 1.] {
             let edge = radius * (1. + 0.34 * momentum) + 14.;
             for axis in [[1., 0.], [0.6, 0.8], [0.6, -0.8]] {
@@ -88,6 +88,70 @@ fn ground_slashes_double_forward_and_diagonal_reach_without_hitting_behind() {
             }
         }
     }
+}
+
+#[test]
+fn ground_slash_spends_momentum_once_on_nearest_unit_and_cleaves_late_arrivals() {
+    let at = |distance| add(HOME, [distance, 0.]);
+    let last = MAX_TARGETS - 1;
+    for (step, base) in [12., 12., 18.].into_iter().enumerate() {
+        let (_, mut f) = practice();
+        let w = &mut f.ward;
+        w.targets.resize(MAX_TARGETS, at(600.));
+        w.hero_targets = 1;
+        f.combat.lane_targets = 1 << last;
+        w.targets[0] = at(84.);
+        w.targets[1] = at(43.); // A nearer structure cannot take the primary hit.
+        w.targets[last] = at(64.);
+        w.charge(MOMENTUM_RANGE);
+        w.start(Slash(step as u8), HOME, [1., 0.]);
+        w.slash(&mut f.combat, HOME, step as u8);
+        assert_eq!(w.momentum, 0.);
+        w.charge(0.25 * MOMENTUM_RANGE);
+        // The trailing edge reaches a fourth target only with the original
+        // charge. It cannot claim another primary hit or spend new charge.
+        w.targets[4] = at(158.);
+        w.slash(&mut f.combat, HOME, step as u8);
+        assert_eq!(w.momentum, 0.25);
+        for (i, contact) in f.combat.fire.contacts.iter().enumerate() {
+            let fraction = if i == last {
+                1.
+            } else if matches!(i, 0 | 1 | 4) {
+                0.4
+            } else {
+                0.
+            };
+            assert!(
+                (contact.damage - base * 1.6 * fraction).abs() < 0.001,
+                "step {step} slot {i}"
+            );
+        }
+    }
+}
+
+#[test]
+fn slash_skips_cover_and_rear_targets_and_can_still_destroy_a_lone_tower() {
+    use susuki::{assets::Solid, collide::Collider};
+    let (_, mut f) = practice();
+    let w = &mut f.ward;
+    w.targets = vec![
+        add(HOME, [80., 0.]),
+        add(HOME, [-32., 0.]),
+        add(HOME, [70., 60.]),
+    ];
+    w.terrain = World::new(vec![Collider::new(
+        Solid::Box([5., 12.]),
+        add(HOME, [44., 0.]),
+        0.,
+        1.,
+        [0., 150.],
+        1,
+    )]);
+    w.start(Slash(0), HOME, [1., 0.]);
+    w.slash(&mut f.combat, HOME, 0);
+    assert_eq!(f.combat.fire.contacts[0].damage, 0.);
+    assert_eq!(f.combat.fire.contacts[1].damage, 0.);
+    assert_eq!(f.combat.fire.contacts[2].damage, 12.);
 }
 
 #[test]
@@ -483,29 +547,27 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
     }
     assert!(f.ward.vanish > 2.);
     assert!(s.objects[f.hero].opacity < 0.5);
-    for n in 0..crate::roster::HEROES.len() {
+    let order: [(Hero, &str); crate::roster::HEROES.len()] = [
+        (Hero::Scorch, "scorch-idle"),
+        (Hero::Abaraku, "shadow-idle"),
+        (Hero::Colossus, "ice-idle"),
+        (Hero::Bekonto, "hunt-idle"),
+        (Hero::StarBoy, "star-idle"),
+        (Hero::Elder, "elder-idle"),
+        (Hero::Saya, "saya-idle"),
+        (Hero::Varek, "varek-idle"),
+        (Hero::Ghoul, "gh-idle"),
+        (Hero::Kumbaba, "kum-idle"),
+    ];
+    for (expected, idle) in order {
         let mut k = Keys::default();
         k.hero.change = true;
         step(&mut f, &mut s, k, 60);
         let hero = &s.objects[f.hero];
         assert_eq!(s.objects.len(), count);
         assert_eq!(hero.opacity, 1.);
-        assert_eq!(
-            hero.def,
-            art()
-                .def(
-                    [
-                        "scorch-idle",
-                        "shadow-idle",
-                        "ice-idle",
-                        "hunt-idle",
-                        "star-idle",
-                        "elder-idle",
-                        "kum-idle"
-                    ][n]
-                )
-                .unwrap()
-        );
+        assert_eq!(f.roster.hero(), expected);
+        assert_eq!(hero.def, art().def(idle).unwrap());
         assert!(f.ward.effects.is_empty())
     }
 }
@@ -750,4 +812,44 @@ fn eruption_widens_the_current_ground_radius_by_twenty_percent_and_hits_once_per
         step(&mut f, &mut s, Keys::default(), 120);
     }
     assert_eq!(f.combat.hits, [1, 0]);
+}
+
+#[test]
+fn mirage_hides_the_rush_trail_without_refreshing_stealth() {
+    let (mut scene, mut f) = practice();
+    for frame in 0..75 {
+        let mut keys = Keys::default();
+        keys.skills[1] = frame == 0;
+        step(&mut f, &mut scene, keys, 60);
+    }
+    assert!(f.ward.concealed());
+    let remaining = f.ward.vanish;
+    let before = f.position;
+    for frame in 0..15 {
+        let mut keys = Keys::default();
+        keys.hero.dash = frame == 0;
+        step(&mut f, &mut scene, keys, 60);
+        assert!(f.ward.rushing() && f.ward.concealed());
+        let trail = f.ward.tracks["rush"].def;
+        let ring = art().def("kum-ring").unwrap();
+        assert!(!f
+            .combat
+            .fire
+            .pieces
+            .iter()
+            .any(|o| o.def == trail || (o.def == ring && len(sub(o.pos, before)) < 1.)));
+    }
+    assert!(len(sub(before, f.position)) > 1.);
+    assert!((f.ward.vanish - (remaining - 0.25)).abs() < 0.0001);
+    step(
+        &mut f,
+        &mut scene,
+        Keys {
+            primary: true,
+            ..Default::default()
+        },
+        60,
+    );
+    assert_eq!(f.ward.act, Slash(0));
+    assert!(!f.ward.concealed());
 }

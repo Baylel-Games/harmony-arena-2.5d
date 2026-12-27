@@ -9,10 +9,11 @@ mod tests;
 mod travel;
 
 pub(super) use arrows::{Parasite, BARK};
-pub(super) use garden::{LaneOrder, PETS, SAPLING};
+pub(super) use garden::{LaneOrder, PETS, SAPLING, SAPLINGS};
 const LEAF: Tint = [166, 242, 87];
 const SAP: Tint = [251, 222, 99];
 const THORN: Tint = [255, 95, 119];
+const BRANCH_RATE: f32 = 1.20;
 
 #[derive(Clone, Copy)]
 enum Action {
@@ -22,7 +23,6 @@ enum Action {
     Sapling(V),
     Bloom(V),
     Forest(V),
-    Pad(V),
 }
 use Action::*;
 impl Action {
@@ -33,11 +33,14 @@ impl Action {
             Throw(1) => ("elder-cast2", 0.26154 / 1.25, 0.395),
             Throw(_) => ("elder-cast3", 0.43077 / 1.25, 0.79),
             Wall => ("elder-wall", 0.42, 1.05),
-            Spear(_) => ("elder-cast1", 0.40, 0.58333),
+            Spear(_) => (
+                "elder-cast1",
+                0.40 / BRANCH_RATE,
+                (70. * STEP) / BRANCH_RATE,
+            ),
             Sapling(_) => ("elder-cast2", 0.23, 0.49),
             Bloom(_) => ("elder-cast2", 0.20, 0.43),
             Forest(_) => ("elder-forest", 0.50, 0.98),
-            Pad(_) => ("elder-cast2", 0.16, 0.32),
         }
     }
 }
@@ -48,15 +51,18 @@ pub(super) struct Grove {
     next: usize,
     combo: f32,
     buffered: f32,
+    // At 120 Hz a branch now takes 58 1/3 ticks. Keep the fractional
+    // overshoot between consecutive throws while the button stays down.
+    branch_carry: f32,
     wall: Option<arrows::Wall>,
     shots: Vec<arrows::Seed>,
     pub(super) spent: usize,
     pub(super) refill: f32,
     garden: garden::Garden,
     // Recomputed from the shared start-of-substep snapshot, never player input.
-    pub(super) lane: Option<LaneOrder>,
+    pub(super) lane: [Option<LaneOrder>; SAPLINGS],
     pub(super) spring_blocked: bool,
-    // Distinguish the old body from its replacement while an arrow is flying.
+    // Both Treants are renewed by a single cast, with distinct contact slots.
     pub(super) sapling_id: u32,
     travel: travel::Travel,
     pub(super) bites: u32,
@@ -76,6 +82,7 @@ impl Grove {
         add(self.sapling_id);
         add((self.combo * 120.).round() as u32);
         add((self.buffered * 120.).round() as u32);
+        add((self.branch_carry * 360.).round() as u32);
         if let Some((cast, age)) = self.cast {
             // A cast can face the same direction but target a different
             // patch of ground. Detect that difference before it sprouts.
@@ -84,7 +91,6 @@ impl Grove {
                 Wall => (4, O),
                 Bloom(at) => (5, at),
                 Forest(at) => (6, at),
-                Pad(at) => (7, at),
                 Spear(at) => (8, at),
                 Sapling(at) => (9, at),
             };
@@ -104,6 +110,7 @@ impl Grove {
         self.cast = None;
         self.travel.interrupt();
         self.buffered = 0.;
+        self.branch_carry = 0.;
         self.combo = 0.;
         self.next = 0;
     }
@@ -135,28 +142,28 @@ impl Grove {
     }
     fn decide(&mut self, a: &mut Arena) {
         let ground = a.z <= 0.;
+        let carry = std::mem::take(&mut self.branch_carry);
         if a.want(E) && ground {
             self.travel.root(a);
         } else if a.want(R) && ground {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(3200.)), 12.);
-            self.begin(a, Forest(at), R, 30., "ANCIENT FOREST");
+            self.begin(a, Forest(at), R, 35., "ANCIENT FOREST");
         } else if a.want(C) && self.spent < 2 {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(2700.)), 12.);
             self.begin(a, Bloom(at), C, 0., "CARNIVOROUS BLOOM");
         } else if a.want(B) && ground {
             self.begin(a, Wall, B, 12., "BRANCH WALL");
-        } else if a.want(SHIFT) && ground {
-            let range = dist(a.p, a.goal).clamp(tempo::court(250.), tempo::court(1500.));
-            let at = a.reach(a.p, a.aim, range, 10.);
-            self.begin(a, Pad(at), SHIFT, 10., "LEAF SPRING");
+        } else if a.want(SHIFT) && ground && !self.spring_blocked {
+            self.buffered = 0.;
+            self.travel.thornbound(a);
         } else if a.want(Q) {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(garden::CAST_RANGE), 12.);
-            self.begin(a, Sapling(at), Q, 10., "LITTLE TREANT");
+            self.begin(a, Sapling(at), Q, 10., "LITTLE TREANTS");
         } else if (a.buttons.guard || a.buttons.tap[B]) && self.branches() > 0 {
             // A tap after raising the wall throws one branch. Continuing to
             // hold can spend the rest but never plants another wall.
             if let Some(at) = self.arm_branch(a) {
-                self.cast = Some((Spear(at), 0.));
+                self.cast = Some((Spear(at), carry));
                 a.casts.clear();
                 a.say("BRANCH SPEAR");
             }
@@ -166,7 +173,7 @@ impl Grove {
             a.jump(294.);
         } else if a.buttons.tap[JUMP] && !a.basic_jump_only && !a.jump_used {
             self.travel.double(a);
-        } else if (a.buttons.fire || self.buffered > 0.) && a.ready(L) {
+        } else if !self.can_spiral() && (a.buttons.fire || self.buffered > 0.) && a.ready(L) {
             let step = self.next;
             let act = Throw(step);
             self.begin(
@@ -186,7 +193,7 @@ impl Grove {
         age += STEP;
         if age <= release + STEP {
             match act {
-                Bloom(at) | Forest(at) | Pad(at) | Sapling(at) => a.face(towards(a.p, at)),
+                Bloom(at) | Forest(at) | Sapling(at) => a.face(towards(a.p, at)),
                 _ => a.aimed(),
             }
         }
@@ -198,7 +205,7 @@ impl Grove {
         a.walk(rate, false);
         a.fall(G);
         let u = match act {
-            Throw(0..=1) | Bloom(_) | Pad(_) | Sapling(_) => age / (1.117 / 1.25),
+            Throw(0..=1) | Bloom(_) | Sapling(_) => age / (1.117 / 1.25),
             Throw(_) => age / (2.383 * 0.65 / 1.25),
             Spear(_) => (age * (0.36923 / release)) / 1.117,
             _ => age / end,
@@ -211,7 +218,7 @@ impl Grove {
                     a.fx.sight(p, garden::FOREST_RADIUS, SAP, a.time);
                     a.meter("ANCIENT FOREST", age / release);
                 }
-                Bloom(p) | Pad(p) | Sapling(p) => a.fx.sight(p, 26., LEAF, a.time),
+                Bloom(p) | Sapling(p) => a.fx.sight(p, 26., LEAF, a.time),
                 Wall => self.plan_wall(a),
                 Spear(at) => self.lift_branch(a, at, age / release),
             }
@@ -229,8 +236,12 @@ impl Grove {
                     self.spears += 1;
                 }
                 Sapling(p) => {
-                    self.sapling_id = self.sapling_id.wrapping_add(1);
-                    self.garden.sapling(a, p);
+                    if self.garden.sapling(a, p) {
+                        self.sapling_id = self.sapling_id.wrapping_add(1);
+                    } else {
+                        a.cd[Q] = 0.;
+                        a.say("NEED OPEN GROUND");
+                    }
                 }
                 Bloom(p) => {
                     self.garden.plant(a, p);
@@ -244,10 +255,12 @@ impl Grove {
                     }
                 }
                 Forest(p) => self.garden.summon(a, p),
-                Pad(p) => self.travel.pad(a, p),
             }
         }
         self.cast = (age + 0.00001 < end).then_some((act, age));
+        if self.cast.is_none() && matches!(act, Spear(_)) && a.buttons.guard {
+            self.branch_carry = (age - end).max(0.);
+        }
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
         dec(&mut self.combo);
@@ -263,9 +276,18 @@ impl Grove {
         }
         self.arrows(a);
         self.bites += self.garden.step(a, self.held_target(), self.lane);
+        // A held basic attack starts another throw as soon as the vine hits.
+        // A deliberate follow-up must still take precedence over that throw.
+        if ((a.buttons.tap[E] && self.travel.marked()) || (a.want(SHIFT) && !self.spring_blocked))
+            && a.z <= 0.
+            && matches!(self.cast, Some((Throw(_), _)))
+        {
+            self.cast = None;
+            self.buffered = 0.;
+        }
         self.travel.passive(a, self.spring_blocked);
         if !a.tumbling() {
-            if a.buttons.tap[L] {
+            if a.buttons.tap[L] && !self.can_spiral() {
                 self.buffered = 0.25;
             }
             if self.cast.is_none() && !self.travel.busy() && !self.travel.dive_input(a) {
@@ -276,6 +298,7 @@ impl Grove {
             } else if !self.travel.step(a, &mut self.dives) {
                 a.walk(1., true);
                 a.fall(G);
+                self.travel.air_pose(a);
             }
         }
         a.charges[C] = Some(2 - self.spent);

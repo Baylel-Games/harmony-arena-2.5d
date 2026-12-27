@@ -51,13 +51,13 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 }
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/18";
-pub(crate) const PREFIX: &str = "HA18-";
-pub(crate) const TWIN_PREFIX: &str = "TG17-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/34";
+pub(crate) const PREFIX: &str = "HA34-";
+pub(crate) const TWIN_PREFIX: &str = "TG35-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
-// Siege is negotiated once, never inferred from the guest's menu. A duel
-// invite and its handshake remain byte-compatible with the arena release.
-const TWIN_FLAG: u8 = 8;
+// Leave four bits for hero IDs.
+const TWIN_FLAG: u8 = 1 << 4;
+const _: () = assert!(HERO_COUNT <= TWIN_FLAG);
 fn agrees(local: u8, remote: u8) -> bool {
     remote & !TWIN_FLAG < crate::net::HERO_COUNT && (remote & TWIN_FLAG) == (local & TWIN_FLAG)
 }
@@ -223,7 +223,10 @@ impl Invite {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-", "HA17-", "TG16-",
+            "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
+            "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
+            "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
+            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
         ]
         .iter()
         .any(|old| text.starts_with(old))
@@ -435,7 +438,7 @@ mod tests {
                 assert_eq!(agrees(h, other), other < HERO_COUNT);
                 assert_eq!(
                     agrees(h | TWIN_FLAG, other),
-                    (8..8 + HERO_COUNT).contains(&other)
+                    (TWIN_FLAG..TWIN_FLAG + HERO_COUNT).contains(&other)
                 );
             }
         }
@@ -448,7 +451,10 @@ mod tests {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-", "HA17-", "TG16-",
+            "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
+            "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
+            "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
+            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -462,14 +468,14 @@ mod tests {
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA18-",
-            "TG17-",
-            "TG17-0123456789",
+            "HA34-",
+            "TG35-",
+            "TG35-0123456789",
             "http://localhost/",
-            "HA18-0123456789",
+            "HA34-0123456789",
             "T",
             &"!".repeat(5000),
-            &format!("HA18-{}", B64.encode([255u8; 49])),
+            &format!("HA34-{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -505,7 +511,10 @@ mod tests {
             "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
             "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
             "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-", "HA17-", "TG16-",
+            "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
+            "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
+            "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
+            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

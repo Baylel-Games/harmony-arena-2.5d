@@ -4,18 +4,20 @@
 
 ## Kodu paylaş ve katıl
 
-Tüm oyuncular aynı **v0.7.1** sürümünü kullanır. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’i açıp 12 karakteri yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Lobi ve savaş kuralları değiştiği için önceki sürümlerin lobilerine bağlanılamaz. Kurucu ve misafirler güncel sürümle yeni lobi açabilir.
+Arena ve Twin Gates’te birlikte oynamak için herkes aynı yerel sürümü kullansın. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’e basıp 12 karakterlik kodu yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Eski bir davet kodunuz varsa kurucu yeni bir lobi açıp kodunu paylaşmalı.
 
 | Lobide | İşlem |
 |---|---|
-| Herkes | Portreden, **F1–F6** tuşlarıyla veya Elder için **7** ile kahraman seçer. **YOU** kendi kartını işaretler. |
-| Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **4 PLAYERS** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
+| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N** kullan. **YOU** kendi kartını işaretler. |
+| Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **2V2 / 3V3** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
 
-**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazır olduğunda kurucu **Enter** ile başlatabilir veya dördüncü kişiyi bekleyebilir. Üçlü maçta kahramanlar birbirine eşit mesafede başlar. Bir raundun süresi 75 saniyedir. Tek kişi kaldığında veya süre dolduğunda raund biter. Süre dolunca en yüksek can oranı kazanır. Liderlerin oranı eşitse puan verilmez. İki raund alan kazanır. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Bir koridoru açıp rakip core’u yok eden takım kazanır.
+**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazır olduğunda kurucu **Enter** ile başlatabilir veya dördüncü kişiyi bekleyebilir. Üçlü maçta kahramanlar birbirine eşit mesafede başlar. Bir raundun süresi 75 saniyedir. Tek kişi kaldığında veya süre dolduğunda raund biter. Süre dolunca en yüksek can oranı kazanır. Liderlerin oranı eşitse puan verilmez. İki raund alan kazanır.
 
-Twin Gates’te [seviye, XP ve yetenek seçimi](twin-gates.md#kişisel-xp-ve-yetenekler) oyuncuya aittir. Aynı takımdaki iki oyuncunun seviyeleri farklı olabilir. Öldürdüğün orman yaratığının XP’sini sen alırsın. Kampı bitirince iki yaratık da takımın için savaşır. Yeşil küreyi aldığında yakınındaki takım arkadaşın da iyileşir.
+**Twin Gates** dört kişi hazırken **2v2**, altı kişi hazırken **3v3** başlar. Beş kişilik lobi bir kişi daha bekler. Kurucu beşinci oyuncu katılmadan önce Twin Gates’e geçmelidir. Takım arkadaşları farklı kahramanlar seçer. Aynı kahraman iki takımda birden yer alabilir. Bir koridoru açıp rakip core’u yok eden takım kazanır.
+
+Twin Gates’te [seviye, XP ve yetenek seçimi](twin-gates.md#kişisel-xp-ve-yetenekler) oyuncuya aittir. Aynı takımdaki oyuncuların seviyeleri farklı olabilir. Öldürdüğün orman yaratığının XP’sini sen alırsın. Kampı bitirince iki yaratık da takımın için savaşır. Yeşil küreyi aldığında yakınındaki takım arkadaşların da iyileşir.
 
 ![Serbest Arena’da dört oyuncu ve raund puanları](../preview/Harmony-Arena-FFA.png)
 
@@ -34,26 +36,28 @@ Kod bir özel davettir. Yalnızca katılmasını istediğin kişilerle paylaş. 
 | Parça | Kaynak ve görev |
 |---|---|
 | Lobi kodu | [code.rs](../src/bin/field/net/lobby/code.rs) 52 rastgele bit, 3 bit aktarma seçimi ve son karakterde yazım kontrolü kullanır. Geçici arama bağlantısı yalnızca aktarma üzerinden çalışır. Kodu bilen kişi geçici bağlantı bilgisini alır. Asıl oyun kimliği ve 16 baytlık davet anahtarı bağımsız üretilir. |
-| Lobi yönetimi | [state.rs](../src/bin/field/net/lobby/state.rs) kararlı P1–P4 numaralarını maçtaki yerlere eşler. [host.rs](../src/bin/field/net/lobby/host.rs) oyuncuyu bağlantısından tanır, katılımı ve hazır onaylarını yönetir, komutları kalan oyunculara sırayla iletir. |
+| Lobi yönetimi | [state.rs](../src/bin/field/net/lobby/state.rs) kararlı P1–P6 numaralarını maçtaki yerlere eşler. [host.rs](../src/bin/field/net/lobby/host.rs) oyuncuyu bağlantısından tanır, katılımı ve hazır onaylarını yönetir, komutları kalan oyunculara sırayla iletir. |
 | Arayüz | [Lobi ekranı](../src/bin/field/roster/duel/interface/lobby.rs) ve [oyun geçişleri](../src/bin/field/roster/duel/session/party.rs) kod, kopyalama, takım seçimi ve maça girişi yönetir. |
 | Simülasyon | [sync.rs](../src/bin/field/roster/duel/sync.rs) bütün oyuncuların komutları ulaşınca onaylı kareyi ilerletir. Eksik oyuncuların hareketi son basılı tuşlardan tahmin edilir. Gelen diğer oyuncuların komutları bekletilmez. |
 | Çarpışmalar | [contacts.rs](../src/bin/field/roster/duel/contacts.rs) her 60 Hz komut için iki adet 120 Hz adım çalıştırır. Tüm saldırganların isabetleri toplanır ve her savunmacının kalkanı bir kez hesaplanır. |
-| Twin Gates | [siege.rs](../src/bin/field/roster/duel/siege.rs) ve [lanes.rs](../src/bin/field/roster/duel/siege/lanes.rs) iki rakibi, her taraftaki yedi yapıyı ve takım başına 24 koridor minyonu ile 8 kamp savaşçısını izler. Ayrıca 8 tarafsız kamp yaratığı bulunur. Rakip kahramanların hedef yuvaları 0 ve 48’dir. Takım arkadaşına hedef yuvası atanmaz. |
+| Twin Gates | [siege.rs](../src/bin/field/roster/duel/siege.rs) ve [lanes.rs](../src/bin/field/roster/duel/siege/lanes.rs) en fazla üç rakibi, takım başına altı kule, bir core ve dört çeşmeyi ve takım başına 24 koridor minyonu ile 8 kamp savaşçısını izler. Ayrıca 8 tarafsız kamp yaratığı bulunur. Rakip kahramanlar için ilk hedef yuvası 0, ikinci yuva 52, üçüncü yuva 53’tür. 48–51 arasındaki yuvalar rakip çeşmelere ayrılır. Çeşmelerin canı ve oyuncuların kişisel iyileşme ve bekleme süreleri her istemcide aynı komutlardan hesaplanır. Takım arkadaşına hedef yuvası atanmaz. |
 | Sunum | [Kamera](../src/bin/field/roster/duel/camera.rs), [HUD](../src/bin/field/roster/duel/interface/four.rs) ve [sesler](../src/bin/field/roster/duel/sfx.rs) oyuncuya özeldir. Yetenek başlangıcı yerel tahminden duyulabilir. İsabetler onaylı kareden gelir. |
 
 ## Zaman ve paket biçimi
 
 Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyuncu yalnızca kendi komutlarını gönderir. Paketler oyuncunun sahadaki konumunu veya canını taşımaz. Kurucu, alıcıya kendi komutunu geri göndermez. Aktarmalı bağlantıda ardışık komutlar yaklaşık 25 ms aralıklarla birleştirilebilir. Doğrudan bağlantıda bu bekleme uygulanmaz. Her maçta ve lobiye dönüşte oturum sayacı değişir. Önceki maçtan geciken tuşlar yeni maça uygulanmaz.
 
-Tahmin sınırı 1’e 1 için 20, üç ve dört kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
+Tahmin sınırı 1’e 1 için 20, üç, dört ve altı kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/16`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/34`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+
+[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/34`. Uzun davetlerin başında Arena için `HA34-`, Twin Gates için `TG35-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 
-Maçta **F1–F6**, **7** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Ölüyken yapılan seçim doğum zamanını değiştirmez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
+Maçta **F1–F6**, **7–9**, **N** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Twin Gates’te yeniden doğma süresi, düştüğün anda 12 saniyeye geçen her tam dakika için 1 saniye eklenerek belirlenir. Beklerken kahraman değiştirmek veya maç saatinin yeni bir dakikaya geçmesi sayacı etkilemez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
 
-Her misafir saniyede 60 komut üretir. Dört kişilik maçta, taşıma ek yükü hariç misafir başına yaklaşık 1.920 bayt/sn gönderim ve 5.760 bayt/sn alım gerekir. Aşağıdaki tablo 24 baytlık komut içeriğini gösterir.
+Her misafir saniyede 60 komut üretir. Taşıma ek yükü hariç misafir başına gönderim yaklaşık 1.920 bayt/sn’dir. Dört kişilik maçta 5.760 bayt/sn, altı kişilik maçta 9.600 bayt/sn alınır. Aşağıdaki tablo 24 baytlık komut içeriğini gösterir.
 
 | Baytlar | İçerik |
 |---|---|
@@ -64,20 +68,25 @@ Her misafir saniyede 60 komut üretir. Dört kişilik maçta, taşıma ek yükü
 | 14–15 | İki işaretli hareket bileşeni |
 | 16–19, 20–23 | Her eksen için çeyrek birim duyarlıkta zemin konumu ve nişan yönü. Konumların üst bitleri Bekonto’nun mühimmat seçimini taşır. |
 
-Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. Alt bitler 1–7 aralığında kahraman numarasını taşır. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Rövanş oylamasında 14. bit açık, 6. ve 7. bitler kapalıdır. Üç seçim de tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
+Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. En düşük dört bit 1–10 aralığındaki kahraman numarasını taşır. Elder’ın seçim numarası 7, Saya’nınki 8, Varek’inki 9, Master Ghoul’unki 10’dur. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Çeşmeden içme komutunda 14. ve 5. bitler açıktır. Rövanş oylamasında 14. bit açık, 5–7. bitler kapalıdır. Bu komutlar tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
 
-Elder’ın **E** sarmaşığı her adımda komuttaki zemin noktasına doğru döner. **Q** küçük Treant’ı çağırır. Sağ tık duvarı kurar, sağ tuşun basılı olduğu kareler dalların ne zaman fırlatılacağını belirler. Tüm oyuncular duvarı, mermileri ve çağrılan birimleri kendi simülasyonlarında hesaplar. Twin Gates 2v2’de 49–55 ve 56–62 numaralı hedef yuvaları iki rakibin C bitkilerine, R çağrılarına ve küçük Treant’larına ayrılır. Bunlar kahraman veya koridor minyonu sayılmaz. Dallar sadece rakiplerin çarpışma haritasına eklenir.
+Elder’ın **E** sarmaşığı her adımda komuttaki zemin noktasına doğru döner. İsabet anında sabitlenen dalış noktasına gitmek için 1,5 saniye içinde ikinci bir E komutu gerekir. Tutulma süresi ve dalış hakkı ayrı sayaçlarla takip edilir. **Q** iki küçük Treant çağırır. Her biri ayrı hedef alır, ayrı hasar görür ve kendi konumundan saldırır. Sağ tık duvarı kurar, sağ tuşun basılı olduğu kareler dalların ne zaman fırlatılacağını belirler. Tüm oyuncular duvarı, mermileri ve çağrılan birimleri kendi simülasyonlarında hesaplar. Twin Gates 2v2’de 53–62 ve 63–72 numaralı hedef yuvaları iki rakibin C bitkilerine, R çağrılarına ve küçük Treant’larına ayrılır. 3v3’te üç rakibin çağırdığı birimler için sırasıyla 54–63, 64–73 ve 74–83 aralıkları ayrılır. Bunlar kahraman veya koridor minyonu sayılmaz. Dallar sadece rakiplerin çarpışma haritasına eklenir.
 
 Küçük harita ve U ile açılan taktik harita, yerel oyuncunun takımına göre çizilir. İki takımın gördüğü işaretler farklı olabilir. Görüş filtresi simülasyondaki hedef yuvalarını değiştirmez.
 
 ## Grup maçlarının testleri
 
-İlk üç test çevrimdışı çalışır. İnternet testleri dahili iroh aktarmalarını kullanır. `four_process_lobby` kurucuyla birlikte dört ayrı oyun süreci çalıştırır. Kodu standart girişten iletir ve sistem panosunu değiştirmez. İstemciler 45, 60, 75 ve 90 Hz hızlarındadır. Birinin 410 ms duraklamasının ardından Arena ve Twin Gates’te onaylı durumlar karşılaştırılır. P2 ayrılınca aynı lobide P1, P3 ve P4 üç kişilik FFA oynar. P3 de ayrılınca P1 ve P4 düelloya geçer.
+İlk dört test çevrimdışı çalışır. `six_` filtresiyle çağrılan testler ağ bağlantısı kurmadan altı oyuncunun komut iletimini, farklı gecikmelere sahip istemcileri, hedef yuvalarını ve lobiye dönüşü sınar. İnternet testleri dahili iroh aktarmalarını kullanır.
+
+`private_lobby` testleri dört oyuncuyla Arena ve 2v2 oynatır. Ardından aynı lobiye iki Ghoul katılır, biri Batı’da diğeri Doğu’da yer alır. Beşinci oyuncu geldiğinde maç başlatılamaz. Altıncı oyuncu geldiğinde aynı takımda yinelenen bir seçim denenir. 3v3 başlayınca altı istemcinin her biri 45 paket gönderir ve diğer beşinden toplam 225 paketi doğru sırada alır. Son olarak bir oyuncu ayrılır ve yerine yenisi katılır. Testlerden birinde doğrudan bağlantıya izin verilir, diğerinde tüm trafik aktarma sunucusundan geçer.
+
+`four_process_lobby` kurucuyla birlikte dört ayrı oyun süreci çalıştırır. Kodu standart girişten iletir ve sistem panosunu değiştirmez. İstemciler 45, 60, 75 ve 90 Hz hızlarındadır. Birinin 410 ms duraklamasının ardından Arena ve Twin Gates’te onaylı durumlar karşılaştırılır. P2 ayrılınca aynı lobide P1, P3 ve P4 üç kişilik FFA oynar. P3 de ayrılınca P1 ve P4 düelloya geçer.
 
 ```powershell
 cargo test --release --locked --bin field four_tests
+cargo test --release --locked --bin field six_
 cargo test --release --locked --bin field lobby_tests
 cargo test --release --locked --bin field net::lobby
 cargo test --release --locked --bin field private_lobby -- --ignored --test-threads=1
@@ -122,7 +131,7 @@ Bu süreler test sırasındaki bağlantıya aittir. Dört ayrı evden oynandığ
 
 ## İki kişilik bağlantı testleri
 
-Önce ağ bağlantısı gerektirmeyen testleri çalıştır. Asimetrik gecikmede yedi kahraman, 200 ms gidiş dönüşte yerel komut zamanı ve Bekonto’nun ağıyla başlayan savrulma ayrı ayrı kontrol edilebilir.
+Önce ağ bağlantısı gerektirmeyen testleri çalıştır. İlk test üç farklı kahraman eşleşmesini asimetrik gecikmeyle oynatır. Ardından 200 ms gidiş dönüş süresinde yerel komutların zamanlamasını ve Bekonto’nun ağıyla başlayan savrulmayı ayrı ayrı denetleyebilirsin.
 
 ```powershell
 cargo test --release --locked --bin field asymmetric_jitter_resimulates_every_kit

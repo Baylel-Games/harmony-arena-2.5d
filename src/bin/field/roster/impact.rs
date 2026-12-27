@@ -79,14 +79,25 @@ impl Roster {
         });
         a.hp = 0.;
         a.shield = 0.;
+        if a.hero == Saya {
+            self.swallow = Default::default();
+        }
+        if a.hero == Varek {
+            self.varek = Default::default();
+        }
         if a.hero == Abaraku {
             self.voids.end_eclipse();
         }
         if a.hero == Elder {
             self.grove = Default::default();
         }
-        if self.ice.rolling() {
-            self.ice.interrupt();
+        if a.hero == Colossus {
+            self.ice = Default::default();
+            a.ice_wall = Default::default();
+            a.channeling = false;
+            for foe in &mut a.foes {
+                foe.clear_frost();
+            }
         }
         a.hostile.clear();
         a.vel = O;
@@ -172,11 +183,29 @@ pub(super) struct Response {
     group_time: f32,
     immunity: f32,
     slide: V,
+    slide_is_pull: bool,
     recoil: Option<Recoil>,
     flight: Option<Flight>,
+    pub(super) kick_owner: Option<usize>,
 }
 
 impl Response {
+    // Forced pulls travel after the victim's walk has been slowed or frozen.
+    // Other recoil still uses the normal movement phase.
+    pub(super) fn slide_step(&mut self, pull: bool) -> V {
+        if self.slide == O || self.slide_is_pull != pull {
+            return O;
+        }
+        let displacement = mul(self.slide, STEP);
+        if len(self.slide) < 1. {
+            self.slide = O;
+            self.slide_is_pull = false;
+        } else {
+            self.slide = mul(self.slide, 1. - STEP * 13.);
+        }
+        displacement
+    }
+
     fn qualifies(&mut self, hit: Strike) -> bool {
         if hit.points == 0 {
             return false;
@@ -200,7 +229,9 @@ impl Response {
 
     pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
         add(self.points as u32);
+        add(self.kick_owner.map_or(0, |v| v as u32 + 1));
         add(self.group as u32);
+        add(self.slide_is_pull as u32);
         for x in [
             self.window,
             self.group_time,
@@ -251,8 +282,16 @@ impl Arena {
         if self.armored || self.response.immunity > 0. || self.tumbling() {
             return;
         }
+        // Fault Line and Charged Leap still take damage. A deliberate pull
+        // or a knock-up that launches on its own can break the wind-up.
+        // Chip damage must neither cash in nor build a stagger stack here.
+        let hard_control = hit.pull || (hit.points >= 3 && hit.launch > 0.);
+        if self.channeling && !hard_control {
+            return;
+        }
         if self.response.qualifies(hit) {
             self.response.slide = O;
+            self.response.slide_is_pull = false;
             self.response.recoil = None;
             self.response.flight = Some(Flight::new(self, d, hit.launch));
             self.fx.burst(self.chest(), 14, SUN, 169.);
@@ -261,6 +300,7 @@ impl Arena {
         }
         if hit.push > 0. {
             self.response.slide = mul(d, tempo::court(hit.push) * 13.);
+            self.response.slide_is_pull = hit.pull && self.dueling;
         }
         let next = Recoil::from_hit(self.yaw, d, damage, hit.heavy || damage >= 14.);
         // Group nearly simultaneous contacts. A beam or poison tick should
@@ -269,6 +309,23 @@ impl Arena {
             next.strength > r.strength || r.age > if damage <= 4. { 0.17 } else { 0.073 }
         }) {
             self.response.recoil = Some(next);
+        }
+    }
+
+    pub(super) fn pulled(&self) -> bool {
+        self.response.slide_is_pull && self.response.slide != O
+    }
+
+    // Inspect the actual ballistic path, including any new cover since R.
+    pub(super) fn kick_flight(&self) -> Option<(usize, V, bool)> {
+        let f = self.response.flight?;
+        let owner = self.response.kick_owner?;
+        (f.age > f.hold && f.age <= f.hold + f.duration + STEP).then_some((owner, f.along, f.wall))
+    }
+    pub(super) fn finish_kick(&mut self) {
+        self.response.kick_owner = None;
+        if let Some(f) = self.response.flight.as_mut() {
+            f.velocity = O;
         }
     }
 
@@ -283,14 +340,9 @@ impl Arena {
                 r.recoil = None;
             }
         }
-        let slide = r.slide;
+        let slide = r.slide_step(false);
         if slide != O {
-            r.slide = if len(slide) < 1. {
-                O
-            } else {
-                mul(slide, 1. - STEP * 13.)
-            };
-            self.move_by(mul(slide, STEP));
+            self.move_by(slide);
         }
         if let Some(mut flight) = self.response.flight.take() {
             if flight.tick(self) {
@@ -299,6 +351,7 @@ impl Arena {
                 self.jump_used = false;
                 self.air_time = 0.;
                 self.land = 0.;
+                self.response.kick_owner = None;
                 self.response.immunity = 0.65;
             } else {
                 self.response.flight = Some(flight);
@@ -321,8 +374,12 @@ impl Field {
             Abaraku => self.roster.voids.interrupt(),
             StarBoy => self.roster.light.interrupt(),
             Elder => self.roster.grove.interrupt(),
+            Saya => self.roster.swallow.interrupt(),
+            Varek => self.roster.varek.interrupt(),
+            Ghoul => self.roster.master.interrupt(),
         }
         let a = &mut self.roster.a;
+        a.channeling = false;
         a.casts.clear();
         a.buttons = Buttons::default();
         a.meter = Meter::default();

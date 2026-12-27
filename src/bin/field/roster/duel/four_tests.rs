@@ -6,6 +6,52 @@ use sync::Simulation;
 type Four = Contest<4>;
 const HEROES4: [Hero; 4] = [Scorch, Bekonto, Abaraku, StarBoy];
 
+#[test]
+fn team_picks_are_unique_at_start_during_switches_and_on_rematch() {
+    fn check<const N: usize>(heroes: [Hero; N]) {
+        let mut invalid = heroes;
+        invalid[N - 1] = heroes[1];
+        assert!(Simulation::on_map(art(), invalid, 0, true).is_err());
+        let mut sim = Simulation::on_map(art(), heroes, 0, true).unwrap();
+        let d = &mut sim.view;
+        let last = *HEROES.last().unwrap();
+        let swap = |hero| Command {
+            buttons: SWITCH | (hero as u16 + 1),
+            ..Default::default()
+        };
+        // All players press the same shortcut at once. Each team gets one copy.
+        d.step(&mut sim.boards, art(), [swap(last); N]);
+        let mut expected = heroes;
+        expected[..2].fill(last);
+        for p in &d.players[2..] {
+            assert!(p.roster.a.notice > 0.);
+            assert_eq!(p.roster.a.last, HERO_TAKEN);
+        }
+        assert_eq!(d.players.each_ref().map(|p| p.roster.hero()), expected);
+        d.phase = Phase::Live(LIMIT);
+        d.players[N - 2].roster.a.hp = 0.;
+        let mut input = [Command::default(); N];
+        input[0] = swap(heroes[N - 2]);
+        input[N - 1] = swap(last);
+        d.step(&mut sim.boards, art(), input);
+        assert_eq!(d.players.each_ref().map(|p| p.roster.hero()), expected);
+        d.phase = Phase::Won(0);
+        d.step(&mut sim.boards, art(), [Command::vote(Scorch); N]);
+        assert_eq!(d.phase, Phase::Ready(READY));
+        assert_eq!(d.players.each_ref().map(|p| p.roster.hero()), heroes);
+    }
+    check([Scorch, Scorch, Bekonto, Bekonto]);
+    check([Scorch, Scorch, Bekonto, Bekonto, Elder, Elder]);
+    let mut ffa = Simulation::on_map(art(), [Scorch; 4], 0, false).unwrap();
+    ffa.view.phase = Phase::Won(0);
+    ffa.view
+        .step(&mut ffa.boards, art(), [Command::vote(Elder); 4]);
+    assert_eq!(
+        ffa.view.players.each_ref().map(|p| p.roster.hero()),
+        [Elder; 4]
+    );
+}
+
 fn staged(heroes: [Hero; 4], twin: bool) -> (Four, Stages<4>) {
     let (mut d, b) = Four::new(art(), heroes).unwrap();
     if twin {
@@ -42,7 +88,11 @@ fn each_kit_hits_the_second_enemy_in_both_modes_without_harming_allies() {
             let (mut d, mut boards) = staged([h, Colossus, Colossus, Colossus], siege);
             let ally = if siege { [24., 0.] } else { [-328., -12.] };
             d.stage([[0., 0.], [328., 0.], ally, [54., 0.]].map(|v| add(middle, v)));
-            let slot = if siege { MATCH_TARGETS - 1 } else { 2 };
+            let slot = if siege {
+                siege::Target::Hero(3).slot()
+            } else {
+                2
+            };
             assert_eq!(enemy_slot(0, 3, siege), Some(slot));
             for t in 0..107 {
                 let mut actions = [Command::default(); 4];
@@ -165,6 +215,24 @@ fn both_enemy_locks_remain_stable_when_the_first_is_eliminated() {
     assert_eq!(d.players[0].roster.a.foes[2].p, d.players[3].position);
 }
 #[test]
+fn teammates_who_fall_either_side_of_a_minute_have_independent_countdowns() {
+    let (mut d, mut b) = staged(HEROES4, true);
+    d.siege.as_mut().unwrap().time = 60 * 60 - 2;
+    d.players[0].roster.a.hp = 0.;
+    d.step(&mut b, art(), [Command::default(); 4]);
+    d.players[2].roster.a.hp = 0.;
+    d.step(&mut b, art(), [Command::default(); 4]);
+    assert_eq!(
+        d.siege.as_ref().unwrap().respawn,
+        [12 * 60 - 1, 0, 13 * 60, 0]
+    );
+    d.reset_round();
+    let map = d.siege.as_ref().unwrap();
+    assert_eq!(map.time, 0);
+    assert_eq!(map.respawn, [0; 4]);
+}
+
+#[test]
 fn each_lane_has_two_enemies_respawns_are_independent_and_the_core_decides_the_team() {
     for team in 0..2 {
         let (mut d, mut b) = staged(HEROES4, true);
@@ -228,23 +296,32 @@ fn four_clients_with_unequal_latency_match_an_unpredicted_game_on_both_maps() {
     check_latency(HEROES4);
     check_latency([Elder, Elder, Bekonto, Scorch]);
 }
-fn check_latency(heroes: [Hero; 4]) {
-    for twin in [false, true] {
+#[test]
+fn six_clients_with_unequal_latency_match_the_two_lane_simulation() {
+    let heroes = [Scorch, Saya, Kumbaba, Abaraku, Elder, StarBoy];
+    assert!(Simulation::<6>::on_map(art(), heroes, 0, false).is_err());
+    check_latency(heroes);
+}
+fn check_latency<const N: usize>(heroes: [Hero; N]) {
+    let skills = [Q, C, E, JUMP, B, SHIFT];
+    for twin in [false, true].into_iter().filter(|&twin| twin || N <= 4) {
         let mut peers = Vec::new();
-        for local in 0..4 {
+        for local in 0..N {
             peers.push(Box::new(
-                Simulation::<4>::on_map(art(), heroes, local, twin).unwrap(),
+                Simulation::<N>::on_map(art(), heroes, local, twin).unwrap(),
             ));
         }
-        let (mut original, mut boards) = Four::new(art(), heroes).unwrap();
+        let (mut original, mut boards) = Contest::<N>::new(art(), heroes).unwrap();
         if twin {
             original.set_siege();
         }
-        let mut queues: [[VecDeque<Packet>; 4]; 4] = Default::default();
-        for frame in 0..490u32 {
+        let mut queues: [[VecDeque<Packet>; N]; N] =
+            std::array::from_fn(|_| std::array::from_fn(|_| VecDeque::new()));
+        let frames = if N == 6 { 225 } else { 490 };
+        for frame in 0..frames {
             let input = std::array::from_fn(|i| {
                 if twin && frame == 40 + i as u32 * 7 {
-                    return Command::learn([Q, C, E, JUMP][i]);
+                    return Command::learn(skills[i]);
                 }
                 let mut c = Command {
                     buttons: LOCK,
@@ -275,7 +352,7 @@ fn check_latency(heroes: [Hero; 4]) {
                 c
             });
             original.step(&mut boards, art(), input);
-            for i in 0..4 {
+            for i in 0..N {
                 let packet = peers[i].submit(input[i]).unwrap();
                 for (j, queue) in queues.iter_mut().enumerate() {
                     if i != j {
@@ -304,7 +381,7 @@ fn check_latency(heroes: [Hero; 4]) {
             assert_eq!(peer.view.signature(), original.signature());
             assert_eq!(peer.confirmed.signature(), original.signature());
             if let Some(map) = peer.confirmed.siege.as_ref() {
-                for (i, key) in [Q, C, E, JUMP].into_iter().enumerate() {
+                for (i, key) in skills.into_iter().take(N).enumerate() {
                     assert!(map.progress[i].has(key) && map.progress[i].points() == 0);
                 }
             }

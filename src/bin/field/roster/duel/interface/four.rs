@@ -125,7 +125,7 @@ fn arena_hud<const N: usize>(
             c,
             [59, 72, 93, 255],
         );
-        if a.shield > 0. {
+        if a.total_shield() > 0. {
             ui.rect(start, y - 1., span * a.shield_fraction(), 1., BONE);
         }
         row += bh + 1.;
@@ -235,7 +235,7 @@ fn arena_hud<const N: usize>(
             c,
             [66, 75, 95, 255],
         );
-        if a.shield > 0. {
+        if a.total_shield() > 0. {
             ui.rect(
                 px - span * 0.5,
                 y - 3.,
@@ -340,7 +340,7 @@ impl Game {
         let (title, hint) = match d.phase {
             _ if waiting => ("SYNCING".into(), "WAITING FOR PLAYERS"),
             Phase::Ready(t) if siege => (
-                format!("TWIN GATES  {}", t.div_ceil(60)),
+                format!("TWIN GATES  {}V{}  {}", N / 2, N / 2, t.div_ceil(60)),
                 if local & 1 == 0 {
                     "WEST TEAM  /  BREAK THE EAST CORE"
                 } else {
@@ -400,13 +400,13 @@ impl Game {
                 ui.rect(left, top, ww, 2., colour);
                 label(ui, x, top + 10., 2., colour, title);
                 let result = if let Some(map) = &d.siege {
-                    let totals =
-                        |side: usize| map.deaths[side] as u32 + map.deaths[side + 2] as u32;
                     let side = local & 1;
                     format!(
-                        "2V2    {} - {} KO   /   {} CS",
-                        totals(side ^ 1),
-                        totals(side),
+                        "{}V{}    {} - {} KO   /   {} CS",
+                        N / 2,
+                        N / 2,
+                        map.team_deaths(side ^ 1),
+                        map.team_deaths(side),
                         map.kills[local]
                     )
                 } else {
@@ -422,7 +422,9 @@ impl Game {
                 let selected = if ready {
                     d.next_heroes[local]
                 } else {
-                    self.rematch.unwrap_or(d.players[local].roster.hero())
+                    self.rematch
+                        .filter(|&hero| !d.teammate_has(local, hero))
+                        .unwrap_or(d.players[local].roster.hero())
                 };
                 label(
                     ui,
@@ -439,6 +441,7 @@ impl Game {
                     if ready { &passive } else { input },
                     [left + 10., row, ww - 20., if tight { 26. } else { 36. }],
                     selected,
+                    |hero| d.teammate_has(local, hero),
                 ) {
                     self.rematch = Some(HEROES[pick as usize]);
                 }
@@ -447,7 +450,7 @@ impl Game {
                     self.action = 2;
                 }
                 if !host {
-                    label(ui, x, by - 18., 1., CYAN, "F1-F6/7  CHOOSE A HERO");
+                    label(ui, x, by - 18., 1., CYAN, "F1-F6 / 7-9 / N  CHOOSE A HERO");
                 }
                 if ready {
                     label(ui, x - 44., by + 6., 1., CYAN, "READY");

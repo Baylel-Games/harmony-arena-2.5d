@@ -139,7 +139,7 @@ pub(super) struct View {
     pub tilt: f32,
     pub zoom: f32,
     pub viewer: Option<usize>,
-    pub ids: [usize; 4],
+    pub ids: [usize; MAX_PLAYERS],
 }
 impl Default for View {
     fn default() -> Self {
@@ -150,7 +150,7 @@ impl Default for View {
             tilt: TILT,
             zoom: 1.,
             viewer: None,
-            ids: [0, 1, 2, 3],
+            ids: std::array::from_fn(|i| i),
         }
     }
 }
@@ -373,11 +373,11 @@ impl View {
             }
         });
         if N > 2 || duel.siege.is_some() {
-            // The larger valley crosses zero on both axes. Preserve full
-            // positions for both 1v1 and 2v2 instead of packing two unsigned
-            // coordinates into a float.
+            // The valley crosses zero on both axes. Use the final six
+            // uniforms for full coordinates, as read by group_markers.
             g.world[2] = N as f32;
-            g.pushers[12..16].fill([0.; 4]);
+            let first = g.pushers.len() - MAX_PLAYERS;
+            g.pushers[first..].fill([0.; 4]);
             for (i, p) in feet.iter().enumerate() {
                 let shown = *p != missing
                     && duel.players[i].roster.a.hp > 0.
@@ -388,11 +388,11 @@ impl View {
                 } else {
                     self.ids[i]
                 };
-                g.pushers[12 + i] = [
+                g.pushers[first + i] = [
                     p[0],
                     p[1],
                     if shown { 1. } else { 0. },
-                    (tint + if own { 4 } else { 0 }) as f32,
+                    (tint + if own { 8 } else { 0 }) as f32,
                 ];
             }
         }
@@ -419,6 +419,9 @@ impl View {
                 g.bg = glow;
                 g.ground2[3] = u32::from_be_bytes([0, hue[0], hue[1], hue[2]]) as f32;
             }
+        }
+        for f in &duel.players {
+            f.roster.draw_star_light(frame);
         }
     }
 }

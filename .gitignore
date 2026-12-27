@@ -1,5 +1,8 @@
 /target
 /out
+/silinecekler/
+/Karakter-Arsivi/
+/AFOR.exe
 /Scorch.exe
 /Scorch-Field.exe
 /Scorch-Field-Optimized.exe
@@ -21,6 +24,8 @@
 !/preview/Scorch.png
 !/preview/AFOR-Elder.png
 !/preview/AFOR-Master-Ghoul.png
+!/preview/AFOR-Twin-Gates-Picker.png
+!/preview/AFOR-Twin-Gates-3v3.png
 __pycache__/
 *.pyc
 /vendor/susuki/target/

@@ -39,7 +39,25 @@ impl Field {
             if count <= before.slots[slot] {
                 continue;
             }
-            if slot == SHIFT && a.hero == StarBoy && after.slots[JUMP] > before.slots[JUMP] {
+            // The stake, cross and three bottles have their own socket-timed
+            // windups. A generic launch burst would precede the actual throw.
+            if a.hero == Varek {
+                continue;
+            }
+            // Star Boy's trails and arcs are attached to the live cast.
+            // Keep one short 3D glint on the source, without a second volley.
+            if a.hero == StarBoy {
+                let at = match slot {
+                    L => continue, // Twin Pulse already alternates its two hands.
+                    SHIFT if after.slots[JUMP] > before.slots[JUMP] => continue,
+                    B => a.socket(2),
+                    C => a.socket(1),
+                    Q | E | R => a.socket(0),
+                    JUMP if a.z < 5. => raise(a.feet(), 3.),
+                    _ => a.chest(),
+                };
+                let spark = a.fx.obj("sun-spear", at, 0.54, a.yaw, WHITE, 0.84);
+                a.fx.fade(spark, 0.065, [0.; 3], 0., 4., 0.097);
                 continue;
             }
             let pattern = match (a.hero, slot) {
@@ -48,9 +66,6 @@ impl Field {
                 (Scorch, L) if self.combat.combo_step() == 2 => Pattern::Volley(4, 0.54),
                 (Colossus, L) if self.roster.ice.punch_step() == 2 => Pattern::Scatter(5, 69., 82.),
                 (Colossus, L) if a.last == "SKYFALL" => Pattern::Scatter(5, 95., -130.),
-                (StarBoy, B) => {
-                    Pattern::Volley(2 + self.roster.light.cannon_level.min(4) as u32, 0.65)
-                }
                 _ => choreography(a.hero, slot),
             };
             let tint = if a.hero == Bekonto && matches!(slot, L | B | R) {
@@ -86,6 +101,11 @@ fn choreography(hero: Hero, slot: usize) -> Pattern {
     use Pattern::*;
     // LMB, RMB, C, Q, E, R, Shift, Space. Avoid a common "big ring" for R.
     let moves = match hero {
+        Ghoul => [
+            Cut(3, 32., 85.), Halo(4, 37., 149.), Volley(2, 0.72), Fold(4, 36., 10.),
+            Halo(6, 51., 244.), Fold(6, 74., 40.), Wake(3, 21., 40.), Scatter(3, 69., 38.),
+        ],
+        Varek => unreachable!("Varek draws timed trails at his weapon sockets"),
         Scorch => [
             Volley(2, 0.36),
             Volley(3, 0.97),
@@ -136,6 +156,16 @@ fn choreography(hero: Hero, slot: usize) -> Pattern {
             Wake(3, 18., 89.),
             Scatter(3, 79., 49.),
         ],
+        Saya => [
+            Cut(3, 43., 19.),
+            Volley(3, 0.64),
+            Halo(6, 51., 15.),
+            Wake(4, 25., 86.),
+            Fold(4, 26., 9.),
+            Cut(5, 58., 50.),
+            Wake(3, 23., 28.),
+            Scatter(4, 62., 82.),
+        ],
         Elder => [
             Volley(2, 0.63),
             Fold(5, 38., 15.),
@@ -171,6 +201,9 @@ impl Arena {
             Bekonto => "quill",
             StarBoy => "sun-spear",
             Elder => "grove-leaf",
+            Saya => "saya-feather",
+            Varek => "iron-1",
+            Ghoul => "gh-talon",
         };
         let hand = if n.is_multiple_of(2) { -1. } else { 1. };
         let facing_dir = polar(self.yaw);
@@ -297,7 +330,8 @@ mod tests {
     fn short_lived_motifs_are_distinct_and_bounded() {
         let (mut scene, mut f) = start();
         let mut shapes = Vec::new();
-        for hero in HEROES {
+        // Varek uses dedicated contact effects, checked in varek::show.
+        for hero in HEROES.into_iter().filter(|&h| h != Varek) {
             f.select(&mut scene, art(), hero, true);
             let mut signatures = Vec::new();
             for slot in 0..8 {

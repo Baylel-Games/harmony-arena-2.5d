@@ -23,6 +23,78 @@ macro_rules! cues {
 }
 
 cues! {
+    // Master Ghoul. Keep the low voice and delayed impacts from the
+    // original cast, with a different close-up attack on each take.
+    RakeLeft 630 { [Hook,Fist,Glove] 48 137 0; [ClothSurge,Scuff] 23 106 11; }
+    RakeRight 630 { [Uppercut,Hook,Knock] 47 142 0; [Sheaf,ClothSurge] 24 118 16; }
+    RakeHit 450 { [Knuckle,Smack,Body] 48 94 0; [Tooth,BiteSteel] 30 88 17; }
+    FrostboneCall 1220 { [Shade,Phase] 37 108 0; [Icicle,Crystal] 26 86 340; }
+    FrostboneRecall 910 { [Phase,Pull] 40 122 0; [Boulder,Dirt] 29 112 354; }
+    FrostboneHunt 590 { [Nick,Whip] 41 96 0; [IceTick,Plate] 23 114 83; }
+    FrostboneHit 830 { [Thud,Body,Knock] 44 91 0; [IcePunch,IceElbow] 32 102 3; }
+    BlackGrasp 1930 { [Dirt,Scuff] 41 88 0; [Rubble,StoneRoll] 30 112 451; }
+    Homecoming 2200 { [ClothSurge,Scuff] 39 96 0; [Pull,Phase] 28 116 21; }
+    VoidboneBlast 395 { [Knuckle,Smack] 45 131 0; [Violet,Negative] 28 143 7; }
+    ShadowIn 1240 { [Shade,Negative] 41 93 0; [VacuumSeal,Pull] 20 101 172; }
+    ShadowOut 850 { [Dirt,Scuff] 46 101 0; [Phase,Shade] 28 116 96; }
+    GhoulJump 560 { [Scuff,HeelSoft] 44 108 0; [ClothSurge,Leather] 30 124 31; }
+    GhoulLand 640 { [Thud,Body] 41 92 0; [Dirt,Leather] 26 102 5; }
+    DeathWail 2650 { [Shade,Negative] 32 90 0; [PressureDrop,Bass] 24 94 600; }
+    GhoulStep 330 { [HeelSoft,Dirt,Boot] 54 89 0; [Scuff,Leather] 24 94 23; }
+
+    // Varek. The crack, seal and glass break use independent release cues,
+    // so getting interrupted before contact also cuts the right sound.
+    ChainDraw 316 { [Cord,ClothSurge] 43 122 0; [Ratchet] 25 139 5; [DrawSteel] 18 115 19; }
+    ChainReverse 334 { [ReverseCut,ClothSurge] 46 117 0; [Ratchet] 27 119 9; }
+    ChainArc 415 { [SteelSweep,Arc] 44 108 0; [Cord] 44 125 15; [Ratchet] 22 103 58; }
+    SnareCast 358 { [Cord,SteelSweep] 61 113 0; [Ratchet] 39 134 9; [RopeSnap] 43 114 87; }
+    SnareCatch 430 { [Latch,Lock] 49 116 0; [Clunk] 47 125 6; [Cinch] 43 105 27; }
+    SnarePull 337 { [Tension] 46 135 0; [Ratchet] 39 135 49; [Glove,ClothSurge] 41 130 81; }
+    ChainVault 262 { [RopeSnap,Cord] 54 151 0; [SteelSweep] 35 159 3; [Latch] 30 157 69; }
+    VaultRush 259 { [Soar,WindBlade] 54 135 0; [ClothSurge] 41 146 12; [ReverseCut] 27 168 60; }
+    // Airborne Space. The short unspooling sound ends before contact.
+    // Only the confirmed rebound mixes steel, body impact and lift.
+    VaultCast 120 { [Cord] 46 185 0; [Ratchet,Latch] 28 174 0; }
+    VaultLash 164 { [Whip,BladeShort] 64 198 0; [Nick] 31 170 0; [RopeSnap] 38 163 0; }
+    VaultRise 365 { [BiteSteel] 35 133 0; [Knuckle,Knock] 59 123 0; [Soar,LightAir] 58 166 4; [SteelSong] 17 166 16; }
+    StakeDraw 350 { [DrawSteel,Nick] 31 144 0; [Leather] 20 154 12; }
+    HolySeal 462 { [Halo,Shimmer] 49 117 0; [Answer] 19 120 18; }
+    WaterFan 376 { [Vial,Crystal] 47 128 0; [Leather] 25 137 11; [Vial] 28 152 58; }
+    ChainHit 374 { [BiteSteel,BladeCatch] 54 128 0; [Knuckle,Knock] 58 104 5; }
+    FlailHit 561 { [Thud,Knock] 59 96 0; [Clunk] 35 93 3; [SteelSong] 34 134 16; }
+    StakeRush 300 { [ClothSurge] 53 131 0; [WindBlade] 52 117 18; [Cord] 21 146 65; }
+    StakeDrive 574 { [Knock,Thud] 56 94 0; [Splinters] 28 115 8; [BladeCatch] 29 128 11; }
+    HunterTurn 503 { [Soar,ClothSurge] 38 134 0; [Cord] 23 139 22; }
+    HunterLand 436 { [Scuff,Heel] 42 110 0; [Ratchet] 19 123 26; }
+    HolyVerdict 1310 { [Halo,Afterglow] 38 104 0; [Splinters] 29 117 5; [Shimmer] 20 95 39; }
+    FlaskBreak 1230 { [Shatter,Crystal] 27 121 0; [Vial] 25 123 4; [FireWhirl] 33 135 23; }
+    HolyWave 980 { [FireSwing,WindBlade] 38 115 0; [Crystal] 26 118 7; }
+    BellDraw 384 { [Ratchet,DrawSteel] 37 92 0; [Tension] 29 113 12; [ClothSurge] 19 95 26; }
+    BellSweep 361 { [Arc,SteelSweep] 49 103 0; [RopeSnap] 33 104 66; [Whip] 48 110 75; }
+    BellMark 1080 { [Plate,Latch] 22 97 0; [Shimmer] 13 119 23; }
+    BellLock 1550 { [Lock,Clunk] 23 89 0; [Halo] 21 112 19; }
+    BellJudgment 1430 { [Thud,Body] 46 81 0; [Bass] 31 102 6; [Afterglow] 44 108 7; [Shimmer] 26 92 31; }
+    Scald 240 { [Spit,Cinders] 32 123 0; [Vial] 12 103 12; }
+    ChainSnap 357 { [Whip,BladeShort] 64 122 0; [Nick] 29 131 7; }
+    ReverseSnap 415 { [Whip,BladeShort] 59 141 0; [Knuckle] 27 143 37; }
+    ArcSnap 690 { [Whip,SteelSweep] 48 109 0; [WindBlade] 32 99 24; }
+    // Saya. Boot leather and a scarf snap on the attack, bright brass
+    // for the parry and a separate, low impact on a successful launch.
+    Talon 337 { [Glove,Hook,Fist] 64 148 0; [ClothSurge,Scuff] 46 159 3; [SteelSong] 18 174 19; }
+    FeatherFan 431 { [Flyby,Whip] 71 145 0; [Pluck,Nick] 46 150 0; [Sheaf] 38 151 38; }
+    LowSweep 502 { [Arc,FireWhirl] 57 142 0; [Scuff,Leather] 50 108 3; [ClothSurge] 44 131 68; }
+    Backflip 519 { [Uppercut,Hook] 55 146 0; [Soar,LightAir] 49 173 5; [Cord] 29 120 33; }
+    LastSecond 358 { [Latch,BladeCatch] 54 138 0; [Halo,Edge] 47 171 0; }
+    BicycleKick 784 { [Whip,ClothSurge] 53 130 0; [DrawSteel,Edge] 37 121 8; [Soar] 36 135 88; }
+    Scissors 343 { [Scuff,Leather] 52 144 0; [Flyby,Soar] 66 181 0; [SteelSong] 22 161 22; }
+    SpreadWings 478 { [Sunwing,LightAir] 49 150 0; [ClothSurge,Sheaf] 60 136 3; [HeelSoft] 28 156 28; }
+    BootHit 349 { [Jab,Smack,Knuckle] 67 131 0; [Heel,Boot] 36 144 4; [Body] 32 114 9; }
+    VolleyHit 715 { [Uppercut,Knock] 80 98 0; [Thud,Bass] 63 97 1; [SteelSong] 36 107 4; [Soar] 32 175 40; }
+    WingChime 540 { [Nick,Pluck] 52 149 0; [Shimmer,Halo] 48 167 0; [ClothSurge] 41 143 7; }
+
+    // Twin Gates fountain.
+    FountainSip 778 { [Bubble] 68 115 0; [Welling] 52 149 0; [Facet] 28 136 64; [Bubble] 29 143 182; }
+
     // Elder. A pod opens at the hand, then bark and soil answer on hit.
     BriarCast 416 { [LeafSpray] 82 128 0; [Sheaf,Cord,GrassNorth,GrassSouth] 34 137 6; [BloomSnap] 36 142 47; }
     BarkWall 1180 { [RootRise] 78 145 0; [GrassEast,GrassWest] 42 110 64; [RootCrack] 33 131 216; [LeafSpray] 46 86 415; }
@@ -228,28 +300,99 @@ impl Fx {
     }
 }
 const RATE: usize = susuki::sound::RATE as usize;
+fn samples<const COUNT: usize>(mut bytes: &[u8]) -> [Clip; COUNT] {
+    let clips = std::array::from_fn(|_| {
+        let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+        let (raw, next) = bytes[4..].split_at(n);
+        bytes = next;
+        let (samples, tail) = raw.as_chunks::<2>();
+        assert!(tail.is_empty());
+        samples
+            .iter()
+            .map(|p| i16::from_le_bytes(*p) as f32 / 32768.)
+            .collect()
+    });
+    assert!(bytes.is_empty());
+    clips
+}
+
 fn stems() -> &'static [Clip; N] {
     static BANK: OnceLock<[Clip; N]> = OnceLock::new();
-    BANK.get_or_init(|| {
-        let mut bytes: &[u8] = include_bytes!("../../../../../../assets/audio/field.pcm");
-        let clips = std::array::from_fn(|_| {
-            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
-            let (raw, next) = bytes[4..].split_at(n);
-            bytes = next;
-            let (samples, tail) = raw.as_chunks::<2>();
-            assert!(tail.is_empty());
-            samples
-                .iter()
-                .map(|p| i16::from_le_bytes(*p) as f32 / 32768.)
-                .collect()
+    BANK.get_or_init(|| samples(include_bytes!("../../../../../../assets/audio/field.pcm")))
+}
+
+// The same dry performances as the previews. Keep accents separate from
+// the four variable foley takes and combine them into a single game voice.
+fn hunter_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
+    static BANK: OnceLock<[Clip; 14]> = OnceLock::new();
+    static BELLS: OnceLock<[Clip; 2]> = OnceLock::new();
+    use Fx::*;
+    if matches!(fx, BellMark | BellLock) {
+        let bells = BELLS.get_or_init(|| {
+            samples(include_bytes!(
+                "../../../../../../assets/audio/varek-bell.pcm"
+            ))
         });
-        assert!(bytes.is_empty());
-        clips
-    })
+        return Some((&bells[usize::from(fx == BellLock)], 0.96));
+    }
+    let (i, level) = match fx {
+        ChainDraw | ChainReverse | ChainArc | SnareCast | BellDraw => (0, 0.48),
+        BellSweep => (3, 0.63),
+        BellJudgment => (5, 0.72),
+        ChainSnap => (1, 0.79),
+        ReverseSnap => (2, 0.85),
+        ArcSnap => (3, 0.91),
+        HolySeal => (4, 0.54),
+        HolyVerdict => (5, 0.88),
+        WaterFan => (6, 0.71),
+        FlaskBreak => (7, 0.79),
+        HolyWave => (8, 0.83),
+        StakeDraw => (9, 0.76),
+        StakeDrive => (10, 0.71),
+        HunterTurn => (11, 0.72),
+        HunterLand => (12, 0.77),
+        Scald => (13, 0.53),
+        _ => return None,
+    };
+    let samples =
+        BANK.get_or_init(|| samples(include_bytes!("../../../../../../assets/audio/varek.pcm")));
+    Some((&samples[i], level))
+}
+
+// Indices follow art/ghoul/sound.mjs. The match bank also runs on the web,
+// where the separate desktop practice scene isn't built.
+fn ghoul_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
+    static BANK: OnceLock<[Clip; 19]> = OnceLock::new();
+    use Fx::*;
+    let (i, level) = match fx {
+        RakeLeft => (0, 0.94),
+        RakeRight => (1, 0.94),
+        RakeHit => (2, 0.81),
+        FrostboneCall => (3, 0.92),
+        FrostboneRecall => (4, 0.91),
+        FrostboneHunt => (5, 0.91),
+        FrostboneHit => (6, 0.90),
+        BlackGrasp => (7, 0.94),
+        Homecoming => (8, 0.92),
+        VoidboneBlast => (9, 0.88),
+        ShadowIn => (10, 0.96),
+        ShadowOut => (11, 0.91),
+        GhoulJump => (12, 0.84),
+        GhoulLand => (13, 0.82),
+        DeathWail => (14, 0.96),
+        GhoulStep => (16, 0.85),
+        _ => return None,
+    };
+    let bank =
+        BANK.get_or_init(|| samples(include_bytes!("../../../../../../assets/ghoul/sound.pcm")));
+    Some((&bank[i], level))
 }
 
 pub(super) fn preload() {
     let _ = stems();
+    let _ = hunter_layer(Fx::ChainDraw);
+    let _ = hunter_layer(Fx::BellMark);
+    let _ = ghoul_layer(Fx::RakeLeft);
 }
 
 fn edit(fx: Fx, take: usize) -> Clip {
@@ -282,6 +425,12 @@ fn edit(fx: Fx, take: usize) -> Clip {
             *dst += (src[at] + (src[at + 1] - src[at]) * (t - at as f32)) * amp;
             used = used.max(start + j + 1);
         }
+    }
+    if let Some((source, level)) = hunter_layer(fx).or_else(|| ghoul_layer(fx)) {
+        for (dst, sample) in out.iter_mut().zip(source.iter()) {
+            *dst += sample * level;
+        }
+        used = used.max(source.len().min(out.len()));
     }
     out.truncate(used);
     if fx.sustained() {
@@ -361,9 +510,19 @@ impl Mixer {
             return;
         }
         let n = self.draw(fx);
-        if fx.sustained() {
+        if fx.sustained()
+            || matches!(
+                fx,
+                Fx::BlackGrasp
+                    | Fx::DeathWail
+                    | Fx::Homecoming
+                    | Fx::FrostboneCall
+                    | Fx::FrostboneRecall
+            )
+        {
             // Fixed playback duration keeps the crossfade exact. Changes
             // in timbre and tuning are already printed into each layer.
+            // Ghoul's timed follow-ups must also stay on animation beats.
             sound.play(clip(fx, n), gain, pan, 1.);
             return;
         }
@@ -391,6 +550,10 @@ mod tests {
         // instead be audible with the visual, including a point-blank pop.
         let ms = RATE / 1000;
         for fx in [
+            RakeLeft,
+            RakeRight,
+            RakeHit,
+            FrostboneHit,
             Cut,
             Backslash,
             Orb,
@@ -435,6 +598,11 @@ mod tests {
             FreezeTip,
             Glint,
             StarStrike,
+            Talon,
+            BootHit,
+            VaultCast,
+            VaultLash,
+            VaultRise,
         ] {
             for i in 0..TAKES {
                 let c = clip(fx, i);

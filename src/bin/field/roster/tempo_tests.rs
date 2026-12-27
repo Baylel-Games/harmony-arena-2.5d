@@ -134,6 +134,7 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
         let expected = match hero {
             Kumbaba => 276.,
             Colossus => 216.,
+            Saya | Varek => 252.,
             _ => 240.,
         };
         assert!((dist(f.position, start) - expected).abs() < 0.1, "{hero:?}");
@@ -148,7 +149,8 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
 
 #[test]
 fn inferno_keeps_its_ue_expansion_and_front_only_hits_at_every_rate() {
-    close(inferno::RANGE / inferno::SPEED, 4680. / 4300.);
+    close(inferno::NOSE + inferno::TRAVEL, 450.);
+    close(inferno::TRAVEL / inferno::SPEED, (2000. - 118.) / 4300.);
     close(inferno::radius(0.), 21.15);
     close(inferno::radius(inferno::OPEN), 94.5);
     assert!(!inferno::crosses(0., 7., 6., 64., 15.));
@@ -165,7 +167,9 @@ fn inferno_keeps_its_ue_expansion_and_front_only_hits_at_every_rate() {
                 };
                 f.update(&mut s, art(), &k, 0., 1. / hz as f32);
             }
-            assert_eq!(f.combat.hits, [expected; 2], "hz={hz}, offset={off}");
+            // The first dummy grazes the fully expanded fist. The second
+            // lies 686 units down the same line, past the end of the cast.
+            assert_eq!(f.combat.hits, [expected, 0], "hz={hz}, offset={off}");
             assert_eq!(f.combat.skills.fists, 1);
         }
     }
@@ -409,51 +413,53 @@ fn the_short_ground_jump_buffer_cannot_turn_into_a_double_jump() {
 }
 
 #[test]
-fn the_blizzard_uses_seven_discrete_beats_and_only_the_tail_renews() {
+fn winter_slows_only_inside_the_live_ring_and_explodes_once_at_four_seconds() {
     let (mut scene, mut f) = practice(Colossus);
-    f.roster.a.foes[1].p = add(HOME, [374., 0.]);
-    let imprint = art().def("fx-rime").unwrap();
-    let mut stamps = 0;
-    for n in 0..940 {
-        if n == 21 {
-            f.roster.a.foes[1].p = TARGETS[1];
-        }
-        if n == 125 {
-            f.roster.a.foes[1].p = add(HOME, [374., 0.]);
-        }
-        let k = if n == 0 { press(E) } else { Keys::default() };
-        f.update(&mut scene, art(), &k, 0., STEP);
-        let count = f
-            .combat
-            .fire
-            .pieces
-            .iter()
-            .filter(|o| o.def == imprint && o.opacity > 0.9699)
-            .count();
-        if count > 0 && n % 120 == 0 {
-            stamps += 1;
-        }
-        let [a, b] = [f.roster.a.foes[0], f.roster.a.foes[1]];
-        if n < 120 {
-            close(a.slow, 0.2);
-            close(b.slow, 0.);
-        }
-        if n == 120 {
-            close(a.slow, 0.3);
-            close(b.slow, 0.2);
-        }
-        if n == 290 {
-            close(b.slow, 0.);
-        }
-        if n == 720 {
-            close(a.slow, 0.6);
-            close(a.chill, 1.35);
-        }
-    }
-    assert_eq!(stamps, 7);
-    close(f.roster.a.foes[0].slow, 0.);
+    f.roster.a.foes[0].p = add(HOME, [210., 0.]);
+    f.roster.a.foes[1].p = add(HOME, [-211., 0.]);
+    repeat(&mut scene, &mut f, press(E), 1);
+    let a = &f.roster.a;
+    close(a.shield, 45.);
+    close(a.total[E], 16.);
+    close(a.foes[0].slow, 0.20);
+    close(a.foes[1].slow, 0.);
+    f.roster.a.foes[0].p = add(HOME, [300., 0.]);
+    f.roster.a.foes[1].p = add(HOME, [-180., 0.]);
+    idle(&mut scene, &mut f, 478);
+    let a = &f.roster.a;
+    close(a.foes[0].slow, 0.);
+    close(a.foes[1].slow, 0.20);
+    close(a.shield, 45.);
     assert_eq!(f.combat.hits, [0, 0]);
-    assert!(f.combat.fire.pieces.iter().all(|o| o.def != imprint));
+    idle(&mut scene, &mut f, 1);
+    let a = &f.roster.a;
+    close(a.shield, 0.);
+    close(a.cd[E], 12.);
+    close(a.foes[1].damage, 10.);
+    assert!(!f.roster.ice.winter_live());
+    repeat(&mut scene, &mut f, press(E), 240);
+    assert_eq!(f.combat.hits, [0, 1]);
+    assert_eq!(f.roster.a.uses[E], 1);
+}
+
+#[test]
+fn heart_of_winter_preserves_normal_speed_from_a_standing_start() {
+    let mut positions = [O; 2];
+    for (i, start) in [Keys::default(), press(E)].into_iter().enumerate() {
+        let (mut scene, mut f) = practice(Colossus);
+        repeat(
+            &mut scene,
+            &mut f,
+            Keys {
+                mv: [1., 0.],
+                ..start
+            },
+            82,
+        );
+        positions[i] = f.position;
+        assert!(dist(f.position, HOME) > 120.);
+    }
+    assert_eq!(positions[0], positions[1]);
 }
 
 #[test]
@@ -502,6 +508,7 @@ fn continuous_roster_run_keeps_every_ultimate_and_motion_in_the_live_game() {
             power |= match hero {
                 Kumbaba => f.ward.flurry_view(f.position).is_some(),
                 Scorch => f.combat.skills.fists == 1,
+                Varek => f.roster.varek.water.is_some_and(|w| w.cut && w.f >= 44.),
                 _ => f.roster.a.uses[R] == 1,
             };
         }
@@ -532,7 +539,49 @@ fn walls_end_the_attack_pan_and_a_full_storm_keeps_its_ice_spikes() {
     repeat(&mut s, &mut f, press(R), 143);
     let ice = art().def("fx-fault-blade").unwrap();
     let wind = art().def("fx-spindrift").unwrap();
-    assert!(s.objects.iter().any(|o| o.opacity > 0. && o.def == ice));
+    assert!(s
+        .objects
+        .iter()
+        .any(|o| o.opacity > 0. && o.def == ice && o.scale > 0.4));
     assert!(s.objects.iter().any(|o| o.opacity > 0. && o.def == wind));
     assert_eq!(f.combat.hits, [0, 1]);
+}
+
+#[test]
+fn the_three_hit_finisher_only_adds_one_frost_per_target_and_never_marks_a_tower() {
+    let (mut s, mut f) = practice(Colossus);
+    f.roster.a.foes[0].p = add(HOME, [51., 0.]);
+    f.roster.a.foes[1].p = add(HOME, [51., 6.]);
+    f.roster.a.foes[1].structure = true;
+    f.combat.target = Some(0);
+    repeat(&mut s, &mut f, press(E), 4);
+    let mut keys = press(L);
+    keys.hero.attack_held = true;
+    let mut hits = 0;
+    for _ in 0..270 {
+        f.update(&mut s, art(), &keys, 0., STEP);
+        keys.primary = false;
+        let a = &f.roster.a;
+        let count = a.foes[0].hit_count;
+        if count > hits {
+            hits = count;
+            assert_eq!(a.foes[0].frost, hits.min(3) as u8);
+            assert_eq!(a.foes[1].frost, 0);
+            if hits == 5 {
+                break;
+            }
+        }
+    }
+    assert_eq!(hits, 5);
+    let a = &f.roster.a;
+    assert_eq!(a.uses[L], 3);
+    let hero = a.foes[0].damage;
+    let tower = a.foes[1].damage;
+    assert!(tower > 0.);
+    repeat(&mut s, &mut f, press(E), 1);
+    let a = &f.roster.a;
+    close(a.foes[0].damage - hero, 25.);
+    close(a.foes[1].damage, tower);
+    assert_eq!(a.foes[0].frost, 0);
+    close(a.foes[0].freeze, 0.75);
 }

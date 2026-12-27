@@ -1,0 +1,22 @@
+{
+  "sheets": [
+    {
+      "id": "star-pulse",
+      "file": "sprites/star-pulse.png",
+      "frameW": 128,
+      "frameH": 128,
+      "pivot": [
+        64,
+        64
+      ],
+      "additive": true,
+      "glow": true,
+      "anims": {
+        "pulse": {
+          "row": 0,
+          "frames": 26
+        }
+      }
+    }
+  ]
+}

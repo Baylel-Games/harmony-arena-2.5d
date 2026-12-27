@@ -175,7 +175,7 @@ impl Practice {
                 // A stationary actor may now be standing on the restored pad.
                 self.pos = self.world.push_out(self.pos, RADIUS, HEIGHT);
                 if let Some(pet) = &mut self.pet {
-                    pet.pos = self.world.push_out(pet.pos, minions::PET_RADIUS, [0., 92.]);
+                    pet.pos = self.world.push_out(pet.pos, PET_RADIUS, [0., 92.]);
                 }
             }
         }
@@ -315,7 +315,7 @@ mod tests {
         assert_eq!(game.world.depth(game.pos, RADIUS, HEIGHT), 0.);
         assert_eq!(
             game.world
-                .depth(game.pet.unwrap().pos, minions::PET_RADIUS, HEIGHT),
+                .depth(game.pet.unwrap().pos, PET_RADIUS, HEIGHT),
             0.
         );
     }

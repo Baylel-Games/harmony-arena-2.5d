@@ -129,6 +129,7 @@ fn four_views_find_elevated_targets_from_both_teams_and_never_lock_an_ally() {
                 for f in &mut d.players {
                     f.roster.a.z = 0.;
                 }
+                d.switch_hero(local, Saya);
                 d.players[target].roster.a.z = 38.;
                 g.camera.angle = angle;
                 g.camera.viewer = Some(local);
@@ -412,7 +413,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
             }
             let correct = match stage {
                 0 => !s.siege && s.four && s.count() == 4,
-                1 => s.siege && s.partner == 1 && s.four,
+                1 => s.siege && s.order()[2] == 1 && s.four,
                 2 => !s.siege && s.four && s.count() == 3,
                 _ => !s.siege && !s.four,
             };
@@ -441,7 +442,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                 }
             } else if correct && !host && last_ready != Some(s.generation) {
                 if id == 2 {
-                    click(g, [320., 277.]); // F4, Colossus
+                    click(g, [231., 277.]); // F4, Colossus
                 } else {
                     let mut keys = Keys::default();
                     keys.hero.choose = [2, 6, 4, 7][id];
@@ -797,4 +798,54 @@ fn four_process_lobby() {
     if !guest {
         assert_eq!(totals, [3, 3, 2, 1]);
     }
+}
+
+#[test]
+fn high_refresh_frame_keeps_saya_dive_on_the_pressed_enemy_in_twins() {
+    let (mut g, mut scene) = player();
+    g.preview_lobby("twins", &mut scene, art()).unwrap();
+    let mut m = g.four.take().unwrap();
+    m.local = 0;
+    m.view.switch_hero(0, Saya);
+    m.view.phase = Phase::Live(LIMIT);
+    m.view
+        .siege
+        .as_mut()
+        .unwrap()
+        .progress
+        .fill(progression::Progress::complete());
+    let p = siege::at(0., siege::ROAD);
+    let target = add(p, [210., 0.]);
+    m.view
+        .stage([p, target, add(p, [0., 130.]), add(p, [-210., 0.])]);
+    m.view.players[0].roster.a.z = 75.;
+    g.aim.point = Some(target);
+    g.aim.heading = Some(towards(p, target));
+    g.aim.lock = true;
+    let click = Keys {
+        primary: true,
+        ..Default::default()
+    };
+    g.gather(&m, &click, 0.);
+    // The pointer crosses to the other opponent before the next simulation tick.
+    g.aim.point = Some(m.view.players[3].position);
+    g.aim.heading = Some(towards(p, m.view.players[3].position));
+    g.gather(&m, &Keys::default(), 0.);
+    assert_eq!(
+        g.input.lock(0, p, &m.view.snapshot(), true),
+        enemy_slot(0, 1, true)
+    );
+    m.view.step(
+        &mut m.boards,
+        art(),
+        [
+            g.input,
+            Command::default(),
+            Command::default(),
+            Command::default(),
+        ],
+    );
+    let saya = &m.view.players[0];
+    assert_eq!(saya.action_counts()[L], 1);
+    assert!(dist(saya.position, target) < dist(p, target));
 }

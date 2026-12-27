@@ -11,6 +11,7 @@ name = "scorch"
 path = "src/main.rs"
 
 [features]
+default = ["ghoul"]
 ghoul = []
 
 [dependencies]

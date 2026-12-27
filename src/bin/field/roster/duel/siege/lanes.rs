@@ -5,6 +5,7 @@ const MELEE_REACH: f32 = 39.;
 const CHASE: f32 = 203.;
 const SPEED: f32 = 126.;
 const UNIT_TICK: f32 = 1. / 60.;
+const PUSH_DECAY: f32 = 0.86;
 
 impl Unit {
     fn deploy(team: usize, lane: usize, file: usize, captain: bool) -> Self {
@@ -66,6 +67,20 @@ impl Unit {
         let spacing = self.flank() * sat((END + next * side) / 210.);
         lane_at(self.lane, next, spacing)
     }
+    pub(super) fn draw_in(&mut self, hit: Strike) {
+        let speed = tempo::court(hit.push) * (1. - PUSH_DECAY) / UNIT_TICK;
+        self.push = mul(dir(hit.along), speed);
+        self.held = self.held.max(14);
+    }
+    pub(super) fn drift(&mut self) -> V {
+        let delta = mul(self.push, UNIT_TICK);
+        self.push = if len(self.push) < 1. {
+            O
+        } else {
+            mul(self.push, PUSH_DECAY)
+        };
+        delta
+    }
     fn approach<const N: usize>(&mut self, players: &[Box<Field>; N], goal: V, spacing: V) {
         let max_speed =
             (if self.station == 3 { 167. } else { SPEED }) * (1. - self.slow.clamp(0., 0.75));
@@ -75,8 +90,10 @@ impl Unit {
             O
         };
         let before = self.p;
-        let desired = add(add(self.p, stride), mul(add(spacing, self.push), UNIT_TICK));
-        self.push = mul(self.push, 0.86);
+        let desired = add(
+            offset(add(self.p, stride), spacing, UNIT_TICK),
+            self.drift(),
+        );
         // Keep the formation in its corridor even after a hard knockback.
         let mut v = sub(desired, HOME);
         v[0] = v[0].clamp(-HALF[0] + 22., HALF[0] - 22.);
@@ -175,19 +192,35 @@ impl<const N: usize> Battlefield<N> {
         self.event(HOME, EventKind::Wave, 0, 0.);
     }
 
-    fn sapling(&self, players: &[Box<Field>; N], owner: usize) -> Option<(Target, V)> {
+    fn sapling(
+        &self,
+        players: &[Box<Field>; N],
+        owner: usize,
+        index: usize,
+    ) -> Option<(Target, V)> {
         let r = &players[owner].roster;
         if self.down(owner) || r.a.hp <= 0. {
             return None;
         }
-        let (p, _, _) = r.grove.pet(elder::SAPLING)?;
+        let (p, _, _) = r.summon(elder::SAPLING + index)?;
         Some((
             Target::Sapling {
                 owner,
-                cast: r.grove.sapling_id,
+                cast: r.summon_id(),
+                index,
             },
             p,
         ))
+    }
+
+    fn enemy_saplings<'a>(
+        &'a self,
+        players: &'a [Box<Field>; N],
+        team: usize,
+    ) -> impl Iterator<Item = (Target, V)> + 'a {
+        (team..N).step_by(2).flat_map(move |owner| {
+            (0..elder::SAPLINGS).filter_map(move |index| self.sapling(players, owner, index))
+        })
     }
 
     fn destination(&self, players: &[Box<Field>; N], target: Target) -> Option<V> {
@@ -197,8 +230,8 @@ impl<const N: usize> Battlefield<N> {
             {
                 Some(players[i].position)
             }
-            Target::Sapling { owner, .. } => self
-                .sapling(players, owner)
+            Target::Sapling { owner, index, .. } => self
+                .sapling(players, owner, index)
                 .filter(|(current, _)| *current == target)
                 .map(|(_, p)| p),
             _ => self.body(target),
@@ -242,10 +275,7 @@ impl<const N: usize> Battlefield<N> {
                 found = Some((Target::Unit(i), t.p));
             }
         }
-        for owner in (rival..N).step_by(2) {
-            let Some((target, p)) = self.sapling(players, owner) else {
-                continue;
-            };
+        for (target, p) in self.enemy_saplings(players, rival) {
             let d = dist(u.p, p);
             if d < best && usize::from(p[1] > HOME[1]) == u.lane && clear(p) {
                 best = d;
@@ -359,7 +389,7 @@ impl<const N: usize> Battlefield<N> {
                             (EventKind::Sword, 6.)
                         };
                         let against = match target {
-                            Target::Wild(_) => unreachable!(),
+                            Target::Wild(_) | Target::Fountain(_) => unreachable!(),
                             Target::Hero(_) => 0.62,
                             Target::Post(_) if u.owner.is_some() => 2.15,
                             Target::Post(id) if u.captain && self.posts[id].core() => 4.6,
@@ -502,10 +532,7 @@ impl<const N: usize> Battlefield<N> {
                     }
                 }
             }
-            for owner in (rival..N).step_by(2) {
-                let Some((target, at)) = self.sapling(players, owner) else {
-                    continue;
-                };
+            for (target, at) in self.enemy_saplings(players, rival) {
                 let d = dist(p.p, at);
                 if d < nearest && clear(at) {
                     nearest = d;
@@ -553,7 +580,7 @@ impl<const N: usize> Battlefield<N> {
             Target::Post(id) => {
                 self.damage_from(id, b.force, b.source, HitSound::Normal);
             }
-            Target::Wild(_) => {}
+            Target::Wild(_) | Target::Fountain(_) => {}
             Target::Unit(_) | Target::Sapling { .. } => {
                 // advance() already checked this exact body exists, including
                 // the cast ID. A summon is destructible but pays no lane XP.
@@ -563,11 +590,10 @@ impl<const N: usize> Battlefield<N> {
                     if !u.alive() {
                         self.unit_fell(id, b.source.owner(), &self.xp_positions(players));
                     }
-                } else if let Target::Sapling { owner, .. } = b.target {
+                } else if let Target::Sapling { owner, index, .. } = b.target {
                     players[owner]
                         .roster
-                        .grove
-                        .hurt_pet(elder::SAPLING, b.force);
+                        .hurt_summon(elder::SAPLING + index, b.force);
                 }
                 let kind = if b.kind == EventKind::Tower {
                     EventKind::Stone
@@ -580,9 +606,7 @@ impl<const N: usize> Battlefield<N> {
                 let f = &mut players[i];
                 let a = &mut f.roster.a;
                 let tower = b.kind == EventKind::Tower;
-                let covered = a
-                    .block
-                    .is_some_and(|(p, r)| near_segment(xy(b.start), a.p, p) < r);
+                let covered = a.ice_wall.intercept(xy(b.start), a.p);
                 let guarded =
                     f.ward.guarding() && dot(towards(a.p, xy(b.start)), polar(a.yaw)) > 0.05;
                 if a.immune || f.ward.phasing() || a.knock.is_some() || a.hp <= 0. {
@@ -591,16 +615,15 @@ impl<const N: usize> Battlefield<N> {
                 if b.kind == EventKind::Sword && (a.z > 57. || dist(xy(b.start), a.p) > 83.) {
                     return;
                 }
-                if covered || guarded {
-                    if covered {
-                        a.block_hit += b.force;
+                if covered.is_some() || guarded {
+                    if let Some(slot) = covered {
+                        a.ice_wall.hit(slot, b.force);
                     }
                     self.event(a.p, EventKind::Parry, i, 0.);
                     return;
                 }
                 let amount = b.force * a.reduction;
-                let shield = a.shield.min(amount);
-                a.shield -= shield;
+                let shield = a.absorb(amount);
                 a.hp = (a.hp - (amount - shield)).max(0.);
                 if a.hp == 0. {
                     self.eliminations.push((b.source, Actor::Hero(i, a.hero)));

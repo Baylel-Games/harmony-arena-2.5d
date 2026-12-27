@@ -104,6 +104,7 @@ pub(super) struct Settings {
 #[derive(Clone, Copy)]
 pub(super) struct Context {
     pub hero: Option<Hero>,
+    pub taken: [bool; HEROES.len()],
     pub room: bool,
     pub online: bool,
     pub hosting: bool,

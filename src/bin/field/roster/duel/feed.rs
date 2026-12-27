@@ -21,7 +21,7 @@ impl Actor {
         }
     }
 
-    fn name(self, ids: [usize; 4]) -> String {
+    fn name<const N: usize>(self, ids: [usize; N]) -> String {
         match self {
             Self::Hero(i, hero) => format!("P{} {}", ids[i] + 1, hero.name()),
             Self::Guard(i) => format!("P{} GUARD", ids[i] + 1),
@@ -102,12 +102,12 @@ impl KillFeed {
         });
     }
 
-    fn draw(
+    fn draw<const N: usize>(
         &self,
         ui: &mut Ui,
         frame: u32,
         local: usize,
-        ids: [usize; 4],
+        ids: [usize; N],
         siege: bool,
         group: bool,
     ) {
@@ -180,13 +180,14 @@ impl Game {
         if d.round != m.view.round {
             return;
         }
-        let ids = self
-            .room
-            .as_ref()
-            .and_then(|r| r.party.as_ref()?.roster)
-            .map_or([0, 1, 2, 3], |state| state.order());
-        d.feed
-            .draw(ui, d.frame, m.local, ids, d.siege.is_some(), N > 2);
+        d.feed.draw(
+            ui,
+            d.frame,
+            m.local,
+            self.camera.ids,
+            d.siege.is_some(),
+            N > 2,
+        );
     }
 }
 

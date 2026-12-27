@@ -7,7 +7,9 @@ use super::super::progression::{
 use super::*;
 use feed::Actor;
 
-mod bot;
+pub(super) mod bot;
+mod fountains;
+use fountains::*;
 mod geography;
 use geography::{
     groves, islands, lane_at, lane_progress, terrain, CAMP_Y, CORNER, END, HEART, ROWS,
@@ -35,14 +37,21 @@ const CAMPS: usize = 4;
 const WILD: usize = CAMPS * 2;
 const LINE_UNITS: usize = 24;
 pub(super) const TROOPS: usize = LINE_UNITS + WILD;
-const _: () = assert!(2 + PER_SIDE + TROOPS + WILD == MATCH_TARGETS);
+// Keep slot zero for the first hero and all map slots independent of team size.
+const EXTRA_HERO_SLOT: usize = WELL_SLOT + WELLS;
+const _: () = assert!(Battlefield::<MAX_PLAYERS>::SLOTS == MATCH_TARGETS);
 pub(super) const WAVE: u32 = 18 * 60;
 const FIRST_WAVE: u32 = 48;
 // The opening patrol is already between the two outer posts. Its lead
 // equals fifteen seconds of walking from base. Later packs leave at the
 // normal cadence, so two waves meet around mid every 18 seconds.
 const OPENING_LEAD: u32 = 15 * 60;
-const RESPAWN: u32 = 12 * 60;
+const BASE_RESPAWN: u32 = 12 * 60;
+
+fn respawn_ticks(match_ticks: u32) -> u32 {
+    let minutes = match_ticks / (60 * 60);
+    BASE_RESPAWN + minutes * 60
+}
 const TOWER_HP: [f32; 3] = [550., 605., 660.];
 const PACK: usize = 4;
 const TURRET_RANGE: f32 = 302.;
@@ -83,28 +92,36 @@ pub(super) enum Target {
     Unit(usize),
     Wild(usize),
     Post(usize),
+    Fountain(usize),
     // Only lane AI and its missiles use this. Players hit summons through
     // the separate, fixed contact slots in duel::contacts.
-    Sapling { owner: usize, cast: u32 },
+    Sapling {
+        owner: usize,
+        cast: u32,
+        index: usize,
+    },
 }
 impl Target {
     pub(super) fn slot(self) -> usize {
         match self {
-            Self::Hero(i) if i >= 2 => MATCH_TARGETS - 1,
+            Self::Hero(i) if i >= 2 => EXTRA_HERO_SLOT + i / 2 - 1,
             Self::Hero(_) => 0,
             Self::Post(id) => 1 + id % PER_SIDE,
             Self::Unit(id) => 1 + PER_SIDE + id % TROOPS,
             Self::Wild(id) => 1 + PER_SIDE + TROOPS + id,
+            Self::Fountain(id) => WELL_SLOT + id % WELLS,
             Self::Sapling { .. } => unreachable!("lane AI target has no map selection slot"),
         }
     }
     fn from_slot(team: usize, slot: usize) -> Self {
         if slot == 0 {
             Self::Hero(team)
-        } else if slot == MATCH_TARGETS - 1 {
-            Self::Hero(team + 2)
+        } else if slot >= EXTRA_HERO_SLOT {
+            Self::Hero(team + 2 * (1 + slot - EXTRA_HERO_SLOT))
         } else if slot <= PER_SIDE {
             Self::Post(team * PER_SIDE + slot - 1)
+        } else if slot >= WELL_SLOT {
+            Self::Fountain(team * WELLS + slot - WELL_SLOT)
         } else if slot > PER_SIDE + TROOPS {
             Self::Wild(slot - 1 - PER_SIDE - TROOPS)
         } else {
@@ -117,7 +134,17 @@ impl Target {
             Self::Unit(i) => 11 + i as u32,
             Self::Wild(i) => 80 + i as u32,
             Self::Post(i) => 100 + i as u32,
-            Self::Sapling { owner, cast } => 0x8000_0000 | (cast << 2) | owner as u32,
+            Self::Fountain(i) => 120 + i as u32,
+            Self::Sapling { owner, cast, index } => {
+                // Reserve distinct bits for every owner and every summon in
+                // a cast, including the third player on either side.
+                const OWNER_BITS: u32 = MAX_PLAYERS.next_power_of_two().ilog2();
+                const INDEX_BITS: u32 = elder::SAPLINGS.next_power_of_two().ilog2();
+                0x8000_0000
+                    | (cast << (OWNER_BITS + INDEX_BITS))
+                    | ((index as u32) << OWNER_BITS)
+                    | owner as u32
+            }
         }
     }
 }
@@ -312,6 +339,8 @@ pub(super) enum EventKind {
     Wave,
     Capture,
     Globe,
+    Drink,
+    Dry,
     Alarm,
     Targeted,
     Sword,
@@ -349,6 +378,7 @@ struct Missile {
     kind: EventKind,
 }
 
+#[cfg(test)]
 pub(super) type Siege = Battlefield<2>;
 
 /// Combat slots follow the two teams. Labels keep the original lobby ids,
@@ -365,6 +395,9 @@ pub(super) struct Battlefield<const N: usize> {
     pub time: u32,
     pub wave: u32,
     pub posts: [Post; 2 * PER_SIDE],
+    fountains: [Fountain; 2 * WELLS],
+    fountain_cd: [u16; N],
+    fountain_hot: [u16; N],
     pub units: [Unit; 2 * TROOPS],
     wild: [Unit; WILD],
     camp_timer: [u16; CAMPS],
@@ -378,6 +411,7 @@ pub(super) struct Battlefield<const N: usize> {
     pub tower_kills: [u32; N],
     pub deaths: [u16; N],
     pub respawn: [u32; N],
+    respawn_total: [u32; N],
     pub safe: [u32; N],
     pub last_damage: [u32; N],
     pub selected: [Option<Target>; N],
@@ -399,6 +433,9 @@ impl<const N: usize> Default for Battlefield<N> {
             time: 0,
             wave: 0,
             posts: std::array::from_fn(Post::new),
+            fountains: std::array::from_fn(Fountain::new),
+            fountain_cd: [0; N],
+            fountain_hot: [0; N],
             units: [Unit::default(); 2 * TROOPS],
             wild: std::array::from_fn(Unit::neutral),
             camp_timer: [0; CAMPS],
@@ -412,6 +449,7 @@ impl<const N: usize> Default for Battlefield<N> {
             tower_kills: [0; N],
             deaths: [0; N],
             respawn: [0; N],
+            respawn_total: [BASE_RESPAWN; N],
             safe: [0; N],
             last_damage: [0; N],
             selected: [None; N],
@@ -497,23 +535,25 @@ impl<const N: usize> Battlefield<N> {
             amount,
         });
     }
-    fn body(&self, t: Target) -> Option<V> {
+    pub(super) fn body(&self, t: Target) -> Option<V> {
         match t {
             Target::Post(id) => self.posts[id].alive().then_some(self.posts[id].p),
+            Target::Fountain(id) => self.fountains[id].alive().then_some(self.fountains[id].p),
             Target::Unit(id) => self.units[id].alive().then_some(self.units[id].p),
             Target::Hero(_) | Target::Sapling { .. } => None,
             Target::Wild(i) => self.wild[i].body(),
         }
     }
 
-    pub(super) const SLOTS: usize = PER_SIDE + TROOPS + WILD + N / 2;
+    pub(super) const SLOTS: usize = PER_SIDE + TROOPS + WILD + WELLS + N / 2;
     pub(super) fn spawn_point(i: usize) -> V {
-        let y = if N == 2 {
+        let spread = if N == 6 { 64. } else { 48. };
+        let y = if N == 2 || i >= 4 {
             0.
         } else if i < 2 {
-            -48.
+            -spread
         } else {
-            48.
+            spread
         };
         add(base(i & 1), [0., y])
     }
@@ -560,8 +600,9 @@ impl<const N: usize> Battlefield<N> {
                     hidden: false,
                     alive: true,
                     hero: None,
+                    pass_through: false,
                 }),
-                matches!(target, Target::Post(_)),
+                matches!(target, Target::Post(_) | Target::Fountain(_)),
             ),
         }
     }
@@ -597,6 +638,7 @@ impl<const N: usize> Battlefield<N> {
                 Target::Hero(_) => 32.,
                 Target::Unit(_) | Target::Sapling { .. } => 33.,
                 Target::Wild(_) => 43.,
+                Target::Fountain(_) => 42.,
                 Target::Post(i) if self.posts[i].core() => 79.,
                 Target::Post(_) => 59.,
             };
@@ -633,21 +675,20 @@ impl<const N: usize> Battlefield<N> {
         labels: &mut [ImpactLabel; N],
     ) {
         self.afterglow();
+        self.tick_fountains(players);
         // One XP every half-second of live play, including time spent dead.
         if self.time.is_multiple_of(30) {
             for p in &mut self.progress {
                 p.gain(self.time, 1);
             }
         }
-        if N == 2 {
-            for (i, player) in players.iter().enumerate() {
-                let visible = !self.down(i)
-                    && self.safe[i] == 0
-                    && !player.ward.concealed()
-                    && !player.ward.phasing()
-                    && player.roster.a.hp > 0.;
-                self.sightings[i].observe(self.time, visible.then_some(player.position));
-            }
+        for (i, player) in players.iter().enumerate() {
+            let visible = !self.down(i)
+                && self.safe[i] == 0
+                && !player.ward.concealed()
+                && !player.ward.phasing()
+                && player.roster.a.hp > 0.;
+            self.sightings[i].observe(self.time, visible.then_some(player.position));
         }
         for i in 0..N {
             self.backdoor[i] = self.backdoor[i].saturating_sub(1);
@@ -684,7 +725,7 @@ impl<const N: usize> Battlefield<N> {
                     continue;
                 }
                 let regen = if dist(a.p, base(i & 1)) <= HEAL_ZONE {
-                    a.hero.hp() * 0.16
+                    a.hero.hp() * 0.60
                 } else if self.time > self.last_damage[i] + 264 {
                     a.hero.hp() * 0.023
                 } else {
@@ -748,11 +789,14 @@ impl<const N: usize> Battlefield<N> {
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
+                            Saya | Varek | Ghoul => 0.88 + near * 0.44,
                             Scorch | Elder => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
                         let p = u.p;
-                        if strike.heavy {
+                        if strike.pull {
+                            u.draw_in(strike);
+                        } else if strike.heavy {
                             u.push = mul(dir(strike.along), 124.);
                             u.held = u.held.max(14);
                         }
@@ -767,7 +811,13 @@ impl<const N: usize> Battlefield<N> {
                         );
                     }
                     Target::Wild(id) => self.strike_wild(id, i, hero, damage, strike),
+                    Target::Fountain(id) => self.damage_fountain(id, i, hero, damage, strike.sound),
                     Target::Post(id) => {
+                        // Locked posts still show the ordinary guard cue.
+                        // They cannot confirm a stake or trigger its flip.
+                        if hero == Varek && !self.vulnerable(id) {
+                            f.roster.varek.reject_stake(slot);
+                        }
                         self.damage_from(id, damage, Actor::Hero(i, hero), strike.sound)
                     }
                     _ => {}
@@ -867,9 +917,10 @@ impl<const N: usize> Battlefield<N> {
         let rate = match attacker {
             None => 1.,
             Some((Kumbaba, _)) if self.pushing[id] => 1.75,
+            Some((Saya | Varek | Ghoul, _)) if self.pushing[id] => 1.40,
             Some((Colossus, _)) if self.pushing[id] => 2.22,
             Some(_) if self.pushing[id] => 1.,
-            Some((Kumbaba | Colossus, _)) => {
+            Some((Kumbaba | Colossus | Saya | Varek | Ghoul, _)) => {
                 if p.core() {
                     1.15
                 } else {
@@ -958,7 +1009,11 @@ impl<const N: usize> Battlefield<N> {
                     f.ward.interrupt();
                 }
                 self.deaths[i] = self.deaths[i].saturating_add(1);
-                self.respawn[i] = RESPAWN;
+                // Snapshot both the countdown and its bar at the moment of death.
+                // Crossing a minute while down never extends an existing timer.
+                self.respawn_total[i] = respawn_ticks(self.time);
+                self.respawn[i] = self.respawn_total[i];
+                self.fountain_hot[i] = 0;
                 self.selected[i] = None;
                 self.event(f.position, EventKind::Fall, i, 0.);
             }
@@ -971,6 +1026,7 @@ impl<const N: usize> Battlefield<N> {
         add(self.wave);
         for i in 0..N {
             add(self.respawn[i]);
+            add(self.respawn_total[i]);
             add(self.deaths[i] as u32);
             add(self.safe[i]);
             add(self.last_damage[i]);
@@ -980,7 +1036,12 @@ impl<const N: usize> Battlefield<N> {
             add(self.progress[i].xp);
             add(self.progress[i].learned as u32);
             add(self.regen[i] as u32);
+            add(self.fountain_cd[i] as u32);
+            add(self.fountain_hot[i] as u32);
             add(self.claims[i]);
+        }
+        for well in &self.fountains {
+            add(q(well.hp));
         }
         for i in 0..CAMPS {
             add(self.camp_timer[i] as u32);

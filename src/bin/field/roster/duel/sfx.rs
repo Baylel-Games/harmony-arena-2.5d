@@ -14,6 +14,29 @@ use Fx::*;
 
 fn action(hero: Hero, slot: usize) -> Fx {
     let bank = match hero {
+        Ghoul => [
+            RakeLeft,
+            FrostboneCall,
+            FrostboneHunt,
+            BlackGrasp,
+            Homecoming,
+            DeathWail,
+            ShadowIn,
+            GhoulJump,
+        ],
+        Varek => {
+            return match slot {
+                L => ChainDraw,
+                B => SnareCast,
+                SHIFT => ChainVault,
+                C => StakeDraw,
+                Q => HolySeal,
+                E => WaterFan,
+                R => BellDraw,
+                JUMP => VaultCast,
+                _ => unreachable!("Varek action without a bound input"),
+            }
+        }
         Kumbaba => [
             Cut, Guard, Sandwhirl, Eruption, MirageStep, Flurry, Rush, Cyclone,
         ],
@@ -43,11 +66,37 @@ fn action(hero: Hero, slot: usize) -> Fx {
         StarBoy => [
             Twin, Cannon, LightKick, Path, Barrage, Divine, Flicker, StarLeap,
         ],
+        Saya => [
+            Talon,
+            FeatherFan,
+            LowSweep,
+            Backflip,
+            LastSecond,
+            BicycleKick,
+            Scissors,
+            SpreadWings,
+        ],
     };
     bank[slot]
 }
 
 fn contact(hero: Hero, sound: HitSound) -> Fx {
+    if hero == Ghoul {
+        match sound {
+            HitSound::Hound => return FrostboneHit,
+            HitSound::Meteor => return VoidboneBlast,
+            _ => {}
+        }
+    }
+    // The global glass and lava cues would cover the timed silver and
+    // water transients. The local contact is just the quieter body hit.
+    if hero == Varek {
+        match sound {
+            HitSound::Glass | HitSound::Lava => return ChainHit,
+            HitSound::PoisonTick => return Scald,
+            _ => {}
+        }
+    }
     match sound {
         HitSound::Sand => return DuneHit,
         HitSound::Glass => return GlassHit,
@@ -72,14 +121,18 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         Bekonto => [Shaft, Broadhead],
         StarBoy => [Glint, StarStrike],
         Elder => [SeedStrike, RootStrike],
+        Saya => [BootHit, VolleyHit],
+        Varek => [ChainHit, FlailHit],
+        Ghoul => [RakeHit, FrostboneHit],
     })[sound.heavy() as usize]
 }
 
 fn contact_level(fx: Fx, heavy: bool, repeated: bool) -> f32 {
     match fx {
-        PoisonTick | BurnTick => 0.105,
+        PoisonTick | BurnTick | Scald => 0.105,
         _ if repeated => 0.24,
         Bite => 0.32,
+        VoidboneBlast => 0.31,
         Snag => 0.50,
         FreezeTip | GlassHit => 0.485,
         Blast | LavaHit => 0.52,
@@ -105,15 +158,15 @@ pub(super) enum Listener<'a, const N: usize = 2> {
 pub(super) struct Bus {
     mixer: Mixer,
     field: WorldAudio,
-    boots: [Boots; 4],
-    actions: [[u32; 8]; 4],
+    boots: [Boots; MAX_PLAYERS],
+    actions: [[u32; 8]; MAX_PLAYERS],
     predicted_until: [u32; 8],
-    cast_epoch: [u32; 4],
-    detail_epoch: [u32; 4],
-    details: [Details; 4],
+    cast_epoch: [u32; MAX_PLAYERS],
+    detail_epoch: [u32; MAX_PLAYERS],
+    details: [Details; MAX_PLAYERS],
     practice_hits: [u32; 2],
-    last_hit: [u32; 4],
-    last_periodic: [u32; 4],
+    last_hit: [u32; MAX_PLAYERS],
+    last_periodic: [u32; MAX_PLAYERS],
     round: u16,
     frame: u32,
     result: bool,
@@ -128,7 +181,7 @@ fn casts(
 ) {
     let hero = player.roster.hero();
     for (i, &n) in current.iter().enumerate() {
-        if n <= previous[i] {
+        if n <= previous[i] || (hero == Varek && i != JUMP && !hero.supports_slot(i)) {
             continue;
         }
         // An upward Flicker spends one charge but advances two counters.
@@ -145,6 +198,8 @@ fn casts(
         let mut rate = 1.;
         let r = &player.roster;
         match (hero, i) {
+            (Ghoul, L) if n.is_multiple_of(2) => fx = RakeRight,
+            (Ghoul, B) if r.master.pet.is_some() => fx = FrostboneRecall,
             (Kumbaba, L) if player.ward.action_detail().0 => {
                 fx = AirBlades;
                 gain = 0.56;
@@ -189,6 +244,33 @@ fn casts(
                 gain = 0.40 + level * 0.07;
                 rate = 1.13 - level * 0.068;
             }
+            (Varek, L) => {
+                use crate::roster::varek::Move::*;
+                fx = match r.varek.cast.map(|c| c.kind) {
+                    Some(Lash2) => ChainReverse,
+                    Some(Lash3 | Cut) => ChainArc,
+                    _ => ChainDraw,
+                };
+                gain = 0.34;
+            }
+            (Varek, JUMP) => {
+                // Both Space presses advance the same counter. Only the
+                // airborne cast pays out the chain, even in prediction.
+                if r.varek.cast.is_some_and(|c| c.kind == varek::Move::Vault) {
+                    rate = 1.08;
+                } else {
+                    fx = DustLeap;
+                }
+            }
+            (Saya, L) => {
+                gain = 0.39;
+                rate = if r.a.uses[L].is_multiple_of(2) {
+                    0.94
+                } else {
+                    1.07
+                };
+            }
+            (Saya, JUMP) if !r.a.jump_used => gain = 0.23,
             _ => {}
         }
         play(fx, gain, rate);
@@ -200,13 +282,14 @@ fn casts(
 // committed state, once per rising edge, never from a rollback replay.
 #[derive(Default)]
 struct Details {
+    ghoul_airborne: bool,
     loaded: Tip,
     next_pull: u32,
     surface_count: u32,
     next_surface: u32,
     sustained: [Option<(Fx, u32)>; 2],
-    marks: [u32; 6],
-    last: [u32; 6],
+    marks: [u32; 16],
+    last: [u32; 16],
 }
 impl Details {
     fn on_ground(&mut self, p: &Field, frame: u32, ear: V, axis: V) -> Option<(Fx, f32, f32)> {
@@ -318,6 +401,81 @@ impl Details {
             self.marks[i] = n;
         };
         match r.hero() {
+            Ghoul => {
+                let rising = a.pose.is_some_and(|pose| pose.id == "gh-rise");
+                edge(0, u32::from(rising), ShadowOut, 0.35, 1., 12);
+                let airborne = a.z > 3. && a.hp > 0.;
+                if self.ghoul_airborne && !airborne && a.hp > 0. {
+                    play(GhoulLand, 0.30, 1.);
+                }
+                self.ghoul_airborne = airborne;
+            }
+            Varek => {
+                use crate::roster::varek::Move::*;
+                let c = r.varek.cast;
+                let active = |kind, at| u32::from(c.is_some_and(|s| s.kind == kind && s.f >= at));
+                let snap =
+                    active(Lash1, 21.) | active(Lash2, 46.) | active(Lash3, 74.) | active(Cut, 38.);
+                let crack = match c.map(|s| s.kind) {
+                    Some(Lash2) => ReverseSnap,
+                    Some(Lash3) => ArcSnap,
+                    _ => ChainSnap,
+                };
+                edge(0, snap, crack, 0.48, 1., 6);
+                edge(1, active(Judgment, 29.), HolyVerdict, 0.59, 1., 12);
+                let burst = r
+                    .varek
+                    .water
+                    .is_some_and(|w| w.f >= if w.cut { 40. } else { 66. });
+                let glass = if r.varek.water.is_some_and(|w| w.cut) {
+                    HolyWave
+                } else {
+                    FlaskBreak
+                };
+                edge(2, u32::from(burst), glass, 0.54, 1., 12);
+                edge(3, active(Flip, 22.), StakeDrive, 0.59, 1., 12);
+                edge(4, active(Flip, 30.), HunterTurn, 0.38, 1., 12);
+                edge(5, active(Flip, 68.), HunterLand, 0.36, 1., 12);
+                let bound = c.is_some_and(|s| s.kind == Snare && s.hit);
+                edge(7, u32::from(bound), SnareCatch, 0.53, 1., 12);
+                edge(
+                    8,
+                    u32::from(bound) * active(Snare, 18.),
+                    SnarePull,
+                    0.38,
+                    1.,
+                    12,
+                );
+                edge(9, active(Pursuit, 6.), VaultRush, 0.43, 1., 8);
+                // A late packet can skip the downswing entirely. Never
+                // stack an out-of-date crack on top of the rebound.
+                let lash = c.is_some_and(|s| s.kind == Vault && (5. ..8.).contains(&s.f));
+                edge(10, u32::from(lash), VaultLash, 0.39, 1., 8);
+                let rebound = c.is_some_and(|s| s.kind == Vault && s.hit && s.f >= 8.);
+                edge(11, u32::from(rebound), VaultRise, 0.49, 1., 8);
+                // Each sound follows the actual swing or seal, even if a
+                // new cast replaces the body clip. Expire old beats on a
+                // late network packet instead of stacking three attacks.
+                let sweep = c.is_some_and(|s| s.kind == Bell && (22. ..varek::BELL_HIT).contains(&s.f));
+                edge(12, u32::from(sweep), BellSweep, 0.46, 1., 12);
+                let toll = |at| u32::from(r.varek.bell.as_ref().is_some_and(|b| {
+                    !b.marks.is_empty() && (at..at + 8.).contains(&b.f)
+                }));
+                edge(13, toll(varek::BELL_HIT), BellMark, 0.64, 1., 16);
+                edge(14, toll(varek::BELL_LOCK), BellLock, 0.71, 1., 16);
+                edge(15, toll(varek::BELL_STRIKE), BellJudgment, 0.69, 1., 16);
+                // Only sound the rush if the actual dash started. A stun
+                // during the draw can still cancel it before takeoff.
+                let distance = c.map_or(0., |s| dist(s.start, s.goal));
+                edge(
+                    6,
+                    active(Stake, 10.),
+                    StakeRush,
+                    0.11 + 0.34 * sat(distance / 260.),
+                    1.,
+                    12,
+                );
+            }
             Scorch => {
                 let s = &p.combat.skills;
                 edge(0, s.fists as u32, Detonate, 0.65, 1., 16);
@@ -355,7 +513,7 @@ impl Details {
                     1.,
                     21,
                 );
-                edge(4, r.ice.frost_pulses(), Rime, 0.17, 1., 30);
+                edge(4, r.ice.shatters, Rime, 0.52, 0.88, 30);
             }
             Bekonto => {
                 let [draw, reload, trapped] = r.hunter.action_detail();
@@ -387,6 +545,11 @@ impl Details {
                 edge(1, g.dives, Burrow, 0.53, 1., 8);
                 edge(2, g.spears, SpearCast, 0.38, 1.1, 8);
             }
+            Saya => {
+                edge(0, r.swallow.rebounds, WingChime, 0.29, 1.1, 7);
+                edge(1, r.swallow.parries, WingChime, 0.47, 0.86, 8);
+                edge(2, r.swallow.releases, VolleyHit, 0.38, 1.08, 12);
+            }
             StarBoy => {
                 let [held, level, judgment] = r.light.action_detail();
                 edge(0, held, ChargeLight, 0.31, 1., 9);
@@ -410,10 +573,11 @@ impl Details {
 // Suppress the far lane and collapse simultaneous AoE contacts into the
 // strongest audible hit per attacker. This state belongs to the listener,
 // never to the rollback snapshots.
+const WORLD_AUDIO_GROUPS: usize = 12 + MAX_PLAYERS;
 #[derive(Default)]
 struct WorldAudio {
     through: u32,
-    last: [u32; 16],
+    last: [u32; WORLD_AUDIO_GROUPS],
     next_lap: u32,
     next_gust: u32,
 }
@@ -457,6 +621,9 @@ impl Boots {
             Kumbaba => (SandStep, 0.92, 0.093),
             Bekonto => (LeatherStep, 1.08, 0.089),
             Elder => (GroveStep, 0.98, 0.086),
+            Saya => (LeatherStep, 1.23, 0.071),
+            Varek => (LeatherStep, 0.94, 0.105),
+            Ghoul => (GhoulStep, 0.97, 0.112),
             StarBoy => (GleamStep, 1.14, 0.074),
             Abaraku => (VoidStep, 0.91, 0.064),
             Scorch => (EmberStep, 1.02, 0.093),
@@ -496,12 +663,14 @@ impl WorldAudio {
         if map.time <= self.through {
             return;
         }
-        let mut mix = [None; 16];
+        let mut mix = [None; WORLD_AUDIO_GROUPS];
         for e in map.events.iter().filter(|e| e.frame > self.through) {
             let (near, mut pan) = spatial(e.p, ear, axis);
             let (group, gap, cue, gain, rate) = match e.kind {
                 E::Capture => (9, 18, Deploy, near * 0.39, 1.21),
                 E::Globe => (7, 18, Return, near * 0.31, 1.57),
+                E::Drink => (7, 12, FountainSip, near * 0.43, 1.18),
+                E::Dry => (12, 12, Quartz, near * 0.43, 0.86),
                 E::Sword => (0, 15, Creep, near * 0.14, 0.96),
                 E::Arrow => (0, 15, CreepArrow, near * 0.12, 1.1),
                 E::Targeted => {
@@ -572,7 +741,7 @@ impl WorldAudio {
                     (8, 0, CoreDown, 0.69, 1.)
                 }
                 E::Alarm => {
-                    // Warn both defending players even on the opposite lane.
+                    // Warn all defenders even on the opposite lane.
                     if Some(e.team) != listener.map(|i| i & 1) {
                         continue;
                     }
@@ -774,8 +943,11 @@ impl Bus {
                     .unwrap_or(if N == 3 { (i + 1) % N } else { i ^ 1 });
                 let fx = match hit.hint {
                     "EVADE" => Evade,
-                    "ICE BLOCK" => Wall,
-                    _ if hit.hp == 0. && hit.absorbed > 0. && p.roster.hero() == Abaraku => Absorb,
+                    "ICE BLOCK" | "BRANCH BLOCK" => Wall,
+                    _ if hit.hp == 0. && hit.absorbed > 0. => match p.roster.hero() {
+                        Colossus => Wall,
+                        _ => Absorb,
+                    },
                     _ if hit.hp == 0. => Parried,
                     _ => contact(d.players[attacker].roster.hero(), sound),
                 };
@@ -819,6 +991,9 @@ impl Bus {
     }
 
     pub(super) fn audition(&mut self, sound: &Sound, hero: Hero, slot: usize) {
+        if !hero.supports_slot(slot) {
+            return;
+        }
         let cue = match (hero, slot) {
             (Kumbaba, 8) => GlassRise,
             (Kumbaba, R) => FlurryPreview,
@@ -1098,15 +1273,17 @@ mod tests {
     }
 
     #[test]
-    fn four_listeners_get_their_own_tower_warnings_and_both_defenders_hear_the_core() {
+    fn six_listeners_get_independent_hit_cues_and_all_defenders_hear_the_core() {
         use siege::{Event, EventKind};
-        let mut map = siege::Battlefield::<4>::default();
+        let mut map = siege::Battlefield::<6>::default();
         map.time = 100;
         for (kind, team) in [
             (EventKind::Targeted, 3),
             (EventKind::Alarm, 0),
             (EventKind::Impact(StarBoy, HitSound::Normal), 2),
             (EventKind::Impact(Scorch, HitSound::Normal), 3),
+            (EventKind::Impact(StarBoy, HitSound::Normal), 4),
+            (EventKind::Impact(Scorch, HitSound::Normal), 5),
         ] {
             map.events.push(Event {
                 frame: 100,
@@ -1116,7 +1293,7 @@ mod tests {
                 amount: 10.,
             });
         }
-        for i in 0..4 {
+        for i in 0..6 {
             let mut heard = Vec::new();
             let mut audio = WorldAudio::default();
             for _ in 0..2 {
@@ -1124,8 +1301,8 @@ mod tests {
             }
             assert_eq!(heard.contains(&CoreAlarm), i & 1 == 0);
             assert_eq!(heard.contains(&Sentry), i == 3);
-            assert_eq!(heard.iter().filter(|&&c| c == Glint).count(), 1);
-            assert_eq!(heard.iter().filter(|&&c| c == Burn).count(), 1);
+            assert_eq!(heard.iter().filter(|&&c| c == Glint).count(), 2);
+            assert_eq!(heard.iter().filter(|&&c| c == Burn).count(), 2);
         }
     }
 
@@ -1323,10 +1500,27 @@ mod tests {
                         "fx-quill",
                         "fx-sun-spear",
                         "fx-grove-leaf",
+                        "fx-saya-feather",
+                        "fx-mace",
+                        "gh-talon",
                     ][hero as usize],
                 )
                 .unwrap();
-            for slot in 0..8 {
+            for slot in (0..8).filter(|&i| hero.supports_slot(i)) {
+                let shape = if hero == Varek {
+                    art()
+                        .def(match slot {
+                            L | B | SHIFT | JUMP => "fx-varek-silver",
+                            C => "fx-silver-stake",
+                            Q => "fx-varek-cross",
+                            E => "fx-holy-flask",
+                            R => "fx-varek-ember",
+                            _ => unreachable!(),
+                        })
+                        .unwrap()
+                } else {
+                    shape
+                };
                 let mut d = original.clone();
                 let mut bus = Bus::default();
                 let mut seen = false;
@@ -1346,7 +1540,7 @@ mod tests {
                     if cell && t == 1 {
                         cmd.buttons |= 1 << L;
                     }
-                    if t == tap || (hero == Kumbaba && slot == JUMP && t == 17) {
+                    if t == tap || (matches!(hero, Kumbaba | Varek) && slot == JUMP && t == 17) {
                         cmd.buttons |= 1 << slot;
                     }
                     if hero == Colossus && slot == JUMP && (1..23).contains(&t) {
@@ -1488,12 +1682,18 @@ mod tests {
     fn all_main_actions_have_different_patches() {
         let mut seen = vec![];
         for h in HEROES {
-            for slot in 0..8 {
+            for slot in (0..8).filter(|&i| h.supports_slot(i)) {
                 let fx = action(h, slot);
                 assert!(!seen.contains(&fx), "{h:?} slot {slot}");
                 seen.push(fx);
             }
         }
-        assert_eq!(seen.len(), HEROES.len() * 8);
+        assert_eq!(
+            seen.len(),
+            HEROES
+                .iter()
+                .map(|h| h.slots().iter().filter(|&&slot| slot < 8).count())
+                .sum::<usize>()
+        );
     }
 }

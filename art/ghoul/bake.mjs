@@ -114,7 +114,7 @@ function bakeClip(i,m,clip,n){
   raster(m,p,size,path)
  }
  tracks[id]=marks
- objects.push({id,...size,indexed:true,paletteBank:14,view:256,pos:[128,180],shadowSlice:1,lightScale:1,loop:n/60,fps:60,rate:120,solid:10,parts:[],paints:[{emissive:[0x39dcff,0x7ceeff,0x9dfbff,0x56e7cd].map(channels),blink:[],frames:paths,parts:[]}]})
+ objects.push({id,...size,indexed:true,paletteBank:13,view:256,pos:[128,180],shadowSlice:1,lightScale:1,loop:n/60,fps:60,rate:120,solid:10,parts:[],paints:[{emissive:[0x39dcff,0x7ceeff,0x9dfbff,0x56e7cd].map(channels),blink:[],frames:paths,parts:[]}]})
 }
 for(let i=0;i<3;i++){
  const mesh=load(names[i]);setup(mesh)

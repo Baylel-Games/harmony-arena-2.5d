@@ -10,6 +10,9 @@ pub(super) const DOWN: [&str; HEROES.len()] = [
     "hunt-knock",
     "star-knock",
     "elder-knock",
+    "saya-knock",
+    "varek-knock",
+    "gh-sink",
 ];
 const RISE: [&str; HEROES.len()] = [
     "sand-getup",
@@ -19,6 +22,9 @@ const RISE: [&str; HEROES.len()] = [
     "hunt-getup",
     "star-getup",
     "elder-getup",
+    "saya-getup",
+    "varek-getup",
+    "gh-rise",
 ];
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];
@@ -132,7 +138,13 @@ impl Flight {
             if land < STEP {
                 a.z = 0.;
                 a.vz = 0.;
-                self.velocity = limited(O, mul(self.velocity, 0.38), 265.);
+                // The kick's landing marker is the end of its travel.
+                // Keep the normal skid for every other launch.
+                self.velocity = if a.response.kick_owner.is_some() {
+                    O
+                } else {
+                    limited(O, mul(self.velocity, 0.38), 265.)
+                };
                 a.fx.shock(a.p, 34. + 33. * self.weight, STONE, 0.23);
                 a.fx.debris("shard", a.feet(), 8, STONE, 86.);
                 a.fx.burst(a.feet(), 14, a.hero.color(), 92.);

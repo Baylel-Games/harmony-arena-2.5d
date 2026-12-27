@@ -204,6 +204,10 @@ CUTS = {
     "vine": {"VineLash": (.133, .89)},
     "snap": {"BloomSnap": (.236, .599)},
     "leaves": {"LeafSpray": (.035, .699)},
+    # These two cuts from the original water reel play at the fountain.
+    "nayra": {
+        "Bubble": (2.015, 2.67), "Welling": (10.383, 11.07),
+    },
 }
 
 
@@ -222,6 +226,10 @@ FILTERS = {
     "Halo": (72, 6400), "Shimmer": (72, 6800), "VoidLance": (73, 7400),
     "Edge": (74, 10600), "SteelSong": (74, 10900), "Nick": (74, 9900),
     "Riposte": (74, 10400), "FourCuts": (74, 8100),
+    "RingSpray": (110, 10800), "WetWhip": (225, 12100),
+    "Bubble": (98, 9000), "SeaSlap": (82, 11900),
+    "SurfCrash": (53, 11400), "SurfCrest": (53, 11400),
+    "FoamSkim": (165, 12100),
 }
 
 # Shape the light recording with a brief pitched core. The projectile

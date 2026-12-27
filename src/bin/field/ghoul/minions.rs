@@ -3,18 +3,6 @@
 //! while a runner detonates on the first body its path actually crosses.
 use super::*;
 
-const RISE: f32 = 0.72;
-const PUNCH: f32 = 0.94;
-const CONTACT: f32 = 0.50;
-const STRIDE: f32 = 110.;
-pub(super) const PET_RADIUS: f32 = 17.;
-const IMP_STRIDE: f32 = 64.;
-const IMP_RADIUS: f32 = 14.;
-const RING: f32 = 280.;
-const RUSH: f32 = 260.;
-const POP: f32 = 0.27;
-const FADE: f32 = 0.15;
-
 #[derive(Clone, Copy)]
 pub(super) struct Pet {
     pub pos: V,
@@ -97,20 +85,6 @@ impl Imp {
             State::Fading => self.age >= FADE,
         }
     }
-}
-
-// Distance along a unit direction at which the two silhouettes first touch.
-// A thick step must produce the same victim as several short steps.
-fn contact(from: V, direction: V, distance: f32, target: V, radius: f32) -> Option<f32> {
-    let v = sub(target, from);
-    let along = v[0] * direction[0] + v[1] * direction[1];
-    let across = v[0] * direction[1] - v[1] * direction[0];
-    let span = radius * radius - across * across;
-    if span < 0. {
-        return None;
-    }
-    let half = span.sqrt();
-    (along + half >= 0. && along - half <= distance).then_some((along - half).max(0.))
 }
 
 // The only possible obstacle between Frostbone and its target is the other

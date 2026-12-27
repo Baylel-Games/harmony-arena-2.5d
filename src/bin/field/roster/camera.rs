@@ -106,6 +106,9 @@ impl BattleView {
             Bekonto => (0.76, 0.78),
             StarBoy => (1.10, 0.67),
             Elder => (0.95, 0.99),
+            Saya => (1., 1.),
+            Varek => (1.03, 0.94),
+            Ghoul => (1.09, 0.96),
         };
         let Some(old) = self.last.replace(pt(p, z)) else {
             return;

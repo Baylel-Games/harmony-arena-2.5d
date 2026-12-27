@@ -63,7 +63,7 @@ struct Meteor {
 }
 #[derive(Clone)]
 struct InfernoFront {
-    start: V,
+    origin: V,
     dir: V,
     distance: f32,
     fade: Option<f32>,
@@ -315,7 +315,7 @@ impl Combat {
             if spell == Shower {
                 let p = target.or(s.ground).unwrap_or(goal);
                 axis = unit(delta(p, pos)).unwrap_or(axis);
-                goal = ahead(pos, axis, distance(p, pos).clamp(25., 450.));
+                goal = ahead(pos, axis, distance(p, pos).clamp(25., tempo::RANGED_REACH));
             }
             *yaw = facing(axis);
         }
@@ -485,7 +485,7 @@ impl Combat {
                         s.fists += 1;
                         // Trace from the chest too, so a fist cannot start behind cover.
                         s.fist = Some(InfernoFront {
-                            start: ahead(*pos, c.axis, inferno::NOSE),
+                            origin: *pos,
                             dir: c.axis,
                             distance: 0.,
                             fade: None,
@@ -567,6 +567,7 @@ impl Skills {
             fire.ignite(i, true);
         };
         if let Some(f) = &mut self.fist {
+            let start = ahead(f.origin, f.dir, inferno::NOSE);
             if let Some(age) = &mut f.fade {
                 *age += STEP;
             } else {
@@ -575,13 +576,13 @@ impl Skills {
                 } else {
                     f.distance
                 };
-                let next = (f.distance + STEP * inferno::SPEED).min(inferno::RANGE);
-                let mut end = next >= inferno::RANGE;
+                let next = (f.distance + STEP * inferno::SPEED).min(inferno::TRAVEL);
+                let mut end = next >= inferno::TRAVEL;
                 let steps = ((next - before) / 2.).ceil() as usize;
                 f.distance = before;
                 for j in 1..=steps {
                     let station = before + (next - before) * j as f32 / steps as f32;
-                    let p = ahead(f.start, f.dir, station);
+                    let p = ahead(start, f.dir, station);
                     if terrain.depth(p, 2., [20., 53.]) > 0. {
                         fire.cover_hit = Some((p, f.dir));
                         fire.surface.burst(p, HitSound::Heavy);
@@ -596,15 +597,21 @@ impl Skills {
                     if f.mask & (1 << i) != 0 {
                         continue;
                     }
-                    let [x, y] = delta(target, f.start);
+                    let [x, y] = delta(target, start);
                     let [dx, dy] = f.dir;
                     let along = x * dx + y * dy;
                     let lateral = (x * dy - y * dx).abs();
-                    if inferno::crosses(before, f.distance, along, lateral, 15.) {
+                    if inferno::crosses(before, f.distance, along, lateral, 15.)
+                        && in_reach(f.origin, target)
+                    {
                         f.mask |= 1 << i;
-                        let start = ahead(f.start, f.dir, -inferno::NOSE);
-                        if visible(terrain, start, target) {
-                            hit(i, fire, 80., Strike::blow(f.dir, 3, 165., 1840.));
+                        if visible(terrain, f.origin, target) {
+                            hit(
+                                i,
+                                fire,
+                                80.,
+                                Strike::blow(f.dir, 3, 165., 1840.).from(f.origin),
+                            );
                             fire.impact([target[0], target[1], 37.]);
                         }
                     }
@@ -612,10 +619,10 @@ impl Skills {
                 if end {
                     f.fade = Some(0.);
                     let area = inferno::radius(f.distance) / 42.;
-                    fire.crater(ahead(f.start, f.dir, f.distance), area.max(1.));
+                    fire.crater(ahead(start, f.dir, f.distance), area.max(1.));
                 }
             }
-            fire.inferno(f.start, f.dir, f.distance, f.fade);
+            fire.inferno(start, f.dir, f.distance, f.fade);
             if f.fade.is_some_and(|age| age >= inferno::AFTERGLOW) {
                 self.fist = None
             }
@@ -635,6 +642,7 @@ impl Skills {
                             fire,
                             9.,
                             Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
+                                .from(m.goal)
                                 .once(Group::Firestorm)
                                 .sounding(HitSound::Meteor),
                         )
@@ -680,7 +688,7 @@ impl Skills {
                         continue;
                     }
                     let dx = (15. * 15. - lateral * lateral).sqrt();
-                    if along + dx >= old && along - dx <= end {
+                    if along + dx >= old && along - dx <= end && in_reach(lava.start, target) {
                         end = (along - dx).max(old);
                         impact = Some((across.clamp(-lava::HALF_WIDTH, lava::HALF_WIDTH), Some(i)));
                     }
@@ -714,8 +722,9 @@ impl Skills {
                                 && visible(terrain, p, target))
                         {
                             landed = true;
-                            let strike =
-                                Strike::blow(lava.dir, 2, 115., 1540.).sounding(HitSound::Lava);
+                            let strike = Strike::blow(lava.dir, 2, 115., 1540.)
+                                .from(lava.start)
+                                .sounding(HitSound::Lava);
                             hit(i, fire, 25., strike);
                         }
                     }
@@ -811,6 +820,40 @@ impl Skills {
             (name, progress, self.fuel / FUEL)
         } else {
             ("", 0., self.fuel / FUEL)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scorch_fronts_stop_at_the_feet_limit_and_local_blasts_keep_their_size() {
+        let (_, f) = crate::tests::start();
+        let empty = World::new(vec![]);
+        for (spell, edge, expected) in [
+            (Inferno, 450., 1),
+            // A missed wave erupts at 450. Each dummy has a 15-unit radius.
+            (Lava, 450. + 40.5 + 15., 1),
+            (Shower, 450. + 81. + 15., 4),
+        ] {
+            let mut c = f.combat.clone();
+            let mut pos = HOME;
+            let mut yaw = 0.;
+            let dir = [1., 0.];
+            c.aim = Some(dir);
+            c.skills.ground = Some(ahead(pos, dir, 800.));
+            c.fire.targets = vec![ahead(pos, dir, edge - 0.1), ahead(pos, dir, edge + 0.1)];
+            c.request(spell, pos, &mut yaw, dir);
+            for _ in 0..360 {
+                c.tick(&mut pos, &mut yaw, &empty, &empty, [0.; 2]);
+            }
+            assert_eq!(c.hits, [expected, 0], "{spell:?}");
+            assert!(c.fire.contacts[0].strike.origin.is_some());
+            assert!(
+                c.skills.lava.is_none() && c.skills.fist.is_none() && c.skills.drops.is_empty()
+            );
         }
     }
 }

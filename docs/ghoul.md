@@ -1,6 +1,14 @@
-# Master Ghoul antrenmanı
+# Master Ghoul
 
-Bu prototip AFOR’un masaüstü sürümünde ayrı bir avlu açar. Colossus ile Elder yan yana durur. İkisine birden vurmak için ortaya yaklaş ve aralarına nişan al. Y ile karşı saldırıları açabilirsin. İki rakip de yerinde kalır, yere işaret koyar ve o noktaya saldırır. Köklenmiş rakip saldırabilir, sersemlemiş rakip saldırısını keser.
+**N** ile Master Ghoul’u seç. Arena’da ve çevrimiçi maçlarda oynayabilirsin. İki koridorlu haritada beş botla oynamak için **Tab** ile **Twin Gates**’e geç, **GHOUL** kartına tıkla ve **3V3 BOTS**’a bas. Aynı takımdan yalnızca bir kişi Ghoul alabilir.
+
+Doğrudan maç açmak için Arena’da `--scene ghoul-bot`, Twin Gates’te `--scene ghoul-gates` (1v1) veya `--scene siege-3v3-ghoul` (3v3) kullan.
+
+![Master Ghoul ve Frostbone, Twin Gates 3v3 maçında üst koridorda](../preview/AFOR-Twin-Gates-3v3.png)
+
+## Antrenman avlusu
+
+Masaüstünde `--scene ghoul` ayrı bir antrenman avlusu açar. Colossus ile Elder yan yana durur. İkisine birden vurmak için ortaya yaklaş ve aralarına nişan al. Y ile karşı saldırıları açabilirsin. İki rakip de yerinde kalır, yere işaret koyar ve o noktaya saldırır. Köklenmiş rakip saldırabilir, sersemlemiş rakip saldırısını keser.
 
 ![Avluda Death Wail her iki rakibi de sersemletiyor](../preview/AFOR-Master-Ghoul.png)
 
@@ -33,7 +41,7 @@ cargo run --release --locked --features ghoul --bin field -- --bench --scene gho
 cargo run --release --locked --features ghoul --bin field -- --bench --scene ghoul-creatures --frames 795 --size 962x542 --video creatures.mkv --wav creatures.wav
 ```
 
-Sahne kendi doku atlasını kullanır. Varsayılan derlemede paket kapalıdır. Karakter henüz kahraman seçiminde, tarayıcıda veya çevrimiçi maçlarda yer almıyor. Hareketsiz hedeflerle yapılan bu test, hareketli bir rakibin kökten kaçışını veya takım dengesini ölçmez.
+Antrenman avlusu varsayılan masaüstü derlemesinde açık ve kendi doku atlasını kullanıyor. Maçlarda Ghoul diğer kahramanlarla aynı atlası kullanıyor. Hareketsiz hedeflerle yapılan bu test, hareketli bir rakibin kökten kaçışını veya takım dengesini ölçmez.
 
 ## Görsel kaynaklar
 
@@ -42,6 +50,7 @@ Derleme için gerekli dilimler ve ses bankası depoda. Kaynakları yeniden üret
 ```sh
 GHOUL_SOURCE=/path/to/unpacked blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P art/ghoul/extract.py
 node art/ghoul/bake.mjs
+node art/ghoul/ui.cjs --stamp
 node art/ghoul/sound.mjs /path/to/ghoul-effects.wav
 ```
 

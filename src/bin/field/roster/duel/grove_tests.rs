@@ -2,45 +2,55 @@
 use super::*;
 use crate::tests::art;
 
-fn game<const N: usize>(heroes: [Hero; N], siege: bool, pos: [V; N]) -> (Contest<N>, Stages<N>) {
-    let (mut d, b) = Contest::new(art(), heroes).unwrap();
-    let center = if siege {
-        siege::at(0., -siege::ROAD)
-    } else {
-        HOME
-    };
-    if siege {
-        d.set_siege();
-        d.siege
-            .as_mut()
-            .unwrap()
-            .progress
-            .fill(progression::Progress::complete());
+use super::kit_tests::{at, game, play};
+
+#[test]
+fn six_seats_have_distinct_hero_targets_and_the_last_summon_block_is_reachable() {
+    let heroes = [Kumbaba, Abaraku, Saya, StarBoy, Scorch, Elder];
+    let (mut d, mut b) = game(
+        heroes,
+        true,
+        [
+            [-320., 0.],
+            [245., -145.],
+            [-320., -145.],
+            [245., 145.],
+            [-320., 145.],
+            [245., 0.],
+        ],
+    );
+    let target = add(d.players[5].position, [-159., 0.]);
+    play(&mut d, &mut b, 5, at(Q, target), 56);
+    for (i, p) in d.players.iter().enumerate() {
+        assert_eq!(p.ward.hero_targets.count_ones(), 3);
+        for (j, other) in d.players.iter().enumerate() {
+            if i & 1 == j & 1 {
+                assert_eq!(enemy_slot(i, j, true), None);
+                continue;
+            }
+            let slot = enemy_slot(i, j, true).unwrap();
+            let foe = p.roster.a.foes[slot];
+            assert_eq!(foe.form, Some(heroes[j]));
+            assert_eq!(foe.p, other.position);
+            let mut aim = at(L, other.position);
+            aim.buttons |= LOCK;
+            assert_eq!(aim.lock(i, p.position, &d.snapshot(), true), Some(slot));
+        }
     }
-    d.stage(pos.map(|p| add(center, p)));
-    d.phase = Phase::Live(LIMIT);
-    (d, b)
-}
-fn at(slot: usize, p: V) -> Command {
-    let mut keys = Keys::default();
-    match slot {
-        B => keys.skills[2] = true,
-        C => keys.hero.giant = true,
-        Q => keys.skills[0] = true,
-        E => keys.skills[1] = true,
-        R => keys.secondary = true,
-        L => keys.primary = true,
-        JUMP => keys.hero.jump = true,
-        SHIFT => keys.hero.dash = true,
-        _ => unreachable!(),
-    }
-    Command::free_point(&keys, p)
-}
-fn play<const N: usize>(d: &mut Contest<N>, b: &mut Stages<N>, id: usize, c: Command, n: usize) {
-    for frame in 0..n {
-        let mut cmds = [Command::default(); N];
-        cmds[id] = if frame == 0 { c } else { c.hold() };
-        d.step(b, art(), cmds);
+    let attacker = &mut d.players[4];
+    assert_eq!(attacker.roster.a.foes.len(), MAX_TARGETS);
+    let sapling = siege::Battlefield::<6>::SLOTS + 2 * elder::PETS + elder::SAPLING;
+    assert!(sapling >= 64 && !attacker.roster.a.foes[sapling].hidden);
+    attacker.roster.a.hit(sapling, 999., SUN);
+    attacker
+        .roster
+        .a
+        .hit(enemy_slot(4, 5, true).unwrap(), 15., SUN);
+    d.substep(&mut b, true);
+    assert!(d.players[5].roster.grove.pet(elder::SAPLING).is_none());
+    assert_eq!(d.players[5].roster.a.hp, Elder.hp() - 15.);
+    for i in 0..5 {
+        assert_eq!(d.players[i].roster.a.hp, heroes[i].hp());
     }
 }
 #[test]
@@ -167,7 +177,7 @@ fn two_enemy_forests_use_disjoint_slots_and_never_award_troop_xp() {
     let base = siege::Battlefield::<4>::SLOTS;
     for attacker in [0, 2] {
         let f = &d.players[attacker];
-        assert_eq!(f.roster.a.foes.len(), MAX_TARGETS);
+        assert_eq!(f.roster.a.foes.len(), base + 2 * elder::PETS);
         assert_eq!(f.ward.hero_targets, 1 | (1 << (base - 1)));
         for owner in [1, 3] {
             for k in 0..elder::PETS {
@@ -177,9 +187,9 @@ fn two_enemy_forests_use_disjoint_slots_and_never_award_troop_xp() {
                     .grove
                     .pet(k)
                     .unwrap_or_else(|| panic!("missing pet {k} on {owner}"));
-                // Contacts use the opening snapshot. Only the two Treants can
-                // walk between that snapshot and the end of the substep.
-                if k >= 5 {
+                // Only the giant and the two small Treants can walk between
+                // the opening snapshot and the end of the substep.
+                if k >= elder::SAPLING - 1 {
                     assert!(dist(t.p, p) <= tempo::court(1050.) * STEP + 0.001);
                 } else {
                     assert_eq!(t.p, p);
@@ -190,9 +200,16 @@ fn two_enemy_forests_use_disjoint_slots_and_never_award_troop_xp() {
     }
     d.siege.as_mut().unwrap().progress[0] = progression::Progress::default();
     let previous = d.siege.as_ref().unwrap().progress[0].xp;
+    let high = base + 2 * elder::PETS - 1;
+    assert_eq!(high, d.players[0].roster.a.foes.len() - 1);
+    assert!(high >= 64, "exercise the high half of the hit mask");
+    d.players[0].roster.a.hit(high, 100., SUN);
     d.players[0].roster.a.hit(base + elder::PETS + 2, 100., SUN);
     d.step(&mut b, art(), Default::default());
     assert!(d.players[3].roster.grove.pet(2).is_none());
+    assert!(d.players[3].roster.grove.pet(elder::SAPLING + 1).is_none());
+    assert!(d.players[3].roster.grove.pet(elder::SAPLING).is_some());
+    assert!(d.players[1].roster.grove.pet(elder::SAPLING + 1).is_some());
     assert!(d.players[1].roster.grove.pet(2).is_some());
     assert_eq!(d.siege.as_ref().unwrap().progress[0].xp, previous);
 }
@@ -215,11 +232,40 @@ fn vine_passes_plants_and_allies_and_catches_first_enemy_hero() {
     };
     play(&mut d, &mut b, 3, swap, 2);
     assert_eq!(d.players[3].roster.hero(), StarBoy);
+    play(&mut d, &mut b, 0, at(E, far), 1);
     play(&mut d, &mut b, 3, at(SHIFT, far), 51);
     assert!(!d.captured(3));
     assert!(d.players[3].roster.a.hp < StarBoy.hp());
     assert!(d.control(3).stun > 0.);
     assert!(dist(d.players[0].position, first) < 42.);
+}
+
+#[test]
+fn passing_on_the_vine_releases_the_target_and_leaves_a_replayable_ground_mark() {
+    for twin in [false, true] {
+        let (mut d, mut b) = game([Elder, Bekonto], twin, [[-80., 0.], [80., 0.]]);
+        let [from, to] = d.players.each_ref().map(|p| p.position);
+        let cast = at(E, to);
+        play(&mut d, &mut b, 0, cast, 39);
+        assert!(d.captured(1));
+        play(&mut d, &mut b, 0, cast.hold(), 40);
+        assert!(!d.captured(1));
+        assert_eq!(d.players[0].position, from);
+        assert!(d.players[0].roster.grove.recast(E));
+        let mut replay = d.clone();
+        let mut follow = d.clone();
+        play(&mut d, &mut b, 0, cast.hold(), 72);
+        assert!(!d.players[0].roster.grove.recast(E));
+        assert_eq!(d.players[0].position, from);
+        assert_eq!(d.players[0].roster.grove.dives, 0);
+        for g in [&mut follow, &mut replay] {
+            play(g, &mut b, 0, at(E, from), 72);
+            assert!(dist(g.players[0].position, to) < 40.);
+            assert_eq!(g.players[0].roster.grove.dives, 1);
+        }
+        assert_eq!(follow.signature(), replay.signature());
+        assert_ne!(d.signature(), follow.signature());
+    }
 }
 
 #[test]
@@ -285,7 +331,7 @@ fn sapling_parry_faces_the_swing_not_the_distant_elder() {
         assert!(d.players[1].ward.guarding());
         assert_eq!(
             d.players[1].roster.a.hp,
-            Kumbaba.hp() - if face_treant { 0. } else { 9. }
+            Kumbaba.hp() - if face_treant { 0. } else { 18. }
         );
         assert_eq!(d.players[0].roster.a.hp, Elder.hp());
         assert_eq!(d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
@@ -326,7 +372,7 @@ fn elder_and_sapling_striking_on_the_same_substep_are_parried_independently() {
         play(&mut d, &mut b, 1, guard, 10);
         let a = &mut d.players[0].roster.a;
         a.hit(0, 10., SUN);
-        a.sapling_hit = Some((0, site, 9.));
+        a.sapling_hit[0] = Some((0, site, 9.));
         d.substep(&mut b, true);
         assert_eq!(
             d.players[1].roster.a.hp,
@@ -429,46 +475,35 @@ fn parrying_the_fruit_does_not_plant_a_mark_for_a_later_flicker() {
 }
 
 #[test]
-fn a_leaf_spring_under_a_vine_capture_cannot_skip_the_burst_or_stun() {
-    let (mut d, mut b) = game([Elder; 2], false, [[-45., 0.], [45., 0.]]);
+fn thornbound_cannot_escape_a_confirmed_vine_or_buffer_through_the_stun() {
+    let (mut d, mut b) = game([Elder; 2], false, [[-58., 0.], [58., 0.]]);
     let them = d.players[1].position;
     let vine = at(E, them);
-    let leaf = at(SHIFT, add(them, [60., 0.]));
-    let mut caught = false;
-    let mut highest = 0_f32;
-    for frame in 0..95 {
-        let mut step = if frame == 0 { leaf } else { leaf.hold() };
-        if frame < 5 {
-            step.mv = [127, 0];
-        }
+    let leap = at(SHIFT, add(them, [60., 0.]));
+    play(&mut d, &mut b, 0, vine, 33);
+    assert!(d.captured(1));
+    for frame in 0..55 {
         d.step(
             &mut b,
             art(),
-            [if frame == 0 { vine } else { vine.hold() }, step],
+            [if frame == 0 { vine } else { vine.hold() }, leap],
         );
-        if d.captured(1) {
-            caught = true;
-            highest = highest.max(d.players[1].roster.a.z);
-        } else if caught {
-            break;
-        }
+        assert_eq!(d.players[1].roster.a.z, 0.);
+        assert_eq!(d.players[1].roster.a.uses[SHIFT], 0);
     }
-    assert!(
-        caught && !d.captured(1),
-        "caught={caught}, hp={}, height={}",
-        d.players[1].roster.a.hp,
-        d.players[1].roster.a.z
-    );
-    assert_eq!(d.players[1].roster.a.uses[SHIFT], 1);
-    assert_eq!(highest, 0.);
+    assert!(!d.captured(1));
     assert_eq!(d.players[1].roster.a.hp, Elder.hp() - 3. - 20.);
-    assert!(d.control(1).stun >= 1. - STEP * 2.);
+    assert!(d.control(1).stun > 0.);
+    play(&mut d, &mut b, 1, Command::default(), 65);
+    assert_eq!(d.players[1].roster.a.uses[SHIFT], 0);
+    play(&mut d, &mut b, 1, leap, 1);
+    assert!(d.players[1].roster.a.z > 0.);
 }
 
 #[test]
 fn a_retired_bloom_does_not_change_sky_volley_tracking_through_mirage() {
     for (siege, plant) in [(false, false), (false, true), (true, false), (true, true)] {
-        let (mut d, mut b) = game([Bekonto, Elder], siege, [[-310., 0.], [310., 0.]]);
+        let (mut d, mut b) = game([Bekonto, Elder], siege, [[-210., 0.], [210., 0.]]);
         let base = d.players[0].roster.a.foes.len();
         let [me, them] = d.players.each_ref().map(|p| p.position);
         let prep = if plant {
@@ -621,7 +656,7 @@ fn the_confirmed_signature_includes_a_bloom_cast_before_it_sprouts() {
 // Let Q cool down naturally. The original Treant is still alive and in
 // range when Bekonto releases two separate marks (hero and summon).
 fn volley_at_sapling(poison: bool) -> (Duel, Stages<2>, V) {
-    let (mut d, mut b) = game([Bekonto, Elder], false, [[-256., 0.], [256., 0.]]);
+    let (mut d, mut b) = game([Bekonto, Elder], false, [[-173., 0.], [173., 0.]]);
     let owner = d.players[1].position;
     let old = add(owner, [0., -92.]);
     play(&mut d, &mut b, 1, at(Q, old), 556);
@@ -631,7 +666,7 @@ fn volley_at_sapling(poison: bool) -> (Duel, Stages<2>, V) {
     }
     play(&mut d, &mut b, 0, rise, 50);
     play(&mut d, &mut b, 0, at(L, old), 1);
-    assert_eq!(d.players[0].roster.hunter.shots, 2);
+    assert_eq!(d.players[0].roster.hunter.shots, 1 + elder::SAPLINGS);
     assert_eq!(d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
     assert_eq!(d.players[1].roster.a.cd[Q], 0.);
     (d, b, add(old, [0., 272.]))
@@ -644,12 +679,19 @@ fn recast_sapling_does_not_intercept_the_previous_sky_volley_mark() {
     let owner = &d.players[1].roster;
     assert_eq!(owner.grove.sapling_id, 2);
     assert!((Elder.hp() - owner.a.hp - 15.561).abs() < 0.001);
-    assert_eq!(owner.grove.pet(elder::SAPLING).unwrap().1 * 65., 65.);
+    for slot in elder::SAPLING..elder::PETS {
+        assert_eq!(owner.grove.pet(slot).unwrap().1 * 65., 65.);
+    }
 
     // The next salvo must still be able to acquire the new body.
     play(&mut d, &mut b, 0, at(L, replacement), 38);
-    let remaining = d.players[1].roster.grove.pet(elder::SAPLING).unwrap().1 * 65.;
-    assert!((remaining - (65. - 15.561)).abs() < 0.001);
+    for slot in elder::SAPLING..elder::PETS {
+        let remaining = d.players[1].roster.grove.pet(slot).unwrap().1 * 65.;
+        assert!(
+            (remaining - (65. - 15.561)).abs() < 0.001,
+            "slot {slot} hp {remaining}"
+        );
+    }
 }
 
 #[test]
@@ -663,4 +705,128 @@ fn recast_sapling_does_not_inherit_the_previous_treants_venom() {
     play(&mut d, &mut b, 0, Command::default(), 100);
     assert!(Elder.hp() - d.players[1].roster.a.hp > 12.285 + 3. * 1.2285);
     assert_eq!(hp(&d), 65.);
+    assert_eq!(
+        d.players[1].roster.grove.pet(elder::SAPLING + 1).unwrap().1,
+        1.
+    );
+}
+
+#[test]
+fn forest_boundary_includes_the_extra_ten_percent_without_extending_beyond_it() {
+    // All three players stand still. Check the slow before any bloom bites.
+    let (mut d, mut b) = game(
+        [Elder, Saya, Scorch],
+        false,
+        [[0., 0.], [369., 0.], [-370., 0.]],
+    );
+    play(&mut d, &mut b, 0, at(R, HOME), 36);
+    assert_eq!(d.control(1).slow, 0.2);
+    assert_eq!(d.control(2).slow, 0.);
+}
+
+#[test]
+fn both_sapling_swings_can_be_reflected_independently_on_the_same_tick() {
+    for facing_right in [false, true] {
+        let (mut d, mut b) = game([Elder, Kumbaba], false, [[-290., 0.], [0., 0.]]);
+        play(&mut d, &mut b, 0, at(Q, add(HOME, [70., 0.])), 20);
+        let mut keys = Keys::default();
+        keys.hero.guard_held = true;
+        keys.skills[2] = true;
+        let flanks = [add(HOME, [-81., 0.]), add(HOME, [81., 0.])];
+        let guarded = usize::from(facing_right);
+        play(
+            &mut d,
+            &mut b,
+            1,
+            Command::free_point(&keys, flanks[guarded]),
+            10,
+        );
+        d.players[0].roster.a.sapling_hit = flanks.map(|p| Some((0, p, 9.)));
+        d.substep(&mut b, true);
+        assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 9.);
+        assert_eq!(d.players[0].roster.a.hp, Elder.hp());
+        for index in 0..elder::SAPLINGS {
+            let hp = d.players[0]
+                .roster
+                .grove
+                .pet(elder::SAPLING + index)
+                .unwrap()
+                .1
+                * 65.;
+            let expected = if index == guarded {
+                65. - 9. * 0.65
+            } else {
+                65.
+            };
+            assert!((hp - expected).abs() < 0.001, "index {index} hp {hp}");
+        }
+    }
+}
+
+#[test]
+fn late_fourth_player_replays_both_treants_and_mirage_rush_on_all_peers() {
+    let heroes = [Kumbaba, Elder, Colossus, Elder];
+    // A synthetic stress case with two allied Elders. Real match lineups
+    // enforce unique team picks before creating a simulation.
+    let positions = [[-325., -115.], [245., -145.], [-325., 115.], [245., 145.]];
+    let mut peers = [0, 1, 2, 3].map(|seat| {
+        let (initial, boards) = game(heroes, true, positions);
+        Box::new(sync::Simulation::from_contest(initial, boards, seat))
+    });
+    let starts = peers[0].confirmed.players.each_ref().map(|p| p.position);
+    let target = |seat: usize| add(starts[seat], [-159., 0.]);
+    let mut delayed = [vec![], vec![], vec![], vec![]];
+    for frame in 0..176 {
+        let packets = peers.each_mut().map(|peer| {
+            let seat = peer.local;
+            let cmd = match (seat, frame) {
+                (1 | 3, 0) => at(Q, target(seat)),
+                (1 | 3, 38) => at(R, target(seat)),
+                (0, 60) => at(E, starts[1]),
+                (0, 105) => at(SHIFT, starts[1]),
+                (2, 130) => at(L, target(3)),
+                _ => Command::default(),
+            };
+            peer.submit(cmd).unwrap()
+        });
+        for (i, peer) in peers.iter_mut().enumerate() {
+            for (sender, packet) in packets.into_iter().enumerate() {
+                if sender == i {
+                    continue;
+                }
+                if sender == 3 {
+                    delayed[i].push(packet);
+                    if frame % 11 == 10 {
+                        for data in delayed[i].drain(..) {
+                            peer.receive(sender, data).unwrap();
+                        }
+                    }
+                } else {
+                    peer.receive(sender, packet).unwrap();
+                }
+            }
+            peer.reconcile(art()).unwrap();
+        }
+        // Every burst ends with the same state as the peer with no delay.
+        if frame % 11 == 10 {
+            let expected = peers[3].confirmed.signature();
+            for peer in &peers {
+                assert_eq!(peer.view.signature(), expected);
+                assert_eq!(peer.confirmed.signature(), expected);
+            }
+        }
+        if frame == 109 {
+            let d = &peers[3].confirmed;
+            assert!(d.players[0].ward.rushing() && d.players[0].ward.concealed());
+            for i in [1, 3] {
+                for j in elder::SAPLING..elder::PETS {
+                    assert!(d.players[i].roster.grove.pet(j).is_some());
+                }
+            }
+            assert_eq!(
+                d.players[0].roster.a.foes.len(),
+                siege::Battlefield::<4>::SLOTS + 2 * elder::PETS
+            );
+        }
+    }
 }

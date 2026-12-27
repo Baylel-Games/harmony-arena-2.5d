@@ -9,6 +9,24 @@ fn team_game() -> (Contest<4>, Stages<4>) {
 }
 
 #[test]
+fn varek_can_buy_all_seven_skills_on_the_wire_without_casting() {
+    let (mut d, mut boards) = match_with([Varek, Saya]);
+    d.siege.as_mut().unwrap().progress[0].gain(0, THRESHOLDS[6]);
+    for slot in [B, R, SHIFT, JUMP, Q, E, C] {
+        let packet = Command::learn(slot).encode(d.frame, 0, 0);
+        let cmd = Command::decode(packet, d.frame).unwrap().0;
+        d.step(&mut boards, art(), [cmd, Command::default()]);
+        let p = d.siege.as_ref().unwrap().progress[0];
+        assert_eq!(p.has(slot), Varek.supports_slot(slot));
+    }
+    let p = d.siege.as_ref().unwrap().progress[0];
+    assert_eq!(p.points(), 0);
+    assert!(p.has(JUMP) && p.has(R));
+    assert_eq!(p.bot_pick(Varek), None);
+    assert_eq!(d.players[0].action_counts(), [0; 8]);
+}
+
+#[test]
 fn command_on_wire_cannot_buy_early_double_spend_or_stand_in_for_a_vote() {
     let (mut d, mut b) = team_game();
     for key in B..=JUMP {
@@ -88,7 +106,10 @@ fn passive_xp_and_all_four_sources_are_personal_even_for_the_second_hero() {
     assert_eq!(map.kills, [0, 0, 1, 0]);
     assert_eq!(map.tower_kills, [0, 0, 1, 0]);
     assert_eq!(map.claims, [0; 4]);
-    d.players[2].roster.a.hit(MATCH_TARGETS - 1, 5000., SUN);
+    d.players[2]
+        .roster
+        .a
+        .hit(Target::Hero(3).slot(), 5000., SUN);
     d.step(&mut b, art(), [Command::default(); 4]);
     let m = d.siege.as_ref().unwrap();
     assert_eq!(m.takedowns, [0, 0, 1, 0]);
@@ -327,7 +348,7 @@ fn lifetimes_do_not_regrant_points_or_reset_a_bought_skill() {
     let swap = Command::from_keys(&keys, 0., None, None, false);
     d.step(&mut b, art(), [Command::default(); 2]);
     d.step(&mut b, art(), [swap, Command::default()]);
-    for _ in 0..RESPAWN {
+    for _ in 0..BASE_RESPAWN {
         d.step(&mut b, art(), [Command::default(); 2]);
     }
     let m = d.siege.as_ref().unwrap();
@@ -521,7 +542,7 @@ fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
             home,
             [
                 0.,
-                if matches!(h, Kumbaba | Colossus) {
+                if matches!(h, Kumbaba | Colossus | Saya | Varek | Ghoul) {
                     38.
                 } else {
                     170.
@@ -542,7 +563,7 @@ fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
                 ..Default::default()
             };
             k.hero.attack_held = true;
-            if matches!(h, Kumbaba | Colossus) && dist(p, u.p) > 46. {
+            if matches!(h, Kumbaba | Colossus | Saya | Ghoul) && dist(p, u.p) > 46. {
                 k.mv = towards(p, u.p);
             }
             let shot = Command::from_keys(&k, 0., Some(towards(p, u.p)), Some(u.p), false);

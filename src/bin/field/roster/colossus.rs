@@ -1,37 +1,26 @@
 //! Frost Fists, movable cover, charge, directional leap, Skyfall and Fault Line.
 use super::*;
+mod blocks;
+pub(super) use blocks::IceWall;
+mod permafrost;
 mod weather;
-use weather::Blizzard;
+mod winter_fx;
+use permafrost::Permafrost;
+use weather::Heart;
+pub(super) const WINTER_SHIELD: f32 = 45.;
 #[derive(Default, Copy, Clone, PartialEq)]
 enum IceAction {
     #[default]
     Free,
     Punch(usize),
-    Hurl,
+    Hurl(usize),
     Shoulder,
-    Bomb,
-    Wall,
-    Storm,
+    Fist,
+    Wall([V; 3]),
     Fault,
     Rolling,
 }
 use IceAction::*;
-#[derive(Clone)]
-struct Cover {
-    at: V,
-    d: V,
-    age: f32,
-    hp: f32,
-    launched: bool,
-    travel: f32,
-}
-#[derive(Clone)]
-struct Glacier {
-    p: V,
-    d: V,
-    flight: f32,
-    start: f32,
-}
 #[derive(Clone)]
 struct Drop {
     goal: V,
@@ -39,6 +28,45 @@ struct Drop {
     height: f32,
     t: f32,
     duration: f32,
+    escapes: Vec<Escape>,
+}
+// Track only net displacement during actual rushes after the click. Running,
+// a blocked dash or a knockdown must not confer immunity to the wave.
+#[derive(Clone)]
+struct Escape {
+    slot: usize,
+    last: V,
+    rush: V,
+}
+impl Drop {
+    fn track(&mut self, a: &Arena) {
+        self.escapes.retain_mut(|e| {
+            if !a.hero_target(e.slot) {
+                return false;
+            }
+            let target = &a.foes[e.slot];
+            if target.moving_fast && !target.forced_motion && dist(target.p, e.last) > 3.1 {
+                e.rush = add(e.rush, sub(target.p, e.last));
+            }
+            e.last = target.p;
+            true
+        });
+    }
+    fn evaded(&self, slot: usize, height: f32, distance: f32, radius: f32) -> bool {
+        if distance <= radius * CORE_FRACTION {
+            return height >= CORE_HEIGHT;
+        }
+        height >= WAVE_HEIGHT
+            || self
+                .escapes
+                .iter()
+                .any(|e| e.slot == slot && len(e.rush) >= EVADE_TRAVEL)
+    }
+}
+struct Slam {
+    pin: V,
+    center: V,
+    radius: f32,
 }
 mod rupture;
 use rupture::Crack;
@@ -59,12 +87,13 @@ pub(super) struct Ice {
     // altitude nor the remaining cooldown identifies the current jump.
     charged_leap: bool,
     dive: Option<Drop>,
-    cover: Option<Cover>,
-    snow: Option<Blizzard>,
-    blast: Option<Glacier>,
+    // Consumed by the duel on this substep. No synthetic strike or parry.
+    pub(super) sky_evades: crate::HitMask,
+    winter: Option<Heart>,
+    fist: Option<Permafrost>,
+    pub(super) shatters: u32,
     pub(super) surface: crate::strike::Surface,
     fault: Option<Crack>,
-    left: Option<(V, f32)>,
     pub(super) landing_preview: Option<V>,
     launch_view: Option<(V, f32)>,
     pub(super) peak: f32,
@@ -76,13 +105,22 @@ const PUNCH: [&str; 3] = ["ice-jab", "ice-hook", "ice-finish"];
 // source ticks at 60 Hz, after the kit and segment rates cancel each other.
 const LINK: [f32; 3] = [27. / 60., 33. / 60., 76. / 60.];
 const LENGTH: [f32; 3] = [45. / 60., 51. / 60., 76. / 60.];
-const REACH: [f32; 3] = [22., 23.5, 26.5];
+pub(super) const MELEE_SCALE: f32 = 1.4;
+const LUNGE_SCALE: f32 = 1.15;
+const SLAM_FRAMES: [f32; 3] = [19., 32., 49.];
 const SHOULDER: f32 = tempo::court(3150.);
 const ROLL_SPEED: f32 = tempo::court(2240.);
-const WALL_SPEED: f32 = tempo::court(3650.);
-const BOMB_SPEED: f32 = tempo::court(3000.);
-const BOMB_RADIUS: f32 = tempo::court(400.);
-const STORM_RADIUS: f32 = tempo::area(2200.);
+const STORM_RADIUS: f32 = 210.;
+
+const DIRECT_DAMAGE: f32 = 0.95;
+const WAVE_DAMAGE: f32 = 0.85;
+const MIN_SKYFALL: f32 = 0.34;
+const CORE_FRACTION: f32 = 0.30;
+const CORE_HEIGHT: f32 = 85.;
+const WAVE_HEIGHT: f32 = 26.;
+const EVADE_TRAVEL: f32 = 80.;
+const BODY_MARGIN: f32 = 15.;
+const IMPACT_TINT: Tint = [255, 139, 76];
 
 fn skyfall_radius(power: f32) -> f32 {
     tempo::area(1100. + 900. * power)
@@ -96,10 +134,12 @@ fn steer_air(velocity: V, mv: V) -> V {
     let speed = len(velocity).max(RUN * 0.9);
     limited(velocity, mul(mv, speed), STEP * 915.)
 }
-// Colossus' hands land 48–60 px ahead of the feet in the pixel model.
-// Apply one consistent shoulder offset to the body, aim, reach and pin.
-// This preserves the source step lengths without swallowing the dummy.
+// The shoulder still determines close-range stopping distance and collision.
+// Extend the attack from the feet without enlarging either fighter's body.
 pub(super) const ARM_OFFSET: f32 = 22.;
+fn punch_reach(i: usize) -> f32 {
+    (ARM_OFFSET + [22., 23.5, 26.5][i]) * MELEE_SCALE
+}
 
 impl Ice {
     pub(super) fn leap_view(&self, p: V) -> Option<V> {
@@ -122,9 +162,12 @@ impl Ice {
         // Match BeginSwingAim. Favour the opponent closest to the reticle,
         // break ties by distance, and fit each individual strike to the gap.
         let travel = Self::root(a, i, LENGTH[i]);
-        let assist = REACH[i] + ARM_OFFSET + travel;
+        let assist = punch_reach(i) + travel;
         let mut best = f32::NEG_INFINITY;
         for f in &a.foes {
+            if f.hidden {
+                continue;
+            }
             let d = dist(a.p, f.p);
             let dir = towards(a.p, f.p);
             let cosine = dot(a.aim, dir);
@@ -142,32 +185,55 @@ impl Ice {
         }
         a.face(self.axis);
     }
-    fn slam(&mut self, a: &mut Arena, beat: usize) {
-        let last = beat == 2;
-        let hand = if last {
-            mix3(a.socket(0), a.socket(1), 0.5)
-        } else {
-            a.socket(beat)
+    fn slam_area(&self, a: &Arena, beat: usize, when: f32) -> Slam {
+        // Project the last fraction of the stride and sample the actual
+        // impact pose so the warning and strike use the same extended pin.
+        let remaining =
+            (Self::root(a, 2, when) - Self::root(a, 2, self.time)).max(0.) * self.drive_scale;
+        let feet = a
+            .walls
+            .move_circle(a.p, mul(self.axis, remaining), RADIUS, HEIGHT)
+            .pos;
+        let hand = |i| {
+            a.fx.socket(PUNCH[2], when / LENGTH[2], pt(feet, a.z), a.yaw, a.scale, i)
         };
-        let radius = [15., 16.5, 21.][beat];
+        let contact = if beat == 2 {
+            mix3(hand(0), hand(1), 0.5)
+        } else {
+            hand(beat)
+        };
+        let radius = [15., 16.5, 21.][beat] * MELEE_SCALE;
         let lateral = [4.4, -4.4, 0.][beat];
         let fallback = offset(
-            offset(a.p, self.axis, 11.7 + ARM_OFFSET),
+            offset(feet, self.axis, 11.7 + ARM_OFFSET),
             side(self.axis),
             lateral,
         );
-        let pin = if dist(fallback, xy(hand)) < 18. {
-            xy(hand)
+        let pin = if dist(fallback, xy(contact)) < 18. {
+            xy(contact)
         } else {
             fallback
         };
-        let center = a.reach(a.p, towards(a.p, pin), dist(a.p, pin), 1.);
-        let visual = center;
-        a.fx.shock(visual, radius * 1.65, SNOW, if last { 0.24 } else { 0.17 });
-        a.fx.flash(pt(visual, 7.), if last { 29. } else { 16. }, ICE);
+        let pin = offset(feet, sub(pin, feet), MELEE_SCALE);
+        let center = a.reach(feet, towards(feet, pin), dist(feet, pin), 1.);
+        Slam {
+            pin,
+            center,
+            radius,
+        }
+    }
+    fn slam(&mut self, a: &mut Arena, beat: usize, area: Slam) {
+        let Slam {
+            pin,
+            center,
+            radius,
+        } = area;
+        let last = beat == 2;
+        a.fx.shock(center, radius, SNOW, if last { 0.24 } else { 0.17 });
+        a.fx.flash(pt(center, 7.), if last { 29. } else { 16. }, ICE);
         a.fx.debris(
             "shard",
-            pt(visual, 2.),
+            pt(center, 2.),
             if last { 17 } else { 7 },
             ICE,
             if last { 123. } else { 72. },
@@ -180,18 +246,19 @@ impl Ice {
                 } else {
                     Strike::touch(self.axis)
                 };
-                a.strike(j, if last { 11. } else { 6. }, SNOW, knock);
+                a.strike(j, if last { 11. } else { 6. }, SNOW, knock.from(center));
+                self.add_frost(a, j);
                 if last {
                     a.push(j, self.axis, 95.);
                     a.foes[j].tag("LAUNCH", 0.48)
                 }
             }
         }
-        a.drive_breach(self.axis, dist(a.p, pin), 3.);
+        a.drive_breach(towards(a.p, pin), dist(a.p, pin), 3.);
     }
     fn root(a: &Arena, i: usize, time: f32) -> f32 {
         // The intermediate track is in decimetres, not display pixels.
-        tempo::court(10. * a.fx.drive(PUNCH[i], time))
+        tempo::court(10. * a.fx.drive(PUNCH[i], time)) * LUNGE_SCALE
     }
     fn punch(&mut self, a: &mut Arena, i: usize) {
         let t = self.time;
@@ -207,12 +274,24 @@ impl Ice {
             }
         }
         if i == 2 {
-            for (beat, frame) in [19., 32., 49.].into_iter().enumerate() {
-                if cross_at(t, frame / 60.) {
-                    self.slam(a, beat)
+            for (beat, frame) in SLAM_FRAMES.into_iter().enumerate() {
+                let when = frame / 60.;
+                let hit = cross_at(t, when);
+                if hit || (t + 0.12 >= when && t < when) {
+                    let area = self.slam_area(a, beat, when);
+                    a.fx.ring(
+                        area.center,
+                        area.radius,
+                        SNOW,
+                        0.75 * smooth(1. - (when - t) / 0.12),
+                    );
+                    if hit {
+                        self.slam(a, beat, area)
+                    }
                 }
             }
         } else {
+            let reach = punch_reach(i);
             let center = [15., 18.][i] / 60.;
             let hand = a.socket(i);
             let phase = (t - center).abs();
@@ -221,7 +300,7 @@ impl Ice {
                 a.fx.piece(
                     "sweep",
                     raise(hand, -8.),
-                    0.44,
+                    0.44 * MELEE_SCALE,
                     a.yaw + sign * t * 7.,
                     ICE,
                     0.84 * smooth((0.124 - phase) / 0.07),
@@ -229,13 +308,13 @@ impl Ice {
                 a.fx.glow(hand, ICE, 0.6)
             }
             if phase <= 3. / 60. + 0.00001 {
-                a.drive_breach(self.axis, REACH[i] + ARM_OFFSET, 4.);
+                a.drive_breach(self.axis, reach, 4.);
                 let cosine = [82.0f32, 94.][i].to_radians().cos();
                 for j in 0..a.foes.len() {
                     let p = a.foes[j].p;
                     if self.mask & (1 << j) == 0
                         && dot(towards(a.p, p), self.axis) >= cosine
-                        && dist(p, a.p) <= REACH[i] + ARM_OFFSET + 15.
+                        && dist(p, a.p) <= reach + 15.
                         && a.clear(a.p, p)
                     {
                         self.mask |= 1 << j;
@@ -243,8 +322,9 @@ impl Ice {
                             j,
                             [13., 16.][i],
                             SNOW,
-                            Strike::blow(self.axis, 1, [14., 21.][i], 0.),
+                            Strike::blow(self.axis, 1, [14., 21.][i], 0.).from(a.p),
                         );
+                        self.add_frost(a, j);
                         a.push(j, self.axis, [1.4, 2.1][i]);
                         a.fx.flash(pt(p, 42.), 24., SNOW);
                     }
@@ -268,157 +348,61 @@ impl Ice {
         a.face(self.axis);
         a.start(i, cd, name);
     }
-    fn block(&mut self, a: &mut Arena) {
-        let Some(mut wall) = self.cover.take() else {
-            return;
-        };
-        wall.age += STEP;
-        wall.hp -= std::mem::take(&mut a.block_hit);
-        let mut done = wall.hp <= 0.;
-        if wall.launched {
-            let last = wall.at;
-            wall.at = offset(wall.at, wall.d, WALL_SPEED * STEP);
-            wall.travel += WALL_SPEED * STEP;
-            if let Some(i) = a.contact(last, wall.at, 34.) {
-                a.strike(i, 36., SNOW, Strike::blow(wall.d, 3, 260., 1700.));
-                a.push(i, wall.d, 135.);
-                done = true
-            }
-            if wall.travel > tempo::court(3900.) || !a.free(wall.at, 21.) {
-                done = true
-            }
-            if pulse(wall.age, 0.033) {
-                a.fx.debris("shard", pt(wall.at, 19.), 3, ICE, 83.)
-            }
-            for sign in [-1., 1.] {
-                let edge = offset(wall.at, side(wall.d), sign * 36.);
-                a.fx.streak(
-                    pt(edge, 25.),
-                    pt(offset(edge, wall.d, -87.), 11.),
-                    4.,
-                    ICE,
-                    0.77,
-                );
-            }
-        } else {
-            done |= wall.age >= 6.;
-            a.block = Some((wall.at, 43.));
-            if a.z < 65. {
-                let v = sub(a.p, wall.at);
-                let lateral = dot(v, side(wall.d));
-                let depth = dot(v, wall.d);
-                if lateral.abs() < 48. && depth.abs() < 30. {
-                    a.move_by(mul(
-                        wall.d,
-                        (30. - depth.abs()) * if depth > 0. { 1. } else { -1. },
-                    ))
-                }
-            }
-        }
-        if done {
-            a.block = None;
-            a.fx.debris("shard", pt(wall.at, 39.), 23, WHITE, 180.);
-            a.fx.shock(wall.at, 68., ICE, 0.27);
-            a.fx.flash(pt(wall.at, 37.), 38., ICE);
-        } else {
-            let base = if wall.launched {
-                9. + 6. * (wall.age * 18.).sin()
-            } else {
-                -74. * (1. - smooth(wall.age / 0.25))
-            };
-            a.fx.piece("block", pt(wall.at, base), 0.97, facing(wall.d), WHITE, 1.);
-            if !wall.launched {
-                let s = side(wall.d);
-                let p = pt(wall.at, 92.);
-                let end = pt(offset(wall.at, s, 32.), 92.);
-                a.fx.streak(
-                    pt(offset(wall.at, s, -32.), 92.),
-                    mix3(pt(offset(wall.at, s, -32.), 92.), end, wall.hp / 70.),
-                    1.8,
-                    ICE,
-                    0.94,
-                );
-                if dist(a.p, wall.at) < 77. && dot(towards(a.p, wall.at), a.aim) > 0.54 {
-                    a.fx.sight(wall.at, 54., SNOW, a.time);
-                    a.fx.glow(p, ICE, 0.64)
-                }
-            }
-            self.cover = Some(wall)
-        }
+    pub(super) fn charging_leap(&self) -> Option<f32> {
+        self.load
     }
-    fn glacier(&mut self, a: &mut Arena) {
-        if let Some(g) = self.blast.as_mut() {
-            let last = g.p;
-            g.flight += STEP * BOMB_SPEED;
-            g.p = offset(g.p, g.d, STEP * BOMB_SPEED);
-            let z = 39. + g.start * (1. - sat(g.flight / 157.));
-            let hit = if z < 75. {
-                a.contact(last, g.p, tempo::court(67.))
-            } else {
-                None
-            };
-            if g.flight >= BOMB_SPEED * 1.4 || !a.free(g.p, tempo::court(67.)) || hit.is_some() {
-                let mut landed = hit.is_some();
-                if let Some(i) = hit {
-                    a.strike(i, 32., ICE, Strike::blow(g.d, 2, 124., 1030.));
-                    a.push(i, g.d, 46.)
+    pub(super) fn winter_live(&self) -> bool {
+        self.winter.is_some()
+    }
+    pub(super) fn digest(&self, a: &Arena, add: &mut impl FnMut(u32)) {
+        a.ice_wall.digest(add);
+        add(self.load.map_or(0, |t| (t * 1024.).round() as u32 + 1));
+        match self.action {
+            Hurl(slot) => add(1 + slot as u32),
+            Wall(row) => {
+                add(4);
+                for v in row.into_iter().flatten() {
+                    add((v * 1024.).round() as i32 as u32);
                 }
-                for i in 0..a.foes.len() {
-                    let q = a.foes[i].p;
-                    let d = dist(q, g.p);
-                    if Some(i) != hit && d <= BOMB_RADIUS + 15. && a.clear(g.p, q) {
-                        landed = true;
-                        let power = 1. - 0.55 * sat((d - 15.) / BOMB_RADIUS);
-                        a.strike(
-                            i,
-                            23. * power,
-                            SNOW,
-                            Strike::blow(sub(q, g.p), 2, 205. * power, 1180. * power),
-                        )
-                    }
+            }
+            Fault => {
+                add(5);
+                for v in self.axis.into_iter().chain([self.time]) {
+                    add((v * 1024.).round() as i32 as u32);
                 }
-                if !landed {
-                    self.surface.burst(g.p, HitSound::Heavy);
+            }
+            _ => add(0),
+        }
+        add(self.winter.as_ref().map_or(0, |w| u32::from(w.ticks) + 1));
+        for target in &a.foes {
+            add(u32::from(target.frost));
+            add(target.frost_swing);
+        }
+        add(self.dive.is_some() as u32);
+        if let Some(drop) = &self.dive {
+            let scalar = |x: f32| (x * 1024.).round() as i32 as u32;
+            for x in [drop.height, drop.t, drop.duration]
+                .into_iter()
+                .chain(drop.from)
+                .chain(drop.goal)
+            {
+                add(scalar(x));
+            }
+            add(drop.escapes.len() as u32);
+            for e in &drop.escapes {
+                add(e.slot as u32);
+                if let Some(target) = a.foes.get(e.slot) {
+                    add(u32::from(target.forced_motion));
+                    add(u32::from(target.moving_fast));
                 }
-                a.fx.debris("shard", pt(g.p, 24.), 24, WHITE, 239.);
-                a.fx.flash(pt(g.p, 33.), 58., SNOW);
-                a.fx.shock(g.p, BOMB_RADIUS, ICE, 0.17);
-                self.left = Some((g.p, 0.));
-                self.blast = None
-            } else {
-                let mut o =
-                    a.fx.obj("boulder", pt(g.p, z - 21.), 0.46, facing(g.d), ICE, 1.);
-                o.pitch = g.flight * 0.068;
-                o.tilt_at = 30.;
-                a.fx.still.push(o);
-                a.fx.rim(pt(g.p, z), 25., facing(g.d), PI * 0.5, SNOW, 0.86);
-                a.fx.streak(
-                    pt(g.p, z),
-                    pt(offset(g.p, g.d, -g.flight.min(93.)), z),
-                    9.,
-                    ICE,
-                    0.78,
-                );
-                if pulse(a.time, 0.022) {
-                    a.fx.debris("shard", pt(last, z), 3, WHITE, 73.)
+                for x in e.last.into_iter().chain(e.rush) {
+                    add(scalar(x));
                 }
-                a.fx.glow(pt(g.p, z), ICE, 0.92)
             }
         }
-        if let Some((p, t)) = self.left {
-            let u = smooth(t / 0.16) * sat((1.61 - t) / 0.52);
-            for j in -1..=1 {
-                let q = offset(p, [1., 0.], j as f32 * 19.);
-                a.fx.piece(
-                    "icicle",
-                    pt(q, 0.),
-                    u * if j == 0 { 0.69 } else { 0.38 },
-                    j as f32,
-                    WHITE,
-                    0.76 * u,
-                )
-            }
-            self.left = (t < 1.6).then_some((p, t + STEP));
+        add(self.fist.is_some() as u32);
+        if let Some(fist) = &self.fist {
+            fist.digest(add);
         }
     }
     // Forecast the landing with the exact launch speed and air steering
@@ -495,18 +479,30 @@ impl Ice {
             let goal = a.reach(a.p, d, range.min(len(delta)), 11.);
             a.fx.sight(goal, 26., SNOW, a.time * 2.);
             a.fx.piece("snow", pt(goal, 2.), 0.81, -a.time, ICE, 0.98);
-            a.fx.ring(goal, skyfall_radius(sat(a.z / 140.)), ICE, 0.57);
+            let r = skyfall_radius(sat(a.z / 140.));
+            if !a.buttons.tap[L] {
+                a.fx.ring(goal, r + BODY_MARGIN, ICE, 0.57);
+                a.fx.ring(goal, r * CORE_FRACTION, IMPACT_TINT, 0.64);
+            }
             if a.buttons.tap[L] {
                 self.charged_leap = false;
                 let duration = (a.z / tempo::court(3950.))
                     .max(dist(a.p, goal) / tempo::court(6700.))
-                    .max(0.14);
+                    .max(MIN_SKYFALL);
                 self.dive = Some(Drop {
                     from: a.p,
                     height: a.z,
                     t: 0.,
                     goal,
                     duration,
+                    escapes: (0..a.foes.len())
+                        .filter(|&i| a.hero_target(i))
+                        .map(|slot| Escape {
+                            slot,
+                            last: a.foes[slot].p,
+                            rush: O,
+                        })
+                        .collect(),
                 });
                 a.face(d);
                 a.start(L, 0.45, "SKYFALL");
@@ -520,32 +516,59 @@ impl Ice {
             a.set("ice-dive", (0.23 + 0.53 * u).min(1.));
             a.p = mix(drop.from, drop.goal, u);
             a.z = drop.height * (1. - u);
-            a.fx.sight(drop.goal, 39., ICE, -a.time * 2.);
+            let power = sat(drop.height / 140.);
+            let r = skyfall_radius(power);
+            let edge = r + BODY_MARGIN;
+            let core = r * CORE_FRACTION;
+            drop.track(a);
+            // Once committed, both damage boundaries stay fixed. Only the
+            // white countdown ring contracts, reaching the core at impact.
+            a.fx.ring(drop.goal, edge, ICE, 0.94);
+            a.fx.ring(drop.goal, core, IMPACT_TINT, 1.);
+            a.fx.ring(drop.goal, core + (edge - core) * (1. - u), SNOW, 0.8);
+            a.fx.sight(drop.goal, core * 0.56, IMPACT_TINT, -a.time * 2.);
             if pulse(a.time, 0.05) {
                 a.trail(ICE, 0.48, 0.21)
             }
             a.fx.streak(a.chest(), pt(drop.goal, 1.), 3., SNOW, 0.5);
             if u >= 1. {
-                let power = sat(drop.height / 140.);
-                let r = skyfall_radius(power);
                 a.land_now();
                 a.vel = O;
                 a.crossing = false;
                 for i in 0..a.foes.len() {
                     let q = a.foes[i].p;
-                    let dist = (dist(a.p, q) - 15.).max(0.);
-                    if dist <= r && a.clear(a.p, q) {
+                    let distance = dist(a.p, q);
+                    if distance <= edge && a.clear(a.p, q) {
+                        if a.hero_target(i)
+                            && !a.foes[i].forced_motion
+                            && drop.evaded(i, a.foes[i].z, distance, r)
+                        {
+                            if !a.foes[i].hidden {
+                                a.foes[i].tag("EVADE", 0.48);
+                                if a.dueling {
+                                    self.sky_evades |= 1 << i;
+                                }
+                            }
+                            continue;
+                        }
+                        let multiplier = if distance <= core {
+                            DIRECT_DAMAGE
+                        } else {
+                            WAVE_DAMAGE
+                        };
+                        let dist = (distance - BODY_MARGIN).max(0.);
                         let force = 1. - 0.32 * smooth((dist / r - 0.48) / 0.52);
                         a.strike(
                             i,
-                            (27. + 19. * power) * force,
+                            (27. + 19. * power) * multiplier * force,
                             ICE,
                             Strike::blow(
                                 sub(q, a.p),
                                 3,
                                 200. * force,
                                 (1550. + 1100. * power) * force,
-                            ),
+                            )
+                            .from(a.p),
                         );
                         a.push(i, towards(a.p, q), (155. + 110. * power) * force)
                     }
@@ -673,7 +696,7 @@ impl Ice {
                     i,
                     if rolling { 34. } else { 38. },
                     SNOW,
-                    Strike::blow(self.axis, 3, 180., 1550.),
+                    Strike::blow(self.axis, 3, 180., 1550.).from(a.p),
                 );
                 a.push(i, self.axis, 155.);
                 a.fx.flash(pt(a.foes[i].p, 41.), 43., SNOW);
@@ -702,12 +725,11 @@ impl Ice {
         }
         let can_cancel = match self.action {
             Free => true,
-            Wall => self.time >= 1.217,
-            Storm => self.time >= 0.7,
+            Wall(_) => self.time >= 1.217,
             Fault => self.time >= 1.183,
             Punch(i) => self.time >= [20., 24., 59.][i] / 60. - 0.00001,
-            Bomb => self.time >= 0.46,
-            Hurl => self.time > 0.58,
+            Fist => self.time >= 0.46,
+            Hurl(_) => self.time > 0.58,
             _ => false,
         };
         if !can_cancel {
@@ -726,8 +748,9 @@ impl Ice {
                 a.jump(280.);
                 a.uses[JUMP] += 1
             }
-        } else if a.want(C) {
-            self.begin(a, Bomb, C, 5., "GLACIER BOMB")
+        } else if a.want(C) && a.z <= 0. {
+            self.begin(a, Fist, C, 8., "PERMAFROST FIST");
+            self.fist = Some(Permafrost::new(a));
         } else if a.z <= 0. {
             if a.want(B) {
                 self.begin(a, Shoulder, B, 6., "SHOULDER CHARGE")
@@ -736,23 +759,20 @@ impl Ice {
                 self.begin(a, Rolling, SHIFT, 9., "BOULDER ROLL");
                 self.axis = d
             } else if a.want(Q) {
-                let at = a.reach(a.p, a.aim, 54., 22.);
-                if dist(at, a.p) >= 32. && !a.foes.iter().any(|f| dist(f.p, at) < 27.) {
-                    self.begin(a, Wall, Q, 7., "ICE BLOCK")
+                if let Some(row) = Self::wall_plan(a) {
+                    self.begin(a, Wall(row), Q, 8.25, "ICE BLOCK")
                 } else {
                     a.reject_cast("NEED CLEAR GROUND")
                 }
             } else if a.want(E) {
-                self.begin(a, Storm, E, 16., "SNOWSTORM");
-                self.snow = Some(Blizzard::default())
+                a.start(E, 16., "HEART OF WINTER");
+                self.winter = Some(Heart::start(a));
             } else if a.want(R) {
                 self.begin(a, Fault, R, 36., "FAULT LINE")
             } else if (self.queued || self.buffer > 0. || a.buttons.fire) && a.ready(L) {
                 self.buffer = 0.;
-                if self.cover.as_ref().is_some_and(|w| {
-                    !w.launched && dist(a.p, w.at) < 77. && dot(towards(a.p, w.at), a.aim) > 0.54
-                }) {
-                    self.begin(a, Hurl, L, 0.58, "ICE PUNCH")
+                if let Some(slot) = a.ice_wall.target(a.p, a.aim) {
+                    self.begin(a, Hurl(slot), L, 0.58, "ICE PUNCH")
                 } else {
                     let n = if self.chain > 0. { self.next } else { 0 };
                     self.open_punch(a, n)
@@ -772,7 +792,7 @@ impl Ice {
     }
     /// During the telegraph, the CPU keeps the initial bearing of the crack.
     pub(super) fn fault_windup(&self) -> Option<V> {
-        (self.action == Fault && self.time < 0.9).then_some(self.axis)
+        (self.action == Fault && self.time + 0.00001 < 0.9).then_some(self.axis)
     }
     pub(super) fn rolling(&self) -> bool {
         self.action == Rolling
@@ -780,12 +800,19 @@ impl Ice {
     pub(super) fn shoulder_charging(&self) -> bool {
         self.action == Shoulder && (0.25..1.29).contains(&self.time)
     }
+    // Only the two wind-ups. Takeoff and the released wave are normal play.
+    pub(super) fn channeling(&self) -> bool {
+        self.load.is_some() || self.fault_windup().is_some()
+    }
     pub(super) fn armored(&self) -> bool {
         // Damage still reaches HP. Suppress the flinch, push and launch
         // response for the full roll, including its initial acceleration.
         self.rolling() || self.shoulder_charging()
     }
     pub(super) fn interrupt(&mut self) {
+        if self.action == Fist && self.time + 0.00001 < 0.45 {
+            self.fist = None;
+        }
         self.action = Free;
         self.queued = false;
         self.next = 0;
@@ -808,6 +835,11 @@ impl Ice {
         for t in [&mut self.buffer, &mut self.chain, &mut self.bounce] {
             dec(t)
         }
+        // Releasing the shield is an instant second press, not another cast.
+        // Never eat a simultaneous Skyfall click or restart the E cooldown.
+        if self.winter_live() && a.buttons.tap[E] {
+            self.shatter(a);
+        }
         self.controls(a);
         self.time += STEP;
         let t = self.time;
@@ -816,27 +848,20 @@ impl Ice {
         } else if a.z > 0. || self.dive.is_some() {
             self.airborne(a)
         } else if self.action == Free {
-            a.walk(
-                if self.snow.as_ref().is_some_and(Blizzard::live) {
-                    0.85
-                } else {
-                    1.
-                },
-                true,
-            )
+            a.walk(1., true);
+            if let Some(w) = &self.winter {
+                if w.ticks < 40 && a.mv == O {
+                    a.set("ice-storm", f32::from(w.ticks) / 40.);
+                }
+            }
         }
         match self.action {
             Free => {}
             Punch(i) => self.punch(a, i),
-            Hurl => {
+            Hurl(slot) => {
                 a.set("ice-launch", t / 0.97);
                 if cross_at(t, 0.40) {
-                    if let Some(w) = &mut self.cover {
-                        w.launched = true;
-                        w.d = a.aim;
-                        self.launched += 1;
-                        a.fx.flash(pt(w.at, 37.), 38., SNOW);
-                    }
+                    self.launch_block(a, slot);
                 }
                 if t >= 0.97 {
                     self.action = Free
@@ -844,64 +869,30 @@ impl Ice {
             }
             Shoulder => self.drive(a, false),
             Rolling => self.drive(a, true),
-            Wall => {
+            Wall(row) => {
                 a.set("ice-wall", t / 1.46667);
-                let at = a.reach(a.p, self.axis, 54., 22.);
                 if t < 0.40 {
-                    a.fx.sight(at, 38., ICE, t)
+                    for at in row {
+                        a.fx.sight(at, 38., ICE, t);
+                    }
                 }
                 if cross_at(t, 0.4) {
-                    self.cover = Some(Cover {
-                        at,
-                        d: self.axis,
-                        age: 0.,
-                        hp: 70.,
-                        launched: false,
-                        travel: 0.,
-                    });
-                    a.fx.shock(at, 66., SNOW, 0.27);
-                    a.fx.debris("shard", pt(at, 3.), 19, ICE, 121.);
+                    self.raise_wall(a, row);
                 }
                 if t >= 1.466 {
                     self.action = Free
                 }
             }
-            Storm => {
-                a.set("ice-storm", t / 0.98);
-                if cross_at(t, 0.5) {
-                    a.fx.shock(a.p, STORM_RADIUS, ICE, 0.27);
-                    a.fx.debris("shard", a.feet(), 26, WHITE, 153.);
-                }
-                if t > 0.98 {
-                    self.action = Free
-                }
-            }
-            Bomb => {
-                a.set("ice-bomb", t / 0.667);
-                if t < 0.32 {
-                    a.aimed();
-                    self.axis = a.aim;
-                    if a.z <= 0. {
-                        a.move_by(mul(self.axis, STEP * 5.4 / 0.32))
-                    }
-                    a.fx.orb(a.socket(0), 16. * t / 0.32, ICE, 0.84)
-                }
-                if cross_at(t, 0.32) {
-                    self.blast = Some(Glacier {
-                        p: offset(a.p, self.axis, 15.),
-                        d: self.axis,
-                        flight: 0.,
-                        start: a.z,
-                    });
-                    a.fx.burst(a.socket(0), 14, ICE, 132.)
-                }
-                if t >= 0.667 {
+            Fist => {
+                // Use the ground-slam contact at 60% of the Fault Line pose.
+                a.set("ice-fault", t / 0.75);
+                if t >= 0.75 {
                     self.action = Free
                 }
             }
             Fault => {
                 a.set("ice-fault", t / 1.5);
-                if t < 0.9 {
+                if self.fault_windup().is_some() {
                     // A free shot commits on the first frame of the warning.
                     // A human player can still steer during the wind-up.
                     if !a.unassisted {
@@ -922,11 +913,15 @@ impl Ice {
         self.effects(a);
     }
     fn effects(&mut self, a: &mut Arena) {
-        self.block(a);
-        if self.snow.as_mut().is_some_and(|storm| !storm.step(a)) {
-            self.snow = None;
+        self.blocks(a);
+        self.winter_step(a);
+        if let Some(fist) = &mut self.fist {
+            if !fist.step(a) {
+                self.fist = None;
+            } else if let Some(mark) = fist.impact() {
+                self.surface.burst(mark, HitSound::Heavy);
+            }
         }
-        self.glacier(a);
         if self.fault.as_mut().is_some_and(|wave| !wave.step(a)) {
             self.fault = None;
         }
@@ -947,10 +942,7 @@ impl Ice {
         }
     }
     pub(super) fn whiteout(&self) -> f32 {
-        self.snow.as_ref().map_or(0., Blizzard::strength)
-    }
-    pub(super) fn frost_pulses(&self) -> u32 {
-        self.snow.as_ref().map_or(0, |storm| storm.pulses)
+        self.winter.as_ref().map_or(0., Heart::strength)
     }
 }
 
@@ -965,6 +957,79 @@ mod tests {
         f.roster.a.foes[0].p = add(f.position, [60., 0.]);
         f.combat.target = Some(0);
         (scene, f)
+    }
+
+    #[test]
+    fn jab_and_hook_reach_the_new_edge_once_without_extending_behind_the_fighter() {
+        for (i, reach, damage) in [(0, 61.6, 13.), (1, 63.7, 16.)] {
+            let (_, mut f) = setup();
+            let a = &mut f.roster.a;
+            let ice = &mut f.roster.ice;
+            a.aim = [0., 1.];
+            // Hold the feet in place to isolate the arc from root motion.
+            ice.begin(a, Punch(i), L, LINK[i], "FROST FISTS");
+            let edge = reach + 15.;
+            a.foes = [[0., edge - 0.1], [0., edge + 0.1], [0., -48.], [56., 33.]]
+                .map(|offset| Dummy {
+                    p: add(a.p, offset),
+                    ..Default::default()
+                })
+                .to_vec();
+            for n in 1..=48 {
+                ice.time = n as f32 * STEP;
+                ice.punch(a, i);
+            }
+            assert_eq!(a.foes[0].damage, damage);
+            assert_eq!(a.foes[1].hit_count, 0);
+            assert_eq!(a.foes[2].hit_count, 0);
+            assert_eq!(a.foes[3].damage, damage);
+        }
+    }
+
+    #[test]
+    fn each_slam_lands_on_the_extended_warning_and_uses_its_own_radius() {
+        for (beat, frame) in SLAM_FRAMES.into_iter().enumerate() {
+            let (_, mut f) = setup();
+            let a = &mut f.roster.a;
+            let ice = &mut f.roster.ice;
+            a.aim = [0., 1.];
+            ice.begin(a, Punch(2), L, LINK[2], "FROST FISTS");
+            ice.drive_scale = 1.;
+            let when = frame / 60.;
+            ice.time = when - 12. * STEP;
+            let preview = ice.slam_area(a, beat, when);
+            let radius = [21., 23.1, 29.4][beat];
+            assert!((preview.radius - radius).abs() < 0.01);
+            a.foes = [radius + 14.9, radius + 15.1]
+                .map(|range| Dummy {
+                    p: add(preview.center, [range, 0.]),
+                    ..Default::default()
+                })
+                .to_vec();
+            for _ in 0..12 {
+                ice.time += STEP;
+                ice.punch(a, 2);
+            }
+            assert!(dist(ice.slam_area(a, beat, when).center, preview.center) < 0.01);
+            let forward = [47.18, 47.18, 60.725][beat];
+            assert!((preview.center[1] - a.p[1] - forward).abs() < 0.02);
+            assert_eq!(a.foes[0].damage, [6., 6., 11.][beat]);
+            assert_eq!(a.foes[1].hit_count, 0);
+        }
+    }
+
+    #[test]
+    fn hidden_targets_cannot_turn_or_shorten_the_extended_lunge() {
+        let (_, mut f) = setup();
+        let a = &mut f.roster.a;
+        let ice = &mut f.roster.ice;
+        a.aim = [0., 1.];
+        a.foes.truncate(1);
+        a.foes[0].p = add(a.p, [20., 60.]);
+        a.foes[0].hidden = true;
+        ice.open_punch(a, 0);
+        assert_eq!(ice.axis, a.aim);
+        assert_eq!(ice.drive_scale, 1.);
     }
 
     fn launch(scene: &mut Scene, f: &mut Field, hold: usize) {

@@ -14,6 +14,10 @@ pub const fn court(cm: f32) -> f32 {
     cm * 0.225
 }
 
+/// Horizontal reach from the caster's feet at release. The reference spans
+/// about 4.7 of the court's 96-unit tiles. Do not scale missile speed with it.
+pub const RANGED_REACH: f32 = court(2000.);
+
 /// Persistent radial fields surround the player on *both* sides. Leave
 /// room to read their far edge as well as the hero and the HUD.
 pub const fn area(cm: f32) -> f32 {
@@ -76,21 +80,20 @@ impl<T: Copy> InputBuffer<T> {
 pub const FLAME_DASH: f32 = court(805.);
 pub const JET: f32 = court(1450.);
 pub const METEOR_RADIUS: f32 = court(300.) * 1.20;
-pub const FIRE_RANGE: f32 = court(7000.);
+pub const FIRE_RANGE: f32 = RANGED_REACH;
 const FIRE_BASE: f32 = court(3500. * 1.35);
 pub const FIRE_SPEED: f32 = FIRE_BASE * 1.15 * 1.30;
 pub const VOLLEY_SPEED: f32 = FIRE_BASE * 1.10 * 1.25;
 pub const GIANT_SPEED: f32 = FIRE_BASE * 0.74 * 1.35;
 
-/// SwordLavaWaveNotify. The wave starts at a fixed offset. The Scorch
-/// multiplier applies to total reach from the feet, not to that offset.
+/// The wave's first step already includes its offset from Scorch's feet.
 pub mod lava {
     use super::court;
     pub const OFFSET: f32 = court(120.);
     pub const START: f32 = OFFSET + court(80.);
     // Speed up the wave after release without accelerating the cast or Mirage.
     pub const SPEED: f32 = court(850. * 1.25) * super::super::E_RATE * 1.25;
-    pub const RANGE: f32 = court((120. + 2660.) * 1.5);
+    pub const RANGE: f32 = super::RANGED_REACH;
     pub const HALF_WIDTH: f32 = court(600.) * 0.5;
     pub const SPIKE: [f32; 2] = [court(180.), court(220.)];
 }
@@ -100,10 +103,11 @@ pub mod lava {
 pub mod inferno {
     use super::court;
     pub const SPEED: f32 = court(4300.);
-    pub const RANGE: f32 = court(4680.);
+    pub const RANGE: f32 = super::RANGED_REACH;
     pub const NOSE: f32 = court(118.);
+    pub const TRAVEL: f32 = RANGE - NOSE;
     pub const OPEN: f32 = court(980.);
-    pub const SECOND: f32 = court(2000.);
+    pub const SECOND: f32 = TRAVEL;
     pub const AFTERGLOW: f32 = 0.55;
 
     pub fn expansion(distance: f32) -> f32 {

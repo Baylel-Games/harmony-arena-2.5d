@@ -2891,6 +2891,51 @@
    ]
   },
   {
+   "id": "fx-ice-fist",
+   "w": 96,
+   "h": 84,
+   "count": 66,
+   "view": 192,
+   "pos": [
+    96,
+    128
+   ],
+   "indexed": true,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1,
+   "fps": 1,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       89,
+       218,
+       241
+      ],
+      [
+       153,
+       247,
+       255
+      ],
+      [
+       220,
+       255,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/ice-fist.png"
+     ]
+    }
+   ]
+  },
+  {
    "id": "fx-plume",
    "w": 36,
    "h": 98,

@@ -10,6 +10,129 @@ fn stage(hero: Hero, range: f32) -> (Duel, Boards) {
     (d, b)
 }
 
+#[test]
+fn ghoul_casts_keep_their_own_cues_across_repeated_frames() {
+    let (mut d, mut b) = stage(Ghoul, 170.);
+    let mut bus = Bus::default();
+    let mut heard = Vec::new();
+    for t in 0..340 {
+        let mut cmd = Command::default();
+        match t {
+            1 | 62 => cmd.buttons = 1 << B,
+            120 => cmd.buttons = 1 << SHIFT,
+            220 | 236 => cmd.buttons = 1 << JUMP,
+            _ => {}
+        }
+        d.step(&mut b, art(), [cmd, Command::default()]);
+        for _ in 0..2 {
+            bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
+                if matches!(
+                    cue,
+                    FrostboneCall | FrostboneRecall | ShadowIn | ShadowOut | GhoulJump | GhoulLand
+                ) {
+                    heard.push(cue);
+                }
+            });
+        }
+    }
+    assert_eq!(
+        heard,
+        [
+            FrostboneCall,
+            FrostboneRecall,
+            ShadowIn,
+            ShadowOut,
+            GhoulJump,
+            GhoulJump,
+            GhoulLand
+        ]
+    );
+    assert_eq!(contact(Ghoul, HitSound::Hound), FrostboneHit);
+    assert_eq!(contact(Ghoul, HitSound::Meteor), VoidboneBlast);
+}
+
+#[test]
+fn varek_bell_tolls_once_per_phase_even_if_the_body_starts_another_move() {
+    for (range, marked) in [(240., true), (525., false)] {
+        let (mut d, mut b) = stage(Varek, range);
+        let mut bus = Bus::default();
+        let mut heard = Vec::new();
+        for t in 0..132 {
+            let cmd = Command {
+                buttons: LOCK
+                    | match t {
+                        1 => 1 << R,
+                        43 => 1 << C,
+                        _ => 0,
+                    },
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            let r = &d.players[0].roster;
+            for _ in 0..2 {
+                bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
+                    let at = match cue {
+                        BellDraw | BellSweep => None,
+                        BellMark => Some(varek::BELL_HIT),
+                        BellLock => Some(varek::BELL_LOCK),
+                        BellJudgment => Some(varek::BELL_STRIKE),
+                        _ => return,
+                    };
+                    if let Some(at) = at {
+                        let f = r.varek.bell.as_ref().unwrap().f;
+                        assert!((at..at + 1.).contains(&f), "{cue:?} f{f}");
+                    }
+                    heard.push(cue);
+                });
+            }
+        }
+        let mut expected = vec![BellDraw, BellSweep];
+        if marked {
+            expected.extend([BellMark, BellLock, BellJudgment]);
+        }
+        assert_eq!(d.players[0].roster.a.uses[C], 1);
+        assert_eq!(heard, expected, "range {range}");
+    }
+}
+
+#[test]
+fn varek_vault_sounds_the_rebound_only_on_the_confirmed_contact() {
+    for (range, rebound) in [(85., true), (200., false)] {
+        let (mut d, mut b) = stage(Varek, range);
+        let mut bus = Bus::default();
+        let mut heard = Vec::new();
+        for t in 0..50 {
+            let cmd = Command {
+                buttons: LOCK | (u16::from(matches!(t, 1 | 17)) << JUMP),
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            let cast = d.players[0].roster.varek.cast;
+            // Read the same view twice, as on a frame presented again
+            // while waiting for the next confirmed network tick.
+            for _ in 0..2 {
+                bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
+                    match cue {
+                        DustLeap => assert_eq!(t, 1),
+                        VaultCast => assert_eq!(t, 17),
+                        VaultLash => assert!(cast.is_some_and(|c| (5. ..6.).contains(&c.f))),
+                        VaultRise => assert!(cast.is_some_and(|c| {
+                            c.kind == varek::Move::Vault && c.hit && (8. ..9.).contains(&c.f)
+                        })),
+                        _ => return,
+                    }
+                    heard.push(cue);
+                });
+            }
+        }
+        let mut expected = vec![DustLeap, VaultCast, VaultLash];
+        if rebound {
+            expected.push(VaultRise);
+        }
+        assert_eq!(heard, expected, "range {range}");
+    }
+}
+
 fn aim_portal(t: u32) -> Command {
     let spot = add(HOME, [43., 102.]);
     let mut cmd = Command::from_keys(&Keys::default(), 0., Some([0., 1.]), Some(spot), false);
@@ -221,7 +344,7 @@ fn only_the_bolt_that_freezes_a_target_has_the_ice_lock_sound() {
 }
 
 #[test]
-fn ice_storm_and_burning_glass_follow_their_visible_beats() {
+fn winter_shatter_and_burning_glass_follow_their_visible_beats() {
     for (hero, button) in [(Colossus, 1 << E), (Kumbaba, HARMONY)] {
         let (mut d, mut b) = stage(hero, 127.);
         let mut bus = Bus::default();
@@ -241,8 +364,8 @@ fn ice_storm_and_burning_glass_follow_their_visible_beats() {
             }
         }
         if hero == Colossus {
-            assert_eq!(cues.len(), 7, "{cues:?}");
-            assert!(cues.windows(2).all(|p| p[1].1 - p[0].1 == 60));
+            // The one burst lands at the end of the 240th frame, counting frame 2.
+            assert_eq!(cues, [(Rime, 241)]);
         } else {
             let heard: Vec<_> = cues.iter().map(|p| p.0).collect();
             assert_eq!(heard, [GlassRise, GlassWave, GlassHit]);
@@ -297,6 +420,35 @@ fn a_void_shield_absorbs_a_fireball_without_a_flame_or_sword_hit() {
 }
 
 #[test]
+fn ultimates_play_the_release_once_and_only_after_windup() {
+    for (hero, expected) in [(Scorch, Detonate), (Colossus, FaultRip)] {
+        for cancel in [false, true] {
+            let (mut d, mut b) = stage(hero, 200.);
+            let mut bus = Bus::default();
+            let mut heard = vec![];
+            for frame in 0..145 {
+                if frame == 7 && cancel {
+                    d.players[0].interrupt_launch();
+                }
+                let cmd = Command {
+                    buttons: LOCK | (u16::from(frame == 1) << R),
+                    ..Default::default()
+                };
+                d.step(&mut b, art(), [cmd, Command::default()]);
+                for _ in 0..2 {
+                    bus.read(&d, Listener::Hero(0, Some(&d)), 0., |fx, _, _, _| {
+                        if fx == expected {
+                            heard.push(fx);
+                        }
+                    });
+                }
+            }
+            assert_eq!(heard, if cancel { vec![] } else { vec![expected] });
+        }
+    }
+}
+
+#[test]
 fn roster_sound_reel() {
     let mut sound = Sound::default();
     sound.record();
@@ -310,6 +462,25 @@ fn roster_sound_reel() {
             76.,
             260,
             &[Punch, IceHook, HammerEnd, FrostHit, Crush],
+        ),
+        (Saya, 74., 205, &[Talon, BootHit, LowSweep]),
+        (Ghoul, 77., 185, &[RakeLeft, RakeRight, RakeHit]),
+        (
+            Varek,
+            94.,
+            245,
+            &[
+                ChainDraw,
+                ChainSnap,
+                ReverseSnap,
+                ArcSnap,
+                ChainHit,
+                StakeDraw,
+                StakeRush,
+                StakeDrive,
+                HunterTurn,
+                HunterLand,
+            ],
         ),
         (Bekonto, 180., 270, &[VenomTip, FrostTip, BlastTip]),
         (
@@ -333,7 +504,7 @@ fn roster_sound_reel() {
                 ..Default::default()
             };
             match hero {
-                StarBoy | Kumbaba | Colossus | Scorch | Elder => {
+                StarBoy | Kumbaba | Colossus | Scorch | Elder | Saya | Varek | Ghoul => {
                     let end = match hero {
                         StarBoy => 133,
                         Scorch => 94,
@@ -346,7 +517,7 @@ fn roster_sound_reel() {
                             cmd.buttons |= 1 << L;
                         }
                     }
-                    if t == 145 && matches!(hero, Colossus | Scorch | Elder) {
+                    if t == 145 && matches!(hero, Colossus | Scorch | Elder | Saya | Varek) {
                         cmd.buttons |= 1 << C;
                     }
                 }

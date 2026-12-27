@@ -11,6 +11,8 @@ pub enum Group {
     ChargedShot,
     Firestorm,
     AirSwords,
+    Feathers,
+    Bicycle,
 }
 
 /// Presentation only. A delayed hit must keep the material of the
@@ -74,8 +76,12 @@ impl Surface {
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Strike {
     pub along: V,
+    /// Origin of the incoming segment, independent of the caster's current
+    /// position. A moving projectile, echo or ground blast can be far away.
+    pub origin: Option<V>,
     pub points: u8,
     pub push: f32,
+    pub pull: bool,
     pub launch: f32,
     pub group: Group,
     pub heavy: bool,
@@ -92,8 +98,10 @@ impl Strike {
     pub fn blow(along: V, points: u8, push: f32, launch: f32) -> Self {
         Self {
             along,
+            origin: None,
             points,
             push,
+            pull: false,
             launch,
             heavy: launch > 0.,
             group: Group::Single,
@@ -105,8 +113,23 @@ impl Strike {
         }
     }
 
+    // A ground pull uses the defender's normal shield and armor checks.
+    // Troops use the same distance, rather than a fixed heavy-hit shove.
+    pub fn draw_in(along: V, distance: f32) -> Self {
+        Self {
+            pull: distance > 0.,
+            sound: HitSound::Heavy,
+            ..Self::blow(along, 2, distance / crate::tempo::court(1.), 0.)
+        }
+    }
+
     pub fn once(mut self, group: Group) -> Self {
         self.group = group;
+        self
+    }
+
+    pub fn from(mut self, origin: V) -> Self {
+        self.origin = Some(origin);
         self
     }
 

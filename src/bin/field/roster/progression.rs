@@ -19,6 +19,20 @@ pub(super) struct Progress {
     pub recent: Option<(u32, u32)>,
     pub leveled: Option<u32>,
 }
+impl Hero {
+    // One source of truth for the HUD, sound previews, bots and purchases.
+    // The first jump is always free. JUMP buys the airborne technique.
+    pub(super) fn slots(self) -> &'static [usize] {
+        match self {
+            Kumbaba => &[L, B, C, Q, E, R, SHIFT, JUMP, 8],
+            _ => &[L, B, C, Q, E, R, SHIFT, JUMP],
+        }
+    }
+    pub(super) fn supports_slot(self, slot: usize) -> bool {
+        self.slots().contains(&slot)
+    }
+}
+
 impl Progress {
     pub fn level(self) -> usize {
         THRESHOLDS.partition_point(|&at| self.xp >= at)
@@ -28,7 +42,7 @@ impl Progress {
     }
     pub fn has(self, key: usize) -> bool {
         // Glass Cataclysm is Kumbaba's bonus cast on Tab. It comes with
-        // Sand Flurry, leaving exactly seven purchases on every character.
+        // Sand Flurry and never costs an extra point.
         let slot = if key == 8 { R } else { key };
         slot == L || (slot <= JUMP && self.learned & (1 << slot) != 0)
     }
@@ -37,6 +51,12 @@ impl Progress {
             && !self.has(slot)
             && self.points() > 0
             && (slot != R || self.level() >= ULT_LEVEL)
+    }
+    pub fn available_for(self, hero: Hero, slot: usize) -> bool {
+        hero.supports_slot(slot) && self.available(slot)
+    }
+    pub fn learn_for(&mut self, hero: Hero, slot: usize) -> bool {
+        hero.supports_slot(slot) && self.learn(slot)
     }
     pub fn learn(&mut self, slot: usize) -> bool {
         if !self.available(slot) {
@@ -65,7 +85,7 @@ impl Progress {
     }
 
     pub fn restrict(self, k: &mut Keys, a: &mut Arena) {
-        a.basic_jump_only = !self.has(JUMP);
+        a.basic_jump_only = !a.hero.supports_slot(JUMP) || !self.has(JUMP);
         self.filter(k, a.z);
     }
     pub fn filter(self, k: &mut Keys, z: f32) {
@@ -87,16 +107,23 @@ impl Progress {
         if self.points() == 0 {
             return None;
         }
-        let order = match hero {
-            Kumbaba => [Q, C, SHIFT, R, JUMP, B, E],
-            Scorch => [Q, E, SHIFT, R, C, B, JUMP],
-            Abaraku => [B, C, Q, R, E, SHIFT, JUMP],
-            Colossus => [C, SHIFT, Q, R, E, B, JUMP],
-            Bekonto => [C, Q, SHIFT, R, B, E, JUMP],
-            StarBoy => [E, C, SHIFT, R, B, Q, JUMP],
-            Elder => [C, B, Q, R, E, SHIFT, JUMP],
+        let order: &[usize] = match hero {
+            Kumbaba => &[Q, C, SHIFT, R, JUMP, B, E],
+            Scorch => &[Q, E, SHIFT, R, C, B, JUMP],
+            Abaraku => &[B, C, Q, R, E, SHIFT, JUMP],
+            Colossus => &[C, JUMP, E, R, SHIFT, Q, B],
+            Bekonto => &[C, Q, SHIFT, R, B, E, JUMP],
+            StarBoy => &[E, C, SHIFT, R, B, Q, JUMP],
+            Elder => &[C, B, Q, R, E, SHIFT, JUMP],
+            // Sweep a formation before chasing a champion down the lane.
+            Saya => &[Q, C, SHIFT, R, B, E, JUMP],
+            Varek => &[Q, E, B, R, SHIFT, C, JUMP],
+            Ghoul => &[B, Q, E, R, SHIFT, C, JUMP],
         };
-        order.into_iter().find(|&slot| self.available(slot))
+        order
+            .iter()
+            .copied()
+            .find(|&slot| self.available_for(hero, slot))
     }
 
     #[cfg(test)]
@@ -112,6 +139,46 @@ impl Progress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn varek_unlocks_doom_bell_at_four_and_keeps_vault() {
+        let mut p = Progress::default();
+        for (xp, skill) in THRESHOLDS.into_iter().zip([Q, E, B, R, SHIFT, C, JUMP]) {
+            p.xp = xp;
+            if p.level() < ULT_LEVEL {
+                assert!(!p.learn_for(Varek, R));
+                assert_eq!(p.points(), 1);
+            }
+            assert_eq!(p.bot_pick(Varek), Some(skill));
+            assert!(p.learn_for(Varek, skill));
+            assert_eq!(p.points(), 0);
+        }
+        assert!(p.has(JUMP) && p.has(R));
+        assert_eq!(p.bot_pick(Varek), None);
+        assert!(!Varek.supports_slot(8));
+    }
+
+    #[test]
+    fn saya_bot_learns_all_seven_skills_in_order() {
+        let mut p = Progress::default();
+        for (xp, skill) in THRESHOLDS.into_iter().zip([Q, C, SHIFT, R, B, E, JUMP]) {
+            p.xp = xp;
+            assert_eq!(p.bot_pick(Saya), Some(skill));
+            assert!(p.learn(skill));
+            assert_eq!(p.bot_pick(Saya), None);
+        }
+    }
+
+    #[test]
+    fn colossus_bot_unlocks_skyfall_and_winter_before_fault_line() {
+        let mut p = Progress::default();
+        for (xp, skill) in THRESHOLDS.into_iter().zip([C, JUMP, E, R, SHIFT, Q, B]) {
+            p.xp = xp;
+            assert_eq!(p.bot_pick(Colossus), Some(skill));
+            assert!(p.learn(skill));
+            assert_eq!(p.bot_pick(Colossus), None);
+        }
+    }
+
     #[test]
     fn points_can_be_banked_and_ultimate_is_never_automatic() {
         let mut p = Progress::default();

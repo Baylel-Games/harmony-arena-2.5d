@@ -311,6 +311,7 @@ pub struct HeroKeys {
     pub guard_held: bool,
     pub change: bool,
     pub harmony: bool,
+    pub interact: bool,
     pub spar: bool,
     pub choose: u8,
     pub number: u8,
@@ -558,6 +559,24 @@ pub fn follow(center: &mut [f32; 2], to: [f32; 2], dt: f32) {
 pub fn fit(picture: (u32, u32), window: (u32, u32)) -> f32 {
     let by = (window.0 as f32 / picture.0.max(1) as f32).min(window.1 as f32 / picture.1.max(1) as f32);
     if by >= 1.0 { by.floor() } else { by.max(1e-3) }
+}
+
+// Keep the arena's smallest usable HUD visible when the window shrinks.
+// Prefer whole pixels. Below native size, centre the minimum picture and
+// shrink it uniformly instead of letting a very narrow window crop cards.
+fn window_picture(window: (u32, u32), fixed: Option<(u32, u32)>, preferred: f32, hero: bool) -> ((u32, u32), f32) {
+    if let Some(size) = fixed {
+        return (size, fit(size, window));
+    }
+    let minimum = (320, 180);
+    let scale = if hero { preferred.min(fit(minimum, window).max(1.0)) } else { preferred };
+    let pixels = |n: u32| ((n as f32 / scale).floor() as u32).max(1);
+    let size = (pixels(window.0), pixels(window.1));
+    if hero && (size.0 < minimum.0 || size.1 < minimum.1) {
+        let size = (size.0.max(minimum.0), size.1.max(minimum.1));
+        return (size, fit(size, window));
+    }
+    (size, scale)
 }
 
 /// A camera middle moved, if need be, to where its picture shows nothing past the world's edge. Where the world is
@@ -1192,8 +1211,8 @@ impl App<'_> {
         let info = adapter.get_info();
         println!("adapter: {} ({:?}), window format {:?}", info.name, info.backend, config.format);
         let Setup { mut scene, play, tour, keep_in, scale, tilt, lighting, size } = (self.make)(&self.args, &self.assets)?;
-        // Arena zoom is part of gameplay. Keep the requested render pixel
-        // scale intact even if a command-line or web argument sets --scale.
+        // Arena zoom is part of gameplay. Only the window size can reduce
+        // the preferred scale, never a command-line or web argument.
         let hero_mode = play.as_ref().is_some_and(|p| p.hero_controls());
         let scale = if hero_mode { scale } else { self.args.scale.unwrap_or(scale) };
         // Windows cascades new windows and can leave the bottom skill row
@@ -1302,7 +1321,8 @@ impl Demo {
         let still = locked || self.play.as_ref().is_some_and(|play| play.fixed_camera());
         let spin = if hero_mode && !locked { (held(KeyCode::KeyX) - held(KeyCode::KeyZ) + pad.spin).clamp(-1.,1.) } else if still { 0.0 } else { (held(KeyCode::KeyE) - held(KeyCode::KeyQ) + pad.spin).clamp(-1.0, 1.0) };
         if !still {
-            self.tilt = (self.tilt + (held(KeyCode::KeyT) - held(KeyCode::KeyG) + pad.tilt).clamp(-1.0, 1.0) * 25.0 * dt).clamp(MIN_TILT, 90.0);
+            let down = if hero_mode { 0. } else { held(KeyCode::KeyG) };
+            self.tilt = (self.tilt + (held(KeyCode::KeyT) - down + pad.tilt).clamp(-1.0, 1.0) * 25.0 * dt).clamp(MIN_TILT, 90.0);
         }
         self.pressed = [self.pressed[0] || pad.primary, self.pressed[1] || pad.secondary, self.pressed[2] || (pad.restart && !has_menu)];
         let mut skills = std::mem::take(&mut self.skills);
@@ -1311,6 +1331,17 @@ impl Demo {
         }
         let mut ui_in = self.ui_in.take_for_frame(self.cursor, hero_mode);
         let cursor = ui_in.pointer;
+        // Resolve this frame's viewport before processing a press. A resize
+        // can change the scale since the last picture was presented.
+        let window = (self.config.width, self.config.height);
+        let (size, scale) = window_picture(window, self.fixed, self.scale, hero_mode);
+        self.renderer.resize(size);
+        let (w, h) = self.renderer.size();
+        let on_screen = [(w as f32 * scale).min(window.0 as f32), (h as f32 * scale).min(window.1 as f32)];
+        let corner = [((window.0 as f32 - on_screen[0]) * 0.5).floor(), ((window.1 as f32 - on_screen[1]) * 0.5).floor()];
+        self.renderer.blit_area = Some([corner[0], corner[1], on_screen[0], on_screen[1]]);
+        let picture_pointer = cursor.map(|p| [(p[0] - corner[0]) / scale, (p[1] - corner[1]) / scale])
+            .filter(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] < w as f32 && p[1] < h as f32);
         ui_in.up |= pad.up;
         ui_in.down |= pad.down;
         ui_in.left |= pad.left;
@@ -1318,12 +1349,7 @@ impl Demo {
         ui_in.held = self.held.mouse_down;
         ui_in.pan_held = hero_mode && self.held.middle_down && self.cursor.is_some();
         if hero_mode && ui_in.click {
-            if let (Some([x, y]), Some([left, top, w, h])) = (cursor, self.renderer.blit_area) {
-                let (pw, ph) = self.renderer.size();
-                if w > 0. && h > 0. {
-                    hero.click_at = Some([(x - left) * pw as f32 / w, (y - top) * ph as f32 / h]);
-                }
-            }
+            hero.click_at = picture_pointer;
         }
         ui_in.dt = dt;
         ui_in.accept |= pad.primary;
@@ -1398,16 +1424,6 @@ impl Demo {
 
         // the game may have tilted the camera
         let (squash, spacing) = tilted(self.tilt);
-        // The picture is the largest that fits the window at a whole `scale` screen px to the px, drawn in the
-        // middle of it: stretched over the whole window, some columns of px would come out narrower than others.
-        // A picture of a fixed size is drawn as large as fits.
-        let scale = self.fixed.map_or(self.scale, |fixed| fit(fixed, (self.config.width, self.config.height)));
-        let size = self.fixed.unwrap_or((((self.config.width as f32 / scale).floor() as u32).max(1), ((self.config.height as f32 / scale).floor() as u32).max(1)));
-        self.renderer.resize(size);
-        let (w, h) = self.renderer.size();
-        let on_screen = [(w as f32 * scale).min(self.config.width as f32), (h as f32 * scale).min(self.config.height as f32)];
-        let corner = [((self.config.width as f32 - on_screen[0]) * 0.5).floor(), ((self.config.height as f32 - on_screen[1]) * 0.5).floor()];
-        self.renderer.blit_area = Some([corner[0], corner[1], on_screen[0], on_screen[1]]);
         if self.keep_in && !directed {
             self.center = keep_in(self.center, [w as f32, h as f32], self.angle, squash, self.scene.world);
         }
@@ -1441,7 +1457,7 @@ impl Demo {
                 ui_in.pointer = cursor.map(|c| [c[0] / k, c[1] / k]);
                 self.ui.clear_screen(window, k, [corner[0], corner[1], on_screen[0], on_screen[1]], scale);
             } else {
-                ui_in.pointer = cursor.map(|c| [(c[0] - corner[0]) / scale, (c[1] - corner[1]) / scale]).filter(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] < w as f32 && p[1] < h as f32);
+                ui_in.pointer = picture_pointer;
                 self.ui.clear([w as f32, h as f32]);
             }
             self.ui.view = View { center, angle, squash, rise: spacing };
@@ -1682,6 +1698,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyE => { demo.skills[1] = true; return; }
                         KeyCode::KeyR => { demo.pressed[1] = true; return; }
                         KeyCode::KeyC => { demo.hero_keys.giant = true; return; }
+                        KeyCode::KeyG => { demo.hero_keys.interact = true; return; }
                         KeyCode::KeyH => { demo.hero_keys.change = true; return; }
                         KeyCode::F7 => { demo.hero_keys.online = 1; return; }
                         KeyCode::F8 => { demo.hero_keys.online = 2; return; }
@@ -1700,6 +1717,9 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::Backspace => { demo.hero_keys.reset = true; return; }
                         KeyCode::Digit0 => { demo.hero_keys.selector = true; return; }
                         KeyCode::Digit7 => { demo.hero_keys.choose = 7; return; }
+                        KeyCode::Digit8 => { demo.hero_keys.choose = 8; return; }
+                        KeyCode::Digit9 => { demo.hero_keys.choose = 9; return; }
+                        KeyCode::KeyN => { demo.hero_keys.choose = 10; return; }
                         _ if [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6].contains(&code) => {
                             demo.hero_keys.choose = match code {
                                 KeyCode::F1 => 1, KeyCode::F2 => 2, KeyCode::F3 => 3,
@@ -2007,6 +2027,20 @@ mod tests {
         held.filter(PadState::default(), false);
         assert_eq!(held.filter(pad, false).mv, pad.mv);
         assert!(held.press(KeyCode::KeyA, false, &mut ui));
+    }
+
+    #[test]
+    fn arena_picture_fits_narrow_windows_and_keeps_fixed_and_wide_scales() {
+        let arena = |window| window_picture(window, None, 2.0, true);
+        assert_eq!(arena((414, 736)), ((414, 736), 1.0));
+        assert_eq!(arena((640, 1440)), ((320, 720), 2.0));
+        assert_eq!(arena((640, 360)), ((320, 180), 2.0));
+        assert_eq!(arena((961, 541)), ((480, 270), 2.0));
+        assert_eq!(arena((639, 360)), ((639, 360), 1.0));
+        assert_eq!(arena((800, 359)), ((800, 359), 1.0));
+        assert_eq!(arena((240, 460)), ((320, 460), 0.75));
+        assert_eq!(window_picture((414, 736), None, 2.0, false), ((207, 368), 2.0));
+        assert_eq!(window_picture((400, 800), Some((800, 450)), 2.0, true), ((800, 450), 0.5));
     }
 
     #[test]

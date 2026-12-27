@@ -36,11 +36,20 @@ fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, 
     }
 }
 
+// The full roster now includes all 776 Ghoul poses as well as Varek.
+// Allow 192 MiB for their combined RGBA8 upload. The required adapter
+// dimension stays at 8192, already required by the atlas width.
+pub(super) fn check_atlas_budget(a: &Assets) {
+    assert_eq!(a.atlas.len(), (a.atlas_h * susuki::assets::ATLAS_W * 4) as usize);
+    assert!(a.atlas.len() <= 192 * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+    assert!(a.atlas_h <= susuki::assets::ATLAS_W);
+}
+
 #[test]
 fn atlas_and_state_changes() {
     let (mut scene, mut f) = start();
     println!("Atlas {} x {}", susuki::assets::ATLAS_W, art().atlas_h);
-    assert!(art().atlas_h <= 4096);
+    check_atlas_budget(art());
     for (n, i) in f.clips.iter().enumerate() {
         let clip = &art().defs[*i];
         let count = [24, 20, 16][n];

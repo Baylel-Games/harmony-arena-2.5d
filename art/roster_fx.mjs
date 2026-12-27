@@ -260,10 +260,10 @@ asset('masonry',26,34,48,v=>{
   }
 })
 asset('rubble',18,18,9,v=>v.loft([[0,0,0,5,4],[2,0,0,8,6],[9,0,1,6,6],[11,-1,1,4,5]],stone,4))
-// Clenched fist. Each curled finger has an individual knuckle, hot joint
-// and dark seam. Keep the brightest ramp for lava flowing over the skin.
+// Clenched fist. A shared sculpt keeps the four knuckles, curled fingers
+// and thumb readable in both the forward and upward attacks.
 const forge=swatch('590f22 9c1521 d72d0e f5530a ff8213 ffba22 ffdf56 fff7ae')
-asset('fist',96,136,51,v=>{
+function clenched(v,forge){
   const molten=(x,y,z,nx,ny,nz)=>{
     const rim=(.42*ny+.77*nz-.54*nx)/(hypot(nx,ny,nz)||1)
     const vein=sin(x*.57+sin(y*.19+z*.13)*2)+.55*cos(y*.36-z*.51)+.38*sin(x*.93+z*.36-y*.37)
@@ -274,7 +274,7 @@ asset('fist',96,136,51,v=>{
   v.ball(0,8,35,33,29,18,molten)
   for(let i=0;i<4;i++){
     const x=(i-1.5)*18, y=[28,34,37,33][i], z=[41,45,47,44][i]
-    // Brick-red valleys remain visible even after the warm point light.
+    // Keep dark seams visible even under the brightest point light.
     v.rod([x*.78,-12,39],[x,y,z],11.2,10.5,forge[0])
     v.rod([x*.77,-16,41],[x,y,z+1.4],9.5,8.7,molten)
     v.rod([x,y,z],[x,y+1,25],9.45,8.35,molten)
@@ -287,7 +287,20 @@ asset('fist',96,136,51,v=>{
   }
   v.chain([[28,-5,32,11],[34,16,24,10.5],[25,32,17,9],[5,35,17,9]],molten)
   v.chain([[36,-2,32,1],[44,16,25,2],[32,33,20,1.75],[10,40,13,.4]],forge[6])
-},forge.slice(2))
+}
+asset('fist',96,136,51,v=>clenched(v,forge),forge.slice(2))
+// Reorient the sculpt before voxelization so slices emerge from the
+// ground at full width. The gauntlet's cuff anchors the wrist below it.
+asset('ice-fist',96,84,66,v=>{
+  const upright=([x,y,z])=>[x,34-z+y*.15,48+y]
+  v.loft([[0,0,-8,29,25],[16,0,-6,26,21],[40,0,-3,21,16]],cold,4)
+  v.loft([[6,0,-7,31,26],[11,0,-6,31,26],[16,0,-5,25,22]],glacier,4)
+  clenched({
+    rod:(a,b,...rest)=>v.rod(upright(a),upright(b),...rest),
+    ball:(x,y,z,w,h,d,m)=>v.ball(...upright([x,y,z]),w,d,h,m),
+    chain:(path,m)=>v.chain(path.map(p=>[...upright(p),p[3]]),m)
+  },glacier)
+},glacier.slice(5))
 // A curling tongue seen edge-on in the wake. Sculpted in local +Y,
 // tapering backwards so its leading edge can be attached to a knuckle.
 asset('plume',36,98,22,v=>{

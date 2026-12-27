@@ -557,5 +557,70 @@ stack('ward',64,60,55,v=>{
 // Two translucent discs ground feet without changing engine shadows.
 stack('contact',46,42,2,v=>v.ball(0,0,0.5,20,17,1.12,dark[0]))
 stack('lucent',12,12,5,v=>v.ball(0,0,2.8,4,4,2.45,light))
+
+// Healing springs. The team enamel wraps the stone basin, while the
+// water, floating cross and their animation have separate clocks.
+for (let id=0;id<2;id++) {
+  const cloth=teams[id], gem=gems[id]
+  stack('spring-'+names[id],80,80,27,v=>{
+    lathe(v,[[0,36],[4,36],[7,32],[9,32]],stone,2.35)
+    lathe(v,[[6,33],[8,34],[10,32]],brass)
+    lathe(v,[[9,32],[13,31],[15,34]],cloth)
+    lathe(v,[[14,35],[16,35],[18,33]],marble)
+    ring(v,31,18,1.4,brass)
+    // Alternate cut stones, with bronze leaf spurs and coloured lenses.
+    for(let i=0;i<8;i++){
+      const a=i*PI/4, c=cos(a), s=sin(a)
+      ring(v,34,17,1.6,i%2?stone:marble,a+.036,a+PI/4-.036,8)
+      v.rod([c*34,s*34,4],[c*34,s*34,17],3.7,3.1,brass)
+      v.ball(c*34,s*34,18,3.6,3.6,3.4,cloth)
+      v.ball(c*34,s*34,19,2.35,2.35,2.8,gem[5])
+      if(i%2)petal(v,a,30,17,2.15,brass)
+    }
+    // The part below the surface stays visible while recharging.
+    lathe(v,[[16,29],[17.6,29]],dark)
+    lathe(v,[[17,27],[18.4,27]],cloth)
+    lathe(v,[[17,10],[22,9],[26,5],[29,6],[33,12],[35,12]],marble)
+    lathe(v,[[21,10],[23,9],[24,7]],brass)
+    lathe(v,[[27,6],[30,8],[32,11]],cloth)
+    ring(v,11,35,1.85,brass)
+    lathe(v,[[35,10],[37,9]],gem[3])
+  })
+}
+// A single loop shared by both teams. Stagger foam passing through the
+// parabolic streams so the streams remain continuous at the loop seam.
+stack('spring-water',60,60,26,(v,i)=>{
+  const t=i/12
+  lathe(v,[[0,28],[1.6,28]],(x,y)=>{
+    const r=hypot(x,y)
+    if(r<9)return null
+    const wave=sin(r*.82-t*TAU+2*sin(4*Math.atan2(x,y)))
+    return lagoon[wave>.91?5:wave>.35?4:wave>-.72?3:2]
+  })
+  for(let j=0;j<4;j++){
+    const angle=j*PI*.5+PI*.25, c=cos(angle), s=sin(angle)
+    const jet=u=>{
+      const r=5+18*u
+      return [c*r,s*r,20*(1-u)+23*u*(1-u)*4]
+    }
+    const path=[]
+    for(let k=0;k<=14;k++) path.push([...jet(k/14),2.25-.82*k/14])
+    v.chain(path,lagoon[4])
+    for(let k=0;k<4;k++){
+      const u=(t+j*.37+k/4)%1
+      const [x,y,z]=jet(u)
+      v.ball(x,y,z+.9,1.78,1.78,1.55,k%2?lagoon[6]:light)
+      const a=k*2.39+j
+      const high=1+u*(1-u)*32
+      v.ball(23*c+u*5*cos(a),23*s+u*5*sin(a),high,1.6,1.6,1.84,lagoon[6])
+    }
+  }
+},12)
+stack('spring-cross',32,12,22,v=>{
+  for(const [w,d,y,mat] of [[5.6,14,0,dark],[4.4,12.5,1.8,brass],[3.3,11,3.4,light]]){
+    box(v,0,y,15-w,d,1.65,w*2,mat)
+    box(v,0,y,15-d,w,1.65,d*2,mat)
+  }
+})
 writeFileSync(out+'objects.json',JSON.stringify({refs:[{turn:35,t:1.3},{turn:200,t:2.7},{turn:0,t:0}],background:[26,31,39],objects},null,1)+'\n')
 console.log(objects.length+' Twin Gates sculpted objects, '+objects.map(o=>o.paints[0].frames.length).reduce((a,b)=>a+b)+' sheets')

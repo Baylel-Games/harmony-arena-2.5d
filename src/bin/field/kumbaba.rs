@@ -49,9 +49,10 @@ const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
 const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
-// Ground swings are forward sectors. Scaling their radius doubles both
-// reach and lateral coverage without changing the cone or the target body.
-const SLASH_SCALE: f32 = 2.;
+// The same radius controls forward reach, lateral reach and the sand arc.
+// The target's own body and the forward step do not scale with the blade.
+const SLASH_SCALE: f32 = 1.5;
+const CLEAVE: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -217,6 +218,7 @@ pub struct Ward {
     pub(crate) private_blade: Option<Object>,
     flash: f32,
     momentum: f32,
+    slash_charge: Option<f32>,
     still: f32,
     pub(crate) cooldown: [f32; 9],
     casts: [u32; 9],
@@ -290,6 +292,7 @@ impl Ward {
             private_blade: None,
             flash: 0.,
             momentum: 0.,
+            slash_charge: None,
             still: 0.,
             cooldown: [0.; 9],
             casts: [0; 9],
@@ -355,6 +358,7 @@ impl Ward {
         self.origin = p;
         self.axis = d;
         self.struck = 0;
+        self.slash_charge = None;
         self.act = act;
         self.time = 0.;
         self.previous = None;
@@ -379,6 +383,7 @@ impl Ward {
     }
     fn finish(&mut self) {
         self.flurry_locks = FlurryLocks::default();
+        self.slash_charge = None;
         self.act = Free;
         self.time = 0.;
         self.previous = None;
@@ -441,8 +446,8 @@ impl Ward {
             _ => 0,
         }
     }
-    fn slash_radius(&self, step: u8) -> f32 {
-        (75. + step as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * self.momentum)
+    fn slash_radius(step: u8, charge: f32) -> f32 {
+        (75. + step as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * charge)
     }
     // Holding attack during a swing requests the next cut. Plan using the
     // blade alone, leaving the target's body and the forward step as margin.
@@ -452,7 +457,7 @@ impl Ward {
             Recover(i) if self.time < 0.24 => i + 1,
             _ => 0,
         };
-        self.slash_radius(next)
+        Self::slash_radius(next, self.momentum)
     }
     pub(crate) fn action_detail(&self) -> (bool, bool, u32) {
         (
@@ -594,9 +599,10 @@ impl Ward {
                     d
                 };
                 self.start(a, p, dir);
-                self.vanish = 0.;
                 self.buffer = 0.;
-                if a == Rush {
+                if a != Rush {
+                    self.vanish = 0.;
+                } else if !self.concealed() {
                     self.spawn(Pulse, p, dir, 0.42)
                 }
                 return;
@@ -664,7 +670,60 @@ impl Ward {
             .min_by(|a, b| a.1.total_cmp(&b.1))
     }
 
-    fn area(&mut self, c: &mut Combat, world: &World, p: V, r: f32, front: bool) {
+    fn slash(&mut self, c: &mut Combat, p: V, step: u8) {
+        let charge = self.slash_charge.unwrap_or(self.momentum);
+        let reach = Self::slash_radius(step, charge) + 14.;
+        let preferred = self.hero_targets | c.lane_targets;
+        let mut hits: crate::HitMask = 0;
+        let mut primary = None;
+        for (i, &t) in self.targets.iter().enumerate() {
+            let bit = 1 << i;
+            let delta = sub(t, p);
+            let distance = len(delta);
+            // A body in the front row can be cleaved through. Cover cannot.
+            if self.struck & bit != 0
+                || distance > reach
+                || dot(delta, self.axis) <= distance * 0.20
+                || !clear(&self.terrain, p, t, 2.)
+            {
+                continue;
+            }
+            hits |= bit;
+            // Rank heroes and soldiers together, then use the nearest other
+            // target (e.g. a lone tower). Slot breaks exact distance ties.
+            let key = (preferred & bit == 0, distance, i);
+            if self.struck == 0 && primary.is_none_or(|old| key < old) {
+                primary = Some(key);
+            }
+        }
+        if hits == 0 {
+            return;
+        }
+        // The hit window spans several ticks. Spend Momentum only once and
+        // keep this cut's original reach and damage for late cleave hits.
+        if self.struck == 0 {
+            self.slash_charge = Some(std::mem::take(&mut self.momentum));
+        }
+        self.struck |= hits;
+        let full = [12., 12., 18.][step as usize] * (1. + 0.60 * charge);
+        let strike = if step == 2 {
+            Strike::blow(self.axis, 1, 100., 1120.)
+        } else {
+            Strike::blow(self.axis, 1, 22., 0.)
+        };
+        while hits != 0 {
+            let i = hits.trailing_zeros() as usize;
+            hits &= hits - 1;
+            let amount = if primary.is_some_and(|(_, _, id)| id == i) {
+                full
+            } else {
+                full * CLEAVE
+            };
+            self.hit(c, i, amount, strike);
+        }
+    }
+
+    fn area(&mut self, c: &mut Combat, world: &World, p: V, r: f32) {
         for i in 0..self.targets.len() {
             let t = self.targets[i];
             let delta = sub(t, p);
@@ -674,7 +733,6 @@ impl Ward {
             }
             if self.struck & (1 << i) == 0
                 && len(delta) <= r + 14.
-                && (!front || dot(delta, self.axis) > len(delta) * 0.20)
                 && clear(
                     if self.act == Whirl {
                         &self.terrain
@@ -688,11 +746,6 @@ impl Ward {
             {
                 self.struck |= 1 << i;
                 let amount = match self.act {
-                    Slash(n) => {
-                        let boost = 1. + 0.60 * self.momentum;
-                        self.momentum = 0.;
-                        [12., 12., 18.][n as usize] * boost
-                    }
                     Rush => 10.,
                     Whirl => {
                         if dot(delta, side(self.axis)).abs() > 9.2 {
@@ -705,8 +758,6 @@ impl Ward {
                     _ => unreachable!(),
                 };
                 let strike = match self.act {
-                    Slash(2) => Strike::blow(self.axis, 1, 100., 1120.),
-                    Slash(_) => Strike::blow(self.axis, 1, 22., 0.),
                     Rush => Strike::blow(self.axis, 1, 80., 0.),
                     Whirl => Strike::blow(delta, 2, 112., 1140.),
                     Cyclone => Strike::blow(delta, 1, 0., 640.),
@@ -1011,10 +1062,11 @@ impl Ward {
                     }
                 }
                 if crossed(t, open + 0.036) {
-                    self.spawn(Cut([-0.34, 0.64, -0.83][n]), *p, axis, 0.22);
+                    let charge = self.slash_charge.unwrap_or(self.momentum);
+                    self.spawn(Cut([-0.34, 0.64, -0.83][n], charge), *p, axis, 0.22);
                 }
                 if (open..=close).contains(&t) {
-                    self.area(c, world, *p, self.slash_radius(i), true)
+                    self.slash(c, *p, i)
                 }
                 if t + 0.0001 >= self.tracks[SWINGS[n]].duration {
                     if i < 2 {
@@ -1070,7 +1122,7 @@ impl Ward {
                     } else {
                         tempo::court(340.)
                     };
-                    self.area(c, world, *p, r - 14., false);
+                    self.area(c, world, *p, r - 14.);
                 }
                 if ground && self.time >= WHIRL_END && t - dt < WHIRL_END {
                     *p = world.push_out(*p, RADIUS, HEIGHT);
@@ -1125,10 +1177,13 @@ impl Ward {
                     self.axis,
                     dt.min(2.8 + dt - t).max(0.) * RUSH_RANGE / 2.8,
                 );
-                self.area(c, world, *p, 24., false);
-                self.scatter(&mut c.fire, *p, 7., 1, 38.);
-                if t == dt || (t * 17.).floor() > ((t - dt) * 17.).floor() {
-                    self.spawn(Wake, *p, self.axis, 0.21)
+                self.area(c, world, *p, 24.);
+                // Rush afterimages are public, so they must not trace a hidden body.
+                if !self.concealed() {
+                    self.scatter(&mut c.fire, *p, 7., 1, 38.);
+                    if t == dt || (t * 17.).floor() > ((t - dt) * 17.).floor() {
+                        self.spawn(Wake, *p, self.axis, 0.21)
+                    }
                 }
                 if t >= 2.8 || !ok {
                     self.finish()

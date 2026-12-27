@@ -6,18 +6,20 @@ const forest_canopy = false;
 // world-space distance works for wide arena shots and the lane camera.
 fn group_markers(world:vec2<f32>, base:vec3<f32>) -> vec3<f32> {
   var tile=base;
-  for (var i=0u; i<4u; i++) {
-    let actor=g.pushers[12u+i];
+  for (var i=0u; i<min(u32(g.world.z),6u); i++) {
+    let actor=g.pushers[10u+i];
     let d=world-actor.xy;
     if(actor.z>0. && dot(d,d)<2116.) {
       let foot=length(d/vec2<f32>(23.,14.));
       if(foot<1.){ tile*=select(.72,.49,foot<.73); }
       if(g.shadow.y<0.) {
-        let own=actor.w>=4.;
-        let id=u32(actor.w)&3u;
+        let own=actor.w>=8.;
+        let id=u32(actor.w)&7u;
         var hue=select(vec3<f32>(103.,234.,216.),vec3<f32>(255.,133.,110.),id==1u);
         if(id==2u){hue=vec3<f32>(252.,195.,112.);}
         if(id==3u){hue=vec3<f32>(191.,165.,255.);}
+        if(id==4u){hue=vec3<f32>(149.,220.,112.);}
+        if(id==5u){hue=vec3<f32>(126.,180.,255.);}
         let rim=abs(length(d)-25.)*g.view.w;
         if(rim<2.1){tile*=.49;}
         if(rim<select(.92,1.52,own)){tile=mix(tile,hue,.95);}

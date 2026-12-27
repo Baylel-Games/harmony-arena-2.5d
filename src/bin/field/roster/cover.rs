@@ -48,7 +48,7 @@ impl Field {
         } else if panels(FULL).any(|(_, c)| {
             c.distance(self.position) < RADIUS + 2.
                 || a.foes.iter().any(|f| c.distance(f.p) < 17.)
-                || a.block.is_some_and(|(p, _)| c.distance(p) < 27.)
+                || a.ice_wall.standing().any(|(_, p, _)| c.distance(p) < 27.)
         }) {
             a.say("CLEAR THE WALL AREA");
             return;
@@ -62,6 +62,9 @@ impl Field {
 
 impl Arena {
     pub(super) fn flush(&self, fire: &mut fire::Fire) {
+        if self.hero == Varek {
+            self.carry_varek(&mut fire.pieces);
+        }
         if self.hero.new_kit() && self.knock.is_none() {
             if let Some(pair) = self.aimed_stride(self.current()) {
                 fire.pieces.push(pair.legs);
@@ -85,7 +88,10 @@ impl Arena {
         for i in 0..=steps {
             let at = offset(self.p, axis, (i as f32 * 2.).min(distance));
             if self.foes.iter().any(|f| dist(f.p, at) < radius + 15.)
-                || self.block.is_some_and(|(b, _)| dist(b, at) < radius + 19.)
+                || self
+                    .ice_wall
+                    .standing()
+                    .any(|(_, b, _)| dist(b, at) < radius + 19.)
             {
                 return;
             }
