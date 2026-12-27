@@ -94,6 +94,7 @@ struct Practice {
     pet: Option<Pet>,
     imps: Vec<Imp>,
     fx: Vec<Burst>,
+    pending_mark: Option<usize>,
     mark: Option<usize>,
     hunt: f32,
     bonus: bool,
@@ -170,6 +171,7 @@ impl Practice {
             pet: None,
             imps: Vec::new(),
             fx: Vec::new(),
+            pending_mark: None,
             mark: None,
             hunt: 0.,
             bonus: false,
@@ -362,8 +364,19 @@ impl Practice {
         }
         self.sounds.play(Cue::Impact)
     }
+    fn clear_hunt(&mut self) {
+        self.mark = None;
+        self.hunt = 0.;
+        self.bonus = false;
+    }
     fn cast(&mut self, slot: usize) {
-        let d = sub(self.aim, self.pos);
+        let aim = if slot == 2 {
+            let Some(i) = self.pending_mark else { return };
+            self.foes[i].pos
+        } else {
+            self.aim
+        };
+        let d = sub(aim, self.pos);
         self.heading = if len(d) > 1. && slot != 5 && slot != 6 {
             facing(d)
         } else {
@@ -434,6 +447,18 @@ impl Practice {
         ];
         if let Some(slot) = pressed.iter().position(|v| *v) {
             if self.cd[slot] <= 0.15 {
+                if slot == 2 {
+                    // Keep the same victim through both the input buffer and the pointing pose.
+                    self.pending_mark = (0..self.foes.len())
+                        .filter(|&i| self.foes[i].hp > 0.)
+                        .min_by(|&i, &j| {
+                            len(sub(self.foes[i].pos, self.aim))
+                                .total_cmp(&len(sub(self.foes[j].pos, self.aim)))
+                        });
+                    if self.pending_mark.is_none() {
+                        return;
+                    }
+                }
                 self.buffer = Some((slot, 0.17))
             }
         }
@@ -471,12 +496,11 @@ impl Practice {
                 self.burst(self.summon, 2., Kind::Summon)
             }
             4 if crossed(0.27) => {
-                self.mark = (0..2).filter(|&i| self.foes[i].hp > 0.).min_by(|&i, &j| {
-                    len(sub(self.foes[i].pos, self.aim))
-                        .total_cmp(&len(sub(self.foes[j].pos, self.aim)))
-                });
-                self.hunt = 4.;
-                self.bonus = true;
+                if let Some(i) = self.pending_mark.take() {
+                    self.mark = Some(i);
+                    self.hunt = 4.;
+                    self.bonus = true;
+                }
             }
             5 if crossed(0.45) => {
                 for claw in [1, 2] {
@@ -494,8 +518,8 @@ impl Practice {
                 self.burst(self.goal, 4., Kind::Root);
                 for i in 0..2 {
                     if len(sub(self.goal, self.foes[i].pos)) <= 68. && self.foes[i].hp > 0. {
-                        self.damage(i, 15.);
                         self.foes[i].root = 1.1;
+                        self.damage(i, 15.);
                     }
                 }
             }
@@ -542,8 +566,8 @@ impl Practice {
         }
         decay(&mut self.flash, dt * 6.);
         decay(&mut self.hunt, dt);
-        if self.hunt == 0. {
-            self.mark = None
+        if self.mark.is_some() && self.hunt == 0. {
+            self.clear_hunt();
         }
         for e in &mut self.fx {
             e.age += dt

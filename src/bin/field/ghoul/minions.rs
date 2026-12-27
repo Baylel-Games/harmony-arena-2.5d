@@ -7,11 +7,12 @@ const RISE: f32 = 0.72;
 const PUNCH: f32 = 0.94;
 const CONTACT: f32 = 0.50;
 const STRIDE: f32 = 110.;
+pub(super) const PET_RADIUS: f32 = 17.;
 const IMP_STRIDE: f32 = 64.;
+const IMP_RADIUS: f32 = 14.;
 const RING: f32 = 280.;
 const RUSH: f32 = 260.;
 const POP: f32 = 0.27;
-const FLARE: f32 = POP * 0.62;
 const FADE: f32 = 0.15;
 
 #[derive(Clone, Copy)]
@@ -100,11 +101,11 @@ impl Imp {
 
 // Distance along a unit direction at which the two silhouettes first touch.
 // A thick step must produce the same victim as several short steps.
-fn contact(from: V, direction: V, distance: f32, target: V) -> Option<f32> {
+fn contact(from: V, direction: V, distance: f32, target: V, radius: f32) -> Option<f32> {
     let v = sub(target, from);
     let along = v[0] * direction[0] + v[1] * direction[1];
     let across = v[0] * direction[1] - v[1] * direction[0];
-    let span = 36. * 36. - across * across;
+    let span = radius * radius - across * across;
     if span < 0. {
         return None;
     }
@@ -112,11 +113,25 @@ fn contact(from: V, direction: V, distance: f32, target: V) -> Option<f32> {
     (along + half >= 0. && along - half <= distance).then_some((along - half).max(0.))
 }
 
-// court_bounds includes the two training dummies as 15-unit solids.
+// The only possible obstacle between Frostbone and its target is the other
+// training partner. Aim around its nearer shoulder, breaking exact ties consistently.
+fn approach(from: V, toward: V, distance: f32, blocker: &Foe) -> V {
+    let clearance = PET_RADIUS + meadow::TARGET_RADIUS + 1.;
+    let side = [-toward[1], toward[0]];
+    let v = sub(blocker.pos, from);
+    let along = v[0] * toward[0] + v[1] * toward[1];
+    let across = v[0] * side[0] + v[1] * side[1];
+    if blocker.hp > 0. && along > 0. && along < distance && across.abs() < clearance {
+        let offset = if across > 0. { -1. } else { 1. };
+        return add(blocker.pos, mul(side, offset * (clearance + PET_RADIUS)));
+    }
+    add(from, mul(toward, distance - 75.))
+}
+
 // Stop the sight line just outside the target's own collider.
 fn clear_to_foe(world: &World, from: V, to: V) -> bool {
     let v = sub(to, from);
-    let v = mul(unit(v), (len(v) - 18.).max(0.));
+    let v = mul(unit(v), (len(v) - meadow::TARGET_RADIUS - 3.).max(0.));
     let steps = (len(v) / 5.).ceil() as usize;
     (1..=steps).all(|step| {
         world.depth(add(from, mul(v, step as f32 / steps as f32)), 2., [0., 55.]) < 0.01
@@ -142,17 +157,9 @@ impl Practice {
         }
         for j in 0..self.imps.len() {
             let mut imp = self.imps[j];
-            let previous = imp.age;
             imp.age += dt;
-            match imp.state {
-                State::Running => self.runner(&mut imp, dt),
-                State::Hit(_) if previous < FLARE && imp.age >= FLARE => {
-                    // The hit is immediate. The core bursts as the arms open.
-                    let [x, y, z] =
-                        self.socket("imp-burst", FLARE / POP, false, 0, imp.pos, 0., imp.yaw);
-                    self.burst([x, y], z, Kind::Blast);
-                }
-                _ => {}
+            if matches!(imp.state, State::Running) {
+                self.runner(&mut imp, dt);
             }
             self.imps[j] = imp;
         }
@@ -231,7 +238,7 @@ impl Practice {
                 }
                 return;
             }
-            (sub(at, mul(toward, 75.)), yaw)
+            (approach(pet.pos, toward, d, &self.foes[1 - i]), yaw)
         } else {
             let shoulder = add(self.pos, mul(dir(self.yaw + 1.82), 90.));
             (shoulder, self.yaw)
@@ -255,7 +262,10 @@ impl Practice {
         // so neither planted foot skates when the Behemoth meets a wall.
         let speed = STRIDE / 0.66 + (distance - 105.).clamp(0., 118.);
         let step = mul(unit(delta), (speed * dt).min(distance));
-        let next = self.world.move_circle(pet.pos, step, 17., [0., 92.]).pos;
+        let next = self
+            .world
+            .move_circle(pet.pos, step, PET_RADIUS, [0., 92.])
+            .pos;
         let moved = len(sub(next, pet.pos));
         pet.pos = next;
         let cycle = pet.gait + moved / STRIDE;
@@ -288,20 +298,29 @@ impl Practice {
     }
 
     fn runner(&mut self, imp: &mut Imp, dt: f32) {
-        let left = len(sub(imp.goal, imp.pos));
+        let remaining = sub(imp.goal, imp.pos);
+        let left = len(remaining);
         let travel = (dt * RUSH).min(left);
-        let forward = dir(imp.yaw);
+        let forward = if left > 0. {
+            unit(remaining)
+        } else {
+            dir(imp.yaw)
+        };
         let next = add(imp.pos, mul(forward, travel));
         let hit = self
             .foes
             .iter()
             .enumerate()
             .filter(|(_, f)| f.hp > 0.)
-            .filter_map(|(i, f)| contact(imp.pos, forward, travel, f.pos).map(|d| (i, d)))
-            .filter(|&(i, _)| clear_to_foe(&self.world, imp.pos, self.foes[i].pos))
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((i, d)) = hit {
-            imp.pos = add(imp.pos, mul(forward, d));
+            .filter_map(|(i, f)| {
+                let radius = IMP_RADIUS + spar::BODY_RADIUS[i];
+                let d = contact(imp.pos, forward, travel, f.pos, radius)?;
+                let at = add(imp.pos, mul(forward, d));
+                clear_to_foe(&self.world, at, f.pos).then_some((i, at, d))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((i, at, _)) = hit {
+            imp.pos = at;
             imp.age = 0.;
             imp.state = State::Hit(i);
             let prior = self
@@ -312,7 +331,8 @@ impl Practice {
             if prior < 3 {
                 self.damage(i, 12.);
             }
-            self.burst(imp.pos, 4., Kind::Dust);
+            let [x, y, z] = self.socket("imp-burst", 0., false, 0, imp.pos, 0., imp.yaw);
+            self.burst([x, y], z, Kind::Blast);
             self.sounds
                 .pan(Cue::Blast, (imp.pos[0] - self.pos[0]) / 400.);
         } else if travel >= left || self.world.depth(next, 2., [0., 25.]) > 0.01 {
@@ -444,12 +464,63 @@ mod tests {
     fn runner_hits_first_contact_even_when_a_step_crosses_the_entire_body() {
         let start = [0., 0.];
         let axis = [0., 1.];
-        assert_eq!(contact(start, axis, 140., [0., 70.]), Some(34.));
-        assert_eq!(contact(start, axis, 33., [0., 70.]), None);
-        assert_eq!(contact(start, axis, 140., [36., 70.]), Some(70.));
-        assert_eq!(contact(start, axis, 140., [37., 70.]), None);
-        assert_eq!(contact(start, axis, 1., [0., -5.]), Some(0.));
-        assert_eq!(contact(start, axis, 1., [0., -37.]), None);
+        for body in spar::BODY_RADIUS {
+            let r = IMP_RADIUS + body;
+            assert_eq!(contact(start, axis, 140., [0., 70.], r), Some(70. - r));
+            assert_eq!(contact(start, axis, 69. - r, [0., 70.], r), None);
+            assert_eq!(contact(start, axis, 140., [r, 70.], r), Some(70.));
+            assert_eq!(contact(start, axis, 140., [r + 1., 70.], r), None);
+            assert_eq!(contact(start, axis, 1., [0., -5.], r), Some(0.));
+            assert_eq!(contact(start, axis, 1., [0., -r - 1.], r), None);
+        }
+    }
+
+    fn runner_between(from: V, goal: V) -> Imp {
+        Imp {
+            pos: from,
+            yaw: facing(sub(goal, from)),
+            goal,
+            state: State::Running,
+            age: 0.,
+            phase: 0.,
+        }
+    }
+
+    #[test]
+    fn a_runner_only_blasts_the_first_living_target_even_with_a_long_step() {
+        let mut game = Practice::new(false);
+        let imp = runner_between([1130., 1090.], [870., 1090.]);
+        game.imps.push(imp);
+        game.minions(1.);
+        assert!(matches!(game.imps[0].state, State::Hit(1)));
+        assert_eq!(game.foes.map(|f| f.hp), [250., 238.]);
+        game.minions(0.2);
+        assert_eq!(game.fx.iter().filter(|e| e.kind == Kind::Blast).count(), 1);
+        game.damage(1, 238.);
+        game.imps.push(imp);
+        for _ in 0..120 {
+            game.minions(STEP);
+        }
+        assert_eq!(game.foes.map(|f| f.hp), [238., 0.]);
+        game.sparring(3.);
+        assert!(game.world.depth(PADS[1], 2., [0., 25.]) > 0.);
+    }
+
+    #[test]
+    fn a_runner_can_hit_at_spawn_or_at_the_goal_but_not_just_outside() {
+        let mut game = Practice::new(false);
+        let r = IMP_RADIUS + spar::BODY_RADIUS[0];
+        let start = sub(PADS[0], [0., r + 10.]);
+        let edge = sub(PADS[0], [0., r]);
+        game.imps.push(runner_between(PADS[0], start));
+        game.imps.push(runner_between(start, edge));
+        game.imps.push(runner_between(start, sub(edge, [0., 1.])));
+        game.minions(0.1);
+        assert!(matches!(game.imps[0].state, State::Hit(0)));
+        assert!(matches!(game.imps[1].state, State::Hit(0)));
+        assert!(matches!(game.imps[2].state, State::Fading));
+        assert_eq!(game.foes[0].hp, 226.);
+        assert_eq!(game.fx.iter().filter(|e| e.kind == Kind::Blast).count(), 2);
     }
 
     #[test]
@@ -513,6 +584,7 @@ mod tests {
             game.minions(1. / 120.);
         }
         assert_eq!(game.foes[0].hp, hp - 36.);
+        assert_eq!(game.fx.iter().filter(|e| e.kind == Kind::Blast).count(), 10);
         assert!(game.imps.is_empty());
     }
 

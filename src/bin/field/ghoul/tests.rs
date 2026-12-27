@@ -79,6 +79,113 @@ fn shadow_protects_and_accelerates_only_while_submerged() {
 }
 
 #[test]
+fn hunt_commits_the_target_on_press_even_when_buffered() {
+    let mut game = Practice::new(false);
+    game.pos = HOME;
+    game.cd[2] = 0.1;
+    game.aim = PADS[0];
+    press(&mut game, |k| k.hero.giant = true);
+    game.aim = PADS[1];
+    wait(&mut game, 40);
+    assert_eq!(game.mark, None);
+    assert!((game.yaw - facing(sub(PADS[0], HOME))).abs() < 0.001);
+    wait(&mut game, 6);
+    assert_eq!(game.mark, Some(0));
+    wait(&mut game, 44);
+    for hp in [231., 217.] {
+        press(&mut game, |k| k.primary = true);
+        wait(&mut game, 80);
+        assert_eq!(game.foes[0].hp, hp);
+    }
+}
+
+#[test]
+fn hunt_never_retargets_if_the_victim_dies_during_windup() {
+    let mut game = Practice::new(false);
+    game.aim = PADS[0];
+    press(&mut game, |k| k.hero.giant = true);
+    wait(&mut game, 20);
+    game.damage(0, 250.);
+    game.aim = PADS[1];
+    wait(&mut game, 20);
+    assert_eq!((game.mark, game.hunt, game.bonus), (None, 0., false));
+}
+
+#[test]
+fn hunt_and_unused_bonus_end_on_death_before_respawn() {
+    let mut game = Practice::new(false);
+    game.pos = HOME;
+    game.aim = PADS[0];
+    game.foes[0].hp = 15.;
+    press(&mut game, |k| k.hero.giant = true);
+    wait(&mut game, 73);
+    assert_eq!(game.mark, Some(0));
+    press(&mut game, |k| k.skills[0] = true);
+    wait(&mut game, 60);
+    assert_eq!(game.foes[0].hp, 0.);
+    assert_eq!((game.mark, game.hunt, game.bonus), (None, 0., false));
+    wait(&mut game, 335);
+    press(&mut game, |k| k.primary = true);
+    wait(&mut game, 25);
+    assert_eq!(game.foes[0].hp, 250.);
+    wait(&mut game, 12);
+    assert_eq!(game.foes[0].hp, 236.);
+}
+
+#[test]
+fn frostbone_can_reach_a_mark_directly_behind_the_other_foe() {
+    for (x, target) in [(820., 1), (1180., 0)] {
+        let mut game = Practice::new(false);
+        game.pos = [x, 1090.];
+        game.aim = [x, if target == 1 { 1190. } else { 990. }];
+        press(&mut game, |k| k.skills[2] = true);
+        wait(&mut game, 96);
+        game.aim = PADS[target];
+        press(&mut game, |k| k.hero.giant = true);
+        wait(&mut game, 480);
+        assert_eq!(game.mark, Some(target));
+        assert!(game.foes[target].hp < 250.);
+        assert_eq!(game.foes[1 - target].hp, 250.);
+    }
+}
+
+#[test]
+fn homecoming_grazes_both_silhouettes_and_explodes_on_the_damage_tick() {
+    let assets = practice_assets();
+    let nova = assets.def("fx-nova").unwrap();
+    let mut scene = meadow::arena().scene;
+    // The north runner clips a shoulder. The adjacent spokes miss this foe.
+    for (i, offset) in [(0, -42.), (1, 37.)] {
+        let mut game = Practice::new(false);
+        game.pos = add(PADS[i], [offset, -180.]);
+        game.aim = add(game.pos, [0., 100.]);
+        press(&mut game, |k| k.skills[1] = true);
+        for _ in 0..210 {
+            wait(&mut game, 1);
+            if game.foes[i].hp < 250. {
+                break;
+            }
+        }
+        assert_eq!(game.foes[i].hp, 238.);
+        let blast = game
+            .fx
+            .iter()
+            .find(|e| e.kind == Kind::Blast && e.age == 0. && len(sub(e.pos, PADS[i])) < 60.)
+            .expect("missing explosion on contact")
+            .pos;
+        game.draw(&mut scene, &assets);
+        let center = game.focus().map(f32::round);
+        let at = add(center, mul(sub(blast, center), game.zoom));
+        assert!(scene.objects.iter().any(|o| {
+            o.def == nova && o.opacity > 0. && o.scale > 0. && len(sub(o.pos, at)) < 0.01
+        }));
+        wait(&mut game, 120);
+        assert_eq!(game.foes[i].hp, 238.);
+        assert!(game.imps.is_empty());
+    }
+}
+
+#[test]
 fn grasp_erupts_at_the_committed_point_then_releases_after_one_point_one_seconds() {
     let mut game = Practice::new(false);
     game.aim = PADS[0];
@@ -180,17 +287,21 @@ fn recall_keeps_damage_and_only_death_starts_the_twelve_second_cooldown() {
     assert_eq!(game.pet.unwrap().hp, 150.);
 }
 
-#[test]
-fn practice_pack_fits_the_same_atlas_budget_and_all_clips_have_sockets() {
+fn practice_assets() -> Assets {
     files::mount(PACK).unwrap();
-    let assets = susuki::assets::load_packs(
+    susuki::assets::load_packs(
         &super::DIRS
             .iter()
             .map(std::path::Path::new)
             .collect::<Vec<_>>(),
         None,
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn practice_pack_fits_the_same_atlas_budget_and_all_clips_have_sockets() {
+    let assets = practice_assets();
     assert!(
         assets.atlas_h <= 4096,
         "practice atlas needs {} rows",

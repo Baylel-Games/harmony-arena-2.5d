@@ -7,7 +7,9 @@ const HEALTH: f32 = 250.;
 const RESPAWN: f32 = 3.;
 const PERIOD: f32 = 2.8;
 const RANGE: f32 = 165.;
-const RADIUS: f32 = 38.;
+const ATTACK_RADIUS: f32 = 38.;
+// Colossus and Elder share small movement blockers but have different silhouettes.
+pub(super) const BODY_RADIUS: [f32; 2] = [33., 24.];
 const RELEASE: [f32; 2] = [0.46, 0.55];
 const RECOVERY: [f32; 2] = [0.55, 0.68];
 
@@ -85,7 +87,7 @@ impl Foe {
             let victim = if attack.pet { pet } else { Some(hero) };
             let hit = strike
                 && victim.is_some_and(|p| {
-                    len(sub(p, attack.at)) <= RADIUS && len(sub(p, self.pos)) <= RANGE
+                    len(sub(p, attack.at)) <= ATTACK_RADIUS && len(sub(p, self.pos)) <= RANGE
                 });
             let target = attack.pet;
             if attack.age >= RELEASE[i] + RECOVERY[i] {
@@ -134,6 +136,11 @@ impl Foe {
 }
 
 impl Practice {
+    fn refresh_targets(&mut self) {
+        let living = self.foes.iter().filter(|f| f.hp > 0.).map(|f| f.pos);
+        self.world = meadow::court_bounds(Vec::new(), living);
+    }
+
     pub(super) fn damage(&mut self, i: usize, amount: f32) {
         let foe = &mut self.foes[i];
         if foe.hp <= 0. || amount <= 0. {
@@ -146,14 +153,30 @@ impl Practice {
             foe.stun = 0.;
             foe.root = 0.;
             foe.down = 0.;
+            if self.pending_mark == Some(i) {
+                self.pending_mark = None;
+            }
+            if self.mark == Some(i) {
+                self.clear_hunt();
+            }
+            self.refresh_targets();
         }
     }
 
     pub(super) fn sparring(&mut self, dt: f32) {
         for i in 0..self.foes.len() {
             let pet = self.pet.as_ref().filter(|p| p.hp > 0.).map(|p| p.pos);
+            let down = self.foes[i].hp == 0.;
             if let Some(target_pet) = self.foes[i].tick(i, dt, self.spar, self.pos, pet) {
                 self.struck(target_pet);
+            }
+            if down && self.foes[i].hp > 0. {
+                self.refresh_targets();
+                // A stationary actor may now be standing on the restored pad.
+                self.pos = self.world.push_out(self.pos, RADIUS, HEIGHT);
+                if let Some(pet) = &mut self.pet {
+                    pet.pos = self.world.push_out(pet.pos, minions::PET_RADIUS, [0., 92.]);
+                }
             }
         }
     }
@@ -178,7 +201,7 @@ impl Practice {
                 },
                 phase: frame as f32 / shape.fps,
                 speed: 0.,
-                opacity: self.visibility(foe.pos, [91., 81.][i], [33., 24.][i]),
+                opacity: self.visibility(foe.pos, [91., 81.][i], BODY_RADIUS[i]),
                 roll: 0.0001,
                 motion: Motion::Free,
                 ..Object::default()
@@ -193,7 +216,7 @@ impl Practice {
             if let Some(attack) = foe.attack {
                 let t = attack.age - RELEASE[i];
                 let cue = if t < 0. {
-                    Some(("fx-sight", [255, 116, 77], 0.92, RADIUS))
+                    Some(("fx-sight", [255, 116, 77], 0.92, ATTACK_RADIUS))
                 } else if t < 0.24 {
                     Some((
                         "fx-ring",
@@ -277,6 +300,24 @@ mod tests {
         let mut stayed = foe;
         assert_eq!(stayed.tick(0, 0.48, true, hero, pet), Some(true));
         assert_eq!(foe.tick(0, 0.48, true, hero, Some([25., 0.])), None);
+    }
+
+    #[test]
+    fn respawning_restores_the_blocker_without_trapping_a_stationary_actor() {
+        let mut game = Practice::new(false);
+        game.damage(0, HEALTH);
+        assert_eq!(game.world.depth(PADS[0], RADIUS, HEIGHT), 0.);
+        game.pos = PADS[0];
+        game.pet = Some(Pet::new(PADS[0], 0.));
+        game.sparring(RESPAWN);
+        assert_eq!(game.foes[0].hp, HEALTH);
+        assert!(game.world.depth(PADS[0], 2., HEIGHT) > 0.);
+        assert_eq!(game.world.depth(game.pos, RADIUS, HEIGHT), 0.);
+        assert_eq!(
+            game.world
+                .depth(game.pet.unwrap().pos, minions::PET_RADIUS, HEIGHT),
+            0.
+        );
     }
 
     #[test]

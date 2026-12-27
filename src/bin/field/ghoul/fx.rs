@@ -14,7 +14,7 @@ pub(super) struct Burst {
     pub pos: V,
     pub z: f32,
     pub age: f32,
-    kind: Kind,
+    pub kind: Kind,
 }
 impl Burst {
     pub(super) fn light(&self) -> [f32; 4] {

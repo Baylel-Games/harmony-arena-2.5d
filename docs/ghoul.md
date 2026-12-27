@@ -14,9 +14,9 @@ WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve
 | --- | --- | --- |
 | Sol tık veya J | Rake | Basılı tutunca sol ve sağ pençe sırayla büyür. Her savuruş 110 birim içinde 150° tarar. Pençe 0,29 saniye sonra hedefe değer. |
 | Sağ tık | Call / Recall | 150 canlı Frostbone’u çağırır. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
-| C | Hunt | İmlece yakın rakibi dört saniyeliğine işaretler. Frostbone onu takip eder. İlk pençe isabeti beş ek hasar verir. |
+| C | Hunt | Tuşa bastığın anda imlece en yakın canlı rakibi seçer. Frostbone gerekirse diğer rakibin etrafından dolaşır. İşaret dört saniye sürer ve ilk pençe isabetine beş ek hasar verir. Hedef ölürse işaret ve kalan bonus silinir. |
 | Q | Black Grasp | Yerde ilerleyen karanlık 0,45 saniye sonra 68 birim içindeki rakipleri 1,1 saniye kökler. |
-| E | Homecoming | Ghoul havalanıp döner. 280 birim ötedeki on küçük yaratık merkeze koşar. İlk temasta patlarlar. Aynı hedef en fazla üç patlamadan hasar alır. |
+| E | Homecoming | Ghoul havalanıp döner. 280 birim ötedeki on Voidbone merkeze koşar. Her biri ilk temas ettiği canlı rakibin yanında anında patlar. Her rakip ilk üç patlamadan 12’şer hasar alır. |
 | Shift | Shadow | Yere girdikten sonra bir saniye boyunca hasar almaz ve %25 daha hızlı ilerler. |
 | Space | Double Jump | İlk sıçrayış sırasında tekrar basınca bulunduğu yükseklikten sıçrar. |
 | R | Death Wail | 0,6 saniye nefes alır, ardından 180 birim içindeki rakipleri 1,65 saniye sersemletir. Dört dalganın her biri dört hasar verir. |
@@ -49,7 +49,7 @@ Blender, Abyssal Ravager, Frostbone Behemoth ve Voidbone Reaper modellerini orta
 
 Yürüyüşte 66, koşuda 108 birimlik yol bir adım döngüsüne karşılık gelir. Göğüs yükü taşıyan ayağın üzerine kayarken omuzlar kalçanın tersine döner. Baş ve bilekler hareketi gecikmeli izler. Yere basan ayak tozu ve adım sesini tetikler. Başlangıç ve duruş için her iki yürüyüş biçiminde de döngünün 12 noktasına üçer ara poz eklendi. Tuş bırakılınca hareket hemen durur ve gövde son adımın ağırlığını üzerinden atar.
 
-Frostbone adım atarken kalçanın ardından omuz ve baş alçalır. Yere basan ayak tozu kaldırır. Dururken son adımını tamamlar ve ağırlığını arka bacağa verip yumruğunu savurur. Darbe 0,50 saniyede iner. Voidbone’lar ise kısa süre yere basıp iki ayaklarını birden keserek koşar. Temas anında hasar verirler. Ardından büzülüp kollarını açarken patlamanın ışığı güçlenir.
+Frostbone adım atarken kalçanın ardından omuz ve baş alçalır. Yere basan ayak tozu kaldırır. Dururken son adımını tamamlar ve ağırlığını arka bacağa verip yumruğunu savurur. Darbe 0,50 saniyede iner. Voidbone’lar ise kısa süre yere basıp iki ayaklarını birden keserek koşar. Çarpışma hesabı Colossus ile Elder’ın farklı gövde genişliklerini dikkate alır. Patlama, ses ve hasar aynı anda başlar.
 
 Ghoul pençesini savururken ağırlığını bir bacaktan diğerine aktarır. Black Grasp’ta iki pençesini de yere indirir. Homecoming’de pençe izleri ve gölgeler önceki karelerin yönünü ve yüksekliğini takip eder. Death Wail’in dört dalgası boğazdan çıkar ve gövdenin etrafına yayılır.
 
