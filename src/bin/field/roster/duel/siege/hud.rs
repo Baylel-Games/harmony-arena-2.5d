@@ -813,7 +813,13 @@ impl<const N: usize> Battlefield<N> {
         let mid = if wide { 56. } else { 43. };
         let side = ((bw - mid) * 0.5).floor();
         let h = if small { 24. } else { 32. };
-        let top = if w < 368. { 54. } else { top };
+        // When the centre gap is narrower than the scoreboard, stack it
+        // under the minimap. The player panel includes XP and level notices.
+        let (x, top) = if w < 368. {
+            ((w - 6. - 95. / 2.).round(), 54.)
+        } else {
+            (x, top)
+        };
         ui.rect(x - bw * 0.5, top, bw, h, INK);
         ui.frame(x - bw * 0.5, top, bw, h, LINE);
         let s = self.time / 60;
@@ -1311,7 +1317,17 @@ impl<const N: usize> Battlefield<N> {
         ui.rect(x, top, 168., 34., INK);
         ui.frame(x, top, 168., 34., LINE);
         ui.text(x + 9., top + 6., 1., PAPER, "RESPAWN IN");
-        ui.text(x + 9., top + 17., 1., TEXT, "ESC  SWITCH HERO");
+        ui.text(
+            x + 9.,
+            top + 17.,
+            1.,
+            TEXT,
+            if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+                "P  SWITCH HERO"
+            } else {
+                "ESC  SWITCH HERO"
+            },
+        );
         let time = format!("{}S", ticks.div_ceil(60));
         ui.text(x + 158. - width(&time, 2.), top + 8., 2., YELLOW, &time);
         ui.rect(
@@ -1343,6 +1359,19 @@ impl<const N: usize> Battlefield<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn narrow_scoreboard_clears_the_player_panel_and_minimap() {
+        let map = Siege::default();
+        let mut ui = Ui::default();
+        for w in [300., 320., 340., 367.] {
+            ui.clear([w, 320.]);
+            map.scoreboard(&mut ui, 0, true, "VS BOT");
+            let [x, y, width, height] = ui.quads[0].rect;
+            assert!(x > 168. && x + width <= w - 6.);
+            assert!(y > 49. && y + height < 82.);
+        }
+    }
 
     #[test]
     fn respawn_bar_tracks_the_local_clock_on_compact_and_large_screens() {

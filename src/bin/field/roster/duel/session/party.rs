@@ -47,6 +47,7 @@ impl Entry {
         } else {
             s
         };
+        #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
         if [crate::net::PREFIX, crate::net::TWIN_PREFIX]
             .iter()
             .any(|prefix| {
@@ -90,7 +91,7 @@ impl Entry {
                     if self.selected || self.value.len() > 12 {
                         self.clear();
                     }
-                    if self.value.len() < 12 {
+                    if self.value.len() < crate::net::lobby::CODE_LEN {
                         self.warning = None;
                         self.value.push(ch.to_ascii_uppercase());
                     }
@@ -136,6 +137,9 @@ impl Room {
             let net = p.network.as_ref().ok_or("NO CONNECTION")?;
             net.send(p.roster.ok_or("NO MATCH")?.generation, Action::Input(data))
         } else {
+            #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+            return Err("NO CONNECTION");
+            #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
             self.link.as_ref().ok_or("NO CONNECTION")?.send(data)
         }
     }
@@ -143,6 +147,7 @@ impl Room {
         let Some(entry) = self.party.as_mut().and_then(|p| p.edit.as_mut()) else {
             return;
         };
+        #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
         if entry.value.len() > 12 {
             let code = entry.value.clone();
             if let Err(e) = self.open(&code) {
@@ -257,6 +262,10 @@ impl Game {
     }
 
     pub(super) fn select_room(&mut self, scene: &mut Scene, action: u8) {
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        if self.room.is_none() && !crate::browser::available() {
+            return;
+        }
         if action == 3 {
             self.leave(scene);
             return;
@@ -350,6 +359,10 @@ impl Game {
             if member.is_none() {
                 *route = None;
             }
+        }
+        #[cfg(all(feature = "playgama", target_arch = "wasm32"))]
+        {
+            r.route = p.routes.iter().flatten().copied().next();
         }
         r.hero = HEROES[s.players[id].ok_or("UNKNOWN PLAYER")?.hero as usize];
         r.siege = s.siege;
@@ -515,7 +528,10 @@ impl Game {
     pub(super) fn failed(&mut self, scene: &mut Scene, reason: &'static str) {
         self.clear_battle(scene);
         if let Some(r) = &mut self.room {
-            r.link = None;
+            #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
+            {
+                r.link = None;
+            }
             r.route = None;
             if let Some(p) = &mut r.party {
                 p.network = None;

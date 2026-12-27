@@ -116,6 +116,7 @@ impl KillFeed {
         let gap = if small { 6. } else { 12. };
         // Clear the minimap and inspected target in Twin Gates, or the opponent cards in Arena.
         let mut y = match (siege, group, small) {
+            (true, _, true) if w < 368. => 82.,
             (true, _, true) => 56.,
             (true, _, _) if w < 720. => 98.,
             (true, _, _) => 113.,

@@ -3,7 +3,8 @@
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
-#[wasm_bindgen(inline_js = "
+#[cfg_attr(feature = "playgama", wasm_bindgen(js_namespace = aforPG))]
+#[cfg_attr(not(feature = "playgama"), wasm_bindgen(inline_js = "
 export function ha_read() { return navigator.clipboard.readText(); }
 export function ha_write(text) {
   const status = document.getElementById('status');
@@ -28,7 +29,7 @@ export function ha_invite() {
   try { return decodeURIComponent(fragment); } catch { return ''; }
 }
 export function ha_link(code) { return location.origin + location.pathname + '#' + code; }
-")]
+"))]
 extern "C" {
     #[wasm_bindgen(catch)]
     fn ha_read() -> Result<js_sys::Promise, JsValue>;
@@ -68,6 +69,15 @@ pub fn invite() -> Option<String> {
     }
     Some(ha_invite()).filter(|code| !code.is_empty() && code.len() <= 80)
 }
+#[cfg(feature = "playgama")]
+#[wasm_bindgen(js_namespace = aforPG)]
+extern "C" {
+    pub fn available() -> bool;
+    pub fn muted() -> bool;
+    pub fn paused() -> bool;
+    pub fn frame(playing: bool, online: bool, menu: bool, editing: bool);
+}
+
 pub fn load(key: &str) -> Option<String> {
     ha_load(key)
 }

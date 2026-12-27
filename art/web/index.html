@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- platform-sdk -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AFOR — Ancient Fighters of The Realm · Baylel Games</title>
 <meta name="description" content="Play AFOR — Ancient Fighters of The Realm online with friends in Arena and Twin Gates.">
@@ -37,6 +38,7 @@
   canvas.addEventListener("mousedown", event => {
     if (event.button === 1) event.preventDefault();
   });
+  // platform-init
   // Never interpret marketing query parameters as Susuki command-line flags.
   if (location.search) history.replaceState(null, "", location.pathname + location.hash);
 
@@ -61,6 +63,7 @@
         if (done) break;
         bytes.set(value, at);
         at += value.length;
+        // platform-progress
         const progress = Math.floor(at / total * 100) + "%";
         document.getElementById("fill").style.width = progress;
         what.textContent = "Loading game · " + progress;
@@ -96,6 +99,7 @@
         // the window library leaves its start by throwing on purpose; anything else is a real error
         if (!String(e).includes("Using exceptions for control flow")) throw e;
       }
+      // platform-ready
       load.style.display = "none";
       canvas.focus();
     } catch (e) {

@@ -145,11 +145,19 @@ impl Settings {
         let caption = if self.muted {
             "MUTED"
         } else if bw < 60. {
-            "ESC"
+            if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+                "P"
+            } else {
+                "ESC"
+            }
         } else if small {
             "AUDIO"
         } else {
-            "ESC  AUDIO"
+            if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+                "P  AUDIO"
+            } else {
+                "ESC  AUDIO"
+            }
         };
         label(
             ui,
@@ -392,7 +400,11 @@ impl Settings {
             cap_y - (bh - 7.) * 0.5,
             [esc, bh],
             COOL,
-            "ESC",
+            if cfg!(all(feature = "playgama", target_arch = "wasm32")) {
+                "P"
+            } else {
+                "ESC"
+            },
         ) {
             self.close();
         }
@@ -431,7 +443,12 @@ impl Settings {
             self.roster(ui, input, l, hero);
         }
         let bw = if l.small { 92. } else { 114. };
-        let exit = if context.hosting {
+        let heroes = cfg!(all(feature = "playgama", target_arch = "wasm32"))
+            && !context.online
+            && !context.picker;
+        let exit = if heroes {
+            "HEROES"
+        } else if context.hosting {
             "F9  CLOSE"
         } else if context.room {
             "F9  LEAVE"
@@ -440,16 +457,18 @@ impl Settings {
         } else {
             "QUIT GAME"
         };
-        if button(
-            ui,
-            input,
-            l.margin + bw / 2.,
-            l.footer,
-            [bw, bh],
-            ROSE,
-            exit,
-        ) {
-            if context.room {
+        if (heroes || context.room || !cfg!(all(feature = "playgama", target_arch = "wasm32")))
+            && button(
+                ui,
+                input,
+                l.margin + bw / 2.,
+                l.footer,
+                [bw, bh],
+                ROSE,
+                exit,
+            )
+        {
+            if heroes || context.room {
                 self.close();
                 action = Action::Leave;
             } else if self.confirm_quit {

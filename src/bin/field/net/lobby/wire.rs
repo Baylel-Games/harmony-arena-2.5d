@@ -9,6 +9,7 @@ pub(super) const INPUT: u8 = 2;
 const PICK: u8 = 3;
 const READY: u8 = 4;
 const REJECT: u8 = 5;
+#[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
 pub(super) const PING: Wire = [0; 32];
 
 fn message(kind: u8, id: usize, generation: u32) -> Wire {

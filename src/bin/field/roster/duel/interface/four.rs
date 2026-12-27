@@ -322,6 +322,7 @@ impl Game {
                 }
             }
             if !self.tactical && w > 610. {
+                #[cfg(not(all(feature = "playgama", target_arch = "wasm32")))]
                 ui.label(17., h - 20., 1., COOL, "ESC  MENU");
                 if host && w > 730. {
                     ui.label(88., h - 20., 1., BONE, "F8 LOBBY");

@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..", "..");
-const out = path.join(root, "out", "web");
+const playgama = process.argv.includes("--playgama");
+const out = path.join(root, "out", playgama ? "playgama" : "web");
 const pkg = path.join(out, "pkg");
 // Static hosts cap the size of one file. Cloudflare's limit is 25 MiB.
 const PART = 20 * 1024 * 1024;
@@ -30,7 +31,7 @@ flags.push("--remap-path-prefix=" + os.homedir() + "=home", "--remap-path-prefix
 env.CARGO_ENCODED_RUSTFLAGS = flags.join("\x1f");
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
 
-run("cargo", ["build", "--release", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "field"]);
+run("cargo", ["build", "--release", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "field", ...(playgama ? ["--features", "playgama"] : [])]);
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(pkg, { recursive: true });
 const target = process.env.CARGO_TARGET_DIR || path.join(root, "target");
@@ -53,4 +54,8 @@ fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: b
 for (const file of ["index.html", "favicon.svg"]) {
   fs.copyFileSync(path.join(here, file), path.join(out, file));
 }
-console.log(`built out/web: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);
+if (playgama) {
+  const { install } = await import("../playgama/build.mjs");
+  install(out);
+}
+console.log(`built out/${path.basename(out)}: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);

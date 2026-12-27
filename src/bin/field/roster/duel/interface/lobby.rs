@@ -239,11 +239,11 @@ impl Game {
             ui.frame(bx, top, box_w, 37., CYAN);
             let mut shown = editor.display();
             if shown.is_empty() {
-                shown = "---- ---- ----".into();
+                shown = crate::net::lobby::CODE_BLANK.into();
             }
             let color = if editor.value.is_empty() { EDGE } else { CYAN };
             label(ui, center, top + 12., 2., color, &shown);
-            if editor.value.len() < 12 {
+            if editor.value.len() < crate::net::lobby::CODE_LEN {
                 let left = if editor.value.is_empty() {
                     center - width(&shown, 2.) * 0.5
                 } else {
@@ -253,7 +253,11 @@ impl Game {
             }
             let hint = editor
                 .warning
-                .unwrap_or("12 CHARACTERS  /  DASHES OPTIONAL");
+                .unwrap_or(if crate::net::lobby::CODE_LEN == 8 {
+                    "8 CHARACTER PLAYGAMA CODE"
+                } else {
+                    "12 CHARACTERS  /  DASHES OPTIONAL"
+                });
             label(
                 ui,
                 center,
@@ -394,9 +398,10 @@ impl Game {
             CYAN,
             "F7 COPY",
         );
-        let code = r.invite.as_deref().unwrap_or("---- ---- ----");
+        let code = r.invite.as_deref().unwrap_or(crate::net::lobby::CODE_BLANK);
         let code_size = if compact { 1. } else { 2. };
-        let cx = right - copy_w - 10. - width(code, code_size);
+        let code_width = width(code, code_size).max(width("LOBBY CODE", 1.));
+        let cx = right - copy_w - 10. - code_width;
         if !tiny {
             ui.text(cx, y + 10., 1., COOL, "LOBBY CODE");
         }
