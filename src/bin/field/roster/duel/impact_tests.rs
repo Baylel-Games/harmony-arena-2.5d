@@ -172,8 +172,9 @@ fn all_six_fly_land_rise_and_resume_control_without_resetting_hp() {
             f.paint(scene, art());
             let actor = &scene.objects[f.hero];
             let clip = &art().defs[actor.def].id;
-            saw_down |= clip.ends_with("-knock") && z > 50.;
-            saw_getup |= clip.ends_with("-getup") && z <= 0.;
+            // Master Ghoul burrows and rises using the original Shadow poses.
+            saw_down |= (if h == Ghoul { clip == "gh-sink" } else { clip.ends_with("-knock") }) && z > 50.;
+            saw_getup |= (if h == Ghoul { clip == "gh-rise" } else { clip.ends_with("-getup") }) && z <= 0.;
         }
         let f = &d.players[1];
         assert!((60..=80).contains(&locked), "invalid wakeup {h:?} {locked}");
@@ -577,3 +578,6 @@ fn star_boy_keeps_the_sixth_slot_including_legacy_capture_scripts() {
         assert_eq!(h.name(), "STAR BOY");
     }
 }
+
+#[path = "colossus_regressions.rs"]
+mod colossus_regressions;

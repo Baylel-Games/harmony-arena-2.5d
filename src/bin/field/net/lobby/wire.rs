@@ -9,6 +9,7 @@ pub(super) const INPUT: u8 = 2;
 const PICK: u8 = 3;
 const READY: u8 = 4;
 const REJECT: u8 = 5;
+const SEATS: usize = 8 + MAX_PLAYERS;
 pub(super) const PING: Wire = [0; 32];
 
 fn message(kind: u8, id: usize, generation: u32) -> Wire {
@@ -24,10 +25,10 @@ fn epoch(data: &Wire) -> u32 {
 pub(super) fn roster(state: State, id: usize) -> Wire {
     let mut data = message(STATE, id, state.generation);
     data[2] = state.siege as u8 | (state.four as u8) << 1 | (state.playing as u8) << 2;
-    data[3] = state.partner;
     for (i, p) in state.players.iter().enumerate() {
         data[i + 8] = p.map_or(255, |m| m.hero | ((m.ready as u8) << 7));
     }
+    data[SEATS..SEATS + MAX_PLAYERS].copy_from_slice(&state.seats);
     data
 }
 pub(super) fn reject(reason: &str) -> Wire {
@@ -70,13 +71,19 @@ pub(super) fn decode_action(data: Wire) -> Result<(u32, Action), &'static str> {
 pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
     let id = data[1] as usize;
     match data[0] {
-        STATE if (1..=3).contains(&id) && data[2] < 8 && (1..=3).contains(&data[3]) => {
+        STATE if (1..MAX_PLAYERS).contains(&id) && data[2] < 8 && data[3] == 0 => {
             let mut s = State::new(0, data[2] & 1 != 0);
             s.four = data[2] & 2 != 0;
             s.playing = data[2] & 4 != 0;
-            s.partner = data[3];
             s.generation = epoch(&data);
-            for (i, &n) in data[8..12].iter().enumerate() {
+            s.seats.copy_from_slice(&data[SEATS..SEATS + MAX_PLAYERS]);
+            // Validate the entire permutation before using any network id as an index.
+            let mut ids = s.seats;
+            ids.sort_unstable();
+            if s.seats[0] != 0 || ids != std::array::from_fn(|i| i as u8) {
+                return Err(BAD);
+            }
+            for (i, &n) in data[8..SEATS].iter().enumerate() {
                 if n == 255 {
                     s.players[i] = None;
                 } else if n & 127 < crate::net::HERO_COUNT {
@@ -91,6 +98,11 @@ pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
             if s.count() > s.capacity()
                 || s.players[id].is_none()
                 || !s.players[0].is_some_and(|p| p.ready)
+                || !s.unique_heroes()
+                || (s.siege
+                    && s.four
+                    && s.count() <= 4
+                    && s.order()[4..].iter().any(|&id| s.players[id].is_some()))
                 || (s.playing
                     && (!s.lineup_ready() || s.players.iter().flatten().any(|m| !m.ready)))
             {
@@ -98,7 +110,7 @@ pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
             }
             Ok(Event::Roster(s, id))
         }
-        INPUT if id < 4 => Ok(Event::Input(
+        INPUT if id < MAX_PLAYERS => Ok(Event::Input(
             epoch(&data),
             id,
             data[8..].try_into().unwrap(),
@@ -117,6 +129,28 @@ pub(super) fn event(data: Wire) -> Result<Event, &'static str> {
 mod tests {
     use super::*;
     #[test]
+    fn only_current_ids_can_be_selected_or_marked_ready() {
+        let mut state = State::new(0, true);
+        state.add(1).unwrap();
+        for hero in 0..=crate::net::HERO_COUNT {
+            let action = Action::Hero(hero);
+            let pick = message(PICK, hero as usize, 1);
+            let mut snapshot = roster(state, 1);
+            snapshot[9] = hero | 128;
+            if hero < crate::net::HERO_COUNT {
+                assert_eq!(request(1, action), Some(pick));
+                assert_eq!(decode_action(pick), Ok((1, action)));
+                assert!(matches!(event(snapshot), Ok(Event::Roster(s, 1))
+                    if s.players[1] == Some(Member { hero, ready: true })));
+            } else {
+                assert!(request(1, action).is_none());
+                assert!(decode_action(pick).is_err());
+                assert!(event(snapshot).is_err());
+            }
+        }
+    }
+
+    #[test]
     fn wire_rejects_bad_rosters_and_forged_inputs() {
         let mut state = State::new(2, true);
         for hero in 1..4 {
@@ -131,10 +165,13 @@ mod tests {
             (1, 0),
             (1, 4),
             (2, 0),
-            (3, 0),
+            (SEATS, 1),
+            (SEATS + 1, 0),
+            (SEATS + 2, MAX_PLAYERS as u8),
             (3, 4),
             (8, 255),
             (9, crate::net::HERO_COUNT),
+            (10, 2),
             (11, 255),
         ] {
             let mut b = roster(state, 3);

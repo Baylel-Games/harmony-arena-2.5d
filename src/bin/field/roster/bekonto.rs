@@ -5,9 +5,9 @@ use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
 const HOUND_LIFETIME: f32 = 9.25 * 0.67;
 const HOUND_RUN_SCALE: f32 = 1.15;
-const BOLT_RANGE: f32 = tempo::court(12000.);
+const BOLT_RANGE: f32 = tempo::RANGED_REACH;
 const ROLL_RANGE: f32 = tempo::court(850.);
-const NET_RANGE: f32 = tempo::court(3600.);
+const NET_RANGE: f32 = tempo::RANGED_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
 const TRAP_SPREAD: f32 = tempo::area(632.);
 const PLATE_RADIUS: f32 = tempo::area(154.);
@@ -55,6 +55,7 @@ impl Tip {
 }
 #[derive(Clone)]
 struct Arrow {
+    origin: V,
     pos: Point,
     start: Point,
     to: Point,
@@ -415,7 +416,15 @@ impl Hunter {
                 a.aim
             };
             let slope = (start[2] - to[2]).max(0.) / len(delta).max(16.);
-            let range = BOLT_RANGE.min(start[2] / slope.max(0.001));
+            // Intersect the actual muzzle ray with the circle around the
+            // archer. This preserves off-centre aim without adding bow length.
+            let delta = sub(xy(start), a.p);
+            let along = dot(delta, axis);
+            let limit = (BOLT_RANGE * BOLT_RANGE - dot(delta, delta) + along * along)
+                .max(0.)
+                .sqrt()
+                - along;
+            let range = limit.min(start[2] / slope.max(0.001));
             pt(
                 offset(xy(start), axis, range),
                 (start[2] - slope * range).max(0.),
@@ -433,6 +442,7 @@ impl Hunter {
         let duration = dist(xy(start), xy(to)).hypot(start[2] - to[2]).max(12.) / speed;
         let bend = mul(side(towards(xy(start), xy(to))), sign * 110.);
         self.bolts.push(Arrow {
+            origin: a.p,
             pos: start,
             start,
             to,
@@ -462,7 +472,8 @@ impl Hunter {
                 let duel_hero = a.arena_duel && a.hero_target(i);
                 b.lost |= a.dueling && !duel_hero && a.foes[i].hidden;
                 if !b.lost {
-                    b.to = a.foes[i].body(37.);
+                    let target = a.foes[i].body(37.);
+                    b.to = pt(limited(b.origin, xy(target), BOLT_RANGE), target[2]);
                 }
             }
             let mut p = mix3(b.start, b.to, u);
@@ -472,7 +483,7 @@ impl Hunter {
             if b.sky.is_some() {
                 p[2] += 58. * (PI * u).sin()
             }
-            let (p, hit, blocked) = a.trace_toward(last, p, 3., mark);
+            let (p, hit, blocked) = a.trace_toward(last, p, 3., mark, Some(b.origin));
             let hit = hit.filter(|_| !b.lost);
             let d = sub(xy(p), xy(last));
             b.pos = p;
@@ -540,7 +551,7 @@ impl Hunter {
                     Tip::Poison => HitSound::PoisonArrow,
                     Tip::Blast => HitSound::BlastArrow,
                 };
-                a.strike(i, amount, color, strike.sounding(sound));
+                a.strike(i, amount, color, strike.sounding(sound).from(xy(last)));
                 st.bolts += 1;
                 if !a.foes[i].structure && st.bolts.is_multiple_of(2) {
                     a.foes[i].flinch = 0.19;
@@ -727,7 +738,9 @@ impl Hunter {
                         dog.target,
                         7.,
                         GOLD,
-                        Strike::touch(sub(a.foes[dog.target].p, dog.p)).sounding(HitSound::Hound),
+                        Strike::touch(sub(a.foes[dog.target].p, dog.p))
+                            .from(dog.p)
+                            .sounding(HitSound::Hound),
                     );
                     self.bites += 1;
                     a.fx.piece("sweep", pt(target, 19.), 0.66, dog.axis, AMBER, 0.9);
@@ -792,7 +805,9 @@ impl Hunter {
                     i,
                     29.,
                     AMBER,
-                    Strike::touch(sub(strike, a.p)).sounding(HitSound::Trap),
+                    Strike::touch(sub(strike, a.p))
+                        .from(plate.at)
+                        .sounding(HitSound::Trap),
                 );
                 let victim = &mut a.foes[i];
                 victim.stun = victim.stun.max(TRAP_STUN);
@@ -880,9 +895,7 @@ impl Hunter {
                 // only receives its own arrow if the player points at it.
                 if !a.foes[i].hidden
                     && (!a.foes[i].structure || a.target == Some(i))
-                    // A first pet increases the slot count, but cannot
-                    // permanently shorten a 1v1 opponent's mark range.
-                    && (a.arena_duel || !a.dueling || dist(a.p, p) < tempo::court(4000.))
+                    && dist(a.p, p) <= BOLT_RANGE + 0.001
                     && a.clear(a.p, p)
                 {
                     selected.push(i);
@@ -1126,8 +1139,13 @@ impl Hunter {
             // A late floor catch can overlap the next cast. Replacing a
             // still-open trap must not erase a captive's visible strands.
             self.nets.retain(Net::holding);
-            self.nets
-                .push(Net::new(a.socket(6), at, a.aim, dist(a.p, at)));
+            let muzzle = a.socket(6);
+            let start = if a.clear(a.p, xy(muzzle)) {
+                muzzle
+            } else {
+                a.chest()
+            };
+            self.nets.push(Net::new(a.p, start, at, a.aim));
             self.kick = 0.23;
             a.start(Q, 9., "HUNTER NET")
         } else if a.want(E) {

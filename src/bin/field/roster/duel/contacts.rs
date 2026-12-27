@@ -2,6 +2,45 @@
 //! channelled spells and debuffs keep the same target index until they end.
 use super::*;
 
+#[cfg(test)]
+mod bell_tests;
+#[cfg(test)]
+mod branch_tests;
+#[cfg(test)]
+mod grip_tests;
+#[cfg(test)]
+mod lash_tests;
+#[cfg(test)]
+mod stake_push_tests;
+#[cfg(test)]
+mod varek_tests;
+#[cfg(test)]
+mod vault_tests;
+
+impl Arena {
+    // Test the segment that delivered the hit, not the caster's position
+    // after a blink. Older attacks may only supply an incoming direction.
+    fn branch_stops(&self, caster: V, target: V, strike: Strike) -> bool {
+        if strike.sound.periodic()
+            || self
+                .walls
+                .colliders
+                .last()
+                .is_none_or(|c| c.tag != elder::BARK)
+        {
+            return false;
+        }
+        let from = strike.origin.unwrap_or_else(|| {
+            if strike.along == O || strike.pull {
+                caster
+            } else {
+                offset(target, dir(strike.along), -dist(caster, target))
+            }
+        });
+        self.branch_cover(from, target)
+    }
+}
+
 pub(super) fn arena_spawn<const N: usize>(seat: usize) -> V {
     if N == 3 {
         // Equilateral triangle with the same distance to the centre for everyone.
@@ -27,7 +66,7 @@ pub(super) fn arena_spawn<const N: usize>(seat: usize) -> V {
 // The interior slots belong to structures, soldiers and jungle camps.
 pub(super) fn enemy_slot(attacker: usize, victim: usize, siege: bool) -> Option<usize> {
     if siege {
-        ((victim ^ attacker) & 1 != 0).then_some(if victim < 2 { 0 } else { MATCH_TARGETS - 1 })
+        ((victim ^ attacker) & 1 != 0).then_some(siege::Target::Hero(victim).slot())
     } else {
         (attacker ^ victim).checked_sub(1)
     }
@@ -41,6 +80,8 @@ pub(super) struct Body {
     pub hidden: bool,
     pub alive: bool,
     pub hero: Option<Hero>,
+    // Body separation only. Aim, damage and defenses still see this body.
+    pub pass_through: bool,
 }
 
 impl Command {
@@ -99,7 +140,7 @@ impl<const N: usize> Growth<N> {
                 if f.roster.a.hp <= 0. {
                     return None;
                 }
-                let (p, _, scale) = f.roster.grove.pet(k)?;
+                let (p, _, scale) = f.roster.summon(k)?;
                 Some(Body {
                     p,
                     z: 0.,
@@ -107,14 +148,21 @@ impl<const N: usize> Growth<N> {
                     hidden: false,
                     alive: true,
                     hero: None,
+                    pass_through: false,
                 })
             })
         });
-        let walls = std::array::from_fn(|i| players[i].roster.grove.obstacles().collect());
-        let sapling_ids = players.each_ref().map(|f| f.roster.grove.sapling_id);
+        let walls = std::array::from_fn(|i| {
+            let r = &players[i].roster;
+            if r.a.hp > 0. {
+                r.grove.obstacles().collect()
+            } else {
+                Vec::new()
+            }
+        });
         Self {
             pets,
-            sapling_ids,
+            sapling_ids: players.each_ref().map(|f| f.roster.summon_id()),
             walls,
         }
     }
@@ -176,13 +224,15 @@ fn bind<const N: usize>(
     growth.sync(f, i, map.is_some());
     if f.roster.hero() == Elder {
         let grove = &mut f.roster.grove;
-        grove.lane = map.and_then(|m| {
-            let (p, _, _) = grove.pet(elder::SAPLING)?;
-            Some(m.sapling_order(i, p))
+        grove.lane = std::array::from_fn(|index| {
+            let map = map?;
+            let (p, _, _) = grove.pet(elder::SAPLING + index)?;
+            Some(map.sapling_order(i, p))
         });
     }
     let a = &mut f.roster.a;
     let legacy = !a.hero.new_kit();
+    let in_flight = a.kick_flight().is_some();
     let mut solids = if legacy {
         a.walls.colliders.clone()
     } else {
@@ -197,7 +247,7 @@ fn bind<const N: usize>(
         let (body, structure) = if pet {
             let (j, k) = pet_id(i, slot - base, map.is_some());
             let body = growth.pets.get(j).and_then(|row| row[k]);
-            if k == elder::SAPLING {
+            if k >= elder::SAPLING {
                 let cast = body.map(|_| growth.sapling_ids[j]);
                 if target.sapling_id.is_some() && target.sapling_id != cast {
                     // Recasting Q can skip the vacant slot normally used to
@@ -206,6 +256,7 @@ fn bind<const N: usize>(
                     f.roster.hunter.retire_target(slot);
                     f.roster.voids.retire_target(slot);
                     f.roster.light.retire_target(slot);
+                    f.roster.varek.retire_target(slot);
                     f.ward.stunned[slot] = 0.;
                     f.combat.fire.retire_target(slot, ABSENT);
                     if f.combat.target == Some(slot) {
@@ -233,6 +284,7 @@ fn bind<const N: usize>(
             f.ward.stunned[slot] = 0.;
             f.ward.hidden_targets |= 1 << slot;
             f.combat.fire.retire_target(slot, ABSENT);
+            f.roster.varek.retire_target(slot);
             continue;
         };
         target.p = b.p;
@@ -240,7 +292,8 @@ fn bind<const N: usize>(
         target.scale = b.scale;
         target.hidden = b.hidden;
         target.structure = structure;
-        let minion = pet || (map.is_some() && slot > siege::PER_SIDE && slot < MATCH_TARGETS - 1);
+        target.pass_through = b.pass_through;
+        let minion = !structure && b.hero.is_none();
         target.lane_unit = !pet && minion && slot <= siege::PER_SIDE + siege::TROOPS;
         if structure || minion {
             target.snare_blocked = structure;
@@ -259,7 +312,7 @@ fn bind<const N: usize>(
         f.ward.targets[slot] = b.p;
         if target.lane_unit {
             f.combat.lane_targets |= 1 << slot;
-        } else if legacy {
+        } else if legacy && !b.pass_through && !in_flight {
             solids.push(Collider::new(
                 Solid::Round(15.),
                 b.p,
@@ -279,25 +332,29 @@ fn bind<const N: usize>(
 }
 
 impl Field {
-    fn blocks_from(&self, from: V) -> (bool, bool) {
+    fn blocks_from(&self, from: V) -> (Option<usize>, bool) {
         let b = &self.roster.a;
-        let wall = b.block.is_some_and(|(p, r)| {
-            near_segment(from, b.p, p) < r && dot(sub(p, b.p), sub(from, b.p)) > 0.
-        });
+        let wall = b.ice_wall.intercept(from, b.p);
         let guard = self.ward.guarding() && dot(towards(b.p, from), polar(b.yaw)) > 0.05;
         (wall, guard)
     }
 
-    // Slot numbers belong to the caster. In 2v2 the other enemy hero is
-    // in the last slot, beyond the towers and both waves of soldiers.
+    // Slot numbers belong to the caster. Additional enemy heroes follow
+    // the towers, troops, neutral units and fountains.
     pub(super) fn combo_holds(&self) -> crate::HitMask {
         if self.roster.a.hp <= 0. {
             return 0;
         }
         match self.roster.hero() {
+            Saya => self
+                .roster
+                .swallow
+                .held_target()
+                .map_or(0, |slot| 1 << slot),
             StarBoy => self.roster.light.held_target().map_or(0, |slot| 1 << slot),
             Kumbaba => self.ward.flurry_holds(),
             Elder => self.roster.grove.held_target().map_or(0, |slot| 1 << slot),
+            Varek => self.roster.varek.held_target().map_or(0, |slot| 1 << slot),
             _ => 0,
         }
     }
@@ -335,6 +392,8 @@ impl<const N: usize> Contest<N> {
                 alive: (N == 2 && self.siege.is_none())
                     || (f.roster.a.hp > 0. && self.siege.as_ref().is_none_or(|m| !m.down(i))),
                 hero: Some(f.roster.hero()),
+                pass_through: (matches!(f.roster.hero(), Saya | Varek | Ghoul) && f.roster.a.crossing)
+                    || f.roster.a.kick_flight().is_some(),
             }
         })
     }
@@ -380,8 +439,8 @@ impl<const N: usize> Contest<N> {
         }
         let (wall, guard) = defender.blocks_from(from);
         let b = &mut defender.roster.a;
-        if wall {
-            b.block_hit += damage;
+        if let Some(slot) = wall {
+            b.ice_wall.hit(slot, damage);
             label.block(self.frame, "ICE BLOCK");
             return Some(0.);
         }
@@ -398,6 +457,61 @@ impl<const N: usize> Contest<N> {
         None
     }
 
+    // The target follows the normal ballistic solver. A wall or another
+    // enemy can spend the single bonus, including cover that appeared
+    // after release. Both contacts still pass through normal defenses.
+    fn resolve_bicycle(
+        &mut self,
+        old: &[Body; N],
+        slots: &[[Option<usize>; N]; N],
+        out: &mut [[Contact; N]; N],
+    ) {
+        for j in 0..N {
+            let victim = &self.players[j].roster.a;
+            let Some((i, d, wall)) = victim.kick_flight() else {
+                continue;
+            };
+            if !old[j].alive || !old[i].alive {
+                continue;
+            }
+            let other = (0..N)
+                .filter(|&k| {
+                    k != j
+                        && slots[i][k].is_some()
+                        && old[k].alive
+                        && (old[k].z - victim.z).abs() <= 102.
+                        && near_segment(old[j].p, victim.p, old[k].p) <= 34.
+                        && victim.clear(victim.p, old[k].p)
+                })
+                .min_by(|&a, &b| dist(old[j].p, old[a].p).total_cmp(&dist(old[j].p, old[b].p)));
+            // An upright ice block can be used as a backboard. Like the
+            // arena wall, it has to be present at impact, not at release.
+            let ice = self.players.iter().any(|f| {
+                f.roster.a.ice_wall.standing().any(|(_, p, radius)| {
+                    dot(sub(p, old[j].p), d) > 0. && near_segment(old[j].p, victim.p, p) <= radius
+                })
+            });
+            if !wall && !ice && other.is_none() {
+                continue;
+            }
+            let victim = &mut self.players[j].roster.a;
+            victim.finish_kick();
+            victim.fx.flash(victim.chest(), 28., SUN);
+            out[i][j].add(
+                24.,
+                Strike::touch(d).from(old[j].p).sounding(HitSound::Heavy),
+            );
+            if let Some(other) = other {
+                out[i][other].add(
+                    40.,
+                    Strike::blow(d, 1, 145., 0.)
+                        .from(old[j].p)
+                        .sounding(HitSound::Heavy),
+                );
+            }
+        }
+    }
+
     pub(super) fn substep(&mut self, boards: &mut Stages<N>, live: bool) {
         let old = self.snapshot();
         let siege = self.siege.is_some();
@@ -409,31 +523,45 @@ impl<const N: usize> Contest<N> {
             })
         });
         let previous = self.players.each_ref().map(|f| f.combo_holds());
-        // A pad can launch without input. Sample control before either
-        // player ticks, including a catch made on the preceding half-frame.
-        let spring_blocked: [_; N] = std::array::from_fn(|i| {
-            self.players[i].roster.hero() == Elder && self.control(i).held()
+        // Stop Thornbound and the stake lunge on control, even on the
+        // second half of a frame.
+        // Sample both sides before ticking to keep this independent of seat order.
+        let mobility_blocked: [_; N] = std::array::from_fn(|i| {
+            matches!(self.players[i].roster.hero(), Elder | Varek) && self.control(i).held()
         });
         let growth = Growth::sample(&self.players);
         let base = base_slots::<N>(siege);
         let mut pet_damage = [[0.; elder::PETS]; N];
         let mut outgoing = [[Contact::default(); N]; N];
+        let mut screened = [[false; N]; N];
         for (i, f) in self.players.iter_mut().enumerate() {
             bind(f, i, &old, self.siege.as_deref(), &growth);
-            f.roster.grove.spring_blocked = spring_blocked[i];
+            f.roster.grove.spring_blocked = mobility_blocked[i];
+            f.roster.varek.mobility_blocked = mobility_blocked[i];
             let keys = f.input;
             f.tick(&mut boards.boards[i], &keys);
             let a = &mut f.roster.a;
             // A trio's third player has no slot-zero opponent. Both of
             // their hits travel through the secondary contact list below.
             let primary = std::mem::take(&mut a.dealt);
+            let mut collateral = std::mem::take(&mut a.collateral);
+            let mut collect = |j: usize, damage: f32, strike: Strike| {
+                if damage > 0. && a.branch_stops(old[i].p, old[j].p, strike) {
+                    screened[i][j] = true;
+                } else {
+                    outgoing[i][j].add(damage, strike);
+                }
+            };
             if let Some(victim) = slots[i].iter().position(|slot| *slot == Some(0)) {
-                outgoing[i][victim] = primary;
+                collect(victim, primary.damage, primary.strike);
             }
             // The lane simulation consumes only non-player contacts.
-            a.collateral.retain(|&(slot, damage, strike)| {
+            collateral.retain(|&(slot, damage, strike)| {
                 if let Some(victim) = slots[i].iter().position(|v| *v == Some(slot)) {
-                    outgoing[i][victim].add(damage, strike);
+                    collect(victim, damage, strike);
+                    return false;
+                }
+                if a.branch_stops(old[i].p, a.foes[slot].p, strike) {
                     return false;
                 }
                 if slot >= base {
@@ -445,6 +573,10 @@ impl<const N: usize> Contest<N> {
                 }
                 old[i].alive && siege && live
             });
+            a.collateral = collateral;
+        }
+        if live {
+            self.resolve_bicycle(&old, &slots, &mut outgoing);
         }
         let openings: [_; N] =
             std::array::from_fn(|i| self.players[i].combo_holds() & !previous[i]);
@@ -476,7 +608,8 @@ impl<const N: usize> Contest<N> {
                     || !old[j].alive
                     || evading[j]
                     || target.roster.a.immune
-                    || wall
+                    || f.roster.a.branch_cover(old[i].p, old[j].p)
+                    || wall.is_some()
                     || guard
                 {
                     rejected[i] |= 1 << slot;
@@ -493,6 +626,7 @@ impl<const N: usize> Contest<N> {
         let mut source = [0; N];
         let mut loudest = [0.; N];
         let mut pull = [O; N];
+        let mut chain_drag = [O; N];
         let mut grounded = [false; N];
         let mut record = |attacker: usize, victim: usize, damage: f32, strike: Strike| {
             contacts[victim].add(damage, strike);
@@ -502,38 +636,89 @@ impl<const N: usize> Contest<N> {
             }
         };
         for (i, row) in slots.iter().enumerate() {
-            let swing = self.players[i].roster.a.sapling_hit.take();
+            let swings = std::mem::take(&mut self.players[i].roster.a.sapling_hit);
+            let sky_evades = std::mem::take(&mut self.players[i].roster.ice.sky_evades);
             for (j, &slot) in row.iter().enumerate() {
                 let Some(slot) = slot else { continue };
                 if !old[j].alive {
                     continue;
                 }
                 let active = live && old[i].alive;
-                if let Some((_, from, damage)) = swing.filter(|&(s, _, _)| active && s == slot) {
+                for (index, swing) in swings.iter().enumerate() {
+                    let Some((_, from, damage)) = swing.filter(|&(s, _, _)| active && s == slot)
+                    else {
+                        continue;
+                    };
+                    if self.players[i].roster.a.branch_cover(from, old[j].p) {
+                        continue;
+                    }
                     if let Some(reflected) = self.defend(j, from, damage, evading[j], true) {
-                        pet_damage[i][elder::SAPLING] += reflected;
+                        if !self.players[j].roster.a.branch_cover(old[j].p, from) {
+                            pet_damage[i][elder::SAPLING + index] += reflected;
+                        }
                     } else {
-                        record(i, j, damage, Strike::touch(sub(old[j].p, from)));
+                        let strike = Strike::touch(sub(old[j].p, from));
+                        let strike = if self.players[i].roster.hero() == Ghoul {
+                            strike.sounding(HitSound::Hound)
+                        } else { strike };
+                        record(i, j, damage, strike);
                     }
                 }
                 let contact = outgoing[i][j];
                 let incoming = contact.damage;
+                if active
+                    && sky_evades & (1 << slot) != 0
+                    && incoming == 0.
+                    && self.labels[j].at != self.frame
+                {
+                    self.labels[j].block(self.frame, "EVADE");
+                    self.players[j].roster.a.lens.close_call(true);
+                }
                 let a = &self.players[i].roster.a;
-                let from = a.p;
+                // A fixed seal can be on the defender's side of an ice
+                // wall even after Varek moves behind the opposite side.
+                let from = if a.hero == Varek && self.players[j].roster.hero() == Colossus {
+                    self.players[i].roster.varek.bell_origin(contact.strike.origin).unwrap_or(a.p)
+                } else {
+                    a.p
+                };
                 let moved = sub(a.foes[slot].p, old[j].p);
                 let catching = openings[i] & (1 << slot) != 0;
+                let blocked = active
+                    && ((catching && a.branch_cover(old[i].p, old[j].p))
+                        || (screened[i][j] && (incoming == 0. || contact.strike.sound.periodic()))
+                        || (incoming > 0. && a.branch_stops(old[i].p, old[j].p, contact.strike)));
                 // A fire already on the victim is not a new projectile to parry.
                 let blockable =
                     (incoming > 0. && contact.strike.sound != HitSound::BurnTick) || catching;
-                let stopped = if active {
-                    self.defend(j, from, incoming, evading[j], blockable)
+                let stopped = if blocked {
+                    self.labels[j].block(self.frame, "BRANCH BLOCK");
+                    Some(0.)
+                } else if active {
+                    let r = &mut self.players[j].roster;
+                    if blockable
+                        && !evading[j]
+                        && !contact.strike.sound.periodic()
+                        && r.hero() == Saya
+                        && r.swallow.parry(&mut r.a, old[i].p)
+                    {
+                        self.labels[j].block(self.frame, "PARRY");
+                        Some(0.)
+                    } else {
+                        self.defend(j, from, incoming, evading[j], blockable)
+                    }
                 } else {
                     Some(0.)
                 };
                 if stopped.is_some() || rejected[i] & (1 << slot) != 0 {
+                    if self.players[i].roster.hero() == Varek {
+                        self.players[i].roster.varek.reject_stake(slot);
+                        self.players[i].roster.varek.reject_bell(slot);
+                    }
                     if catching {
                         rejected[i] |= 1 << slot;
                     }
+                    let winter = self.players[i].roster.ice.winter_live();
                     let target = &mut self.players[i].roster.a.foes[slot];
                     // The old seed's timer already advanced this substep.
                     // Restoring an expired warning would detonate it again.
@@ -542,9 +727,30 @@ impl<const N: usize> Contest<N> {
                         ..status[i][j]
                     };
                     target.tick();
+                    // A parry can reject Winter's blast, not undo its release.
+                    if !winter {
+                        target.clear_frost();
+                    }
+                    if blocked {
+                        // Already applied effects tick on the body. A new
+                        // stopped hit cannot cancel their damage or timer.
+                        let stun = target.stun;
+                        if self.players[i].roster.hero() == Kumbaba {
+                            self.players[i].ward.stunned[slot] = stun;
+                        }
+                        if incoming > 0.
+                            && contact.strike.sound.periodic()
+                            && !evading[j]
+                            && !self.players[j].roster.a.immune
+                        {
+                            record(i, j, incoming, contact.strike);
+                        }
+                    }
                     if let Some(damage) = stopped.filter(|&d| d > 0.) {
-                        let delta = sub(from, self.players[j].roster.a.p);
-                        record(j, i, damage, Strike::touch(delta));
+                        if !self.players[j].roster.a.branch_cover(old[j].p, old[i].p) {
+                            let delta = sub(from, self.players[j].roster.a.p);
+                            record(j, i, damage, Strike::touch(delta));
+                        }
                     }
                     continue;
                 }
@@ -560,16 +766,21 @@ impl<const N: usize> Contest<N> {
                 if len(moved) > len(pull[j]) {
                     pull[j] = moved;
                 }
+                if self.players[i].roster.varek.held_target() == Some(slot)
+                    && len(moved) > len(chain_drag[j])
+                {
+                    chain_drag[j] = moved;
+                }
             }
         }
         // Q may have replaced the opening snapshot during f.tick(). This
         // check covers both enemy hits and reflected swings in that substep.
         for (i, row) in pet_damage.into_iter().enumerate() {
-            let grove = &mut self.players[i].roster.grove;
+            let roster = &mut self.players[i].roster;
             for (k, damage) in row.into_iter().enumerate() {
-                if damage > 0. && (k != elder::SAPLING || grove.sapling_id == growth.sapling_ids[i])
+                if damage > 0. && (k < elder::SAPLING || roster.summon_id() == growth.sapling_ids[i])
                 {
-                    grove.hurt_pet(k, damage);
+                    roster.hurt_summon(k, damage);
                 }
             }
         }
@@ -578,7 +789,9 @@ impl<const N: usize> Contest<N> {
         for (i, f) in self.players.iter_mut().enumerate() {
             if rejected[i] != 0 {
                 match f.roster.hero() {
+                    Saya => f.roster.swallow.missed_grab(&mut f.roster.a),
                     Elder => f.roster.grove.missed(),
+                    Varek => f.roster.varek.miss_snare(),
                     StarBoy => {
                         f.roster.light.miss_assault();
                     }
@@ -610,6 +823,9 @@ impl<const N: usize> Contest<N> {
             let f = &mut self.players[i];
             // Rolling drives itself even with neutral input, so stun and
             // freeze must actually end it after evades and blocks resolve.
+            if f.roster.hero() == Saya && slow.held() {
+                f.roster.swallow.controlled(&mut f.roster.a, slow);
+            }
             if f.roster.ice.rolling() && (slow.stun > 0. || slow.freeze > 0.) {
                 f.interrupt_launch();
             }
@@ -628,8 +844,15 @@ impl<const N: usize> Contest<N> {
                 };
                 f.position = offset(old[i].p, movement, rate);
             }
-            if pull[i] != O && !pinned && !a.tumbling() {
-                f.position = a.walls.move_circle(f.position, pull[i], RADIUS, HEIGHT).pos;
+            let drag = a.response.slide_step(true);
+            if drag != O && len(drag) > len(pull[i]) {
+                pull[i] = drag;
+            }
+            // A capture suppresses other forces, including a queued slide.
+            // Only the captor's own reel can move the immobilized body.
+            let delta = if pinned { chain_drag[i] } else { pull[i] };
+            if delta != O && !a.tumbling() {
+                f.position = a.walls.move_circle(f.position, delta, RADIUS, HEIGHT).pos;
             }
             a.p = f.position;
             if hit.damage > 0. && !a.immune {
@@ -638,7 +861,7 @@ impl<const N: usize> Contest<N> {
                     map.attacked(i, a.p, j, now[j]);
                 }
                 let amount = hit.damage * a.reduction;
-                let absorb = amount.min(a.shield);
+                let absorb = a.absorb(amount);
                 let label = &mut self.labels[i];
                 if label.at != self.frame || !hit.strike.sound.periodic() {
                     label.source = Some(j);
@@ -652,7 +875,6 @@ impl<const N: usize> Contest<N> {
                 if label.source.is_none() {
                     label.source = Some(j);
                 }
-                a.shield -= absorb;
                 let was_alive = a.hp > 0.;
                 a.hp = (a.hp - (amount - absorb)).max(0.);
                 if was_alive && a.hp == 0. {
@@ -675,9 +897,27 @@ impl<const N: usize> Contest<N> {
                 }
                 a.fx.burst(a.chest(), 9, if absorb > 0. { LILAC } else { PINK }, 104.);
                 if !flying && a.tumbling() && a.hp > 0. {
+                    if hit.strike.group == crate::strike::Group::Bicycle {
+                        a.response.kick_owner = Some(j);
+                    }
                     f.interrupt_launch();
                 }
                 f.roster.check_impact(old[i].p, old[i].z);
+            }
+            // Resolve shields first. A completely absorbed net does not
+            // take hold, just as a blocked grab never starts a capture.
+            let net_held =
+                slow.net > 0. && (!absorbed[i] || status.iter().any(|row| row[i].net > 0.));
+            if f.roster.hero() == Varek && slow.held() {
+                f.roster.varek.controlled(&mut f.roster.a, slow, net_held);
+            }
+            if f.roster.a.channeling
+                && (slow.stun > 0.
+                    || slow.freeze > 0.
+                    || net_held
+                    || (hit.strike.pull && f.roster.a.pulled()))
+            {
+                f.interrupt_launch();
             }
         }
         // Pose offsets are presentation only. Nets, armour and visibility
@@ -687,6 +927,7 @@ impl<const N: usize> Contest<N> {
             let a = &f.roster.a;
             let (p, z, scale, hero) = (a.p, a.z, a.scale, a.hero);
             let down = a.tumbling() || a.knock.is_some();
+            let pinned_for_skyfall = self.captured(j);
             // Roll protects against hit reactions only. Keep the existing
             // net immunity specific to Shoulder Charge.
             let snare_blocked = down || f.roster.ice.shoulder_charging();
@@ -716,6 +957,7 @@ impl<const N: usize> Contest<N> {
                 // aerial rushes and rolls are observed after collision.
                 let distance = dist(p, old[j].p);
                 target.moving_fast = !down && (distance > 3.1 || (vanished && distance > 0.1));
+                target.forced_motion = down || pull[j] != O || pinned_for_skyfall;
                 if blocked {
                     // A fully shielded hit cannot start or refresh a burn.
                     target.burn = status[i][j].burn;

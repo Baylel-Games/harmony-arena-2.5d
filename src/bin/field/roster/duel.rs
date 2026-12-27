@@ -2,7 +2,7 @@
 //! observes the previous position of the other at the start of a 120 Hz
 //! step. Commit both strikes afterwards, so trades have no player-one bias.
 use super::*;
-use crate::net::{Packet, BYTES};
+use crate::net::{lobby::MAX_PLAYERS, Packet, BYTES};
 use susuki::{assets::Solid, collide::Collider};
 
 pub(super) const ABSENT: V = [-4096., -4096.];
@@ -19,10 +19,11 @@ const AIM: u16 = 1 << 13;
 const FREE_POINT: [i16; 2] = [i16::MIN; 2];
 const VOTE: u16 = 1 << 14;
 const HARMONY: u16 = 1 << 15;
-// All three control commands are edge-triggered and share the tap byte.
+// Control commands are edge-triggered and share the tap byte.
 // The prediction path strips them on the next tick.
 const SWITCH: u16 = VOTE | (1 << 7);
 const LEARN: u16 = VOTE | (1 << 6);
+const INTERACT: u16 = VOTE | (1 << 5);
 // Fifteen signed bits per axis fit the whole valley at quarter-unit accuracy.
 const POINT_SCALE: f32 = 4.;
 
@@ -73,7 +74,11 @@ impl Command {
         if aim.is_some() || point.is_some() {
             buttons |= AIM
         }
-        if k.hero.harmony {
+        if k.hero.interact {
+            // Drinking uses the tap byte. Preserve aim and held buttons so
+            // even a failed attempt cannot release a charged shot or jump.
+            buttons = (buttons & !TAP_MASK) | INTERACT;
+        } else if k.hero.harmony {
             buttons |= HARMONY
         }
         let point = sub(point.unwrap_or(HOME), HOME)
@@ -139,14 +144,23 @@ impl Command {
             self.number = last
         }
     }
+    fn interacts(self) -> bool {
+        self.buttons & (VOTE | TAP_MASK | HARMONY) == INTERACT
+    }
     fn keys(self) -> Keys {
-        if self.buttons & VOTE != 0 {
+        let interact = self.interacts();
+        if self.buttons & VOTE != 0 && !interact {
             return Keys {
                 mv: dir(self.mv.map(|v| v as f32)),
                 ..Default::default()
             };
         }
-        let held = |n: u16| self.buttons & (1u16 << n) != 0;
+        let buttons = if interact {
+            self.buttons & !INTERACT
+        } else {
+            self.buttons
+        };
+        let held = |n: u16| buttons & (1u16 << n) != 0;
         Keys {
             mv: dir(self.mv.map(|v| v as f32)),
             primary: held(0),
@@ -154,6 +168,7 @@ impl Command {
             skills: [held(3), held(4), held(1)],
             sprint: held(11),
             hero: app::HeroKeys {
+                interact,
                 giant: held(2),
                 harmony: held(15),
                 dash: held(6),
@@ -223,6 +238,7 @@ impl Command {
             && (c.buttons & !VOTE) > HEROES.len() as u16
             && c.switch_to().is_none()
             && c.learn_slot().is_none()
+            && !c.interacts()
         {
             return Err("BAD REMATCH CHOICE");
         }
@@ -282,7 +298,7 @@ impl ImpactLabel {
         };
     }
 }
-// Duels and three- or four-player lobbies share one
+// Duels and group matches share one
 // deterministic simulation, including respawns, hero switching and replay.
 pub type Duel = Contest<2>;
 pub type Boards = Stages<2>;
@@ -306,7 +322,7 @@ pub struct Contest<const N: usize> {
 }
 impl<const N: usize> Contest<N> {
     pub fn new(assets: &Assets, heroes: [Hero; N]) -> Result<(Self, Stages<N>), String> {
-        assert!((2..=4).contains(&N));
+        assert!(matches!(N, 2..=4 | 6));
         let args = app::parse_with(DIRS, std::iter::empty(), HELP)?;
         let build = |i: usize| -> Result<_, String> {
             let (mut scene, mut f) = setup(assets, &args)?;
@@ -407,10 +423,14 @@ impl<const N: usize> Contest<N> {
         self.frame += 1;
         if let Phase::Won(_) = self.phase {
             for (i, c) in cmd.iter().enumerate() {
-                if !self.votes[i] && c.buttons & (SWITCH | LEARN) == VOTE {
+                if !self.votes[i] && c.buttons & (SWITCH | LEARN | INTERACT) == VOTE {
                     let n = (c.buttons & TAP_MASK) as usize;
-                    if let Some(h) = n.checked_sub(1).and_then(|j| HEROES.get(j)) {
-                        self.next_heroes[i] = *h;
+                    if let Some(&hero) = n.checked_sub(1).and_then(|j| HEROES.get(j)) {
+                        // Race for the same pick? In seat order, keep the
+                        // later voter's previous hero without losing the vote.
+                        if !self.teammate_has(i, hero) {
+                            self.next_heroes[i] = hero;
+                        }
                     }
                     self.votes[i] = true;
                 }
@@ -450,7 +470,7 @@ impl<const N: usize> Contest<N> {
             for (i, c) in cmd.iter().enumerate() {
                 if let (Some(map), Some(slot)) = (&mut self.siege, c.learn_slot()) {
                     if !captured[i] {
-                        map.progress[i].learn(slot);
+                        map.progress[i].learn_for(self.players[i].roster.hero(), slot);
                     }
                 }
                 if let Some(hero) = c.switch_to().filter(|_| !captured[i]) {
@@ -474,6 +494,10 @@ impl<const N: usize> Contest<N> {
             f.angle = 0.;
             f.tilt = TILT;
             let cc = statuses[i];
+            // Clearing inputs on a stun must not look like a Space release.
+            if cc.held() && f.roster.a.channeling {
+                f.interrupt_launch();
+            }
             let stunned = f.roster.a.hp <= 0.
                 || cc.stun > 0.
                 || cc.freeze > 0.
@@ -487,11 +511,17 @@ impl<const N: usize> Contest<N> {
             if cc.net > 0. {
                 keys.mv = O;
                 keys.hero.dash = false;
-                keys.hero.jump = false
+                keys.hero.jump = false;
+                if f.roster.hero() == Colossus {
+                    keys.secondary = false;
+                }
             }
             let lock = input[i].lock(i, f.position, &bodies, self.siege.is_some());
             input[i].apply(f, lock, stunned);
             if let Some(map) = self.siege.as_mut() {
+                if keys.hero.interact && !cc.held() {
+                    map.drink(i, f);
+                }
                 // Filter here, before any hero buffers, on every peer. A client
                 // cannot activate an unlearned ability by sending raw keys.
                 map.progress[i].restrict(&mut keys, &mut f.roster.a);
@@ -592,8 +622,9 @@ impl<const N: usize> Contest<N> {
             let a = &f.roster.a;
             add(a.hero as u32);
             let holds = f.combo_holds();
-            add(holds as u32);
-            add((holds >> 32) as u32);
+            for shift in [0, 32, 64, 96] {
+                add((holds >> shift) as u32);
+            }
             for v in [
                 a.p[0],
                 a.p[1],
@@ -616,10 +647,33 @@ impl<const N: usize> Contest<N> {
                 add((v * 16.).round() as i32 as u32)
             }
             a.response.digest(&mut add);
+            if a.hero == Colossus {
+                f.roster.ice.digest(a, &mut add);
+            }
+            if a.hero == Saya {
+                add(a.crossing as u32);
+                f.roster.swallow.digest(&mut add);
+            }
+            if a.hero == Varek {
+                f.roster.varek.digest(&mut add);
+            } else if a.hero == Ghoul {
+                f.roster.master.digest(&mut add);
+            }
             if a.hero == Elder {
                 f.roster.grove.digest(&mut add);
                 for t in &a.foes {
                     t.parasite.digest(&mut add);
+                }
+            }
+            // The attacker can switch heroes within the repeat window.
+            for (slot, foe) in a.foes.iter().enumerate() {
+                let burn = foe.burn.signature();
+                if burn != 0 {
+                    add((slot as u32) << 16 | burn);
+                }
+                let dives = foe.dives.signature();
+                if dives != 0 {
+                    add((slot as u32) << 16 | dives);
                 }
             }
             add(f.combat.hits[0]);
@@ -628,9 +682,6 @@ impl<const N: usize> Contest<N> {
                 if let Some((_, phase, grounded)) = f.combat.ground_step() {
                     add((phase * 1024.).round() as u32);
                     add(grounded as u32);
-                }
-                for target in &a.foes {
-                    add(target.burn.signature());
                 }
             }
             for &cd in f.ward.cooldown.iter().chain(&f.combat.skills.cooldown) {
@@ -647,7 +698,7 @@ impl<const N: usize> Contest<N> {
             add(self.score[0] as u32 * 4 + self.score[1] as u32);
             add(self.round as u32);
             add(self.votes[0] as u32 * 2 + self.votes[1] as u32);
-            add(self.next_heroes[0] as u32 * 8 + self.next_heroes[1] as u32);
+            add(self.next_heroes[0] as u32 * HEROES.len() as u32 + self.next_heroes[1] as u32);
         } else {
             add(self.round as u32);
             for (i, f) in self.players.iter().enumerate() {
@@ -696,4 +747,14 @@ mod grab_tests;
 #[cfg(test)]
 mod grove_tests;
 #[cfg(test)]
+mod kit_tests;
+#[cfg(test)]
+mod master_tests;
+#[cfg(test)]
+mod reach_tests;
+#[cfg(test)]
+mod saya_tests;
+#[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod winter_tests;

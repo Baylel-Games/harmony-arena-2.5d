@@ -181,7 +181,7 @@ impl Painter<'_> {
             for a in [-1., 1.] {
                 self.plant(flag, at(s * 2989., a * 154.), 1.22, -s * 0.41);
                 self.plant(lamp, at(s * 2651., a * 234.), 1.06, 0.41);
-                self.plant(flag, at(s * 2326., a * 805.), 1.08, a * 0.23);
+                self.plant(flag, at(s * 2464., a * 805.), 1.08, a * 0.23);
                 self.plant(lamp, at(s * 1940., a * 960.), 0.86, 0.);
                 self.plant(flag, at(s * 1370., a * 1058.), 0.91, 0.2 * s);
                 for j in 0..19 {
@@ -413,6 +413,88 @@ impl Painter<'_> {
                 a,
                 LEAF,
                 opacity,
+            );
+        }
+    }
+
+    fn spring(&mut self, fountain: Fountain, recharging: bool) {
+        let p = fountain.p;
+        if !self.visible(p, 103.) {
+            return;
+        }
+        if !fountain.alive() {
+            self.piece("tg-ruin", pt(p, 0.), 0.66, p[1], WHITE, 1.);
+            return;
+        }
+        let side = fountain.team ^ self.local;
+        let alpha = self.fade(p, 42., 74.);
+        let mut basin = self.fx.obj(
+            ["tg-spring-tide", "tg-spring-sun"][side],
+            pt(p, 0.),
+            1.,
+            0.,
+            if recharging { [158, 177, 201] } else { WHITE },
+            alpha,
+        );
+        basin.flash = fountain.flash as f32 * 0.07;
+        self.put(basin);
+        // A spent spring is only dimmed for the viewer who used it.
+        // Keep the team enamel visible even while the jets are off.
+        let tone = if side == 0 { LEAF } else { EMBER };
+        let pulse = (self.time * 3.2 + p[0]).sin();
+        let high = if recharging { 39. } else { 46. + 2. * pulse };
+        self.piece(
+            "tg-spring-cross",
+            pt(p, high),
+            if recharging { 0.7 } else { 1. },
+            facing(self.forward),
+            if recharging { [130, 157, 167] } else { tone },
+            alpha,
+        );
+        if recharging {
+            return;
+        }
+        let mut water = self
+            .fx
+            .obj("tg-spring-water", pt(p, 17.), 1., 0., WHITE, alpha);
+        water.speed = 0.;
+        water.phase = (self.time + p[0] * 0.013).rem_euclid(1.);
+        self.put(water);
+        self.piece(
+            "nova",
+            pt(p, high - 4.),
+            0.69,
+            self.time,
+            tone,
+            alpha * (0.32 + 0.12 * pulse),
+        );
+    }
+
+    fn sanctuary(&mut self, team: usize) {
+        let p = base(team);
+        if !self.visible(p, HEAL_ZONE + 28.) {
+            return;
+        }
+        let tone = if team == self.local { LEAF } else { EMBER };
+        self.piece(
+            "rim",
+            pt(p, 1.3),
+            HEAL_ZONE / 104.,
+            0.,
+            tone,
+            0.68 + 0.18 * (self.time * 3.).sin(),
+        );
+        for i in 0..8 {
+            let a = i as f32 * PI / 4.;
+            let t = (self.time * 0.64 + i as f32 * 0.38).fract();
+            let q = offset(p, polar(a), HEAL_ZONE - 9.);
+            self.piece(
+                "tg-lucent",
+                pt(q, 4. + t * 38.),
+                0.64,
+                a,
+                tone,
+                (PI * t).sin() * 0.88,
             );
         }
     }
@@ -713,6 +795,7 @@ impl Painter<'_> {
             Target::Hero(t) => players[t].roster.a.z + 39.,
             Target::Unit(_) | Target::Wild(_) | Target::Sapling { .. } => 25.,
             Target::Post(_) => 43.,
+            Target::Fountain(_) => 26.,
         };
         let arc = |v: f32| {
             raise(
@@ -764,8 +847,8 @@ impl Painter<'_> {
         }
         let hue = TEAMS[(e.team & 1) ^ self.local];
         match e.kind {
-            EventKind::Globe | EventKind::Capture => {
-                let heal = e.kind == EventKind::Globe;
+            EventKind::Globe | EventKind::Drink | EventKind::Capture => {
+                let heal = e.kind != EventKind::Capture;
                 let c = if heal { LEAF } else { hue };
                 let r = if heal { 76. } else { 123. };
                 self.piece("ring", pt(p, 2.), 0.41 + dt * r / 31., 0., c, 1. - dt);
@@ -784,12 +867,12 @@ impl Painter<'_> {
                     );
                 }
             }
-            EventKind::Destroy | EventKind::Shatter => {
+            EventKind::Destroy | EventKind::Shatter | EventKind::Dry => {
                 let frac = sat(dt);
-                let r = if e.kind == EventKind::Shatter {
-                    1.9
-                } else {
-                    1.
+                let r = match e.kind {
+                    EventKind::Shatter => 1.9,
+                    EventKind::Dry => 0.59,
+                    _ => 1.,
                 };
                 self.piece(
                     "ring",
@@ -810,7 +893,7 @@ impl Painter<'_> {
                 for j in 0..27 {
                     let a = j as f32 * 2.4;
                     let vel = (j as f32 * 5.7).sin() * 0.45 + 0.55;
-                    let z = 68. + dt * (150. + vel * 122. - 481. * dt);
+                    let z = 68. * r.min(1.) + dt * (150. + vel * 122. - 481. * dt);
                     if z < 0. {
                         continue;
                     }
@@ -954,6 +1037,15 @@ impl<const N: usize> Battlefield<N> {
             local: view.viewer.unwrap_or(0) & 1,
         };
         paint.fringe();
+        for team in 0..2 {
+            paint.sanctuary(team);
+        }
+        for &well in &self.fountains {
+            let recharging = view
+                .viewer
+                .is_some_and(|viewer| well.team == paint.local && self.fountain_cd[viewer] > 0);
+            paint.spring(well, recharging);
+        }
         for (i, p) in self.posts.iter().enumerate() {
             paint.tower(*p, self.vulnerable(i));
         }
@@ -967,11 +1059,17 @@ impl<const N: usize> Battlefield<N> {
             paint.globe(g, self.time);
         }
         for (i, &p) in feet.iter().enumerate() {
-            if self.regen[i] == 0 || p == ABSENT || !paint.visible(p, 85.) {
+            if p == ABSENT || !paint.visible(p, 85.) {
+                continue;
+            }
+            let a = &d.players[i].roster.a;
+            let at_base = dist(p, base(i & 1)) <= HEAL_ZONE && a.hp < a.hero.hp();
+            if self.regen[i] == 0 && self.fountain_hot[i] == 0 && !at_base {
                 continue;
             }
             for j in 0..5 {
-                let age = (paint.time * 1.4 + j as f32 * 0.20).fract();
+                let rate = if at_base { 2.5 } else { 1.4 };
+                let age = (paint.time * rate + j as f32 * 0.20).fract();
                 let a = j as f32 * 2.399 + paint.time;
                 paint.piece(
                     "tg-lucent",
@@ -997,6 +1095,7 @@ impl<const N: usize> Battlefield<N> {
                     let scale = match t {
                         Target::Post(j) if self.posts[j].core() => 1.68,
                         Target::Post(_) => 1.,
+                        Target::Fountain(_) => 0.85,
                         _ => 0.43,
                     };
                     paint.piece(

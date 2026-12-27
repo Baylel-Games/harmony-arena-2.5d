@@ -808,7 +808,12 @@ mod reactions;
 /// map after projectiles, control effects, kills and the first captain wave.
 #[test]
 fn twin_gates_rollback_covers_all_kits_and_both_lanes() {
-    for pair in [[Scorch, Colossus], [Bekonto, Kumbaba], [Abaraku, StarBoy]] {
+    for pair in [
+        [Scorch, Colossus],
+        [Bekonto, Kumbaba],
+        [Abaraku, StarBoy],
+        [Elder, Saya],
+    ] {
         let mut a = Match::on_map(art(), pair, 0, true).unwrap();
         let mut b = Match::on_map(art(), pair, 1, true).unwrap();
         let mut ab = std::collections::VecDeque::new();
@@ -1135,4 +1140,39 @@ fn sandwhirl_protects_for_exactly_the_cast_and_then_takes_damage_again() {
         );
     }
     assert!(d.players[0].roster.a.hp < Kumbaba.hp());
+}
+
+#[test]
+fn mirage_rush_stays_hidden_to_rivals_until_the_original_expiry() {
+    use super::kit_tests::{at, game, play};
+    for siege in [false, true] {
+        let mut expiry = None;
+        for rush in [false, true] {
+            let (mut d, mut boards) = game([Kumbaba, Bekonto], siege, [[-120., 0.], [120., 0.]]);
+            let p = d.players[0].position;
+            play(&mut d, &mut boards, 0, at(E, add(p, [0., 300.])), 54);
+            assert!(d.players[0].ward.concealed());
+            for n in 0..150 {
+                let cmd = if rush && n == 0 {
+                    at(SHIFT, d.players[1].position)
+                } else {
+                    IDLE
+                };
+                d.step(&mut boards, art(), [cmd, IDLE]);
+                if n == 0 {
+                    assert_eq!(d.players[0].ward.rushing(), rush);
+                }
+                if !d.players[0].ward.concealed() {
+                    assert!(n > 90);
+                    assert_eq!(*expiry.get_or_insert(n), n);
+                    break;
+                }
+                assert!(d.players[1].roster.a.foes[0].hidden);
+                assert!(d.players[1].combat.target.is_none());
+            }
+            assert!(!d.players[0].ward.concealed());
+            d.step(&mut boards, art(), [IDLE; 2]);
+            assert!(!d.players[1].roster.a.foes[0].hidden);
+        }
+    }
 }

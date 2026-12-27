@@ -11,6 +11,30 @@ mod skills;
 use skills::{Skills, Spell};
 use susuki::ui::{Ui, UiInput};
 
+pub(super) fn pointer_ground(ui: &Ui, p: V, pos: V) -> V {
+    let ground = ui.over(pos, 0.);
+    let from = screen_to_world(
+        [
+            p[0] - ground[0],
+            (p[1] - ground[1]) / ui.view.squash.max(0.1),
+        ],
+        ui.view.angle,
+    );
+    let zoom = if ui.zoom > 0. { ui.zoom } else { 1. };
+    [pos[0] + from[0] / zoom, pos[1] + from[1] / zoom]
+}
+
+// A direct hit always beats the small margin around an already selected
+// opponent. Only Saya's airborne mouse press opts into that margin.
+pub(super) fn pointer_hit(p: V, chest: V, zoom: f32, retain: bool) -> Option<(bool, f32)> {
+    let dx = (chest[0] - p[0]).abs();
+    let dy = (chest[1] - p[1] + 4. * zoom).abs();
+    let scale = zoom.max(0.65);
+    let direct = dx < 23. * scale && dy < 35. * scale;
+    (direct || (retain && dx < 30. * scale && dy < 41. * scale))
+        .then_some((!direct, dx * dx + dy * dy * 0.55))
+}
+
 #[derive(Deserialize)]
 struct Track {
     rate: f32,
@@ -74,10 +98,16 @@ impl Fireball {
     }
 }
 
+fn in_reach(origin: V, target: V) -> bool {
+    (target[0] - origin[0]).hypot(target[1] - origin[1]) <= tempo::FIRE_RANGE + 0.001
+}
+
 #[derive(Clone, Copy)]
 struct Shot {
+    origin: V,
     from: Point,
     axis: V,
+    reach: f32,
     bend: V,
     length: f32,
     along: f32,
@@ -87,17 +117,32 @@ struct Shot {
     kind: Fireball,
 }
 impl Shot {
-    fn new(from: Point, goal: V, track: &Track, kind: Fireball) -> Self {
+    fn new(origin: V, from: Point, goal: V, track: &Track, kind: Fireball) -> Self {
         let d = [goal[0] - from[0], goal[1] - from[1]];
-        let len = d[0].hypot(d[1]).max(0.001);
+        let len = d[0].hypot(d[1]);
+        let axis = if len > 0.001 {
+            d.map(|x| x / len)
+        } else {
+            let dir = [goal[0] - origin[0], goal[1] - origin[1]];
+            forward(facing(dir))
+        };
+        // The curve is straight by 205. Intersect that ray with the reach
+        // circle at release, so height, lateral bend and socket offsets do
+        // not change the maximum horizontal range.
+        let [x, y] = [from[0] - origin[0], from[1] - origin[1]];
+        let side = x * axis[1] - y * axis[0];
+        let reach = (tempo::FIRE_RANGE.powi(2) - side * side).sqrt() - x * axis[0] - y * axis[1];
+        let len = len.max(0.001);
         let length = len.min(205.);
         let (up, right) = track.roll.to_radians().sin_cos();
         // Harmony Arena's cubic. The launch tangent is 50 degrees off-axis,
         // both kicks converge onto the aim line with zero lateral speed.
         let k = length * track.angle.to_radians().tan() / 6.75;
         Self {
+            origin,
             from,
-            axis: d.map(|x| x / len),
+            axis,
+            reach,
             bend: [right * k, up * k],
             length,
             along: 0.,
@@ -214,6 +259,17 @@ impl Combat {
     pub(super) fn combo_step(&self) -> usize {
         self.current.map_or(0, |s| s.hit)
     }
+    // Account for the stationary kick's real forward motion in the fixed
+    // range drill. A moving shot still uses the live feet at release.
+    pub(super) fn opening_lunge(&self) -> f32 {
+        let track = &self.tracks[0];
+        let time = (track.release / STEP).ceil() * STEP;
+        track.sample(time)[0] - track.sample(0.)[0]
+    }
+    #[cfg(test)]
+    pub(super) fn shot_origin(&self) -> Option<V> {
+        self.shots.first().map(|s| s.origin)
+    }
     pub fn press(&mut self) {
         self.buffer = 0.25;
     }
@@ -245,7 +301,7 @@ impl Combat {
             let prev = shot.at(shot.along);
             // Advance along the cubic in short steps. A single 120 Hz
             // step now covers more than the radius of a regular shot.
-            let travel = (shot.kind.speed() * STEP).min(tempo::FIRE_RANGE - shot.travel);
+            let travel = (shot.kind.speed() * STEP).min(shot.reach - shot.along);
             let radius = shot.kind.radius();
             let steps = (travel / 3.).ceil().max(1.) as usize;
             let mut p = prev;
@@ -254,12 +310,9 @@ impl Combat {
                 if !shot_contact(world, &self.fire.targets, self.lane_targets, p, radius) {
                     continue;
                 }
-                if let Some(i) = self
-                    .fire
-                    .targets
-                    .iter()
-                    .position(|q| (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius)
-                {
+                if let Some(i) = self.fire.targets.iter().position(|q| {
+                    (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius && in_reach(shot.origin, *q)
+                }) {
                     if let Some(n) = self.hits.get_mut(i) {
                         *n += 1;
                     }
@@ -271,7 +324,7 @@ impl Combat {
                         }
                         Fireball::Basic => (13., Strike::blow(d, 1, 34., 0.)),
                     };
-                    self.fire.contacts[i].add(damage, strike);
+                    self.fire.contacts[i].add(damage, strike.from([prev[0], prev[1]]));
                     self.fire.ignite(i, shot.kind != Fireball::Basic);
                 } else {
                     self.fire.surface.burst(
@@ -293,7 +346,7 @@ impl Combat {
             if shot.kind == Fireball::Giant {
                 self.fire.glow[3] = 1.65;
             }
-            shot.travel + 0.001 < tempo::FIRE_RANGE
+            shot.along + 0.001 < shot.reach
         });
     }
     pub fn tick(
@@ -396,9 +449,14 @@ impl Combat {
                 source[2] = source[2].max(60. + alt);
             }
             let ahead = |p: V| (p[0] - pos[0]) * axis[0] + (p[1] - pos[1]) * axis[1];
-            let to = goal
-                .filter(|p| ahead(*p) > 0.)
-                .unwrap_or([pos[0] + axis[0] * 205., pos[1] + axis[1] * 205.]);
+            let target = self.target.filter(|&i| {
+                let p = self.fire.targets[i];
+                ahead(p) > 0. && in_reach(*pos, p)
+            });
+            let to = target.map(|i| self.fire.targets[i]).unwrap_or([
+                pos[0] + axis[0] * tempo::FIRE_RANGE,
+                pos[1] + axis[1] * tempo::FIRE_RANGE,
+            ]);
             self.fire.launch(source);
             // A point-blank kick may put the foot beyond the target. Check
             // the segment from Scorch's chest to the muzzle before launch.
@@ -423,8 +481,8 @@ impl Combat {
                 }
                 muzzle = p;
             }
-            let mut shot = Shot::new(muzzle, to, track, kind);
-            if let Some(i) = self.target {
+            let mut shot = Shot::new(*pos, muzzle, to, track, kind);
+            if let Some(i) = target {
                 shot.aim_height = self.fire.aim_height[i];
                 if shot.aim_height > 42. {
                     shot.height = (to[0] - muzzle[0]).hypot(to[1] - muzzle[1]).max(1.);
@@ -487,16 +545,8 @@ impl Combat {
         // ui.over takes a layer index. Unproject on a plane passing through
         // the fighter's chest so screen-centre aims work at both camera tilts.
         let over = |at: V| ui.over(at, 42. / susuki::scene::SLICE_THICK);
-        let ground = ui.over(pos, 0.);
-        let from = screen_to_world(
-            [
-                p[0] - ground[0],
-                (p[1] - ground[1]) / ui.view.squash.max(0.1),
-            ],
-            ui.view.angle,
-        );
         let zoom = if ui.zoom > 0. { ui.zoom } else { 1. };
-        self.skills.ground = Some([pos[0] + from[0] / zoom, pos[1] + from[1] / zoom]);
+        self.skills.ground = Some(pointer_ground(ui, p, pos));
         let center = over(pos);
         let delta = [
             p[0] - center[0],
@@ -513,11 +563,7 @@ impl Combat {
                 .iter()
                 .enumerate()
                 .filter_map(|(i, &at)| {
-                    let q = over(at);
-                    let dx = (q[0] - p[0]).abs();
-                    let dy = (q[1] - p[1] + 4. * zoom).abs();
-                    (dx < 23. * zoom.max(0.65) && dy < 35. * zoom.max(0.65))
-                        .then_some((i, dx * dx + dy * dy * 0.55))
+                    pointer_hit(p, over(at), zoom, false).map(|(_, score)| (i, score))
                 })
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(i, _)| i);
@@ -583,12 +629,51 @@ mod tests {
     }
 
     #[test]
+    fn scorch_fireballs_share_ground_reach_despite_bend_height_and_radius() {
+        let (_, f) = crate::tests::start();
+        let empty = World::new(vec![]);
+        for (index, kind) in [Fireball::Basic, Fireball::Volley, Fireball::Giant]
+            .into_iter()
+            .enumerate()
+        {
+            for (range, expected) in [(450., 1), (450.1, 0), (600., 0)] {
+                let mut c = f.combat.clone();
+                c.lane_targets = 1;
+                c.fire.targets = vec![[range, 0.]];
+                c.shots.push(Shot::new(
+                    [0.; 2],
+                    [38., -14., 179.],
+                    [450., 0.],
+                    &c.tracks[index],
+                    kind,
+                ));
+                for _ in 0..90 {
+                    c.flights(&empty);
+                    if c.shots.is_empty() {
+                        break;
+                    }
+                }
+                assert!(c.shots.is_empty());
+                assert_eq!(c.hits, [expected, 0], "shot {index} at {range}");
+                if expected > 0 {
+                    let source = c.fire.contacts[0].strike.origin.unwrap();
+                    assert!(source[0] > 380. && source[0] < range);
+                }
+                if range == 600. {
+                    let [x, y, ..] = c.fire.glow;
+                    assert!((x - 450.).abs() < 0.01 && y.abs() < 0.01);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn matching_montage_and_opposed_curves() {
         let tracks: [Track; 3] =
             serde_json::from_str(include_str!("../../../assets/attacks/tracks.json")).unwrap();
         for (i, t) in tracks.iter().enumerate() {
             assert!((t.release - [0.5 / 1.625, 0.66 / 1.5, 0.15 / 1.25][i]).abs() < 0.0001);
-            let shot = Shot::new([0., 0., 42.], [0., 180.], t, Fireball::Basic);
+            let shot = Shot::new([0.; 2], [0., 0., 42.], [0., 180.], t, Fireball::Basic);
             let p = shot.at(60.);
             match i {
                 0 => assert_eq!(p, [0., 60., 42.]),

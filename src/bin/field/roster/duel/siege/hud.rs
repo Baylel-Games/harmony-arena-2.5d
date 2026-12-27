@@ -1,5 +1,6 @@
 use super::*;
 use susuki::ui::{width, Colour};
+mod fountains;
 mod vision;
 use vision::Vision;
 const TEAL: Colour = [95, 241, 216, 255];
@@ -50,7 +51,9 @@ fn bar_position(size: V, p: V, small: bool, occupied: &[Option<V>]) -> V {
     let min_y = if small { 16. } else { 73. };
     let max_y = (size[1] - 14.).max(min_y);
     let y = p[1].clamp(min_y, max_y);
-    for shift in [0., -26., 26., -52., 52., -78., 78.] {
+    for shift in [
+        0., -26., 26., -52., 52., -78., 78., -104., 104., -130., 130.,
+    ] {
         let t = y + shift;
         if t >= min_y
             && t <= max_y
@@ -108,7 +111,7 @@ fn portrait_pos(
         let near = |at: V, rx: f32, ry: f32| (q[0] - at[0]).abs() < rx && (q[1] - at[1]).abs() < ry;
         let mut penalty = 0.;
         // The large tactical map reserves its top and bottom centre for
-        // lane objectives. Keep the four portrait badges off those words.
+        // lane objectives. Keep portrait badges off those words.
         if h > 168.
             && (q[0] - (x + w * 0.5)).abs() < r + 69.
             && (q[1] - y < r + 23. || y + h - q[1] < r + 20.)
@@ -139,7 +142,7 @@ fn portrait_pos(
 }
 
 impl<const N: usize> Battlefield<N> {
-    fn team_deaths(&self, team: usize) -> u32 {
+    pub(in crate::roster::duel) fn team_deaths(&self, team: usize) -> u32 {
         self.deaths
             .iter()
             .skip(team & 1)
@@ -188,6 +191,11 @@ impl<const N: usize> Battlefield<N> {
                 );
             }
         }
+        for well in &self.fountains {
+            if well.team != local & 1 && well.alive() {
+                consider(well.p, 73., 35.);
+            }
+        }
         chosen
     }
 
@@ -212,6 +220,13 @@ impl<const N: usize> Battlefield<N> {
             Target::Post(id) if self.posts[id].team == enemy => {
                 let p = self.posts[id];
                 (POST_NAMES[p.index], p.hp, p.max)
+            }
+            Target::Fountain(id) => {
+                let well = self.fountains[id];
+                if well.team != enemy || !sight.sees(well.p) {
+                    return None;
+                }
+                ("FOUNTAIN", well.hp, FOUNTAIN_HP)
             }
             Target::Wild(id) if sight.sees(self.wild[id].p) => {
                 let u = self.wild[id];
@@ -239,7 +254,14 @@ impl<const N: usize> Battlefield<N> {
         (info.1 > 0.).then_some(info)
     }
 
-    fn minimap(&self, ui: &mut Ui, players: [&Field; N], local: usize, small: bool) {
+    fn minimap(
+        &self,
+        ui: &mut Ui,
+        players: [&Field; N],
+        local: usize,
+        small: bool,
+        sight: &Vision<N>,
+    ) {
         let size = if small {
             [95., 43.]
         } else if ui.size[0] < 720. {
@@ -251,10 +273,9 @@ impl<const N: usize> Battlefield<N> {
         let gap = if small { 6. } else { 12. };
         let x = ui.size[0] - gap - w;
         let y = gap;
-        let sight = Vision::new(self, players, local);
-        self.map_frame(ui, players, local, [x, y, w, h], false, &sight);
+        self.map_frame(ui, players, local, [x, y, w, h], false, sight);
         if !small {
-            if let Some((name, hp, total)) = self.inspection(players, local, &sight) {
+            if let Some((name, hp, total)) = self.inspection(players, local, sight) {
                 let at = y + h + 4.;
                 ui.rect(x - 1., at - 1., w + 2., 21., DARK);
                 ui.rect(x, at, w, 19., INK);
@@ -282,7 +303,12 @@ impl<const N: usize> Battlefield<N> {
         let sight = Vision::new(self, players, local);
         let [sw, sh] = ui.size;
         let small = sw < 510. || sh < 288.;
-        let header = if small { 25. } else { 46. };
+        let header = match (small, N) {
+            (true, 6) => 36.,
+            (false, 6) => 64.,
+            (true, _) => 25.,
+            (false, _) => 46.,
+        };
         let footer = if small { 18. } else { 26. };
         let w = (sw - 24.)
             .min(742.)
@@ -317,7 +343,7 @@ impl<const N: usize> Battlefield<N> {
             let hero = p.roster.hero();
             let c = colour(i, local);
             let edge = if i & 1 == 0 { x + 6. } else { x + w - 6. };
-            if N == 4 {
+            if N > 2 {
                 let base = top
                     + if small { 2. } else { 7. }
                     + (i / 2) as f32 * if small { 11. } else { 18. };
@@ -454,11 +480,19 @@ impl<const N: usize> Battlefield<N> {
         }
         if w > 548. {
             let at = bottom + 12.;
-            diamond(ui, [mid - 106., at], 4, YELLOW);
-            diamond(ui, [mid - 106., at], 2, INK);
-            ui.label(mid - 96., at - 3., 1., YELLOW, "CAMP");
-            ui.disc(mid + 64., at, 3.4, [113, 240, 143, 255]);
-            ui.label(mid + 74., at - 3., 1., [124, 247, 168, 255], "GLOBE");
+            diamond(ui, [mid - 130., at], 4, YELLOW);
+            diamond(ui, [mid - 130., at], 2, INK);
+            ui.label(mid - 121., at - 3., 1., YELLOW, "CAMP");
+            ui.disc(mid - 84., at, 3.4, [113, 240, 143, 255]);
+            ui.label(mid - 75., at - 3., 1., [124, 247, 168, 255], "GLOBE");
+            let cd = self.fountain_cd[local].div_ceil(60);
+            let (tone, text) = if cd > 0 {
+                (TEXT, format!("FOUNTAIN {cd}S"))
+            } else {
+                (TEAL, "G  FOUNTAIN".to_owned())
+            };
+            fountains::cross(ui, [mid + 54., at], 3., tone);
+            ui.label(mid + 63., at - 3., 1., tone, &text);
         }
         let hint = if small { "U  CLOSE" } else { "U  CLOSE MAP" };
         align(ui, mid, bottom + if small { 5. } else { 9. }, PAPER, hint);
@@ -718,6 +752,24 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(pt[0] - 1., pt[1] - 1., 3., 3., hue);
             }
         }
+        let well_markers = self.fountains.map(|well| {
+            let known = well.team == local & 1 || sight.sees(well.p);
+            if known && !well.alive() {
+                return None;
+            }
+            let mut p = loc(well.p);
+            // Offset the cross from the adjacent tower and its HP strip.
+            p[0] += sign(well.team) * if large { 7. } else { 2. };
+            let tone = if !known {
+                LINE
+            } else if well.team == local & 1 && self.fountain_cd[local] != 0 {
+                TEXT
+            } else {
+                colour(well.team, local)
+            };
+            fountains::cross(ui, p, if large { 3. } else { 1. }, tone);
+            Some((p, false))
+        });
         for u in &self.units {
             if u.alive() && (u.team == local & 1 || sight.sees(u.p)) {
                 let [x, y] = loc(u.p);
@@ -744,6 +796,7 @@ impl<const N: usize> Battlefield<N> {
                 .iter()
                 .filter(|o| o.alive())
                 .map(|o| (loc(o.p), o.core()))
+                .chain(well_markers.into_iter().flatten())
                 .collect::<Vec<_>>()
         } else {
             Vec::new()
@@ -866,7 +919,11 @@ impl<const N: usize> Battlefield<N> {
         if !small {
             let kills = self.team_deaths(1 - (local & 1));
             let deaths = self.team_deaths(local);
-            let mode = if N == 4 { "2V2" } else { "TWIN GATES" };
+            let mode = match N {
+                6 => "3V3",
+                4 => "2V2",
+                _ => "TWIN GATES",
+            };
             let mut stats = if wide {
                 format!("{mode}   /   {kills} - {deaths}")
             } else {
@@ -884,7 +941,7 @@ impl<const N: usize> Battlefield<N> {
         }
     }
 
-    fn world_bars(&self, ui: &mut Ui, view: TeamView<'_, N>, small: bool) {
+    fn world_bars(&self, ui: &mut Ui, view: TeamView<'_, N>, small: bool, sight: &Vision<N>) {
         let TeamView {
             players,
             local,
@@ -1048,7 +1105,7 @@ impl<const N: usize> Battlefield<N> {
         for offset in 0..N {
             // Reserve the local bar first so a crowded lane cannot move
             // the bar down across the player's own character.
-            let i = if N == 4 { (local + offset) % N } else { offset };
+            let i = if N > 2 { (local + offset) % N } else { offset };
             let f = players[i];
             if self.down(i) || f.ward.phasing() || (i & 1 != local & 1 && f.ward.concealed()) {
                 continue;
@@ -1058,10 +1115,10 @@ impl<const N: usize> Battlefield<N> {
             if !visible(ui, p) {
                 continue;
             }
-            if N == 4 {
+            if N > 2 {
                 p = bar_position(ui.size, p, small, &occupied);
-                occupied[i] = Some(p);
             }
+            occupied[i] = Some(p);
             let tone = colour(i, local);
             let w = if small { 38. } else { 58. };
             pip(ui, p, w, 4., a.hp / a.hero.hp(), tone);
@@ -1075,14 +1132,12 @@ impl<const N: usize> Battlefield<N> {
                 PAPER,
                 &self.progress[i].level().to_string(),
             );
-            if self.regen[i] > 0 {
+            let at_base = a.hp < a.hero.hp() && dist(f.position, base(i & 1)) <= HEAL_ZONE;
+            if self.regen[i] > 0 || self.fountain_hot[i] > 0 || at_base {
                 let x = p[0] + w * 0.5 + 7.;
-                let green = [109, 250, 156, 255];
-                ui.rect(x - 5., p[1] - 3., 11., 11., INK);
-                ui.rect(x - 1., p[1] - 1., 3., 7., green);
-                ui.rect(x - 3., p[1] + 1., 7., 3., green);
+                fountains::cross(ui, [x, p[1] + 2.], 3., [109, 250, 156, 255]);
             }
-            if a.shield > 0. {
+            if a.total_shield() > 0. {
                 ui.rect(
                     p[0] - w / 2.,
                     p[1] - 2.,
@@ -1113,7 +1168,7 @@ impl<const N: usize> Battlefield<N> {
             };
             if !name.is_empty() {
                 let tag;
-                let name = if N == 4 && i != local {
+                let name = if N > 2 && i != local {
                     tag = if small && !cc.held() && self.safe[i] == 0 {
                         format!("P{}", ids[i] + 1)
                     } else {
@@ -1134,6 +1189,7 @@ impl<const N: usize> Battlefield<N> {
                 );
             }
         }
+        self.fountain_bars(ui, local, sight, &occupied);
     }
 
     fn feedback(
@@ -1232,6 +1288,8 @@ impl<const N: usize> Battlefield<N> {
             ))
         } else if self.backdoor[local] > 0 {
             Some(("BREAK THE PREVIOUS TOWER".to_owned(), YELLOW))
+        } else if let Some(hint) = self.fountain_hint(players, local) {
+            Some(hint)
         } else if let Some((_, team, index)) = self.notice.filter(|(t, _, _)| self.time - t < 152) {
             let tone = colour(1 - team, local);
             if self.first_breach(team, index) {
@@ -1317,7 +1375,9 @@ impl<const N: usize> Battlefield<N> {
         ui.rect(
             x + 1.,
             top + 30.,
-            (166. * ticks as f32 / RESPAWN as f32).round().max(1.),
+            (166. * ticks as f32 / self.respawn_total[local] as f32)
+                .round()
+                .max(1.),
             3.,
             TEAL,
         );
@@ -1333,9 +1393,10 @@ impl<const N: usize> Battlefield<N> {
     ) {
         let TeamView { players, local, .. } = view;
         let small = ui.size[0] < 526. || ui.size[1] < 304.;
-        self.world_bars(ui, view, small);
+        let sight = Vision::new(self, players, local);
+        self.world_bars(ui, view, small, &sight);
         self.feedback(ui, players, local, labels, frame, small);
-        self.minimap(ui, players, local, small);
+        self.minimap(ui, players, local, small, &sight);
         self.scoreboard(ui, local, small, net);
     }
 }
@@ -1349,16 +1410,19 @@ mod tests {
         let mut map = Siege::default();
         let mut ui = Ui::default();
         for size in [[320., 180.], [480., 270.], [800., 450.]] {
-            for (ticks, pixels) in [(RESPAWN, 166.), (RESPAWN / 2, 83.), (1, 1.)] {
-                ui.clear(size);
-                map.respawn[1] = ticks;
-                map.respawn_timer(&mut ui, 1);
-                let bar = ui.quads.last().unwrap().rect;
-                assert_eq!(bar[2], pixels);
-                assert!(ui.quads.iter().all(|q| {
-                    let [x, y, w, h] = q.rect;
-                    x >= 0. && y >= 0. && x + w <= size[0] && y + h <= size[1]
-                }));
+            for total in [BASE_RESPAWN, 22 * 60, 52 * 60] {
+                map.respawn_total[1] = total;
+                for (ticks, pixels) in [(total, 166.), (total / 2, 83.), (1, 1.)] {
+                    ui.clear(size);
+                    map.respawn[1] = ticks;
+                    map.respawn_timer(&mut ui, 1);
+                    let bar = ui.quads.last().unwrap().rect;
+                    assert_eq!(bar[2], pixels);
+                    assert!(ui.quads.iter().all(|q| {
+                        let [x, y, w, h] = q.rect;
+                        x >= 0. && y >= 0. && x + w <= size[0] && y + h <= size[1]
+                    }));
+                }
             }
         }
     }

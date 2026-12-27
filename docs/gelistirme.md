@@ -45,28 +45,28 @@ python art/windows/package.py
 
 v0.4.0 Windows paketinde varsayılan seviyelerle kaydettiğimiz 150 saniyelik `siege-mix` sahnesinin tümleşik ses yüksekliği −23,9 LUFS, en yüksek gerçek tepe değeri −4,4 dBTP oldu. Müzik 136. saniyede başa döner. Aşağıdaki `music` kaydı bu geçişi de içerir.
 
-`--bench` kişisel tercih dosyasını kullanmaz. `music` parça döngüsünü, `siege-mix` maç seslerini müzikle, `siege-switch` aynı karakter yuvasında yedi kahramanı sırayla kaydeder. `audio` menüdeki ses panelini gösterir. `siege-menu` 600. karede bot maçını durdurup paneli açar. Efekt karşılaştırmaları için `soundcheck`, `siege` ve kahraman sahnelerinde müzik kapalıdır.
+`--bench` kişisel tercih dosyasını kullanmaz. `music` parça döngüsünü, `siege-mix` maç seslerini müzikle, `siege-switch` aynı oyuncu için on kahramanı sırayla kaydeder. `audio` menüdeki ses panelini gösterir. `siege-menu` 600. karede bot maçını durdurup paneli açar. Efekt karşılaştırmaları için `soundcheck`, `siege` ve kahraman sahnelerinde müzik kapalıdır.
 
 ~~~powershell
 .\Harmony-Arena.exe --bench --scene music --frames 8620 --size 480x270 --wav out/music.wav
 .\Harmony-Arena.exe --bench --scene siege-mix --frames 5200 --size 802x452 --wav out/mix.wav
 .\Harmony-Arena.exe --bench --scene siege-menu --ui keys --frames 600 --size 960x540 --shot out/menu.png
-.\Harmony-Arena.exe --bench --scene siege-switch --ui keys --frames 1350 --size 960x540 --shot out/switch.png
+.\Harmony-Arena.exe --bench --scene siege-switch --ui keys --frames 1950 --size 960x540 --shot out/switch.png
 cargo test --release --locked --bin field duel::settings::
 cargo test --release --locked --bin field local_and_remote_switches_reconcile_across_both_maps
 ~~~
 
 ### Oyun içi sesler ve görsel efektler
 
-Seçim ekranında yetenek simgesine tıkla. Aynı yeteneğin varyasyonlarını doğrudan oyun içindeki ses bankasından dinleyebilirsin. `--bench --scene soundcheck --frames 5673` ile bu ekranı kaydedersen yedi kahramanın sekizer temel eylemi ve Kumbaba’nın ek Tab yeteneği sırayla çalar. Tam kayıt 94,55 saniyedir. Susuki’nin varsayılan 3.000 karelik ölçümünde kayıt yarıda kesilir. Bekleme, bırakma, isabet ve düşme sesleri oyunda gerçekleşen olaya göre devreye girer.
+Seçim ekranında aynı yetenek simgesine birkaç kez tıklayarak sesin farklı hâllerini dinleyebilirsin. `--bench --scene soundcheck` seçim ekranındaki yetenekleri sırayla çalar. Varsayılan 3.000 karelik sınır tüm sesler için yetmez. Yüksek bir sınır verirsen son sesin ardından kayıt kendiliğinden biter. `flow` örneği ilk yedi kahramanı kaydeder. Saya, Varek ve Master Ghoul’u da kaydetmek için `--frames 5000` kullan.
 
 ~~~powershell
-.\Harmony-Arena.exe --bench --scene soundcheck --frames 5673 --ui keys --size 800x450 --wav out/soundcheck.wav
+.\Harmony-Arena.exe --bench --scene soundcheck --frames 8058 --ui keys --size 800x450 --wav out/soundcheck.wav
 .\Harmony-Arena.exe --bench --scene flow --ui keys --size 960x540 --frames 3500 --wav out/combat.wav
 cargo test --release --locked --bin field duel::sfx::
 ~~~
 
-Yedi kahramanın saldırılarını ve isabetlerini peş peşe karşılaştırmak için [maç simülasyonunu kullanan ses testini](../src/bin/field/roster/duel/sfx/feedback_tests.rs) çalıştır. Yaklaşık 25 saniyelik stereo kayıtta sırasıyla Star Boy (Radiant), Scorch, Abar’aku, Kumbaba, Colossus, Bekonto ve Elder var. Test ses kartına ihtiyaç duymaz.
+Sekiz kahramanın saldırılarını ve isabetlerini peş peşe karşılaştırmak için [maç simülasyonunu kullanan ses testini](../src/bin/field/roster/duel/sfx/feedback_tests.rs) çalıştır. Stereo kayıtta sırasıyla Star Boy (Radiant), Scorch, Abar’aku, Kumbaba, Colossus, Saya, Bekonto ve Elder var. Test ses kartına ihtiyaç duymaz.
 
 ~~~powershell
 New-Item -ItemType Directory -Force out | Out-Null
@@ -75,8 +75,8 @@ cargo test --release --locked --bin field roster_sound_reel
 Remove-Item Env:HARMONY_SFX_WAV
 ~~~
 
-- Sound ile hazırlanmış 38 özgün kayıttan kesilen 219 parça, 44,1 kHz tek kanallı PCM olarak [field.pcm](../assets/audio/field.pcm) içinde. [trim.py](../art/audio/trim.py) ses bankasıyla birlikte [parça dizinini](../src/bin/field/roster/duel/sfx/stems.rs) üretir. Oyunu derlemek için ham WAV dosyalarına gerek yok. Kaynak kayıtlarla yeniden düzenleme yapacaksan NumPy ve `python art/audio/trim.py <WAV-klasörü>` kullan. Betikteki `CUTS` anahtarları dosya adlarıdır.
-- [patches.rs](../src/bin/field/roster/duel/sfx/patches.rs) içinde 161 ses efekti var. Her satır süreyi milisaniye olarak belirtir. Katmanlar seçenekler, seviye yüzdesi, hız yüzdesi ve gecikme sırasını izler. Her efekt için iki ila beş katman tek sese karıştırılır. Dört varyasyon karışık sırayla çalar. Art arda aynı varyasyon seçilemez.
+- Sound ile hazırlanmış 39 özgün kayıttan kesilen 221 parça, 44,1 kHz tek kanallı PCM olarak [field.pcm](../assets/audio/field.pcm) içinde. [trim.py](../art/audio/trim.py) ses bankasıyla birlikte [parça dizinini](../src/bin/field/roster/duel/sfx/stems.rs) üretir. Oyunu derlemek için ham WAV dosyalarına gerek yok. Kaynak kayıtlarla yeniden düzenleme yapacaksan NumPy ve `python art/audio/trim.py <WAV-klasörü>` kullan. Betikteki `CUTS` anahtarları dosya adlarıdır.
+- [patches.rs](../src/bin/field/roster/duel/sfx/patches.rs) içindeki her efektin süresi milisaniye cinsinden belirtilir. Katmanlar seçenekler, seviye yüzdesi, hız yüzdesi ve gecikme sırasını izler. Her efekt için iki ila beş katman tek sese karıştırılır. Dört varyasyon karışık sırayla çalar. Art arda aynı varyasyon seçilemez.
 - [sfx.rs](../src/bin/field/roster/duel/sfx.rs) basılı tutulan hareketlerde 500 ms’lik farklı kayıt parçalarını 250 ms aralıkla üst üste bindirir. Aynı saldırı kahramana ve yanındaki minyonlara birden isabet ederse kahramanın darbe sesi öncelik alır. Simülasyonun aynı karesini yeniden oynatmak sesi tekrarlamaz. Kule hedefi, core kilidinin açılması ve core’a saldırı uyarıları mesafeden bağımsızdır. Taş ve kristalin çatlama sesleri yapıya yaklaştıkça güçlenir.
 - `fast_attacks_have_a_clear_lead_in_every_take` testi, 44 hızlı eylem ve isabet sesinin 176 varyasyonunda belirgin sesin başladığı anı ölçer. İlk 50 ms içinde, en az bir milisaniyelik dilimin RMS seviyesi en güçlü 50 ms’lik bölümün RMS seviyesinin %12’sini aşmalı. Ses kartı ve ağ gecikmesi bu ölçüme dahil değildir.
 - [accents.rs](../src/bin/field/roster/accents.rs) ve sesler, simülasyonun başarılı eylem sayaçlarını okur. Yeni efekt çizimleri için `node art/roster_fx.mjs` çalıştır. Hasar, hedef seçimi, mermi süresi ve oyun içi tanıtım bu sunum katmanından bağımsızdır.
@@ -123,14 +123,14 @@ Seçim ekranında süreli iki yeteneğin kısa önizlemesi çalar. Maçta sesler
 - **Scorch** ateş topuyla vurduğunda `Burn`, büyük ateş topuyla vurduğunda `Blast` çalar. Lav ve göktaşlarının ayrı isabet sesleri var. Boş zemindeki veya siperdeki patlama için çarpma noktasında `Fizzle` ya da `ScorchedStone` duyulur.
 - **Abar’aku** sol tıkla yerde bir boşluk açıp C’ye bastığında `Gravity` ile 0,30 saniyelik uyarıyı başlatır. İki saniyelik çekiş boyunca `Vortex` boşluğun konumundan gelir. Son çeyrek saniyede `VortexEnd` devreye girer. Sağ tıkla erken patlatırsan çekişin devamı kesilir ve `CollapseOrb` çalar.
 - **Kumbaba** R’ye bastığında `Flurry` başlar. İlk dört gölge belirdikçe `ShadeArc`, beşincide `LastArc` duyulur. Yarıda kesilen vuruşlar sessiz kalır. Dokuzuncu simge **Tab** ile kullanılan Glass Cataclysm. Hazırlıkta `GlassRise`, dalganın çıkışında `GlassWave`, isabette `GlassHit` çalar.
-- **Colossus** C’yi boşa attığında `IceBreak`, bir hedefi vurduğunda `Crush` duyulur. E’de fırtına boyunca yedi buz halkasına `Rime` eşlik eder. Shift’i yarıda durdurduğunda `RollingRock` yavaşça söner.
+- **Colossus** C’de yerden çıkan yumruğa `IceBreak` eşlik eder. Rakibe isabet ederse `Crush` da duyulur. E’nin patlamasında `Rime` tek kez çalar. Shift’i yarıda durdurduğunda `RollingRock` yavaşça söner.
 - **Bekonto** ok havadayken mühimmat değiştirse bile isabette ok üzerindeki uç duyulur. Hedefi donduran ok `FreezeTip` kullanır. Zehir hasarı sonraki vuruşu susturmaz. Q ağı yakaladığında `Snag`, köpekler ısırdığında `Bite` hedefin konumundan gelir. E’nin kapanı boşta da tetiklenebilir. Yalnızca yakaladığı hedefte `Clamp` çalar.
 
 </details>
 
 ### Twin Gates çekimleri
 
-Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/siege.wgsl) ve [siege](../src/bin/field/roster/duel/siege) içinde. `node art/siege.mjs` ile kule, core, koridor minyonları, iki kamp yaratığı, iyileştirme küresi, ağaç ve kıyı çizimlerini yenileyebilirsin. Katmanlar `assets/siege` altında hazırdır. [Denge testinin yönergeleri](twin-gates.md#denge-kontrolü) isteğe bağlıdır.
+Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/siege.wgsl) ve [siege](../src/bin/field/roster/duel/siege) içinde. `node art/siege.mjs` ile kule, core, çeşme, koridor minyonları, iki kamp yaratığı, iyileştirme küresi, ağaç ve kıyı çizimlerini yenileyebilirsin. Katmanlar `assets/siege` altında hazırdır. [Denge testinin yönergeleri](twin-gates.md#denge-kontrolü) isteğe bağlıdır.
 
 ~~~powershell
 .\Harmony-Arena.exe --scene twin-gates
@@ -139,7 +139,7 @@ Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/
 .\Harmony-Arena.exe --bench --scene siege-bekonto --turn 0 --tilt 40 --size 960x540 --ui keys --frames 1400 --shot out/fight.png --wav out/fight.wav
 ~~~
 
-`siege-camp` kampı, `siege-gate` eski taş kapıyı, `siege-forest` kuzey ormanını, `siege-south` güney yolunu, `siege-skills` açılıştaki yetenek seçimini gösterir. `twins` ve `twins-plan` dört kişilik oyun ve taktik harita görünümleridir.
+`siege-fountain` dış kulenin arkasındaki çeşmeyi ve 90. karede G ile başlayan iyileşmeyi, `siege-camp` kampı, `siege-gate` eski taş kapıyı, `siege-forest` kuzey ormanını, `siege-south` güney yolunu, `siege-skills` açılıştaki yetenek seçimini gösterir. `twins` ve `twins-plan` dört kişilik oyun ve taktik harita görünümleridir.
 
 `siege` iki botu karşılaştırır. `siege-kumbaba`, `siege-scorch`, `siege-abaraku`, `siege-colossus`, `siege-bekonto` ve `siege-starboy` izlenen kahramanı seçer. `siege-rival` diğer istemcinin görünümünü, `siege-wave` güney koridorundaki birlikleri gösterir. `siege-push` rakip kahraman müdahale etmeden gerçekleşen kuşatmayı ve bitişi sınar.
 
@@ -202,7 +202,7 @@ node art/trailer.mjs .\Harmony-Arena.exe --snare
 node art/tempo.mjs .\Harmony-Arena.exe --mobile
 ```
 
-Yedi kahramanın kesintisiz kaydı için `--bench --scene flow --frames 3500` kullan. Her kahramanın 500 karelik bölümü kendi başlangıç konumundan oynatılır. `art/tempo.mjs` kaydı 1600 × 900 olarak hazırlar. `--mobile` ile 800 × 450 boyutunda ikinci bir video üretir. Her iki kopyada da kahramanların başlangıçlarına bölüm işaretleri eklenir.
+On kahramanın kesintisiz kaydı için `--bench --scene flow --frames 5000` kullan. Her kahramanın 500 karelik bölümü kendi başlangıç konumundan oynatılır. `art/tempo.mjs` kaydı 1600 × 900 olarak hazırlar. `--mobile` ile 800 × 450 boyutunda ikinci bir video üretir. Her iki kopyada da kahramanların başlangıçlarına bölüm işaretleri eklenir.
 
 `--scene fault` ve `--scene inferno` aynı başlangıç konumunda iki R’yi tek başına gösterir. `measure-fault`, `measure-inferno`, `measure-run`, `measure-lava` ve `measure-mirage` sabit kamera ile karşılaştırma sahneleridir. Bu beş kaydın her birinde ilk komut 18. karede verilir.
 
@@ -216,6 +216,9 @@ Yedi kahramanın kesintisiz kaydı için `--bench --scene flow --frames 3500` ku
 - `node art/voxelize.mjs` hareketli kemiklerin ağırlıklarını ve dokuları kullanarak Abaraku, Colossus, Bekonto, Star Boy, Elder, ağaç devi, av köpekleri ve yedi savrulma animasyonu için hacimsel piksel katmanlarını üretir. `--punches`, `--hunter`, `--hounds` ve `--fall` seçenekleri ilgili grubu yeniler.
 - `node art/roster_fx.mjs` yeni efektleri ve siperi, `node art/crest.mjs <HarmonyArena-dizini>` portreleri ve yetenek simgelerini üretir.
 - Kumbaba ve Scorch’un mevcut piksel modelleri korundu. `art/sample_kumbaba.py`, `art/sample_combo.py` ve `art/sample_skills.py` eklem yollarını sağlar. Inferno Fist için `node art/fire_takes.mjs` ardından `node art/scorch.mjs --skills` çalışır. Kumbaba için `node art/scorch.mjs --kumbaba` ve `node art/sand_fx.mjs` kullanılır.
+- [Saya](saya.md) için `--scene saya-bot` Arena’yı, `--scene saya-gates` Twin Gates’i, `--scene saya` antrenmanı açar. `node art/saya.mjs` hareketleri ve tüyü üretir. `node art/crest.mjs <HarmonyArena-dizini>` ilk yedi kahramanın görsellerini `art/saya_ui.png`, `art/varek_ui.png` ve `art/ghoul_ui.png` ile tek bir arayüz atlasında birleştirir.
+- Saya’nın iskeleti, kıyafeti ve hareketleri `art/rig/` altında. Işık ve yüzey hesapları için diğer kahramanlarla aynı `art/surface.mjs` kodunu kullanır. `motion.json` koşu, sıçrama, havada tekme, savrulma ve kalkış için eklem yollarını içeriyor. Normal üretimde Unreal gerekmez. Kaynak hareketler değişirse `art/sample_roster.py` çıktılarından `node art/rig/extract.mjs` ile bu dosyayı yenile.
+- `art/rig/fight.mjs` içindeki tekme zamanları `saya.rs` içindeki temaslarla eşleşir. `stride` tablosunda 16 adım evresi ve 4 ara poz var. Bu sayılar değişirse `stride.rs` ile birlikte güncelle. Saya’nın hareketlerini yeniledikten sonra `cargo test --release --locked --bin field rig_tests` ile boyları, ayak temaslarını ve geçişleri denetle.
 - Elder ve ağaç devini ayrı yenilemek için Unreal Editor içinde `sample_roster.py` betiğini `-RosterElderOnly` ile çalıştır. Sonra `node art/voxelize.mjs --elder` ile hareketleri, `node art/elder_fx.mjs` ile bitkiler ve dalları üret. Koşu kaydının 10–24. kareleri tam bir adımı kapsar. İki modelde de adım evresi sahada alınan yola bağlıdır. `--bench --scene elder --frames 1280 --ui keys` ile yeteneklerin tamamını antrenmanda inceleyebilirsin.
 - Tepki animasyonlarını kaynak projeden güncellemek için `sample_roster.py` betiğini `-RosterReactionsOnly` ile Unreal Editor içinde çalıştır. Ardından `node art/recoil.mjs` ve `node art/voxelize.mjs --reactions` komutları yönlü gövde eğrilerini ve yedi kalkış animasyonunu yeniler. Ağ, `art/roster_fx.mjs` içindeki ip, düğüm ve ağırlık katmanlarını oyun sırasında birleştirir.
 - Ana projedeki eski varlık adları dışa aktarma betiklerinde korunur. Kullanıcıya görünen ad **Star Boy**. Kaynak Unreal projesine yalnızca görselleri baştan üretmek için ihtiyaç var.

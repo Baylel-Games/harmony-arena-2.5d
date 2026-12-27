@@ -8,7 +8,7 @@ pub(in crate::roster::duel) struct Party {
     pub id: usize,
     pub roster: Option<State>,
     pub edit: Option<Entry>,
-    pub routes: [Option<Route>; 4],
+    pub routes: [Option<Route>; crate::net::lobby::MAX_PLAYERS],
     pub message: Option<(&'static str, web_time::Instant)>,
 }
 
@@ -124,7 +124,14 @@ impl Room {
         let Some(p) = &self.party else {
             return;
         };
-        let (Some(net), Some(s)) = (&p.network, p.roster) else {
+        let Some(s) = p.roster else {
+            return;
+        };
+        if matches!(action, Action::Hero(hero) if s.teammate_has(p.id, hero)) {
+            self.alert("TEAMMATE ALREADY HAS THIS HERO");
+            return;
+        }
+        let Some(net) = &p.network else {
             return;
         };
         if let Err(e) = net.send(s.generation, action) {
@@ -323,7 +330,9 @@ impl Game {
         if s.playing || room.error.is_some() {
             return;
         }
-        if p.id == 0 && k.hero.harmony {
+        if p.id == 0 && k.hero.harmony && s.count() > 4 {
+            room.alert("ARENA HOLDS UP TO FOUR PLAYERS");
+        } else if p.id == 0 && k.hero.harmony {
             room.signal(Action::Rules {
                 siege: !s.siege,
                 four: s.four,
@@ -351,6 +360,7 @@ impl Game {
                 *route = None;
             }
         }
+        let previous_hero = r.hero;
         r.hero = HEROES[s.players[id].ok_or("UNKNOWN PLAYER")?.hero as usize];
         r.siege = s.siege;
         self.twin = s.siege;
@@ -364,6 +374,11 @@ impl Game {
                     "PLAYER LEFT THE MATCH"
                 });
                 self.clear_battle(scene);
+            } else if previous_hero != r.hero
+                && old.is_none_or(|b| b.generation != s.generation)
+                && s.teammate_has(id, previous_hero as u8)
+            {
+                r.alert("TEAMMATE HAS YOUR PICK  /  CHOOSE AGAIN");
             } else if old.is_some_and(|b| b.generation != s.generation) {
                 r.alert("LOBBY CHANGED  /  READY AGAIN");
             }
@@ -392,6 +407,10 @@ impl Game {
             4 if s.four => {
                 let heroes = [hero(0)?, hero(1)?, hero(2)?, hero(3)?];
                 self.four = Some(self.enter_group(scene, assets, heroes, local)?);
+            }
+            6 if s.siege && s.four => {
+                let heroes = [hero(0)?, hero(1)?, hero(2)?, hero(3)?, hero(4)?, hero(5)?];
+                self.six = Some(self.enter_group(scene, assets, heroes, local)?);
             }
             _ => return Err("INVALID LINEUP"),
         }
@@ -428,7 +447,9 @@ impl Game {
                     if p.roster
                         .is_some_and(|s| s.playing && s.generation == generation)
                     {
-                        if let Some(m) = &mut self.four {
+                        if let Some(m) = &mut self.six {
+                            m.party_input(seat, data, host_lead)?;
+                        } else if let Some(m) = &mut self.four {
                             m.party_input(seat, data, host_lead)?;
                         } else if let Some(m) = &mut self.three {
                             m.party_input(seat, data, host_lead)?;
@@ -444,7 +465,7 @@ impl Game {
         Ok(())
     }
 
-    fn enter_group<const N: usize>(
+    pub(super) fn enter_group<const N: usize>(
         &mut self,
         scene: &mut Scene,
         assets: &Assets,
@@ -473,7 +494,7 @@ impl Game {
             .room
             .as_ref()
             .and_then(|r| r.party.as_ref()?.roster)
-            .map_or([0, 1, 2, 3], |s| s.order());
+            .map_or_else(|| std::array::from_fn(|i| i), |s| s.order());
         self.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
         self.free_camera = Default::default();
         if self.preview {
@@ -502,6 +523,7 @@ impl Game {
         self.battle = None;
         self.three = None;
         self.four = None;
+        self.six = None;
         if let Some(old) = self.saved.take() {
             *scene = *old;
         }
@@ -636,6 +658,88 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::{art, start};
+
+    #[test]
+    fn six_player_lobby_starts_from_the_last_seat_and_returns_after_a_disconnect() {
+        let args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+        let (mut scene, field) = start();
+        let mut game = Game::new(field, art(), &args, &mut scene).unwrap();
+        game.preview_lobby("lobby-twin", &mut scene, art()).unwrap();
+        let mut s = game
+            .room
+            .as_ref()
+            .unwrap()
+            .party
+            .as_ref()
+            .unwrap()
+            .roster
+            .unwrap();
+        let last = *HEROES.last().unwrap();
+        assert!(s.can_start());
+        for (seat, hero) in [(4, Varek), (5, last)] {
+            s.players[seat] = Some(crate::net::lobby::Member {
+                hero: hero as u8,
+                ready: true,
+            });
+            assert_eq!(s.can_start(), seat == 5);
+            game.set_roster(&mut scene, art(), s, seat).unwrap();
+            let mut ui = Ui::default();
+            for size in [[320., 180.], [480., 270.], [640., 360.], [800., 450.]] {
+                ui.clear(size);
+                game.ui(&mut ui, &UiInput::default());
+                for q in &ui.quads {
+                    let [x, y, w, h] = q.rect;
+                    assert!(
+                        x >= 0. && y >= 0. && x + w <= size[0] && y + h <= size[1],
+                        "lobby overflow at {size:?} for {:?}",
+                        q.rect
+                    );
+                }
+            }
+        }
+        s.playing = true;
+        s.generation += 1;
+        game.set_roster(&mut scene, art(), s, 5).unwrap();
+        assert!(game.in_match());
+        let mut m = game.six.take().unwrap();
+        assert_eq!(m.local, 5);
+        assert_eq!(m.view.players[5].roster.hero(), last);
+        let spawns = m.view.players.each_ref().map(|p| p.position);
+        for (i, &p) in spawns.iter().enumerate() {
+            assert_eq!(p, siege::Battlefield::<6>::spawn_point(i));
+            assert!(!spawns[..i].contains(&p));
+        }
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.players[5].roster.a.hp = 0.;
+        m.view.step(&mut m.boards, art(), Default::default());
+        let map = m.view.siege.as_mut().unwrap();
+        assert!(map.down(5));
+        assert_eq!(map.team_deaths(1), 1);
+        assert_eq!(map.team_deaths(0), 0);
+        map.respawn[5] = 1;
+        m.view.step(&mut m.boards, art(), Default::default());
+        assert_eq!(m.view.players[5].position, spawns[5]);
+        assert_eq!(m.view.players[5].roster.a.hp, last.hp());
+        game.draw_match(&mut m, &mut scene, art(), 0.);
+        game.six = Some(m);
+        game.sound(&scene, &mut susuki::sound::Sound::default(), 0.);
+        let mut ui = Ui::default();
+        for size in [[320., 180.], [800., 450.]] {
+            for tactical in [false, true] {
+                game.tactical = tactical;
+                ui.clear(size);
+                game.ui(&mut ui, &UiInput::default());
+                assert!(!ui.quads.is_empty());
+            }
+        }
+        s.playing = false;
+        s.generation += 1;
+        s.players[4] = None;
+        game.set_roster(&mut scene, art(), s, 5).unwrap();
+        assert!(!game.in_match() && game.saved.is_none());
+        assert!(!s.can_start());
+    }
 
     #[test]
     fn duel_invites_allow_different_prefix_lengths_on_both_maps() {

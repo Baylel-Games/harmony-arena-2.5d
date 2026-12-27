@@ -6,17 +6,50 @@ mod party;
 mod weather;
 use party::Party;
 
+pub(super) const TEAM_BOTS: u8 = 6;
+
 #[derive(Default)]
 pub(super) struct Cursor {
     pub heading: Option<V>,
     pub point: Option<V>,
     pub lock: bool,
 }
+
+fn dive_target(
+    ui: &Ui,
+    p: V,
+    bodies: &[Body],
+    local: usize,
+    siege: bool,
+    prior: Option<usize>,
+) -> Option<V> {
+    bodies
+        .iter()
+        .enumerate()
+        .filter_map(|(id, b)| {
+            let slot = enemy_slot(local, id, siege)?;
+            if !b.alive || b.hidden {
+                return None;
+            }
+            let chest = ui.over(b.p, (b.z + 42. * b.scale) / susuki::scene::SLICE_THICK);
+            let (margin, score) = combat::pointer_hit(p, chest, ui.zoom, prior == Some(slot))?;
+            Some((margin, score, b.p))
+        })
+        .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)))
+        .map(|(_, _, feet)| feet)
+}
+
+pub(super) enum StartChoice {
+    Map,
+    Practice,
+}
 pub(super) struct Room {
     pub hero: Hero,
     pub side: usize,
     pub siege: bool,
     pub offline: bool,
+    pub await_start: bool,
+    pub start_choice: Option<StartChoice>,
     pub invite: Option<String>,
     pub note: &'static str,
     pub error: Option<&'static str>,
@@ -32,6 +65,8 @@ impl Room {
             side,
             siege: false,
             offline: false,
+            await_start: false,
+            start_choice: None,
             invite: None,
             note: if side == 0 {
                 "CREATING ROOM"
@@ -93,12 +128,15 @@ pub(crate) struct Game {
     pub(super) battle: Option<Box<Match>>,
     three: Option<Box<sync::Simulation<3>>>,
     pub(super) four: Option<Box<sync::Simulation<4>>>,
+    pub(super) six: Option<Box<sync::Simulation<6>>>,
     pub(super) camera: View,
     free_camera: camera::FreeCamera,
     pub(super) action: u8,
     pub(super) twin: bool,
     pub(super) tactical: bool,
-    pub(super) bot_hero: Hero,
+    bot_hero: Hero,
+    arena_opponent: Option<Hero>,
+    arena_bots: [siege::bot::ArenaBot; 2],
     // Optional fixed bench view. Follow play in interactive matches.
     observer: Option<(V, V)>,
     push_preview: bool,
@@ -115,11 +153,45 @@ pub(crate) struct Game {
     elapsed: f32,
     audio: sfx::Bus,
     audition: hud::Audition,
-    settings: settings::Settings,
+    twin_pick: hud::TwinPick,
+    pub(super) settings: settings::Settings,
     weather: weather::Cycle,
     music: bool,
 }
 impl Game {
+    // Named playtests open practice or a paused matchup. Normal builds retain
+    // the picker and explicit scenes / benchmark runs always win.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn launch_stage<'a>(args: &'a Args, path: Option<&std::path::Path>) -> &'a str {
+        if let Some(stage) = args.scene.as_deref() {
+            return stage;
+        }
+        if args.bench || args.script {
+            return "";
+        }
+        let Some(stem) = path.and_then(std::path::Path::file_stem) else {
+            return "";
+        };
+        for (name, stage) in [
+            ("AFOR-StarBoy", "starboy"),
+            ("AFOR-Colossus", "colossus-bot"),
+            ("AFOR-Saya", "saya-bot"),
+            ("AFOR-Saya-V2", "saya-bot"),
+        ] {
+            if stem.eq_ignore_ascii_case(name) {
+                return stage;
+            }
+        }
+        ""
+    }
+
+    pub(super) fn bot_scene(stage: &str) -> bool {
+        matches!(
+            stage,
+            "colossus-bot" | "saya-bot" | "saya-gates" | "varek-bot" | "varek-gates" | "ghoul-bot" | "ghoul-gates"
+        )
+    }
+
     pub(crate) fn new(
         field: Field,
         assets: &Assets,
@@ -129,14 +201,20 @@ impl Game {
         sfx::Bus::preload();
         let mirage = matches!(args.scene.as_deref(), Some("duel-mirage" | "duel-rival"));
         let snare = snare::target(args);
+        #[cfg(not(target_arch = "wasm32"))]
+        let stage = Self::launch_stage(args, std::env::current_exe().ok().as_deref());
+        #[cfg(target_arch = "wasm32")]
         let stage = args.scene.as_deref().unwrap_or_default();
         let siege = stage == "siege" || stage.starts_with("siege-");
-        let twin = siege || stage == "twin-gates";
-        let preview = args.bench
-            && (siege
-                || snare.is_some()
-                || mirage
-                || matches!(args.scene.as_deref(), Some("duel" | "rematch")));
+        let twin = siege || matches!(stage, "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates");
+        let team_hero = match stage {
+            "siege-3v3" => Some(Scorch),
+            "siege-3v3-ghoul" => Some(Ghoul),
+            _ => None,
+        };
+        let preview = ((Self::bot_scene(stage) || team_hero.is_some()) && (args.bench || args.script))
+            || (args.bench
+                && (siege || snare.is_some() || mirage || matches!(stage, "duel" | "rematch")));
         let mut game = Self {
             free_camera: Default::default(),
             camera: View {
@@ -149,10 +227,13 @@ impl Game {
             battle: None,
             three: None,
             four: None,
+            six: None,
             action: 0,
             twin,
             tactical: false,
             bot_hero: Colossus,
+            arena_opponent: None,
+            arena_bots: Default::default(),
             push_preview: preview && stage == "siege-push",
             observer: match stage {
                 "siege-map" if preview => Some((HOME, [6650., 3000.])),
@@ -176,6 +257,7 @@ impl Game {
             elapsed: 0.,
             audio: sfx::Bus::default(),
             audition: hud::Audition::default(),
+            twin_pick: Default::default(),
             settings: settings::Settings::new(args),
             weather: weather::Cycle::new(args),
             // Existing benchmark scenes are used for isolated FX captures.
@@ -191,7 +273,29 @@ impl Game {
         if (twin && !preview) || (args.bench && matches!(stage, "soundcheck" | "audio" | "music")) {
             game.solo.roster.picking = true;
         }
-        if args.scene.as_deref() == Some("trailer") {
+        if game.solo.roster.picking && matches!(stage, "" | "roster") {
+            game.solo.roster.cursor = Varek;
+        }
+        if let Some(hero) = team_hero {
+            game.enter_team_bots(scene, assets, hero)
+                .map_err(str::to_string)?;
+        } else if Self::bot_scene(stage) {
+            let hero = Hero::from_scene(stage);
+            let arena_rival = if hero == Colossus { Saya } else { Colossus };
+            game.arena_opponent = Some(arena_rival);
+            game.bot_hero = Scorch;
+            let rival = if twin { game.bot_hero } else { arena_rival };
+            game.solo.roster.picking = false;
+            game.solo.demo = stage.into();
+            game.solo.roster.cursor = hero;
+            game.enter_offline(scene, assets, hero, rival)
+                .map_err(str::to_string)?;
+            // A direct launch skips the picker. Let the player take their time
+            // before starting the clock, even if the window opens in front.
+            game.room.as_mut().unwrap().await_start = !preview;
+        } else if stage == "starboy" && args.scene.is_none() {
+            game.solo.select(scene, assets, StarBoy, true);
+        } else if args.scene.as_deref() == Some("trailer") {
             game.size = [args.size.0 as f32, args.size.1 as f32];
             game.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
             game.reel = Some(Box::new(reel::Reel::new(assets, game.size)?));
@@ -214,6 +318,14 @@ impl Game {
             game.enter(scene, assets, heroes[1 - side])
                 .map_err(str::to_string)?;
             game.tactical = stage == "siege-plan";
+            if stage == "siege-fountain" {
+                let d = &mut game.battle.as_mut().unwrap().view;
+                let map = d.siege.as_ref().unwrap();
+                let well = map.body(siege::Target::Fountain(0)).unwrap();
+                d.stage([add(well, [-74., 45.]), siege::base(1)]);
+                d.phase = Phase::Live(LIMIT);
+                d.players[0].roster.a.hp *= 0.35;
+            }
             if game.observer.is_some() {
                 game.hud = false;
                 game.size = [args.size.0 as f32, args.size.1 as f32];
@@ -239,7 +351,7 @@ impl Game {
         Ok(game)
     }
     fn in_match(&self) -> bool {
-        self.battle.is_some() || self.three.is_some() || self.four.is_some()
+        self.battle.is_some() || self.three.is_some() || self.four.is_some() || self.six.is_some()
     }
     fn local_match(&self) -> Option<(Hero, Phase)> {
         fn hero_and_phase<const N: usize>(m: &sync::Simulation<N>) -> (Hero, Phase) {
@@ -250,6 +362,7 @@ impl Game {
             .map(hero_and_phase)
             .or_else(|| self.three.as_deref().map(hero_and_phase))
             .or_else(|| self.four.as_deref().map(hero_and_phase))
+            .or_else(|| self.six.as_deref().map(hero_and_phase))
     }
     fn options(&self) -> settings::Context {
         let picker = self.room.is_none() && self.solo.roster.picking;
@@ -260,6 +373,15 @@ impl Game {
         };
         settings::Context {
             hero,
+            taken: HEROES.map(|h| {
+                self.four
+                    .as_ref()
+                    .is_some_and(|m| m.view.teammate_has(m.local, h))
+                    || self
+                        .six
+                        .as_ref()
+                        .is_some_and(|m| m.view.teammate_has(m.local, h))
+            }),
             picker,
             room: self.room.is_some(),
             online: self.room.as_ref().is_some_and(|r| !r.offline),
@@ -267,8 +389,65 @@ impl Game {
         }
     }
 
+    pub(super) fn opponent(&self) -> Option<Hero> {
+        if self.twin {
+            Some(self.bot_hero)
+        } else {
+            self.arena_opponent
+        }
+    }
     pub(super) fn cycle_bot(&mut self) {
-        self.bot_hero = HEROES[(self.bot_hero as usize + 1) % HEROES.len()];
+        let next = |hero: Hero| HEROES[(hero as usize + 1) % HEROES.len()];
+        if self.twin {
+            self.bot_hero = next(self.bot_hero);
+        } else {
+            // Arena always starts in practice and includes OFF in its cycle.
+            self.arena_opponent = match self.arena_opponent {
+                None => Some(Colossus),
+                Some(hero) => Some(next(hero)).filter(|&h| h != Colossus),
+            };
+        }
+    }
+    fn enter_offline(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+        hero: Hero,
+        opponent: Hero,
+    ) -> Result<(), &'static str> {
+        let mut room = Room::new(hero, 0);
+        room.siege = self.twin;
+        room.offline = true;
+        self.room = Some(room);
+        self.arena_bots = Default::default();
+        self.enter(scene, assets, opponent)
+    }
+    fn team_lineup(hero: Hero, rival: Hero) -> [Hero; 6] {
+        // Keep both explicit picks, even for a mirror matchup. Fill the
+        // other seats from one pass through the roster without repeats.
+        let mut pool = HEROES;
+        pool.rotate_left((hero as usize + rival as usize) % HEROES.len());
+        let mut extras = pool.into_iter().filter(|&h| h != hero && h != rival);
+        std::array::from_fn(|i| match i {
+            0 => hero,
+            1 => rival,
+            _ => extras.next().expect("at least six playable heroes"),
+        })
+    }
+    fn enter_team_bots(
+        &mut self,
+        scene: &mut Scene,
+        assets: &Assets,
+        hero: Hero,
+    ) -> Result<(), &'static str> {
+        let mut room = Room::new(hero, 0);
+        room.siege = true;
+        room.offline = true;
+        self.twin = true;
+        self.room = Some(room);
+        let heroes = Self::team_lineup(hero, self.bot_hero);
+        self.six = Some(self.enter_group(scene, assets, heroes, 0)?);
+        Ok(())
     }
     // Opponents for repeatable two-bot capture scenes only. Interactive
     // picks always respect the BOT badge, including numeric shortcuts.
@@ -276,7 +455,7 @@ impl Game {
         match hero {
             Scorch | Abaraku | Bekonto => Colossus,
             Kumbaba => StarBoy,
-            Colossus | StarBoy | Elder => Scorch,
+            Colossus | StarBoy | Elder | Saya | Varek | Ghoul => Scorch,
         }
     }
     fn enter(
@@ -308,6 +487,12 @@ impl Game {
         Ok(())
     }
     fn leave(&mut self, scene: &mut Scene) {
+        // Keep the latest choice when reselecting a bot after a hero swap.
+        if self.room.as_ref().is_some_and(|r| r.offline) {
+            if let Some((hero, _)) = self.local_match() {
+                self.solo.roster.cursor = hero;
+            }
+        }
         self.room = None;
         self.clear_battle(scene);
         self.solo.input = Keys::default();
@@ -315,6 +500,7 @@ impl Game {
         self.solo.roster.wait_click = true;
         self.solo.roster.queued = None;
         self.solo.roster.picking = true;
+        self.twin_pick = Default::default();
         self.preview = false;
         self.tactical = false;
         self.observer = None;
@@ -364,21 +550,30 @@ impl Game {
             let result = self.group_frame(&mut m, scene, assets, k, angle, dt);
             self.four = Some(m);
             result
+        } else if let Some(mut m) = self.six.take() {
+            let result = self.group_frame(&mut m, scene, assets, k, angle, dt);
+            self.six = Some(m);
+            result
         } else if let Some(mut m) = self.battle.take() {
-            self.gather(&m, k, angle);
-            let result = if self.room.as_ref().is_some_and(|r| r.offline) {
-                self.elapsed = (self.elapsed + dt * 60.).min(7.);
-                while self.elapsed + 1e-5 >= 1. {
-                    let bot = m.view.siege.as_ref().unwrap().bot(&m.view, 1);
-                    m.view.step(&mut m.boards, assets, [self.input, bot]);
-                    self.input = self.input.hold();
-                    self.elapsed -= 1.;
+            if self.room.as_ref().is_some_and(|r| r.await_start) {
+                if k.hero.spar {
+                    let current = m.view.players[1].roster.hero();
+                    let next = HEROES[(current as usize + 1) % HEROES.len()];
+                    if self.twin {
+                        self.bot_hero = next;
+                    } else {
+                        self.arena_opponent = Some(next);
+                    }
+                    m.view.switch_hero(1, next);
                 }
-                Ok(())
-            } else {
-                self.online_frame(&mut m, assets, dt)
-            };
-            self.draw_match(&mut m, scene, assets, angle);
+                if let Some(&hero) = HEROES.get(k.hero.choose.wrapping_sub(1) as usize) {
+                    m.view.switch_hero(0, hero);
+                }
+                self.draw_match(&mut m, scene, assets, angle);
+                self.battle = Some(m);
+                return Ok(());
+            }
+            let result = self.group_frame(&mut m, scene, assets, k, angle, dt);
             self.battle = Some(m);
             result
         } else {
@@ -396,11 +591,90 @@ impl Game {
         dt: f32,
     ) -> Result<(), &'static str> {
         self.gather(m, keys, angle);
-        self.online_frame(m, assets, dt)?;
+        if self.room.as_ref().is_some_and(|r| r.offline) {
+            self.elapsed = (self.elapsed + dt * 60.).min(7.);
+            while self.elapsed + 1e-5 >= 1. {
+                let commands = std::array::from_fn(|i| {
+                    if i == m.local {
+                        self.input
+                    } else if let Some(map) = &m.view.siege {
+                        map.bot(&m.view, i)
+                    } else {
+                        self.arena_bots[i].command(&m.view, i)
+                    }
+                });
+                m.view.step(&mut m.boards, assets, commands);
+                self.input = self.input.hold();
+                self.elapsed -= 1.;
+            }
+        } else {
+            self.online_frame(m, assets, dt)?;
+        }
         self.draw_match(m, scene, assets, angle);
         Ok(())
     }
+    // The local press arrives before the next UI pass. Resolve it against
+    // the picture the player clicked, then send an ordinary world command.
+    fn press_view(&self) -> Ui {
+        let mut ui = Ui::default();
+        ui.clear(self.size);
+        ui.view.center = app::whole(self.camera.center);
+        ui.view.angle = self.camera.angle;
+        (ui.view.squash, ui.view.rise) = app::tilted(self.camera.tilt);
+        ui.zoom = self.camera.zoom;
+        ui
+    }
+
+    fn ice_click(&self, a: &Arena, p: V) -> Option<V> {
+        let ui = self.press_view();
+        a.ice_wall
+            .standing()
+            .filter_map(|(slot, at, r)| {
+                let center = ui.over(at, 42. / susuki::scene::SLICE_THICK);
+                let gap = dist(center, p);
+                if gap > r * ui.zoom || a.ice_wall.target(a.p, towards(a.p, at)) != Some(slot) {
+                    return None;
+                }
+                Some((gap, at))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, at)| at)
+    }
+
+    fn dive_click<const N: usize>(
+        &self,
+        m: &sync::Simulation<N>,
+        k: &Keys,
+        angle: f32,
+        p: V,
+    ) -> Command {
+        let ui = self.press_view();
+        let me = &m.view.players[m.local];
+        let map = m.view.siege.as_ref();
+        let target = dive_target(
+            &ui,
+            p,
+            &m.view.snapshot(),
+            m.local,
+            map.is_some(),
+            me.combat.target.filter(|_| self.aim.lock),
+        );
+        let at = target
+            .or_else(|| map.and_then(|map| map.hover(&ui, Some(p), m.local)))
+            .unwrap_or_else(|| combat::pointer_ground(&ui, p, me.position));
+        Command::from_keys(
+            k,
+            angle,
+            Some(towards(me.position, at)),
+            Some(at),
+            target.is_some(),
+        )
+    }
+
     fn gather<const N: usize>(&mut self, m: &sync::Simulation<N>, k: &Keys, angle: f32) {
+        let mut keys = *k;
+        keys.hero.interact &= m.view.siege.is_some() && matches!(m.view.phase, Phase::Live(_));
+        let k = &keys;
         if let Some(map) = m
             .view
             .siege
@@ -427,7 +701,7 @@ impl Game {
                 ]
                 .into_iter()
                 .position(|v| v)
-                .filter(|&slot| progress.available(slot))
+                .filter(|&slot| progress.available_for(me.roster.hero(), slot))
             } else {
                 None
             };
@@ -435,7 +709,7 @@ impl Game {
                 // A HUD click, including a disabled icon, consumes the mouse
                 // press until release and must never leak an auto attack.
                 self.settings.block_mouse |= k.hero.attack_held || k.hero.guard_held;
-                let mut cmd = if progress.available(slot) {
+                let mut cmd = if progress.available_for(me.roster.hero(), slot) {
                     Command::learn(slot)
                 } else {
                     Command::default()
@@ -452,6 +726,7 @@ impl Game {
                 self.tactical = !self.tactical;
             } else if k.primary
                 || k.secondary
+                || k.hero.interact
                 || k.skills.iter().any(|&v| v)
                 || k.hero.giant
                 || (k.hero.harmony && m.view.players[m.local].roster.hero() == Kumbaba)
@@ -470,11 +745,15 @@ impl Game {
                 self.input = Command::default();
             }
             if !m.view.votes[m.local] && self.input.buttons & VOTE == 0 {
+                self.rematch = self
+                    .rematch
+                    .filter(|&hero| !m.view.teammate_has(m.local, hero));
                 if let Some(&hero) = k
                     .hero
                     .choose
                     .checked_sub(1)
                     .and_then(|i| HEROES.get(i as usize))
+                    .filter(|&&hero| !m.view.teammate_has(m.local, hero))
                 {
                     self.rematch = Some(hero);
                 }
@@ -486,13 +765,67 @@ impl Game {
             }
         } else {
             self.rematch = None;
-            self.input.merge(Command::from_keys(
-                k,
-                angle,
-                self.aim.heading,
-                self.aim.point,
-                self.aim.lock,
-            ));
+            let roster = &m.view.players[m.local].roster;
+            let air_saya = roster.hero() == Saya
+                && matches!(m.view.phase, Phase::Live(_))
+                && roster.height() > 0.
+                && !roster.a.tumbling()
+                && roster.swallow.held_target().is_none();
+            if air_saya {
+                if let Some(p) = k.hero.click_at.filter(|_| k.primary) {
+                    let press = self.dive_click(m, k, angle, p);
+                    self.input.merge(press);
+                    return;
+                }
+            }
+            let near_ice = roster.hero() == Colossus
+                && matches!(m.view.phase, Phase::Live(_))
+                && roster.height() <= 0.
+                && !roster.a.tumbling()
+                && roster.a.ice_wall.standing().next().is_some();
+            if near_ice && k.primary {
+                if let Some(at) = k.hero.click_at.and_then(|p| self.ice_click(&roster.a, p)) {
+                    self.input.merge(Command::from_keys(
+                        k,
+                        angle,
+                        Some(towards(roster.a.p, at)),
+                        Some(at),
+                        false,
+                    ));
+                    return;
+                }
+            }
+            let mut next =
+                Command::from_keys(k, angle, self.aim.heading, self.aim.point, self.aim.lock);
+            // E wins over Bell, Snare, a basic attack or a jump, even when
+            // those taps arrive in separate render frames of the same tick.
+            let taps = (self.input.buttons | next.buttons) & (VOTE | TAP_MASK);
+            let lower: u16 = (1 << R) | (1 << B) | (1 << L) | (1 << JUMP);
+            let toss = roster.hero() == Varek
+                && (taps == 1 << E
+                    || (taps & !lower == 1 << E
+                        && roster.a.ready(E)
+                        && m.view.siege.as_ref().is_none_or(|map| map.progress[m.local].has(E))));
+            if toss && next.buttons & (LOCK | AIM | (1 << E)) == (AIM | (1 << E)) {
+                // This is a ground placement, not a directional attack.
+                // Do not snap an unlocked throw to a nearby lane target.
+                next.heading = FREE_POINT;
+            }
+            // Keep the pressed target if a second render frame arrives
+            // before the pending press reaches the simulation.
+            let keep_primary = (air_saya || near_ice)
+                && self.input.buttons & (VOTE | 1 << L) == 1 << L
+                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+            let keep_toss = toss && next.buttons & ((1 << E) | HARMONY) == 0;
+            let keep_bell = roster.hero() == Varek
+                && self.input.buttons & (VOTE | TAP_MASK) == 1 << R
+                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+            if keep_primary || keep_toss || keep_bell {
+                next.point = self.input.point;
+                next.heading = self.input.heading;
+                next.buttons = (next.buttons & !(AIM | LOCK)) | (self.input.buttons & (AIM | LOCK));
+            }
+            self.input.merge(next);
         }
     }
     fn online_frame<const N: usize>(
@@ -594,7 +927,10 @@ impl Play for Game {
             return;
         }
         let online = !self.preview && !self.room.as_ref().is_some_and(|r| r.offline);
-        if let Some(m) = &self.four {
+        if let Some(m) = &self.six {
+            self.audio
+                .match_sound(m, online, self.observer, angle, sound);
+        } else if let Some(m) = &self.four {
             self.audio
                 .match_sound(m, online, self.observer, angle, sound);
         } else if let Some(m) = &self.three {
@@ -654,7 +990,10 @@ impl Play for Game {
         if self.settings.open {
             let ctx = self.options();
             keys = Keys::default();
-            if k.hero.choose != 0 && ctx.hero.is_some() {
+            if (1..=HEROES.len() as u8).contains(&k.hero.choose)
+                && ctx.hero.is_some()
+                && !ctx.taken[k.hero.choose as usize - 1]
+            {
                 keys.hero.choose = k.hero.choose;
                 self.settings.close();
             } else if (k.hero.online == 3 && ctx.room) || (k.hero.online == 2 && ctx.hosting) {
@@ -679,6 +1018,13 @@ impl Play for Game {
             keys.hero.attack_held = false;
             keys.hero.guard_held = false;
         }
+        if let Some(room) = self.room.as_mut().filter(|r| r.offline && r.await_start) {
+            match room.start_choice.take() {
+                Some(StartChoice::Map) => keys.hero.harmony = true,
+                Some(StartChoice::Practice) => keys.hero.selector = true,
+                None => {}
+            }
+        }
         let k = &keys;
         #[cfg(target_arch = "wasm32")]
         self.browser_input(scene);
@@ -690,9 +1036,44 @@ impl Play for Game {
             }
             return;
         }
+        if action == TEAM_BOTS && self.room.is_none() && self.solo.roster.picking && self.twin {
+            let hero = self.solo.roster.cursor;
+            self.solo.roster.queued = None;
+            if let Err(note) = self.enter_team_bots(scene, assets, hero) {
+                self.failed(scene, note);
+            }
+            return;
+        }
         if action != 0 && (action != 3 || self.room.is_some()) {
             self.select_room(scene, action);
             return;
+        }
+        // A fresh fight on another map must get its own world, XP and bot.
+        // Leave the normal picker and all live matches on their usual keys.
+        if (k.hero.harmony || k.hero.selector)
+            && Self::bot_scene(&self.solo.demo)
+            && self
+                .room
+                .as_ref()
+                .is_some_and(|r| r.offline && r.await_start)
+        {
+            if let Some((hero, _)) = self.local_match() {
+                self.leave(scene);
+                if k.hero.selector {
+                    self.twin = false;
+                    self.arena_opponent = None;
+                    self.solo.select(scene, assets, hero, true);
+                    self.solo.roster.wait_click = k.hero.attack_held;
+                } else {
+                    self.twin = !self.twin;
+                    let rival = self.opponent().unwrap_or(Colossus);
+                    match self.enter_offline(scene, assets, hero, rival) {
+                        Ok(()) => self.room.as_mut().unwrap().await_start = true,
+                        Err(note) => self.failed(scene, note),
+                    }
+                }
+                return;
+            }
         }
         if self.room.is_none() {
             if self.solo.hero == 0 && self.solo.roster.picking {
@@ -700,25 +1081,20 @@ impl Play for Game {
                     self.twin = !self.twin;
                     return;
                 }
-                if self.twin && k.hero.selector {
-                    // Zero backs out to the arena tab without silently
-                    // starting practice with a previously selected hero.
+                if self.opponent().is_some() && k.hero.selector {
+                    // Return to the practice picker without starting it.
                     self.twin = false;
+                    self.arena_opponent = None;
                     self.solo.roster.queued = None;
                     return;
                 }
-                if self.twin {
-                    if k.hero.spar {
-                        self.cycle_bot();
-                        return;
-                    }
+                if k.hero.spar {
+                    self.cycle_bot();
+                    return;
+                }
+                if let Some(opponent) = self.opponent() {
                     if let Some(hero) = self.solo.roster.choose(k) {
-                        let mut room = Room::new(hero, 0);
-                        room.siege = true;
-                        room.offline = true;
-                        self.room = Some(room);
-                        let opponent = self.bot_hero;
-                        if let Err(note) = self.enter(scene, assets, opponent) {
+                        if let Err(note) = self.enter_offline(scene, assets, hero, opponent) {
                             self.room.as_mut().unwrap().error = Some(note);
                         }
                     }
@@ -754,6 +1130,15 @@ impl Play for Game {
     fn auto(&mut self, scene: &mut Scene, assets: &Assets, angle: f32, dt: f32) {
         if let Some(r) = &mut self.reel {
             r.tick(scene, assets, dt);
+            return;
+        }
+        if let Some(m) = self.six.as_mut().filter(|_| self.preview) {
+            let map = m.view.siege.as_ref().unwrap();
+            let commands = std::array::from_fn(|i| map.bot(&m.view, i));
+            m.view.step(&mut m.boards, assets, commands);
+            self.camera.angle = angle;
+            self.camera.fit(&m.view, self.size, dt, m.view.frame == 1);
+            self.camera.paint(&mut m.view, &mut m.boards, assets, scene);
             return;
         }
         if let Some(m) = self.four.as_mut().filter(|_| self.preview) {
@@ -808,6 +1193,11 @@ impl Play for Game {
                 if self.solo.demo == "siege-skills" {
                     controls[0] = Command::default();
                 }
+                if self.solo.demo == "siege-fountain" {
+                    let mut keys = Keys::default();
+                    keys.hero.interact = t == 90;
+                    controls[0] = Command::from_keys(&keys, 0., None, None, false);
+                }
                 if self.solo.demo == "siege-switch"
                     && (240..240 + HEROES.len() as u32 * 180).contains(&t)
                     && (t - 240).is_multiple_of(180)
@@ -838,6 +1228,9 @@ impl Play for Game {
                 return;
             }
             let controls = std::array::from_fn(|i| {
+                if Self::bot_scene(&self.solo.demo) {
+                    return self.arena_bots[i].command(&m.view, i);
+                }
                 let mut c = Command {
                     buttons: LOCK,
                     ..Default::default()
@@ -906,6 +1299,16 @@ impl Play for Game {
         if let Some(r) = &self.reel {
             println!("Harmony Arena / Susuki sequence / {} frames", r.frame);
             return cut || r.frame >= reel::FRAMES;
+        }
+        if let Some(m) = self.six.as_ref().filter(|_| self.preview) {
+            let d = &m.view;
+            println!(
+                "Twin Gates 3v3 frame {} hp {:?} phase {:?}",
+                d.frame,
+                d.players.each_ref().map(|f| f.roster.a.hp),
+                d.phase
+            );
+            return d.frame > 0;
         }
         if let Some(m) = self.four.as_ref().filter(|_| self.preview) {
             let d = &m.view;
@@ -995,7 +1398,10 @@ impl Play for Game {
             r.light(frame);
             return;
         }
-        let local = if let Some(m) = &self.four {
+        let local = if let Some(m) = &self.six {
+            self.camera.lights(&m.view, frame);
+            m.local
+        } else if let Some(m) = &self.four {
             self.camera.lights(&m.view, frame);
             m.local
         } else if let Some(m) = &self.three {
@@ -1033,7 +1439,11 @@ impl Play for Game {
         let live = |phase| matches!(phase, Phase::Ready(_) | Phase::Live(_));
         let playing = self.local_match().is_some_and(|(_, phase)| live(phase))
             || (self.room.is_none() && !self.solo.roster.picking);
-        self.free_camera.input = if playing && !self.preview && !self.tactical {
+        self.free_camera.input = if playing
+            && !self.preview
+            && !self.tactical
+            && !self.room.as_ref().is_some_and(|r| r.await_start)
+        {
             *input
         } else {
             UiInput::default()
@@ -1046,6 +1456,10 @@ impl Play for Game {
             self.group_ui(ui, input, &mut m);
             self.kill_feed(ui, &m);
             self.four = Some(m);
+        } else if let Some(mut m) = self.six.take() {
+            self.group_ui(ui, input, &mut m);
+            self.kill_feed(ui, &m);
+            self.six = Some(m);
         } else if self.battle.is_some() {
             self.battle_ui(ui, input);
             self.kill_feed(ui, self.battle.as_ref().unwrap());
@@ -1055,10 +1469,16 @@ impl Play for Game {
             if self.solo.hero == 0 && self.solo.roster.picking {
                 self.solo.picture_height = ui.size[1];
                 self.solo.picture_width = ui.size[0];
+                let opponent = self.opponent();
                 self.solo.pick_map(
                     ui,
                     input,
-                    Some((&mut self.twin, self.bot_hero, &mut self.audition)),
+                    Some(hud::MapPicker {
+                        twin: &mut self.twin,
+                        rival: opponent,
+                        audio: &mut self.audition,
+                        focus: &mut self.twin_pick,
+                    }),
                 );
             } else {
                 self.solo.ui(ui, input);
@@ -1101,8 +1521,12 @@ impl Play for Game {
             }
             return "PRIVATE LOBBY   /   F9 BACK".into();
         }
-        if self.twin && self.room.is_some() {
+        if self.six.is_some() {
+            "TWIN GATES   /   3V3 BOTS   /   F9 EXIT".into()
+        } else if self.twin && self.room.is_some() {
             "TWIN GATES   /   TWO LANES   /   F9 EXIT".into()
+        } else if self.room.as_ref().is_some_and(|r| r.offline) {
+            "ARENA VS BOT   /   F9 HEROES".into()
         } else if self.room.is_some() {
             "1V1   /   F9 LEAVE ROOM".into()
         } else {
@@ -1136,6 +1560,8 @@ fn learn_input(slot: usize) -> Keys {
 mod camera_tests;
 #[cfg(test)]
 mod lobby_tests;
+#[cfg(test)]
+mod team_bots_tests;
 
 #[cfg(test)]
 mod wire_tests {
@@ -1486,6 +1912,34 @@ mod menu_tests {
     }
 
     #[test]
+    fn varek_is_the_initial_pick_and_nine_still_selects_him_after_switching() {
+        let (mut game, mut scene) = start_game();
+        assert_eq!(game.solo.roster.cursor, Varek);
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        game.ui(
+            &mut ui,
+            &UiInput {
+                accept: true,
+                ..Default::default()
+            },
+        );
+        game.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        assert!(!game.solo.roster.picking);
+        assert_eq!(game.solo.roster.hero(), Varek);
+        for (digit, hero) in [(7, Elder), (8, Saya), (9, Varek)] {
+            let mut k = Keys::default();
+            k.hero.choose = digit;
+            game.update(&mut scene, art(), &k, 0., 1. / 60.);
+            assert_eq!(game.solo.roster.hero(), hero);
+        }
+        let mut jump = Keys::default();
+        jump.hero.jump = true;
+        game.update(&mut scene, art(), &jump, 0., 1. / 60.);
+        assert!(game.solo.roster.a.z > 0.);
+    }
+
+    #[test]
     fn hovering_skills_is_quiet_and_clicking_never_selects_a_card() {
         let (mut game, mut scene) = start_game();
         let mut ui = Ui::default();
@@ -1505,8 +1959,8 @@ mod menu_tests {
                 let mut heard = 0;
                 for hero in HEROES {
                     game.solo.roster.cursor = hero;
-                    let count = if hero == Kumbaba { 9 } else { 8 };
-                    for i in 0..count {
+                    let count = hero.slots().len();
+                    for (i, &slot) in hero.slots().iter().enumerate() {
                         let x = (w * 0.5_f32).floor()
                             + (w / 10.).min(60.).floor() * (i as f32 - (count - 1) as f32 * 0.5);
                         let mut pointer = UiInput {
@@ -1524,7 +1978,7 @@ mod menu_tests {
                         game.ui(&mut ui, &pointer);
                         assert_eq!(
                             game.audition.pending.take(),
-                            Some((hero, i)),
+                            Some((hero, slot)),
                             "{w} x {h} button {x},{row}"
                         );
                         heard += 1;
@@ -1538,6 +1992,7 @@ mod menu_tests {
                         assert_eq!(game.twin, twin);
                     }
                 }
+                // Eight core inputs per hero, plus Glass Cataclysm on Tab.
                 assert_eq!(heard, HEROES.len() * 8 + 1);
             }
         }
@@ -1566,8 +2021,9 @@ mod menu_tests {
             }
         }
         for hero in HEROES {
-            assert!(seen[hero as usize][..8].iter().all(|&x| x));
-            assert_eq!(seen[hero as usize][8], hero == Kumbaba);
+            for slot in 0..9 {
+                assert_eq!(seen[hero as usize][slot], hero.supports_slot(slot));
+            }
         }
     }
 
@@ -1579,7 +2035,9 @@ mod menu_tests {
         g.solo.roster.cursor = Scorch;
         let mut k = Keys::default();
         k.hero.spar = true;
-        for rival in [Bekonto, StarBoy, Elder, Kumbaba, Scorch, Abaraku, Colossus] {
+        for rival in [
+            Bekonto, StarBoy, Elder, Saya, Varek, Ghoul, Kumbaba, Scorch, Abaraku, Colossus,
+        ] {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
             assert_eq!(g.bot_hero, rival);
             assert!(g.room.is_none());
@@ -1615,6 +2073,408 @@ mod menu_tests {
             .room
             .as_ref()
             .is_some_and(|r| r.offline && r.link.is_none()));
+    }
+
+    #[test]
+    fn scripted_arena_bot_capture_never_waits_for_a_human() {
+        for mode in ["--bench", "--script"] {
+            let args = app::parse_with(
+                DIRS,
+                [mode, "--scene", "saya-bot"].into_iter().map(String::from),
+                HELP,
+            )
+            .unwrap();
+            let (mut scene, f) = setup(art(), &args).unwrap();
+            let mut g = Game::new(f, art(), &args, &mut scene).unwrap();
+            assert!(g.preview && !g.room.as_ref().unwrap().await_start);
+            for _ in 0..READY + 75 {
+                g.auto(&mut scene, art(), 0., 1. / 60.);
+            }
+            let d = &g.battle.as_ref().unwrap().view;
+            assert!(matches!(d.phase, Phase::Live(_)));
+            assert!(d
+                .players
+                .iter()
+                .all(|p| p.action_counts().iter().any(|&count| count > 0)));
+        }
+    }
+
+    #[test]
+    fn quick_launch_waits_for_a_click_and_allows_switching_both_heroes_first() {
+        let (mut g, mut scene) = launch_scene("saya-bot");
+        let mut k = Keys::default();
+        k.hero.spar = true;
+        k.hero.choose = StarBoy as u8 + 1;
+        g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        let d = &g.battle.as_ref().unwrap().view;
+        assert_eq!(
+            d.players.each_ref().map(|p| p.roster.hero()),
+            [StarBoy, Bekonto]
+        );
+        assert_eq!(d.frame, 0);
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some([400., 136.]),
+                click: true,
+                ..Default::default()
+            },
+        );
+        let mut held = Keys::default();
+        held.hero.attack_held = true;
+        for _ in 0..READY + 1 {
+            g.update(&mut scene, art(), &held, 0., 1. / 60.);
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert!(matches!(d.phase, Phase::Live(_)));
+        assert_eq!(d.players[0].action_counts()[L], 0);
+        let mut back = Keys::default();
+        back.hero.choose = Saya as u8 + 1;
+        g.update(&mut scene, art(), &back, 0., 1. / 60.);
+        assert_eq!(g.options().hero, Some(Saya));
+        back.hero.online = 3;
+        g.update(&mut scene, art(), &back, 0., 1. / 60.);
+        assert!(g.solo.roster.picking && g.room.is_none());
+        assert_eq!(g.opponent(), Some(Bekonto));
+    }
+
+    fn launch_scene(name: &str) -> (Game, Scene) {
+        let args =
+            app::parse_with(DIRS, ["--scene", name].into_iter().map(String::from), HELP).unwrap();
+        let (mut scene, f) = setup(art(), &args).unwrap();
+        let g = Game::new(f, art(), &args, &mut scene).unwrap();
+        (g, scene)
+    }
+
+    #[test]
+    fn colossus_arena_waits_for_enter_then_human_q_raises_three_pieces() {
+        let (mut g, mut scene) = launch_scene("colossus-bot");
+        let mut ui = Ui::default();
+        for _ in 0..10 {
+            g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert_eq!(d.frame, 0);
+        assert!(d.siege.is_none() && g.room.as_ref().is_some_and(|r| r.offline && r.await_start));
+        assert_eq!(
+            d.players.each_ref().map(|p| p.roster.hero()),
+            [Colossus, Saya]
+        );
+        ui.clear([800., 450.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                accept: true,
+                ..Default::default()
+            },
+        );
+        for _ in 0..READY {
+            g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        }
+        let d = &g.battle.as_ref().unwrap().view;
+        assert!(matches!(d.phase, Phase::Live(_)));
+        g.aim.point = Some(d.players[1].position);
+        g.aim.heading = Some(towards(d.players[0].position, d.players[1].position));
+        for n in 0..30 {
+            let mut k = Keys::default();
+            k.skills[0] = n == 0;
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        }
+        let p = &g.battle.as_ref().unwrap().view.players[0];
+        assert_eq!(p.action_counts()[Q], 1);
+        assert_eq!(p.roster.a.ice_wall.standing().count(), 3);
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn star_boy_playtest_opens_manual_practice_with_twin_pulse() {
+        let mut args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+        let package = Some(std::path::Path::new("AFOR-StarBoy.exe"));
+        let stage = Game::launch_stage(&args, package);
+        assert_eq!(stage, "starboy");
+        let (mut game, mut scene) = launch_scene(stage);
+        assert!(game.room.is_none() && !game.solo.roster.picking && !game.preview);
+        let mut keys = Keys::default();
+        keys.hero.attack_held = true;
+        for _ in 0..40 {
+            game.update(&mut scene, art(), &keys, 0., 1. / 60.);
+        }
+        assert_eq!(game.solo.roster.hero(), StarBoy);
+        assert_eq!(game.solo.roster.light.pulses, 3);
+        args.bench = true;
+        assert_eq!(Game::launch_stage(&args, package), "");
+        args.scene = Some("elder".into());
+        assert_eq!(Game::launch_stage(&args, package), "elder");
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn packaged_executables_select_only_their_own_offline_defaults() {
+        use std::path::Path;
+        let mut args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+        let package = Some(Path::new("AFOR-Saya.exe"));
+        assert_eq!(Game::launch_stage(&args, package), "saya-bot");
+        assert_eq!(
+            Game::launch_stage(&args, Some(Path::new("AFOR-Saya-V2.exe"))),
+            "saya-bot"
+        );
+        assert_eq!(
+            Game::launch_stage(&args, Some(Path::new("AFOR-Colossus.exe"))),
+            "colossus-bot"
+        );
+        assert_eq!(
+            Game::launch_stage(&args, Some(Path::new("Harmony-Arena.exe"))),
+            ""
+        );
+        args.bench = true;
+        assert_eq!(Game::launch_stage(&args, package), "");
+        args.bench = false;
+        args.script = true;
+        assert_eq!(Game::launch_stage(&args, package), "");
+        args.script = false;
+        args.scene = Some("saya-gates".into());
+        assert_eq!(Game::launch_stage(&args, package), "saya-gates");
+    }
+
+    #[test]
+    fn quick_launch_and_settings_ignore_out_of_roster_shortcuts() {
+        let (mut g, mut scene) = launch_scene("colossus-bot");
+        let mut keys = Keys::default();
+        for open in [false, true] {
+            g.settings.open = open;
+            for digit in [HEROES.len() as u8 + 1, u8::MAX] {
+                keys.hero.choose = digit;
+                g.update(&mut scene, art(), &keys, 0., 1. / 60.);
+                assert_eq!(g.settings.open, open);
+                assert_eq!(g.options().hero, Some(Colossus));
+            }
+        }
+        keys.hero.choose = 8;
+        g.update(&mut scene, art(), &keys, 0., 1. / 60.);
+        assert!(!g.settings.open);
+        assert_eq!(g.options().hero, Some(Saya));
+        g.settings.open = true;
+        keys.hero.choose = Ghoul as u8 + 1;
+        g.update(&mut scene, art(), &keys, 0., 1. / 60.);
+        assert!(!g.settings.open);
+        assert_eq!(g.options().hero, Some(Ghoul));
+    }
+
+    #[test]
+    fn saya_start_panel_switches_maps_and_enters_a_human_practice_session() {
+        let (mut g, mut scene) = launch_scene("saya-bot");
+        let mut ui = Ui::default();
+        for (twin, bot) in [(false, Colossus), (true, Scorch), (false, Colossus)] {
+            let d = &g.battle.as_ref().unwrap().view;
+            assert_eq!(d.players.each_ref().map(|p| p.roster.hero()), [Saya, bot]);
+            assert_eq!(d.siege.is_some(), twin);
+            assert!(!g.preview && g.room.as_ref().unwrap().await_start);
+            assert_eq!(d.frame, 0);
+            let mut k = Keys::default();
+            k.hero.harmony = true;
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        }
+        let mut k = Keys::default();
+        k.hero.spar = true;
+        g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        assert_eq!(g.opponent(), Some(Abaraku));
+        ui.clear([800., 450.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some([455., 160.]),
+                click: true,
+                ..Default::default()
+            },
+        );
+        g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        assert!(g.room.is_none() && g.battle.is_none() && !g.twin);
+        assert!(g.saved.is_none() && !g.solo.roster.picking);
+        assert_eq!(g.solo.roster.hero(), Saya);
+        let mut jump = Keys::default();
+        jump.hero.jump = true;
+        g.update(&mut scene, art(), &jump, 0., 1. / 60.);
+        assert!(g.solo.roster.a.z > 0.);
+    }
+
+    #[test]
+    fn saya_and_varek_direct_launch_wait_for_enter_and_accept_real_movement_and_q() {
+        for (name, hero, twin) in [
+            ("saya-bot", Saya, false),
+            ("saya-gates", Saya, true),
+            ("varek-bot", Varek, false),
+            ("varek-gates", Varek, true),
+        ] {
+            let (mut g, mut scene) = launch_scene(name);
+            let mut ui = Ui::default();
+            for _ in 0..15 {
+                g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+            }
+            assert_eq!(g.battle.as_ref().unwrap().view.frame, 0);
+            assert!(g
+                .room
+                .as_ref()
+                .is_some_and(|r| r.offline && r.link.is_none()));
+            ui.clear([800., 450.]);
+            g.ui(
+                &mut ui,
+                &UiInput {
+                    accept: true,
+                    ..Default::default()
+                },
+            );
+            for _ in 0..READY {
+                g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+            }
+            let d = &mut g.battle.as_mut().unwrap().view;
+            assert!(matches!(d.phase, Phase::Live(_)) && d.siege.is_some() == twin);
+            let start = d.players[0].position;
+            if twin {
+                assert!(d.siege.as_mut().unwrap().progress[0].learn(Q));
+            }
+            g.aim.point = Some(add(start, [180., 0.]));
+            g.aim.heading = Some([1., 0.]);
+            for frame in 0..17 {
+                let mut k = Keys {
+                    mv: [1., 0.],
+                    ..Default::default()
+                };
+                k.skills[0] = frame == 3;
+                g.update(&mut scene, art(), &k, 0., 1. / 60.);
+            }
+            let player = &g.battle.as_ref().unwrap().view.players[0];
+            assert_eq!(player.roster.hero(), hero);
+            assert_eq!(player.action_counts()[Q], 1);
+            let travel = dist(start, player.position);
+            if hero == Saya {
+                assert!(player.roster.a.z > 0. && travel > 75.);
+            } else {
+                assert!(
+                    travel > 0.
+                        && player
+                            .roster
+                            .varek
+                            .cast
+                            .is_some_and(|c| c.kind == varek::Move::Judgment)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn saya_bot_scene_is_playable_and_the_opponent_votes_for_a_rematch() {
+        let (mut g, mut scene) = launch_scene("saya-bot");
+        assert!(!g.preview && !g.twin && !g.options().online);
+        assert!(g
+            .room
+            .as_ref()
+            .is_some_and(|r| r.offline && r.link.is_none()));
+        let duel = &g.battle.as_ref().unwrap().view;
+        assert!(duel.siege.is_none());
+        assert_eq!(
+            duel.players.each_ref().map(|p| p.roster.hero()),
+            [Saya, Colossus]
+        );
+        let initial = duel.players.each_ref().map(|p| p.position);
+        for _ in 0..READY + 3 {
+            g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        }
+        assert_eq!(g.battle.as_ref().unwrap().view.frame, 0);
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                accept: true,
+                ..Default::default()
+            },
+        );
+        for _ in 0..READY {
+            g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        }
+        g.aim.point = Some(initial[1]);
+        g.aim.heading = Some([1., 0.]);
+        for t in 0..95 {
+            let mut k = Keys {
+                primary: t == 0,
+                mv: [0., 1.],
+                ..Default::default()
+            };
+            k.hero.attack_held = true;
+            g.update(&mut scene, art(), &k, 0., 1. / 60.);
+        }
+        let duel = &mut g.battle.as_mut().unwrap().view;
+        assert!(duel.players[0].action_counts()[L] > 0);
+        assert!(dist(initial[0], duel.players[0].position) > 5.);
+        assert!(dist(initial[1], duel.players[1].position) > 5.);
+        assert!(duel.players[1].action_counts().iter().any(|&v| v > 0));
+        duel.phase = Phase::Won(0);
+        g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        assert_eq!(g.battle.as_ref().unwrap().view.votes, [false, true]);
+        let mut again = Keys::default();
+        again.hero.choose = StarBoy as u8 + 1;
+        again.hero.reset = true;
+        g.update(&mut scene, art(), &again, 0., 1. / 60.);
+        let duel = &g.battle.as_ref().unwrap().view;
+        assert_eq!(duel.phase, Phase::Ready(READY));
+        assert_eq!(
+            duel.players.each_ref().map(|p| p.roster.hero()),
+            [StarBoy, Colossus]
+        );
+    }
+
+    #[test]
+    fn arena_bot_is_optional_reselectable_and_independent_from_twin_gates() {
+        let (mut g, mut scene) = start_game();
+        let mut ui = Ui::default();
+        assert_eq!(g.opponent(), None);
+        ui.clear([800., 450.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some([257., 432.]),
+                click: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(g.opponent(), Some(Colossus));
+        let mut cycle = Keys::default();
+        cycle.hero.spar = true;
+        for hero in [Bekonto, StarBoy, Elder, Saya] {
+            g.update(&mut scene, art(), &cycle, 0., 1. / 60.);
+            assert_eq!(g.opponent(), Some(hero));
+        }
+        let mut pick = Keys::default();
+        pick.hero.number = 1;
+        g.update(&mut scene, art(), &pick, 0., 1. / 60.);
+        let duel = &g.battle.as_ref().unwrap().view;
+        assert_eq!(
+            duel.players.each_ref().map(|p| p.roster.hero()),
+            [Kumbaba, Saya]
+        );
+        assert!(duel.siege.is_none());
+        let mut leave = Keys::default();
+        leave.hero.online = 3;
+        g.update(&mut scene, art(), &leave, 0., 1. / 60.);
+        assert!(g.solo.roster.picking && g.room.is_none() && g.battle.is_none());
+        assert_eq!(g.solo.roster.cursor, Kumbaba);
+        let mut tab = Keys::default();
+        tab.hero.harmony = true;
+        g.update(&mut scene, art(), &tab, 0., 1. / 60.);
+        assert_eq!(g.opponent(), Some(Colossus));
+        g.update(&mut scene, art(), &tab, 0., 1. / 60.);
+        assert_eq!(g.opponent(), Some(Saya));
+        let mut practice = Keys::default();
+        practice.hero.selector = true;
+        g.update(&mut scene, art(), &practice, 0., 1. / 60.);
+        assert!(g.solo.roster.picking && g.opponent().is_none());
+        pick.hero.number = 0;
+        pick.hero.choose = 8;
+        g.update(&mut scene, art(), &pick, 0., 1. / 60.);
+        assert!(g.room.is_none() && g.battle.is_none() && !g.solo.roster.picking);
+        assert_eq!(g.solo.roster.hero(), Saya);
     }
 
     #[test]
@@ -1799,7 +2659,7 @@ mod menu_tests {
             g.ui(
                 &mut ui,
                 &UiInput {
-                    pointer: Some([x, 82.]),
+                    pointer: Some([x, 100.]),
                     click: true,
                     moved: true,
                     ..Default::default()
@@ -1832,12 +2692,25 @@ mod menu_tests {
         g.update(&mut scene, art(), &travel, 0., 1. / 60.);
         assert!(g.twin && g.room.is_none() && g.battle.is_none() && g.solo.roster.picking);
         assert_eq!(scene.objects.len(), objects);
-        // A click on a portrait enters the selected map, not a second menu.
+        // A portrait binds both bot buttons. Only the chosen button starts play.
         ui.clear([802., 452.]);
         g.ui(
             &mut ui,
             &UiInput {
                 pointer: Some([82., 203.]),
+                click: true,
+                moved: true,
+                ..Default::default()
+            },
+        );
+        g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        assert!(g.room.is_none() && !g.in_match());
+        assert_eq!(g.solo.roster.cursor, Kumbaba);
+        ui.clear([802., 452.]);
+        g.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some([82., 432.]),
                 click: true,
                 moved: true,
                 ..Default::default()
@@ -1858,10 +2731,92 @@ mod menu_tests {
     }
 
     #[test]
+    fn varek_chain_bell_pursuit_and_vault_can_be_learned_and_cast_over_the_input_stream() {
+        for slot in [B, R, SHIFT, JUMP] {
+            let (mut game, _) = start_game();
+            game.twin = true;
+            let mut m = Match::on_map(art(), [Varek, Scorch], 0, true).unwrap();
+            m.view.phase = Phase::Live(LIMIT);
+            if slot == R {
+                let p = &mut m.view.siege.as_mut().unwrap().progress[0];
+                p.gain(0, progression::THRESHOLDS[progression::ULT_LEVEL - 1]);
+                for learned in [Q, E, B] {
+                    assert!(p.learn_for(Varek, learned));
+                }
+            }
+            let mut key = Keys::default();
+            key.secondary = slot == R;
+            key.skills[2] = slot == B;
+            key.hero.guard_held = slot == B;
+            key.hero.dash = slot == SHIFT;
+            key.hero.jump = slot == JUMP;
+
+            // Ctrl buys a slot without consuming its first cast.
+            key.sprint = true;
+            game.gather(&m, &key, 0.);
+            let purchase = std::mem::take(&mut game.input);
+            assert_eq!(purchase.learn_slot(), Some(slot));
+            m.view
+                .step(&mut m.boards, art(), [purchase, Command::default()]);
+            let p = m.view.siege.as_ref().unwrap().progress[0];
+            assert!(p.has(slot));
+            assert_eq!(p.points(), 0);
+            assert_eq!(m.view.players[0].action_counts(), [0; 8]);
+
+            // A new press crosses the same quantised path as a network match.
+            key.sprint = false;
+            key.mv = [1., 0.];
+            game.aim.heading = Some([0., 1.]);
+            game.aim.point = Some(add(m.view.players[0].position, [0., 220.]));
+            game.gather(&m, &key, 0.);
+            if slot == R {
+                // A faster render tick may see a new cursor before the cast is sent.
+                game.aim.heading = Some([1., 0.]);
+                game.aim.point = Some(add(m.view.players[0].position, [220., 0.]));
+                game.gather(&m, &Keys::default(), 0.);
+            }
+            let packet = game.input.encode(2, 1, 0);
+            let command = Command::decode(packet, 2).unwrap().0;
+            assert_eq!(command.keys().secondary, slot == R);
+            assert_eq!(command.keys().skills[2], slot == B);
+            assert_eq!(command.keys().hero.dash, slot == SHIFT);
+            assert_eq!(command.keys().hero.jump, slot == JUMP);
+            let held = command.hold().keys();
+            assert!(!held.secondary && !held.skills[2] && !held.hero.dash && !held.hero.jump);
+            m.view
+                .step(&mut m.boards, art(), [command, Command::default()]);
+            let r = &m.view.players[0].roster;
+            assert_eq!(r.a.uses[slot], 1);
+            if slot == R {
+                assert!(command.aim_from(r.a.p).unwrap()[1] > 0.99);
+                assert!(r.varek.cast.is_some_and(|c| c.kind == varek::Move::Bell));
+                assert_eq!(r.a.total[R], varek::BELL_CD);
+            } else if slot == SHIFT {
+                assert!(r.varek.cast.is_some_and(|c| c.axis[0] > 0.99));
+                assert_eq!(r.a.charges[SHIFT], Some(1));
+            } else if slot == JUMP {
+                // The ground jump is free. Only a fresh press in the air starts Vault.
+                assert!(r.a.z > 0.);
+                for _ in 0..5 {
+                    m.view
+                        .step(&mut m.boards, art(), [command.hold(), Command::default()]);
+                }
+                assert_eq!(m.view.players[0].action_counts()[JUMP], 1);
+                m.view
+                    .step(&mut m.boards, art(), [command, Command::default()]);
+                let r = &m.view.players[0].roster;
+                assert_eq!(r.a.uses[JUMP], 2);
+                assert!(r.varek.cast.is_some_and(|c| c.kind == varek::Move::Vault));
+            }
+        }
+    }
+
+    #[test]
     fn skill_icons_and_control_shortcuts_buy_one_point_and_never_cast_on_purchase() {
         for (h, size, point) in [
             (Scorch, [800., 450.], [375., 404.]),
             (Kumbaba, [480., 270.], [200., 238.]),
+            (Varek, [800., 450.], [375., 404.]),
         ] {
             let (mut g, mut scene) = start_game();
             let mut r = Room::new(h, 0);
@@ -1896,20 +2851,22 @@ mod menu_tests {
             };
             g.update(&mut scene, art(), &request, 0., 1. / 60.);
             let d = &g.battle.as_ref().unwrap().view;
-            assert!(d.siege.as_ref().unwrap().progress[0].has(R));
+            let p = d.siege.as_ref().unwrap().progress[0];
+            assert!(p.has(R));
+            assert_eq!(p.points(), 2);
             assert_eq!(d.players[0].action_counts(), [0; 8]);
         }
     }
 
     #[test]
-    fn rematch_centers_every_portrait_and_labels_the_clickable_elder_with_seven() {
+    fn rematch_centers_every_portrait_and_labels_the_clickable_varek_with_nine() {
         let (mut g, mut scene) = start_game();
         g.room = Some(Room::new(Scorch, 0));
         g.enter(&mut scene, art(), Colossus).unwrap();
         g.battle.as_mut().unwrap().view.phase = Phase::Won(0);
         let mut ui = Ui::default();
         let mut digit = Ui::default();
-        digit.text(0., 0., 1., [255; 4], "7");
+        digit.text(0., 0., 1., [255; 4], "9");
         for size in [[320., 180.], [440., 270.], [800., 450.]] {
             g.rematch = None;
             ui.clear(size);
@@ -1929,9 +2886,10 @@ mod menu_tests {
                     .unwrap()
                     .rect
             });
-            let [x, y, w, h] = cards[Elder as usize];
+            let [x, y, w, h] = cards[Varek as usize];
             let left = cards[0][0] - panel;
-            let right = panel + width - x - w;
+            let last = cards.last().unwrap();
+            let right = panel + width - last[0] - last[2];
             assert!(left > 0. && right > 0. && (right - left).abs() <= 1.);
             assert!(cards
                 .windows(2)
@@ -1952,7 +2910,7 @@ mod menu_tests {
                     ..Default::default()
                 },
             );
-            assert_eq!(g.rematch, Some(Elder));
+            assert_eq!(g.rematch, Some(Varek));
         }
     }
 
@@ -2098,7 +3056,7 @@ mod menu_tests {
         let (mut g, mut scene) = start_game();
         let objects = scene.objects.len();
         let mut ui = Ui::default();
-        for (x, id) in [(329., 1), (472., 2), (615., 4)] {
+        for (x, id) in [(401., 1), (544., 2), (687., 4)] {
             ui.clear([802., 452.]);
             g.ui(
                 &mut ui,
@@ -2138,6 +3096,301 @@ mod menu_tests {
         g.finish_sequence(End::Completed, &mut scene, art());
         assert!(g.sequence().is_none() && g.room.is_none());
     }
+    #[test]
+    fn colossus_click_on_each_block_survives_a_rotated_view_and_two_render_frames() {
+        let (mut g, _) = start_game();
+        let mut m = Match::new(art(), [Colossus, Scorch], 0).unwrap();
+        let foe = add(HOME, [345., 0.]);
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.stage([HOME, foe]);
+        let mut key = Keys::default();
+        key.skills[0] = true;
+        let q = Command::from_keys(&key, 0., Some([1., 0.]), Some(foe), false);
+        for n in 0..87 {
+            m.view.step(
+                &mut m.boards,
+                art(),
+                [
+                    if n == 0 { q } else { Command::default() },
+                    Command::default(),
+                ],
+            );
+        }
+        let a = &m.view.players[0].roster.a;
+        assert_eq!(a.ice_wall.standing().count(), 3);
+        for angle in [0., 1.1, 2.4] {
+            g.camera.angle = angle;
+            g.camera.tilt = 24.;
+            g.camera.zoom = 0.76;
+            g.camera.center = HOME;
+            let mut ui = Ui::default();
+            ui.clear(g.size);
+            ui.view.center = app::whole(HOME);
+            ui.view.angle = angle;
+            (ui.view.squash, ui.view.rise) = app::tilted(24.);
+            ui.zoom = g.camera.zoom;
+            for (slot, at, _) in a.ice_wall.standing() {
+                g.input = Command::default();
+                // Hover is stale. Use the actual press, then move the
+                // pointer before the next simulation frame.
+                g.aim.heading = Some([1., 0.]);
+                g.aim.point = Some(foe);
+                let mut click = Keys {
+                    primary: true,
+                    ..Keys::default()
+                };
+                click.hero.click_at = Some(ui.over(at, 42. / susuki::scene::SLICE_THICK));
+                g.gather(&m, &click, angle);
+                g.gather(&m, &Keys::default(), angle);
+                let cmd = Command::decode(g.input.encode(3, 0, 0), 3).unwrap().0;
+                let axis = cmd.aim_from(HOME).unwrap();
+                assert_eq!(a.ice_wall.target(HOME, axis), Some(slot), "{angle} {slot}");
+                assert!(cmd.keys().primary);
+            }
+        }
+    }
+
+    #[test]
+    fn varek_ground_toss_preserves_the_pressed_point_and_explicit_lock_on_the_wire() {
+        let (mut g, _) = start_game();
+        let mut m = Match::new(art(), [Varek, Scorch], 0).unwrap();
+        let floor = add(HOME, [110., -8.]);
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.stage([HOME, add(HOME, [110., 0.])]);
+        for lock in [false, true] {
+            let mut k = Keys::default();
+            k.skills[1] = true;
+            g.input = Command::default();
+            g.aim.heading = Some([0., 1.]);
+            g.aim.point = Some(floor);
+            g.aim.lock = lock;
+            g.gather(&m, &k, 0.8);
+            g.aim.point = Some(add(HOME, [-200., 30.]));
+            g.aim.lock = !lock;
+            g.gather(&m, &Keys::default(), 0.8);
+            let cmd = Command::decode(g.input.encode(7, 0, 0), 7).unwrap().0;
+            assert!(cmd.keys().skills[1]);
+            assert_eq!(cmd.unassisted(), !lock);
+            assert_eq!(cmd.buttons & LOCK != 0, lock);
+            assert_eq!(add(HOME, cmd.point.map(|d| d as f32 / POINT_SCALE)), floor);
+        }
+    }
+
+    #[test]
+    fn varek_ground_toss_keeps_free_aim_when_snare_or_bell_shares_its_input_tick() {
+        let (mut g, _) = start_game();
+        g.twin = true;
+        let mut m = Match::on_map(art(), [Varek, Scorch], 0, true).unwrap();
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.siege.as_mut().unwrap().progress[0] = progression::Progress::complete();
+        let victim = siege::at(0., -siege::ROAD);
+        m.view.stage([add(victim, [-182., 0.]), victim]);
+        // Inside the map's soft targeting margin, but no explicit lock.
+        let floor = add(victim, [0., 18.]);
+        for (split, bell) in [(false, false), (true, false), (false, true), (true, true)] {
+            g.input = Command::default();
+            g.aim.point = Some(floor);
+            g.aim.heading = Some([0., 1.]);
+            g.aim.lock = false;
+            let mut k = Keys::default();
+            k.skills[1] = true;
+            k.skills[2] = !split && !bell;
+            k.secondary = !split && bell;
+            g.gather(&m, &k, 0.);
+            if split {
+                k.skills[1] = false;
+                k.skills[2] = !bell;
+                k.secondary = bell;
+                g.aim.point = Some(victim);
+                g.aim.lock = true;
+                g.gather(&m, &k, 0.);
+            }
+            let cmd = Command::decode(g.input.encode(8, 0, 0), 8).unwrap().0;
+            assert!(cmd.keys().skills[1]);
+            assert_eq!(cmd.keys().skills[2], !bell);
+            assert_eq!(cmd.keys().secondary, bell);
+            assert!(cmd.unassisted());
+            let mut d = m.view.clone();
+            d.step(&mut m.boards, art(), [cmd, Command::default()]);
+            let r = &d.players[0].roster;
+            assert_eq!(r.a.uses[E], 1);
+            assert_eq!(r.a.uses[B], 0);
+            assert_eq!(r.a.uses[R], 0);
+            assert!(dist(r.varek.water.unwrap().centres[1], floor) < 0.05);
+        }
+        // An unavailable E must not take over a ready Snare's heading.
+        m.view.players[0].roster.a.cd[E] = 4.;
+        let mut both = Keys::default();
+        both.skills[1] = true;
+        both.skills[2] = true;
+        g.input = Command::default();
+        g.aim.lock = false;
+        g.aim.point = Some(add(victim, [0., 110.]));
+        g.gather(&m, &both, 0.);
+        assert!(!g.input.unassisted());
+        m.view.step(&mut m.boards, art(), [g.input, Command::default()]);
+        assert_eq!(m.view.players[0].roster.a.uses[B], 1);
+    }
+
+    #[test]
+    fn saya_air_click_uses_the_pressed_picture_once_and_preserves_free_ground() {
+        let (mut g, _) = start_game();
+        let mut m = Match::new(art(), [Saya, Scorch], 0).unwrap();
+        let foe = add(HOME, [96., 0.]);
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.stage([HOME, foe]);
+        m.view.players[0].roster.a.z = 75.;
+        m.view.players[1].roster.a.z = 52.;
+        g.camera.angle = 1.1;
+        g.camera.tilt = 22.;
+        g.camera.zoom = 0.74;
+        g.camera.center = HOME;
+        let mut ui = Ui::default();
+        ui.clear(g.size);
+        ui.view.center = app::whole(HOME);
+        ui.view.angle = 1.1;
+        (ui.view.squash, ui.view.rise) = app::tilted(22.);
+        ui.zoom = 0.74;
+        let click = |p| Keys {
+            primary: true,
+            hero: app::HeroKeys {
+                click_at: Some(p),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let at = |cmd: Command| add(HOME, cmd.point.map(|v| v as f32 / POINT_SCALE));
+        let floor = add(HOME, [-128., 84.]);
+        g.aim.point = Some(floor);
+        let chest = ui.over(foe, (52. + 42.) / susuki::scene::SLICE_THICK);
+        g.gather(&m, &click(chest), 1.1);
+        let press = g.input;
+        assert_eq!(at(press), foe);
+        assert_eq!(press.lock(0, HOME, &m.view.snapshot(), false), Some(0));
+        assert_eq!(Command::decode(press.encode(7, 2, 99), 7).unwrap().0, press);
+
+        // A second render frame can update movement, but cannot move the tap.
+        let held = Keys {
+            mv: [1., 0.],
+            hero: app::HeroKeys {
+                attack_held: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        g.gather(&m, &held, 1.1);
+        assert_eq!(g.input.point, press.point);
+        assert_eq!(g.input.heading, press.heading);
+        assert!(g.input.keys().primary && g.input.buttons & LOCK != 0);
+        assert_ne!(g.input.mv, press.mv);
+        g.input = g.input.hold();
+        g.gather(&m, &held, 1.1);
+        assert!(!g.input.keys().primary);
+
+        g.aim.lock = true;
+        g.aim.point = Some(foe);
+        m.view.players[0].combat.target = Some(0);
+        g.gather(&m, &click(ui.over(floor, 0.)), 1.1);
+        assert_eq!(g.input.buttons & LOCK, 0);
+        assert!(dist(at(g.input), floor) < 3.);
+    }
+
+    #[test]
+    fn saya_arena_hover_keeps_a_selected_dive_target_until_the_click() {
+        let (mut g, _) = start_game();
+        g.hud = false;
+        g.camera.center = HOME;
+        g.camera.angle = 0.8;
+        g.camera.tilt = 33.;
+        g.camera.zoom = 0.8;
+        let foe = add(HOME, [80., 24.]);
+        let mut ui = Ui::default();
+        ui.clear(g.size);
+        ui.view.center = app::whole(HOME);
+        ui.view.angle = g.camera.angle;
+        (ui.view.squash, ui.view.rise) = app::tilted(g.camera.tilt);
+        ui.zoom = g.camera.zoom;
+        let chest = ui.over(foe, (42. + 36.) / susuki::scene::SLICE_THICK);
+        let edge = add(chest, [28. * ui.zoom, 4. * ui.zoom]);
+        let outside = add(chest, [31. * ui.zoom, 4. * ui.zoom]);
+        ui.zoom = 1.;
+        let mut hover = |game: &mut Game, p| {
+            game.battle_ui(
+                &mut ui,
+                &UiInput {
+                    pointer: Some(p),
+                    moved: true,
+                    ..Default::default()
+                },
+            );
+            game.aim.lock
+        };
+        for (hero, height, siege, retain) in [
+            (Saya, 70., false, true),
+            (Saya, 0., false, false),
+            (Scorch, 70., false, false),
+            (Saya, 70., true, false),
+        ] {
+            let mut m = Match::on_map(art(), [Colossus, hero], 1, siege).unwrap();
+            m.view.phase = Phase::Live(LIMIT);
+            m.view.stage([foe, HOME]);
+            m.view.players[0].roster.a.z = 36.;
+            m.view.players[1].roster.a.z = height;
+            g.battle = Some(Box::new(m));
+            g.aim = Cursor::default();
+            assert!(!hover(&mut g, edge));
+            assert!(hover(&mut g, chest));
+            assert_eq!(hover(&mut g, edge), retain);
+            if retain {
+                let m = g.battle.take().unwrap();
+                let click = Keys {
+                    primary: true,
+                    hero: app::HeroKeys {
+                        click_at: Some(edge),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                };
+                g.gather(&m, &click, 0.8);
+                assert_eq!(g.input.lock(1, HOME, &m.view.snapshot(), false), Some(0));
+                g.battle = Some(m);
+            }
+            assert!(!hover(&mut g, outside));
+            assert!(!hover(&mut g, edge));
+        }
+    }
+
+    #[test]
+    fn saya_dive_margin_is_only_for_a_visible_selected_enemy_and_loses_to_direct_hits() {
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        ui.view.center = HOME;
+        ui.view.squash = 1.;
+        ui.view.rise = 0.;
+        let mut bodies = [Body {
+            p: add(HOME, [28., 0.]),
+            z: 0.,
+            scale: 1.,
+            hidden: false,
+            alive: true,
+            hero: Some(Scorch),
+            pass_through: false,
+        }; 4];
+        bodies[1].p = HOME;
+        bodies[3].alive = false;
+        let p = add(ui.over(HOME, 0.), [28., 4.]);
+        // Both friendly silhouettes are directly under the pointer.
+        let pick = |b: &[Body], prior| dive_target(&ui, p, b, 0, true, prior);
+        assert_eq!(pick(&bodies, None), None);
+        assert_eq!(pick(&bodies, Some(0)), Some(HOME));
+        bodies[1].hidden = true;
+        assert_eq!(pick(&bodies, Some(0)), None);
+        bodies[1].hidden = false;
+        bodies[3].alive = true;
+        bodies[3].p = add(HOME, [6., 34.]);
+        assert_eq!(pick(&bodies, Some(0)), Some(bodies[3].p));
+    }
+
     #[test]
     fn a_rotated_cursor_finds_the_hovering_opponent_at_multiple_zoom_levels() {
         let (mut g, mut scene) = start_game();

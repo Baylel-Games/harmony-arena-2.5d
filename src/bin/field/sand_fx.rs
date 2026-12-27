@@ -23,7 +23,7 @@ pub(super) struct Art {
 #[derive(Clone, Copy)]
 pub(super) enum Kind {
     Pulse,
-    Cut(f32),
+    Cut(f32, f32),
     Wake,
     Plough,
     FlurryCircle,
@@ -38,7 +38,7 @@ pub(super) enum Kind {
     },
     Bolt(usize, bool),
     Wave,
-    Trace([Point; 3]),
+    Trace([Point; 3], f32),
     Shatter,
 }
 #[derive(Clone, Copy)]
@@ -272,12 +272,13 @@ impl Ward {
             ];
         }
         let alpha = self.alpha();
+        let charge = self.slash_charge.unwrap_or(self.momentum);
         self.private_blade = None;
         if duel && self.concealed() {
-            self.private_blade = Some(blade(self.art.blade, nodes, self.momentum, 0.84, false));
+            self.private_blade = Some(blade(self.art.blade, nodes, charge, 0.84, false));
         } else if alpha > 0. {
             f.pieces
-                .push(blade(self.art.blade, nodes, self.momentum, alpha, false));
+                .push(blade(self.art.blade, nodes, charge, alpha, false));
         }
         let t = self.time;
         let trace = match self.act {
@@ -300,7 +301,7 @@ impl Ward {
                     let row = std::array::from_fn(|j| {
                         std::array::from_fn(|k| old[j][k] + u * (nodes[j][k] - old[j][k]))
                     });
-                    self.spawn(Trace(row), p, UNIT, 0.090 + self.momentum * 0.065);
+                    self.spawn(Trace(row, charge), p, UNIT, 0.090 + charge * 0.065);
                 }
             }
             self.previous = Some(nodes);
@@ -413,20 +414,18 @@ impl Ward {
                 Pulse => c
                     .fire
                     .piece(self.art.ring, point(p, 1.), t * 3., 0.22 + u * 1.35, 1. - u),
-                Trace(nodes) => c.fire.pieces.push(blade(
-                    self.art.edge,
-                    nodes,
-                    self.momentum,
-                    0.87 * (1. - u),
-                    true,
-                )),
-                Cut(roll) => {
+                Trace(nodes, charge) => {
+                    c.fire
+                        .pieces
+                        .push(blade(self.art.edge, nodes, charge, 0.87 * (1. - u), true))
+                }
+                Cut(roll, charge) => {
                     let mut o = placed(
                         self.art.sweep,
                         p,
                         24.,
                         yaw + (u - 0.5) * 1.7 * roll.signum(),
-                        (1.21 + 0.47 * u) * SLASH_SCALE * (1. + self.momentum * 0.39),
+                        (1.21 + 0.47 * u) * SLASH_SCALE * (1. + charge * 0.39),
                         sat(2. - 2. * u),
                     );
                     o.roll = roll;

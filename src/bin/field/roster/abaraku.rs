@@ -2,8 +2,8 @@
 //! create one. Pull fields persist independently of the caster's next action.
 use super::*;
 
-const BEAM_RANGE: f32 = tempo::court(4375.);
-const LASER_RANGE: f32 = tempo::court(6300.);
+const BEAM_RANGE: f32 = tempo::RANGED_REACH;
+const LASER_RANGE: f32 = tempo::RANGED_REACH;
 const LASER_WIDTH: f32 = 34.;
 const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
@@ -18,7 +18,11 @@ const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + 12.;
 
 impl Arena {
     pub(super) fn shield_fraction(&self) -> f32 {
-        sat(self.shield / VOID_SHIELD_HP)
+        let capacity = match self.hero {
+            Colossus => colossus::WINTER_SHIELD,
+            _ => VOID_SHIELD_HP,
+        };
+        sat(self.total_shield() / capacity)
     }
 }
 
@@ -189,7 +193,7 @@ impl Shadow {
         self.pose("shadow-beam", 0.6 / 1.3);
         a.set("shadow-beam", 0.17);
         let limit = dist(a.p, a.goal).clamp(12., BEAM_RANGE);
-        let first = a.first(a.p, a.aim, limit + 2., 3.);
+        let first = a.first(a.p, a.aim, (limit + 2.).min(BEAM_RANGE), 3.);
         let end = if let Some(i) = first {
             a.hit(i, 6.5, LILAC);
             self.mark(a, i, false);
@@ -217,7 +221,7 @@ impl Shadow {
             let stop = a.reach(at, d, max, 2.);
             let hit = a.first(at, d, max, 3.);
             let point = if let Some(i) = hit {
-                a.strike(i, 3.25, VOID, Strike::touch(d));
+                a.strike(i, 3.25, VOID, Strike::touch(d).from(at));
                 self.mark(a, i, true);
                 a.foes[i].body(36.)
             } else {
@@ -460,7 +464,7 @@ impl Shadow {
             a.fx.piece("halo", raise(p, -49.), 1.58, a.time, VOID, 0.21);
             a.fx.rim(p, 47., a.time, 0.87, LILAC, 0.95);
             a.fx.rim(p, 47., -a.time, 1.92, VOID, 0.97);
-            a.meter("VOID SHIELD", a.shield_fraction());
+            a.meter("VOID SHIELD", a.shield / VOID_SHIELD_HP);
         }
     }
     fn jet(a: &mut Arena, start: Point, end: Point) {
@@ -574,6 +578,9 @@ impl Shadow {
                     a.fx.shock(center, LASER_BLAST, VOID, 0.18);
                     for i in 0..a.foes.len() {
                         let p = a.foes[i].p;
+                        if dist(a.p, p) > LASER_RANGE + 0.001 {
+                            continue;
+                        }
                         let beam = near_segment(a.p, end, p) <= 15. + LASER_WIDTH;
                         let splash = dist(center, p) <= LASER_BLAST + 15. && a.clear(center, p);
                         if (beam || splash) && a.clear(a.p, p) {

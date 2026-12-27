@@ -1,5 +1,7 @@
 use super::super::tests::{art, start};
 use super::*;
+#[path = "rig_tests.rs"]
+mod rig_tests;
 #[path = "tempo_tests.rs"]
 mod tempo_tests;
 fn practice(hero: Hero) -> (Scene, Field) {
@@ -10,7 +12,7 @@ fn practice(hero: Hero) -> (Scene, Field) {
 #[test]
 fn complete_stacked_kits() {
     let mut passing = vec![];
-    for h in [Abaraku, Colossus, Bekonto, StarBoy, Elder] {
+    for h in [Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul] {
         let (mut s, mut f) = practice(h);
         while !f.done() {
             f.auto(&mut s, art(), 0., 1. / 60.);
@@ -47,7 +49,10 @@ fn complete_stacked_kits() {
             passing.push(h)
         }
     }
-    assert_eq!(passing, [Abaraku, Colossus, Bekonto, StarBoy, Elder])
+    assert_eq!(
+        passing,
+        [Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul]
+    )
 }
 fn press(i: usize) -> Keys {
     let mut k = Keys::default();
@@ -80,6 +85,77 @@ fn idle(s: &mut Scene, f: &mut Field, n: usize) {
 }
 fn close(a: f32, b: f32) {
     assert!((a - b).abs() < 0.02, "{a} != {b}")
+}
+#[test]
+fn varek_training_plays_both_bell_hits_from_a_single_press() {
+    let (mut scene, mut f) = practice(Varek);
+    f.combat.target = Some(1);
+    repeat(&mut scene, &mut f, press(R), 63);
+    assert_eq!(f.roster.a.uses[R], 1);
+    assert_eq!(f.roster.a.foes[1].damage, 20.);
+    repeat(&mut scene, &mut f, press(R), 144);
+    assert_eq!(f.roster.a.foes[1].damage, 75.);
+    assert_eq!(f.roster.a.uses[R], 1);
+    assert_eq!(f.roster.a.total[R], varek::BELL_CD);
+    assert!(!f.roster.a.ready(R));
+}
+
+#[test]
+fn varek_training_accepts_one_vault_per_jump() {
+    let (mut scene, mut f) = practice(Varek);
+    assert_eq!(f.roster.a.hp, 215.);
+    let mut jump = press(JUMP);
+    jump.hero.space_held = true;
+    repeat(&mut scene, &mut f, jump, 25);
+    assert!(f.roster.a.z > 30.);
+    assert_eq!(f.roster.a.uses[JUMP], 1);
+    idle(&mut scene, &mut f, 1);
+    repeat(&mut scene, &mut f, press(JUMP), 24);
+    assert_eq!(f.roster.a.uses[JUMP], 2);
+    assert!(f.roster.a.jump_used && f.roster.varek.air_ready());
+    repeat(&mut scene, &mut f, press(JUMP), 4);
+    assert_eq!(f.roster.a.uses[JUMP], 2);
+    idle(&mut scene, &mut f, 160);
+    assert!(!f.roster.a.jump_used);
+    assert_eq!(f.roster.a.z, 0.);
+    f.combat.target = Some(1);
+    repeat(&mut scene, &mut f, press(Q), 58);
+    assert_eq!(f.roster.a.foes[1].damage, 40.);
+    repeat(&mut scene, &mut f, press(Q), 132);
+    assert_eq!(f.roster.a.uses[Q], 1);
+    assert!(!f.roster.a.ready(Q));
+    idle(&mut scene, &mut f, 600);
+    assert!(f.roster.a.ready(Q));
+}
+
+#[test]
+fn varek_training_can_reel_a_dummy_then_spend_a_pursuit_charge() {
+    let (mut scene, mut f) = practice(Varek);
+    let p = f.roster.a.p;
+    f.combat.target = Some(1);
+    f.roster.a.foes[1].p = add(p, [320., 0.]);
+    f.roster.a.foes[0].p = add(p, [0., 180.]);
+    repeat(&mut scene, &mut f, press(B), 68);
+    assert_eq!(f.roster.a.foes[1].damage, 16.);
+    close(dist(f.roster.a.foes[1].p, p), 145.);
+    let mut keys = press(SHIFT);
+    keys.mv = [-1., 0.];
+    repeat(&mut scene, &mut f, keys, 34);
+    assert_eq!(f.roster.a.uses[SHIFT], 1);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(1));
+    assert!(f.roster.a.p[0] < p[0] - 100.);
+}
+
+#[test]
+fn varek_release_edge_has_a_single_half_open_input_window() {
+    for (tick, cut) in [(43, false), (44, true), (79, true), (80, false)] {
+        let (mut scene, mut f) = practice(Varek);
+        f.combat.target = Some(1);
+        repeat(&mut scene, &mut f, press(E), tick);
+        assert_eq!(f.roster.varek.followup(&f.roster.a, L), cut);
+        repeat(&mut scene, &mut f, press(L), 1);
+        assert_eq!(f.roster.varek.water.unwrap().cut, cut);
+    }
 }
 #[test]
 fn star_boy_rebounds_through_one_target_hovers_and_releases_at_full_power() {
@@ -175,7 +251,7 @@ fn colossus_leap_and_skyfall_lock_the_ground_at_click_time() {
     idle(&mut s, &mut f, 104);
     assert_eq!(f.roster.ice.landings, 1);
     close(dist(f.position, dest), 0.);
-    close(f.roster.a.foes[1].damage, 46.);
+    close(f.roster.a.foes[1].damage, 43.7);
     assert_eq!(f.combat.hits, [0, 1]);
     close(f.roster.height(), 0.);
     assert!(f.roster.a.cd[JUMP] > 5.);
@@ -289,7 +365,7 @@ fn colossus_cover_absorbs_an_incoming_shot() {
     repeat(&mut s, &mut f, k, 230);
     close(f.roster.a.hp, 300.);
     assert!(f.roster.a.hostile.is_empty());
-    assert!(f.roster.a.block.is_some());
+    assert_eq!(f.roster.a.ice_wall.standing().count(), 3);
     idle(&mut s, &mut f, 175);
     close(f.roster.a.hp, 288.);
 }
@@ -546,10 +622,19 @@ fn hero_select_mouse_keyboard_and_held_click_are_isolated_from_combat() {
     menu.hero.selector = true;
     repeat(&mut s, &mut f, menu, 1);
     assert!(f.roster.picking);
+    // Click the actual portrait, even when adding a hero changes card widths.
+    f.ui(&mut ui, &UiInput::default());
+    let [x, y, w, h] = ui
+        .quads
+        .iter()
+        .find(|q| q.uv[0] == StarBoy as usize as f32 * 144. && q.uv[2] == 144.)
+        .expect("Star Boy card")
+        .rect;
+    ui.clear([800., 450.]);
     f.ui(
         &mut ui,
         &UiInput {
-            pointer: Some([617., 212.]),
+            pointer: Some([x + w * 0.5, y + h * 0.5]),
             click: true,
             held: true,
             ..UiInput::default()
@@ -609,7 +694,7 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
     use std::path::Path;
     use susuki::assets::{read_png, ATLAS_W};
     let a = art();
-    assert!(a.atlas_h <= 4096, "atlas needs {} rows", a.atlas_h);
+    crate::tests::check_atlas_budget(a);
     let mut formats = [0; 2];
     let mut wrap = 0;
     let mut light = 0;
@@ -722,7 +807,8 @@ fn fatal_hits_keep_velocity_stop_inputs_and_reset_all_six() {
         assert!(f.roster.knocked_out());
         assert_eq!(f.roster.a.uses[R], 0);
         let actor = &s.objects[f.hero];
-        assert!(art().defs[actor.def].id.ends_with("-knock"));
+        let clip = &art().defs[actor.def].id;
+        assert!(if h == Ghoul { clip == "gh-sink" } else { clip.ends_with("-knock") });
         idle(&mut s, &mut f, 180);
         close(f.roster.height(), 0.);
         close(f.roster.a.hp, 0.);
@@ -854,12 +940,12 @@ fn colossus_follows_the_five_baked_steps_and_does_not_drift_on_recovery() {
     ] {
         repeat(&mut s, &mut f, k, (frame - prev) * 2);
         k.primary = false;
-        close(f.position[1] - HOME[1], tempo::court(cm));
+        close(f.position[1] - HOME[1], tempo::court(cm) * 1.15);
         close(f.position[0], HOME[0]);
         prev = frame;
     }
     idle(&mut s, &mut f, 45);
-    close(f.position[1] - HOME[1], tempo::court(845.));
+    close(f.position[1] - HOME[1], tempo::court(845.) * 1.15);
     assert_eq!(f.roster.a.uses[L], 3);
     assert_eq!(f.combat.hits, [0, 0]);
 }
@@ -902,7 +988,7 @@ fn colossus_buffered_click_links_once_even_if_released_before_follow_through() {
     repeat(&mut s, &mut f, press(L), 15);
     repeat(&mut s, &mut f, press(L), 183);
     assert_eq!(f.roster.a.uses[L], 2);
-    close(f.position[1] - HOME[1], tempo::court(525.));
+    close(f.position[1] - HOME[1], tempo::court(525.) * 1.15);
 }
 #[test]
 fn colossus_does_not_assist_or_hit_through_a_solid_wall() {
@@ -1335,9 +1421,11 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
     for hero in HEROES {
         let (mut scene, _) = practice(hero);
         f.select(&mut scene, art(), hero, true);
-        for slot in 0..8 {
+        let n = hero.slots().len() as f32;
+        for (index, &slot) in hero.slots().iter().enumerate() {
+            let column = index as f32 + 0.5 - n * 0.5;
             let input = UiInput {
-                pointer: Some([400. + 60. * (slot as f32 - 3.5), 334.]),
+                pointer: Some([400. + 60. * column, 334.]),
                 moved: true,
                 ..Default::default()
             };
@@ -1347,8 +1435,7 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
             assert_eq!(f.roster.cursor, hero);
             assert!(!ui.quads.is_empty());
             ui.clear([800., 450.]);
-            let n = if hero == Kumbaba { 9. } else { 8. };
-            f.roster.hover = Some([400. + 49. * (slot as f32 + 0.5 - n * 0.5), 411.]);
+            f.roster.hover = Some([400. + 49. * column, 411.]);
             f.roster_ui(&mut ui);
             let detail = ui.quads.len();
             ui.clear([800., 450.]);
@@ -1361,7 +1448,7 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
 
 #[test]
 fn replacing_a_hero_mid_cast_clears_the_old_projectiles_and_hit_ledger() {
-    // All thirty transitions share the very same scene and input system.
+    // Every transition shares the same scene and input system.
     let (mut scene, mut f) = practice(Kumbaba);
     let pool = scene.objects.len();
     let mut swap = Keys::default();
@@ -1372,6 +1459,7 @@ fn replacing_a_hero_mid_cast_clears_the_old_projectiles_and_hit_ledger() {
         (Colossus, R, 147),
         (Bekonto, C, 122),
         (StarBoy, E, 82),
+        (Varek, E, 73),
     ] {
         for to in HEROES.into_iter().filter(|h| *h != from) {
             swap.hero.choose = from as u8 + 1;

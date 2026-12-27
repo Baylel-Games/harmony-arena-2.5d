@@ -1,7 +1,7 @@
 HARMONY ARENA   /   BAYLEL GAMES
 2.5D    /    v0.7.1    /    Windows x64
 
-Harmony-Arena.exe veya Harmony-Arena-Multiplayer.exe dosyasını aç.
+Paketteki Harmony-Arena.exe dosyasını aç.
 
 ARKADAŞLARINLA OYNA
 
@@ -13,7 +13,8 @@ Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
 2. Arkadaşları F8’e basar. Kodu yazar veya Ctrl+V ile yapıştırır,
    ardından Enter’a basarlar. Kod 12 karakterdir.
    Tireler ve büyük harfler isteğe bağlı.
-3. Lobide portreye tıkla. F1–F6 ilk altı kahramanı, 7 Elder’ı seçer.
+3. Lobide portreye tıkla. F1–F6 ilk altı kahramanı, 7 Elder’ı,
+   8 Saya’yı, 9 Varek’i, N Ghoul’u seçer.
    Herkes kendi kartında YOU işaretini görür. Kurucu P1’dir.
 4. Kurucu Tab ile haritayı değiştirebilir. Twin Gates’te EAST
    tarafındaki bir oyuncunun kartına tıklayıp onu yanına alabilir.
@@ -26,14 +27,15 @@ ARENA / FFA   Üç kişi hazırsa kurucu Enter ile başlatabilir veya
               dördüncü kişiyi bekleyebilir. Raundu hayatta kalan
               son kahraman kazanır. 75 saniye dolarsa kalan can
               oranı belirleyicidir. İki raund kazanan maçı alır.
-TWIN GATES    Dört kişi iki takıma ayrılır. Takım arkadaşına zarar
-              veremezsin. Rakip core’u yıkan takım kazanır.
+TWIN GATES    Dört kişiyle 2v2, altı kişiyle 3v3 başlar. Beş kişiyseniz
+              son oyuncuyu bekleyin. Aynı takımda kahramanlar farklı
+              olmalı. Rakip core’u yıkan takım kazanır.
               Takımın turkuaz, rakipler mercan rengindedir.
-              Çift halka seni gösterir. P1–P4 numaraları sabit kalır.
+              Çift halka seni gösterir. P1–P6 numaraları sabit kalır.
 1V1           İki kişi oynamak için kurucu SET 1V1 düğmesine basar.
-              Arena’da 3-4 FFA, Twin Gates’te 4 PLAYERS grup modunu açar.
+              Arena’da 3-4 FFA, Twin Gates’te 2V2 / 3V3 grup modunu açar.
 
-Sonuçta F1–F6 veya 7 ile kahraman seç. Herkes Backspace ile onaylayınca
+Sonuç ekranında F1–F6, 7–9 veya N ile kahraman seç. Herkes Backspace ile onaylayınca
 rövanş başlar. Kurucu F8 ile grubu aynı lobiye döndürebilir.
 Bu işlem için Esc menüsündeki F8 LOBBY düğmesi de kullanılabilir.
 F9 lobiden veya maçtan çıkar. Misafir ayrılırsa maç durur ve kalan
@@ -51,18 +53,20 @@ Seçim ekranında Tab ile haritayı değiştir veya üstteki sekmeye tıkla.
 Bir kahramanın kartına fareyle gel. Altındaki yetenek simgesine
 tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
 
-  ARENA        Karta tıkla ya da 1–7 ile antrenmana gir.
+  ARENA        Karta tıkla ya da 1–9 veya N ile antrenmana gir.
                Y ile karşı ateşi aç. 0 ile seçim ekranına dön.
-  TWIN GATES   Y veya BOT düğmesiyle rakibini seç. 1–7 ile kendi
-               kahramanını seçince çevrimdışı 1’e 1 maç başlar.
-               İstersen oklarla kartlara göz atıp Enter’a bas.
+  TWIN GATES   Y veya BOT düğmesiyle ilk rakibini seç. Kendi kartına
+               tıklayarak veya yön tuşlarıyla seçimini sabitle.
+  1V1 BOT      Seçtiğin kahramanla oynamak için bu düğmeye veya
+               Enter’a bas. 1–9 veya N doğrudan 1’e 1 maç başlatır.
+  3V3 BOTS     Bu düğmeyle yanına iki bot alıp üç rakiple maça gir.
 
 TWIN GATES   /   İKİ KORİDOR
 
 • Kazanmak için aynı koridorda dıştan içe üç kuleyi yık.
   Böylece rakibin core’u açılır. Core’u yok eden taraf kazanır.
   Her takımın her koridorda üçer kulesi var. Toplam 12 kule.
-  Dış kule 500, orta kule 550, iç kule 600 canla başlar.
+  Dış kule 550, orta kule 605, iç kule 660 canla başlar.
   Kılıçlı 66, okçu 46, yüzbaşı 150 cana sahiptir.
 • Sol tık ve normal zıplama hep açık. İlk puanını geri sayımda
   harcayabilirsin. Alttaki + işaretli simgeye tıkla veya Ctrl ile
@@ -70,6 +74,8 @@ TWIN GATES   /   İKİ KORİDOR
   Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
   R’yi 4. seviyeden itibaren bir puanla aç. Kumbaba’nın Tab
   yeteneği R ile açılır. Her seviye bir puan verir. Son seviye 7.
+  Varek’te Ctrl+Boşluk ile Vault’u aç. Normal zıplama ücretsiz.
+  4. seviyeden itibaren Ctrl+R ile Kıyamet Çanı’nı açabilirsin.
 • XP kişiseldir. Saniyede 2 XP kazanırsın. Hayattayken 550 birim
   yakınında ölen her rakip minyondan 8 XP alırsın. Son vuruşu
   yaparsan minyondan toplam 12, kahramandan 75, kuleden 90 XP alırsın.
@@ -95,8 +101,12 @@ TWIN GATES   /   İKİ KORİDOR
   sadece senin takımın alabilir. Dört saniye daha yerde kalır.
   Küre sana ve yakındaki takım arkadaşına 5 saniyede azami
   canınızın %9,6’sını geri verir. Yeni küre süreyi yeniler.
-• Canın azalınca kendi core’unun gerisindeki artı işaretli alana
-  dön. Düşersen 12 saniye sonra doğarsın. Bekleme süreleri
+• Dış ve iç kulenin arkasındaki dost çeşmenin yanında G’ye bas.
+  Azami canının %40’ını 10 saniyede yenilersin. Bekleme süren
+  tüm çeşmelerde 90 saniye. Rakip çeşmeleri yıkabilirsin.
+• Doğduğun alan saniyede azami canının %60’ını yeniler.
+  Yeniden doğma süresi 12 saniyeden başlar ve maçta geçen
+  her tam dakika için 1 saniye artar. Yeteneklerin bekleme süreleri
   işlemeye devam eder. XP kazanmayı sürdürürsün.
 
 KONTROLLER
@@ -115,8 +125,8 @@ efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
 TEST SFX seçili kahramanın Q sesini çalar. DEFAULTS ilk ayarlara
 döner. Seviyeler otomatik kaydedilir. Esc ile oyuna dön.
 
-Maç sırasında F1–F6 veya 7 ile veya Esc menüsündeki portrelerden kahraman
-değiştir. Can oranın, konumun ve yetenek sürelerin korunur.
+Maç sırasında F1–F6, 7–9, N veya Esc menüsündeki portrelerle
+kahraman değiştir. Can oranın, konumun ve yetenek sürelerin korunur.
 Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
 maç devam eder. Bot maçı ve antrenman duraklar.
 
@@ -133,11 +143,45 @@ maç devam eder. Bot maçı ve antrenman duraklar.
               Q ile ağ at. 1–3 oku değiştirir.
 6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
 7  Elder      Sağ tıkla duvar kur, basılı tutarak dalları at.
-              Q ile 65 canlı küçük Treant çağır. 550 birim içinde
-              nişan aldığın hedefe saldırır. Uzaklaşınca koridoru iter.
+              Q ile 65’er canlı iki küçük Treant çağır. 550 birim içinde
+              nişan aldığın hedefe saldırırlar. Uzaklaşınca koridoru iterler.
               C ile bitki dik, R ile orman çağır. E ile sarmaşığı
-              farenle yönlendir. Rakip kahramana değince yanına
-              çıkarsın. Iskalarsan tekrar E ile ucuna gidebilirsin.
+              farenle yönlendir. Bir kahraman yakalarsan isabet noktasına
+              gitmek için 1,5 saniye içinde tekrar E’ye bas.
+8  Saya       Q ile yüksel. Havada sol tıkla farklı rakiplerden sek.
+              R ile yakala, fareyi duvara ya da ikinci rakibe çevir.
+9  Varek      Sağ tıkla 425 birim içindeki ilk rakibi zincirle yakala.
+              Rakip uzaktaysa aranızda 145 birim kalana kadar çekersin.
+              Sol tıkı basılı tutarak 291,87 birim menzilli kırbaçla vur.
+              İlk iki savuruşta kırbacın ucu veya zincirin bir halkası
+              önce kime değerse yalnız o rakip hasar alır.
+              Üçüncü vuruş önündeki herkesi süpürür.
+              Vururken normal hızının %45’iyle hareket edebilirsin.
+              C ile 396 birim içindeki rakibe doğru atıl. İsabet edersen
+              rakibi saldırı yönünde 50 birim itip 0,6 saniye sabitler
+              ve 160 birim geriye takla atarsın.
+              Iskalarsan takla atmazsın. Q ile hedefe kutsal haç indir.
+              Yerde veya havada E ile üç şişe fırlat. Orta şişe imlecin
+              olduğu noktaya, en fazla 338 birim uzağa düşer. Yerdeki
+              kutsal su rakibi yavaşlatır.
+              Şişeler havadayken LMB SHATTER yazısını görür görmez
+              yeniden sol tıkla. Alev dalgası 30 hasar verir.
+              R ile Kıyamet Çanı’nı çal. İlk çan önündeki 480 birimlik
+              yarım dairede 20 hasar verir ve düşmanları işaretler.
+              İkinci çanda işaretler yere sabitlenir. Yarım saniye sonra
+              her işarete kutsal ışık iner ve 55 hasar verir. Çakışan
+              alanlar aynı rakibe bir kez vurur. Bekleme süresi 42 saniye.
+              Shift ile yerde veya havada 210 birim atıl. WASD ile yön ver.
+              Tuşa basmıyorsan nişan aldığın yöne gidersin. İki hakkın
+              var. Her 5 saniyede bir hak dolar. Kırbaç serisi korunur.
+              Boşluk ile zıpla. Havada tekrar basıp kırbacını aşağı savur.
+              Rakibe isabet edersen üzerinden yükselirsin. Yere inene
+              kadar bunu bir kez yapabilirsin.
+
+N  Ghoul      Sağ tıkla Frostbone’u çağır. C ile hedefini işaretle.
+              Q rakipleri sabitler. E ile on Voidbone çağırırsın.
+              R ile yakındaki düşmanları sersemlet. Shift ile gölgeye
+              gir, Boşluk ile havada ikinci kez zıpla.
 
 F10 seçim ekranında ve antrenmanda tanıtımı açar. Boşlukla atla.
 Antrenman, bot maçı ve tanıtım çevrimdışı çalışır.

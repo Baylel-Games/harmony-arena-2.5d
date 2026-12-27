@@ -20,9 +20,9 @@ enum Mail {
 struct Host<'a> {
     state: State,
     tx: &'a Inbox,
-    peers: [Option<Peer>; 4],
+    peers: [Option<Peer>; MAX_PLAYERS],
     serial: u64,
-    frames: [u32; 4],
+    frames: [u32; MAX_PLAYERS],
     activity: Instant,
 }
 
@@ -36,7 +36,7 @@ impl Host<'_> {
     }
     fn publish(&mut self) -> ResultNet<()> {
         self.activity = Instant::now();
-        self.frames = [0; 4];
+        self.frames.fill(0);
         // Never block the entire lobby on one stalled receiver.
         loop {
             let mut stalled = None;
@@ -164,9 +164,11 @@ fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
                 serial: 3,
                 out: source,
             }),
+            None,
+            None,
         ],
         serial: 3,
-        frames: [0; 4],
+        frames: [0; MAX_PLAYERS],
         activity: Instant::now(),
     };
     let epoch = state.generation;
@@ -176,6 +178,64 @@ fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
     let forwarded = wire::event(listener.try_recv().unwrap()).unwrap();
     for event in [events.try_recv().unwrap(), forwarded] {
         assert!(matches!(event, Event::Input(g, 2, _, _) if g == epoch));
+    }
+}
+
+#[test]
+fn six_seats_receive_five_inputs_each_after_teams_are_reassigned() {
+    let mut state = State::new(0, true);
+    for id in 1..MAX_PLAYERS {
+        assert_eq!(state.add(id as u8), Ok(id));
+    }
+    assert!(state.apply(0, Action::Partner(5)));
+    assert!(state.apply(0, Action::Partner(3)));
+    for id in 1..MAX_PLAYERS {
+        assert!(state.apply(id, Action::Ready(true)));
+    }
+    assert!(state.apply(0, Action::Start));
+    let (tx, events) = mpsc::sync_channel(MAX_PLAYERS);
+    let mut listeners = Vec::new();
+    let mut host = Host {
+        state,
+        tx: &tx,
+        peers: std::array::from_fn(|id| {
+            if id == 0 {
+                return None;
+            }
+            let (out, listener) = async_channel::channel(MAX_PLAYERS);
+            listeners.push(listener);
+            Some(Peer {
+                serial: id as u64,
+                out,
+            })
+        }),
+        serial: 5,
+        frames: [0; MAX_PLAYERS],
+        activity: Instant::now(),
+    };
+    for frame in 0..3u32 {
+        for id in 0..MAX_PLAYERS {
+            let mut packet = [id as u8; 24];
+            packet[..4].copy_from_slice(&frame.to_le_bytes());
+            host.handle(id, state.generation, Action::Input(packet))
+                .unwrap();
+        }
+        for dest in 0..MAX_PLAYERS {
+            for sender in (0..MAX_PLAYERS).filter(|&id| id != dest) {
+                let e = if dest == 0 {
+                    events.try_recv().unwrap()
+                } else {
+                    wire::event(listeners[dest - 1].try_recv().unwrap()).unwrap()
+                };
+                let Event::Input(generation, seat, packet, _) = e else {
+                    panic!("expected input")
+                };
+                assert_eq!(generation, state.generation);
+                assert_eq!(seat, state.seat(sender));
+                assert_eq!(packet[4], sender as u8);
+                assert_eq!(packet[..4], frame.to_le_bytes());
+            }
+        }
     }
 }
 
@@ -198,7 +258,7 @@ async fn peer(
     let (conn, mut send, recv, hero) = timeout(Duration::from_secs(8), welcome)
         .await
         .map_err(|_| CLOSED)??;
-    let (out, rx) = async_channel::channel(256);
+    let (out, rx) = async_channel::channel(512);
     let (answer, result) = oneshot::channel();
     hub.send(Mail::Join { hero, out, answer })
         .await
@@ -245,7 +305,7 @@ pub(super) async fn serve(
         tx,
         peers: Default::default(),
         serial: 0,
-        frames: [0; 4],
+        frames: [0; MAX_PLAYERS],
         activity: Instant::now(),
     };
     let (hub, mut inbox) = async_channel::channel(512);

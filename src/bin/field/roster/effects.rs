@@ -5,9 +5,26 @@ use std::collections::HashMap;
 struct Clip {
     #[serde(skip)]
     def: usize,
+    #[serde(skip)]
+    fps: f32,
     marks: Vec<[Point; 7]>,
     #[serde(default)]
+    cyclic: bool,
+    #[serde(default)]
     drive: Vec<f32>,
+}
+
+impl Clip {
+    // At a loop seam the last interval belongs to the first sample.
+    // The projected pose, carried weapon and foot trails share this clock.
+    fn key(&self, u: f32) -> usize {
+        let n = self.marks.len();
+        if self.cyclic {
+            (sat(u) * n as f32).round() as usize % n
+        } else {
+            (sat(u) * (n - 1) as f32).round() as usize
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -52,8 +69,25 @@ impl Effects {
         let mut clips: HashMap<String, Clip> =
             serde_json::from_str(include_str!("../../../../assets/roster/tracks.json"))
                 .map_err(|e| e.to_string())?;
+        let hunter: HashMap<String, Clip> =
+            serde_json::from_str(include_str!("../../../../assets/varek/tracks.json"))
+                .map_err(|e| e.to_string())?;
+        clips.extend(hunter);
+        // The PR bakes the master, guardian and imps at 60 fps, with
+        // variable-length socket tracks. Keep the roster's seven slots.
+        let undead: HashMap<String, Vec<Vec<Point>>> =
+            serde_json::from_str(include_str!("../../../../assets/ghoul/tracks.json"))
+                .map_err(|e| e.to_string())?;
+        for (id, track) in undead {
+            let cyclic = id.ends_with("-idle") || id.ends_with("-run") || id.ends_with("-walk");
+            let marks = track.into_iter().map(|joints| {
+                std::array::from_fn(|i| joints.get(i).copied().unwrap_or_default())
+            }).collect();
+            clips.insert(id, Clip { def: 0, fps: 0., marks, cyclic, drive: Vec::new() });
+        }
         for (id, m) in &mut clips {
             m.def = assets.def(id).ok_or_else(|| format!("Missing {id}"))?;
+            m.fps = assets.defs[m.def].fps;
             if m.marks.is_empty() || assets.defs[m.def].paints[0].frames.len() != m.marks.len() {
                 return Err(format!("Mismatched {id} frames and sockets"));
             }
@@ -65,7 +99,7 @@ impl Effects {
             .filter_map(|(i, d)| {
                 let key =
                     d.id.strip_prefix("fx-")
-                        .or_else(|| d.id.starts_with("tg-").then_some(d.id.as_str()))?;
+                        .or_else(|| (d.id.starts_with("tg-") || d.id == "gh-talon").then_some(d.id.as_str()))?;
                 Some((key.to_owned(), i))
             })
             .collect();
@@ -152,10 +186,10 @@ impl Effects {
     }
     pub fn pose(&self, id: &str, u: f32, p: Point, angle: f32, scale: f32) -> Object {
         let clip = &self.clips[id];
-        let index = (sat(u) * (clip.marks.len() - 1) as f32).round() as usize;
+        let index = clip.key(u);
         Object {
             def: clip.def,
-            phase: index as f32 / 24.,
+            phase: index as f32 / clip.fps,
             speed: 0.,
             pos: xy(p),
             alt: p[2],
@@ -176,7 +210,7 @@ impl Effects {
         slot: usize,
     ) -> Point {
         let c = &self.clips[id];
-        let q = c.marks[(sat(u) * (c.marks.len() - 1) as f32).round() as usize][slot];
+        let q = c.marks[c.key(u)][slot];
         let (s, k) = angle.sin_cos();
         [
             origin[0] + (k * q[0] - s * q[1]) * scale,

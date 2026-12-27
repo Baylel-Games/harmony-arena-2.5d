@@ -5,14 +5,22 @@ use super::*;
 mod sapling;
 pub(in crate::roster) use sapling::LaneOrder;
 pub(super) use sapling::CAST_RANGE;
-pub(in crate::roster) const PETS: usize = 7;
-pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.);
+pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.) * 1.10;
 const FOREST_TIME: f32 = 15.;
 const SNARE_WINDUP: f32 = 0.26;
-const TREANT: usize = 5;
-pub(in crate::roster) const SAPLING: usize = 6;
-const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 80., 65.];
-const SITES: [V; 3] = [[0.323, -0.584], [0.279, 0.564], [-0.588, 0.138]];
+// C owns the first two slots, then R's five blooms and giant, then Q's pair.
+const SITES: [V; 5] = [
+    [0.185, -0.570],
+    [0.175, 0.538],
+    [-0.478, 0.347],
+    [-0.453, -0.329],
+    [0.60, 0.],
+];
+pub(super) const TREANT: usize = 2 + SITES.len();
+pub(in crate::roster) const SAPLING: usize = TREANT + 1;
+pub(in crate::roster) const SAPLINGS: usize = 2;
+pub(in crate::roster) const PETS: usize = SAPLING + SAPLINGS;
+const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65.];
 
 #[derive(Clone, Copy)]
 struct Bite {
@@ -133,7 +141,12 @@ impl Pet {
                     && t.z <= height
                     && a.clear(self.p, t.p)
                 {
-                    a.hit(bite.slot, 10., THORN);
+                    a.strike(
+                        bite.slot,
+                        10.,
+                        THORN,
+                        Strike::touch(sub(t.p, a.p)).from(self.p),
+                    );
                     let t = &mut a.foes[bite.slot];
                     if t.z > 5. {
                         t.pull_down = true;
@@ -195,7 +208,12 @@ impl Pet {
                     && dist(self.p, t.p) < 112.
                     && a.clear(self.p, t.p)
                 {
-                    a.hit(swing.slot, 18., SAP);
+                    a.strike(
+                        swing.slot,
+                        18.,
+                        SAP,
+                        Strike::touch(sub(t.p, a.p)).from(self.p),
+                    );
                     a.foes[swing.slot].hinder(0.5, 2.5);
                 }
             }
@@ -286,6 +304,46 @@ impl Forest {
             trees,
         }
     }
+    // At a wall, projecting straight out from the cast can put several
+    // flowers on the same spot. Search the nearby arc, then a smaller ring.
+    // Keep the search order deterministic for replay and rollback.
+    fn bloom_site(&self, a: &Arena, site: V, pets: &[Option<Pet>; PETS]) -> Option<V> {
+        let start = facing(site);
+        let range = FOREST_RADIUS * len(site);
+        // A branch can grow over the center between individual blooms.
+        // Move only the search origin, never the forest or its effects.
+        let origin = a.walls.push_out(self.p, 12., HEIGHT);
+        let clear = a.free(origin, 12.);
+        let mut fallback = None;
+        let mut best_gap = 24.;
+        for scale in [1., 0.66, 0.40] {
+            for step in 0..24 {
+                let delta = ((step + 1) / 2) as f32 * PI / 12.;
+                let axis = polar(start + if step % 2 == 0 { delta } else { -delta });
+                let p = if clear {
+                    a.reach(origin, axis, range * scale, 12.)
+                } else {
+                    offset(self.p, axis, range * scale)
+                };
+                if dist(self.p, p) > FOREST_RADIUS || !a.free(p, 12.) {
+                    continue;
+                }
+                let gap = pets
+                    .iter()
+                    .flatten()
+                    .map(|t| dist(t.p, p))
+                    .fold(dist(self.p, p), f32::min);
+                if gap >= 58. && dist(self.p, p) >= range * scale * 0.8 {
+                    return Some(p);
+                }
+                if gap >= best_gap {
+                    fallback = Some(p);
+                    best_gap = gap;
+                }
+            }
+        }
+        fallback
+    }
     fn step(&mut self, a: &mut Arena) {
         self.age += STEP;
         let fade = smooth((FOREST_TIME - self.age) / 0.46);
@@ -347,7 +405,7 @@ impl Forest {
                 a.fx.ring(t.p, 24., THORN, 0.92);
                 dec(&mut s.delay);
                 if s.delay <= 0. {
-                    a.hit(i, 10., THORN);
+                    a.strike(i, 10., THORN, Strike::touch(sub(t.p, a.p)).from(s.tree));
                     a.foes[i].pull_down = true;
                     a.foes[i].stun = t.stun.max(0.75);
                     a.foes[i].tag("GROUNDED", 0.75);
@@ -378,12 +436,21 @@ impl Garden {
     // At ground level the cursor often points directly under a hero.
     // Spread casts onto the closest clear patch, within the spell's
     // original reach. Two simultaneous blooms should read as two units.
-    fn site(&self, a: &Arena, goal: V, index: usize) -> V {
+    fn site(&self, a: &Arena, goal: V, index: usize) -> Option<V> {
         let (gap, radius, max, start) = match index {
-            // The giant flanks, the sapling stands on Elder's side of the
-            // target and the two blooms take opposite diagonals.
+            // Both Q bodies favour Elder's side on an occupied cast. If
+            // the first gets the exact point, its partner stands beside it.
             TREANT => (78., 18., tempo::court(3200.), 0.),
-            SAPLING => (54., RADIUS, CAST_RANGE, PI),
+            SAPLING.. => {
+                let angle = if index == SAPLING {
+                    PI - PI / 6.
+                } else if self.pets[SAPLING].is_some_and(|p| p.p == goal) {
+                    PI / 2.
+                } else {
+                    PI + PI / 6.
+                };
+                (54., RADIUS, CAST_RANGE, angle)
+            }
             _ => {
                 let sign = if self.pets[0].is_some() { 1. } else { -1. };
                 (50., 12., tempo::court(2700.), sign * PI / 6.)
@@ -394,12 +461,12 @@ impl Garden {
                 && dist(p, a.p) <= max + 0.1
                 && a.free(p, radius)
                 && a.clear(goal, p)
-                && (index != SAPLING || a.clear(a.p, p))
+                && (index < SAPLING || a.clear(a.p, p))
                 && !a.foes.iter().any(|t| !t.hidden && dist(t.p, p) < gap)
                 && !self.pets.iter().flatten().any(|t| dist(t.p, p) < gap)
         };
         if free(goal) {
-            return goal;
+            return Some(goal);
         }
         for r in [gap + 1., gap * 1.52, gap * 2.] {
             for j in 0..12 {
@@ -408,11 +475,35 @@ impl Garden {
                     + ((j + 1) / 2) as f32 * PI / 6. * if j % 2 == 0 { 1. } else { -1. };
                 let p = offset(goal, polar(yaw), r);
                 if free(p) {
-                    return p;
+                    return Some(p);
                 }
             }
         }
-        goal
+        // A crowded choke can leave no fully separated patch. Keep both
+        // Q bodies within range and out of cover even in that case.
+        if index >= SAPLING {
+            for (origin, r) in [
+                (goal, gap),
+                (goal, gap * 1.5),
+                (goal, gap * 2.),
+                (goal, gap * 3.),
+                (a.p, gap),
+                (a.p, 34.),
+            ] {
+                for j in 0..12 {
+                    let p = offset(origin, polar(a.yaw + start + j as f32 * PI / 6.), r);
+                    if a.free(p, radius)
+                        && dist(p, a.p) <= max + 0.1
+                        && a.clear(a.p, p)
+                        && a.clear(goal, p)
+                        && self.pets[SAPLING].is_none_or(|t| dist(t.p, p) >= 34.)
+                    {
+                        return Some(p);
+                    }
+                }
+            }
+        }
+        None
     }
     pub(super) fn plant(&mut self, a: &mut Arena, p: V) {
         let i = match (self.pets[0], self.pets[1]) {
@@ -420,7 +511,7 @@ impl Garden {
             (_, None) => 1,
             (Some(x), Some(y)) => usize::from(y.age > x.age),
         };
-        let p = self.site(a, p, i);
+        let p = self.site(a, p, i).unwrap_or(p);
         self.pets[i] = Some(Pet::new(i, p, a.yaw));
         a.fx.shock(p, 36., LEAF, 0.22);
         a.fx.debris("grove-leaf", pt(p, 2.), 7, WHITE, 105.);
@@ -428,7 +519,8 @@ impl Garden {
     pub(super) fn summon(&mut self, a: &mut Arena, p: V) {
         self.forest = Some(Forest::new(a, p));
         self.pets[2..=TREANT].fill(None);
-        self.pets[TREANT] = Some(Pet::new(TREANT, self.site(a, p, TREANT), a.yaw));
+        let site = self.site(a, p, TREANT).unwrap_or(p);
+        self.pets[TREANT] = Some(Pet::new(TREANT, site, a.yaw));
         a.fx.shock(p, FOREST_RADIUS, SAP, 0.52);
         a.fx.debris("grove-leaf", pt(p, 18.), 20, WHITE, 250.);
     }
@@ -436,14 +528,16 @@ impl Garden {
         &mut self,
         a: &mut Arena,
         held: Option<usize>,
-        lane: Option<LaneOrder>,
+        lane: [Option<LaneOrder>; SAPLINGS],
     ) -> u32 {
         if let Some(f) = &mut self.forest {
             f.step(a);
             for (j, &site) in SITES.iter().enumerate() {
                 if cross_at(f.age, 0.38 + j as f32 * 0.1) {
-                    let p = a.reach(f.p, dir(site), FOREST_RADIUS * len(site), 13.);
-                    self.pets[2 + j] = Some(Pet::new(2 + j, p, facing(mul(site, -1.))));
+                    let Some(p) = f.bloom_site(a, site, &self.pets) else {
+                        continue;
+                    };
+                    self.pets[2 + j] = Some(Pet::new(2 + j, p, facing(sub(f.p, p))));
                     a.fx.shock(p, 32., LEAF, 0.26);
                 }
             }
@@ -452,13 +546,16 @@ impl Garden {
                 self.forest = None;
             }
         }
+        // Use the same snapshot for steering on both sides of the pair.
+        let pair: [Option<V>; SAPLINGS] =
+            std::array::from_fn(|j| self.pets[SAPLING + j].filter(|p| p.hp > 0.).map(|p| p.p));
         let mut bites = 0;
         for (i, p) in self.pets.iter_mut().enumerate() {
             let Some(pet) = p else { continue };
             pet.age += STEP;
             let remaining = match i {
                 0 | 1 => 10. - pet.age,
-                SAPLING => sapling::LIFETIME - pet.age,
+                SAPLING.. => sapling::LIFETIME - pet.age,
                 _ => FOREST_TIME - self.forest.as_ref().map_or(0., |f| f.age),
             };
             if pet.hp <= 0. || remaining <= 0. {
@@ -469,8 +566,9 @@ impl Garden {
             dec(&mut pet.cooldown);
             dec(&mut pet.flash);
             let growth = smooth(pet.age / 0.29) * smooth(remaining / 0.31);
-            if i == SAPLING {
-                pet.little_treant(a, held, lane, growth);
+            if i >= SAPLING {
+                let j = i - SAPLING;
+                pet.little_treant(a, held, lane[j], growth, j, pair[j ^ 1]);
             } else if i == TREANT {
                 pet.treant(a, held, growth);
             } else {
@@ -522,7 +620,7 @@ impl Grove {
             p.hp / VITALITY[index],
             match index {
                 TREANT => 1.38,
-                SAPLING => 0.73,
+                SAPLING.. => 0.73,
                 _ => 0.78,
             },
         ))

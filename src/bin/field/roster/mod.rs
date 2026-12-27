@@ -18,9 +18,12 @@ pub(super) use demo::{FLOW_HEROES, FLOW_TAKE};
 mod hud;
 mod impact;
 mod progression;
+mod saya;
 use progression::Progress;
 mod star_boy;
 mod stride;
+mod varek;
+mod master;
 pub(crate) use camera::MotionLevel;
 
 fn play_zoom(size: V) -> f32 {
@@ -39,23 +42,31 @@ pub(super) enum Hero {
     Bekonto,
     StarBoy,
     Elder,
+    Saya,
+    Varek,
+    Ghoul,
 }
 use Hero::*;
-pub(crate) const HEROES: [Hero; 7] = [Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder];
+pub(crate) const HEROES: [Hero; 10] = [
+    Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+];
 impl Hero {
     pub fn from_scene(scene: &str) -> Self {
         match scene {
             "kumbaba" | "kumbaba-moving" => Kumbaba,
             "starboy" | "star-boy" | "radiant" | "starcaster" => StarBoy,
             "elder" => Elder,
-            "colossus" | "breach" => Colossus,
+            "ghoul" | "master-ghoul" | "ghoul-bot" | "ghoul-gates" => Ghoul,
+            "saya" | "saya-bot" | "saya-gates" => Saya,
+            "varek" | "varek-show" | "varek-bot" | "varek-gates" => Varek,
+            "colossus" | "colossus-bot" | "breach" => Colossus,
             "abaraku" => Abaraku,
             "bekonto" | "strafe" => Bekonto,
             _ => Scorch,
         }
     }
     fn shortcut(self) -> &'static str {
-        ["F1", "F2", "F3", "F4", "F5", "F6", "7"][self as usize]
+        ["F1", "F2", "F3", "F4", "F5", "F6", "7", "8", "9", "N"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -66,12 +77,16 @@ impl Hero {
             Bekonto => "BEKONTO",
             StarBoy => "STAR BOY",
             Elder => "ELDER",
+            Saya => "SAYA",
+            Varek => "VAREK",
+            Ghoul => "GHOUL",
         }
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {
         match self {
             Kumbaba => base * 1.15,
             Colossus => base * 0.9,
+            Saya | Varek => base * 1.05,
             _ => base,
         }
     }
@@ -85,6 +100,9 @@ impl Hero {
             Colossus => 300.,
             Bekonto => 220.,
             Elder => 225.,
+            Saya => 210.,
+            Varek => 215.,
+            Ghoul => 235.,
             _ => 200.,
         }
     }
@@ -97,10 +115,16 @@ impl Hero {
             Bekonto => [184, 219, 83],
             StarBoy => [255, 207, 95],
             Elder => [153, 229, 91],
+            Saya => [255, 104, 87],
+            Varek => [255, 201, 109],
+            Ghoul => [90, 233, 239],
         }
     }
     pub fn new_kit(self) -> bool {
-        matches!(self, Abaraku | Colossus | Bekonto | StarBoy | Elder)
+        matches!(
+            self,
+            Abaraku | Colossus | Bekonto | StarBoy | Elder | Saya | Varek | Ghoul
+        )
     }
 }
 type Tint = [u8; 3];
@@ -114,6 +138,7 @@ const R: usize = 5;
 const SHIFT: usize = 6;
 const JUMP: usize = 7;
 const G: f32 = 670.;
+const HERO_TAKEN: &str = "ALLY HAS THIS HERO";
 fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1]]
 }
@@ -266,18 +291,30 @@ struct Dummy {
     snare_blocked: bool,
     structure: bool,
     lane_unit: bool,
+    pass_through: bool,
     parasite: elder::Parasite,
     seed_hit: bool,
     moving_fast: bool,
+    // Forced movement on the last physics tick must not dodge Skyfall.
+    forced_motion: bool,
     pull_down: bool,
     hips: V,
     chest: V,
     freeze: f32,
+    // These belong to one attacker's view of this particular body. Parry,
+    // evasion and slot retirement restore/reset them with the other statuses.
+    dives: saya::DiveChain,
+    frost: u8,
+    frost_swing: u32,
     tag: &'static str,
     tag_left: f32,
     armor: f32,
 }
 impl Dummy {
+    fn clear_frost(&mut self) {
+        self.frost = 0;
+        self.frost_swing = 0;
+    }
     fn body(&self, h: f32) -> Point {
         pt(self.p, self.z + h * self.scale.max(1.))
     }
@@ -298,6 +335,7 @@ impl Dummy {
         self.pull_down = false;
         self.seed_hit = false;
         self.burn.tick();
+        self.dives.tick();
         for v in [
             &mut self.stun,
             &mut self.flinch,
@@ -339,9 +377,9 @@ struct Arena {
     // Match layout stays constant when a hero summons extra units.
     arena_duel: bool,
     dealt: Contact,
-    // Keep the Treant's single swing separate from simultaneous caster
-    // hits until the defender has checked each direction independently.
-    sapling_hit: Option<(usize, V, f32)>,
+    // Resolve each Treant's swing from its own position, even when both
+    // hit alongside Elder on the same substep.
+    sapling_hit: [Option<(usize, V, f32)>; elder::SAPLINGS],
     response: impact::Response,
     hero: Hero,
     fx: Effects,
@@ -352,6 +390,7 @@ struct Arena {
     crossing: bool,
     p: V,
     yaw: f32,
+    view_angle: f32,
     z: f32,
     vz: f32,
     vel: V,
@@ -359,6 +398,8 @@ struct Arena {
     speed: f32,
     time: f32,
     cycle: f32,
+    run_weight: f32,
+    whip: Option<Box<varek::Chain>>,
     lens: camera::BattleView,
     last_hit: V,
     knock: Option<impact::Knock>,
@@ -381,9 +422,9 @@ struct Arena {
     hurt: f32,
     immune: bool,
     armored: bool,
+    channeling: bool,
     reduction: f32,
-    block: Option<(V, f32)>,
-    block_hit: f32,
+    ice_wall: colossus::IceWall,
     cd: [f32; 8],
     total: [f32; 8],
     uses: [u32; 8],
@@ -416,7 +457,7 @@ impl Arena {
             dueling: false,
             arena_duel: false,
             dealt: Contact::default(),
-            sapling_hit: None,
+            sapling_hit: Default::default(),
             response: impact::Response::default(),
             fx,
             walls,
@@ -429,6 +470,7 @@ impl Arena {
             crossing: false,
             p: HOME,
             yaw: 0.24,
+            view_angle: 0.,
             z: 0.,
             vz: 0.,
             vel: O,
@@ -436,6 +478,8 @@ impl Arena {
             speed: hero.move_speed(RUN),
             time: 0.,
             cycle: 0.,
+            run_weight: 0.,
+            whip: None,
             aim: [0., 1.],
             unassisted: false,
             basic_jump_only: false,
@@ -460,9 +504,9 @@ impl Arena {
             hurt: 0.,
             immune: false,
             armored: false,
+            channeling: false,
             reduction: 1.,
-            block: None,
-            block_hit: 0.,
+            ice_wall: Default::default(),
             cd: [0.; 8],
             total: [0.; 8],
             uses: [0; 8],
@@ -494,36 +538,70 @@ impl Arena {
         self.casts.clear();
         self.say(text)
     }
+    fn total_shield(&self) -> f32 {
+        self.shield
+    }
+    fn absorb(&mut self, amount: f32) -> f32 {
+        let spent = self.shield.min(amount);
+        self.shield -= spent;
+        spent
+    }
     fn recovery_input(&mut self) {
         // Holds and basic attacks have their own hero-specific clocks.
         // A release must never turn into a delayed shot or a second jump.
         self.dash_direction = O;
+        let mut attack_pressed = false;
         // Elder's initial wall press is a cast. Only subsequent throws use
         // the live hold state, so releasing cannot queue extra spears.
-        if let Some(slot) = [SHIFT, C, Q, E, R, B]
-            .into_iter()
-            .find(|&i| self.buttons.tap[i] && (i != B || self.hero == Elder))
-        {
+        if let Some(slot) = [SHIFT, C, Q, E, R, B].into_iter().find(|&i| {
+            self.buttons.tap[i]
+                && self.hero.supports_slot(i)
+                && (i != B || matches!(self.hero, Elder | Saya | Varek | Ghoul))
+        }) {
             self.casts.clear();
             if self.cd[slot] <= tempo::BUFFER_TIME {
-                self.casts.press((slot, self.buttons.dash_axis));
+                // Preserve the original ground point or facing across recovery.
+                let vector = if matches!((self.hero, slot), (Varek, E) | (Ghoul, Q)) {
+                    self.goal
+                } else if self.hero == Varek && slot == R {
+                    self.aim
+                } else {
+                    self.buttons.dash_axis
+                };
+                let input = (slot, vector);
+                if self.hero == Varek && slot == SHIFT {
+                    // A second press can arrive during the first 17-frame dash.
+                    self.casts.press_for(input, 0.30);
+                } else {
+                    self.casts.press(input);
+                }
             }
         } else if self.buttons.tap[JUMP] {
             self.casts.clear();
             if self.z <= 0. {
                 self.casts.press_for((JUMP, O), tempo::JUMP_BUFFER);
             }
-        } else if self.buttons.tap[L] || self.buttons.tap[B] {
-            self.casts.clear();
+        } else if self.buttons.tap[L] || (self.buttons.tap[B] && self.hero.supports_slot(B)) {
+            attack_pressed = true;
         }
-        if let Some((slot, movement)) = self.casts.tick() {
+        if let Some((slot, vector)) = self.casts.tick() {
+            // A lash tapped during Pursuit has its own queue. It must not
+            // discard the player's buffered second dash.
+            if attack_pressed && !(self.hero == Varek && slot == SHIFT) {
+                self.casts.clear();
+                return;
+            }
             if slot == JUMP && self.z > 0. {
                 self.casts.clear();
                 return;
             }
             self.buttons.tap[slot] = true;
             if slot == SHIFT {
-                self.dash_direction = movement;
+                self.dash_direction = vector;
+            } else if matches!((self.hero, slot), (Varek, E) | (Ghoul, Q)) {
+                self.goal = vector;
+            } else if self.hero == Varek && slot == R && self.want(R) {
+                self.aim = vector;
             }
         }
     }
@@ -572,6 +650,9 @@ impl Arena {
         if let Some(p) = self.pose {
             return p;
         }
+        if let Some(p) = self.stride_transition() {
+            return p;
+        }
         let moving = self.mv != O;
         let walk = self.speed < 100.;
         let u = if moving {
@@ -580,6 +661,48 @@ impl Arena {
             (self.time / 2.5).fract()
         };
         let id = match self.hero {
+            Ghoul if self.z > 0. => return Pose { id: "gh-jump", u: sat(self.air_time / 0.78) },
+            Ghoul if moving && walk => "gh-walk",
+            Ghoul if moving => "gh-run",
+            Ghoul => "gh-idle",
+            Varek => {
+                if self.z > 0. {
+                    return Pose {
+                        id: "varek-jump",
+                        u: sat(self.air_time / 0.82),
+                    };
+                } else if !moving && self.land > 0. {
+                    return Pose {
+                        id: "varek-land",
+                        u: 1. - self.land / 0.25,
+                    };
+                } else if moving && walk {
+                    "varek-walk"
+                } else if moving {
+                    "varek-run"
+                } else {
+                    "varek-idle"
+                }
+            }
+            Saya => {
+                if self.z > 0. {
+                    return Pose {
+                        id: "saya-jump",
+                        u: sat(self.air_time / 0.85),
+                    };
+                } else if !moving && self.land > 0. {
+                    return Pose {
+                        id: "saya-land",
+                        u: 1. - self.land / 0.25,
+                    };
+                } else if moving && walk {
+                    "saya-walk"
+                } else if moving {
+                    "saya-run"
+                } else {
+                    "saya-idle"
+                }
+            }
             Elder => {
                 if self.z > 0. {
                     return Pose {
@@ -670,10 +793,13 @@ impl Arena {
     }
     fn model(&self) -> Object {
         let pose = self.current();
-        let mut o = self
-            .fx
-            .pose(pose.id, pose.u, self.feet(), self.yaw, self.scale);
-        if let Some(pair) = self.aimed_stride(pose) {
+        let stride = self.aimed_stride(pose);
+        let top = stride
+            .as_ref()
+            .and_then(|s| s.split.as_ref())
+            .map_or(pose.id, |s| s.upper);
+        let mut o = self.fx.pose(top, pose.u, self.feet(), self.yaw, self.scale);
+        if let Some(pair) = stride {
             o.pos = xy(pair.pivot);
             o.alt = pair.pivot[2];
             o.layer_range[0] = pair.waist;
@@ -685,9 +811,21 @@ impl Arena {
     }
     fn socket(&self, slot: usize) -> Point {
         let pose = self.current();
-        let pivot = self
-            .aimed_stride(pose)
-            .map_or_else(|| self.feet(), |s| s.pivot);
+        let stride = self.aimed_stride(pose);
+        if let Some(s) = &stride {
+            if let Some(pair) = s.split.as_ref().filter(|_| matches!(slot, 2 | 3)) {
+                let origin = pt(s.legs.pos, s.legs.alt);
+                return self.fx.socket(
+                    pair.gait,
+                    pair.phase,
+                    origin,
+                    s.legs.turn,
+                    self.scale,
+                    slot,
+                );
+            }
+        }
+        let pivot = stride.map_or_else(|| self.feet(), |s| s.pivot);
         self.fx
             .socket(pose.id, pose.u, pivot, self.yaw, self.scale, slot)
     }
@@ -715,7 +853,7 @@ impl Arena {
     }
     fn clear(&self, from: V, to: V) -> bool {
         let d = dist(from, to);
-        dist(self.reach(from, towards(from, to), d, 1.), to) < 1.
+        !self.branch_cover(from, to) && dist(self.reach(from, towards(from, to), d, 1.), to) < 1.
     }
     fn move_by(&mut self, delta: V) {
         self.p = self.walls.move_circle(self.p, delta, RADIUS, HEIGHT).pos;
@@ -770,8 +908,9 @@ impl Arena {
         if self.z < 30. && !self.crossing {
             for i in 0..self.foes.len() {
                 let t = self.foes[i];
-                if t.lane_unit {
-                    continue; // Twin Gates resolves these once per lane tick for both teams.
+                // Lane units resolve once per lane tick.
+                if t.lane_unit || t.pass_through {
+                    continue;
                 }
                 let d = dist(self.p, t.p);
                 let clearance = if self.hero == Colossus {
@@ -806,14 +945,18 @@ impl Arena {
                     return false;
                 }
                 let p = self.foes[i].p;
-                near_segment(a, b, p) <= width + 15. && dot(sub(p, a), d) >= 0. && self.clear(a, p)
+                // Width assists lateral aim, never the reach of the far end.
+                dist(a, p) <= r + 0.001
+                    && near_segment(a, b, p) <= width + 15.
+                    && dot(sub(p, a), d) >= 0.
+                    && self.clear(a, p)
             })
             .min_by(|&i, &j| dist(a, self.foes[i].p).total_cmp(&dist(a, self.foes[j].p)))
     }
     /// Resolve a projectile in travel order. Cover can be raised between
     /// launch and impact, even on a shot aimed at a locked target.
     fn trace_shot(&self, from: Point, to: Point, radius: f32) -> (Point, Option<usize>, bool) {
-        self.trace_toward(from, to, radius, None)
+        self.trace_toward(from, to, radius, None, None)
     }
 
     /// The MOBA volley sends one arrow per marked target. Keep the terrain
@@ -825,6 +968,8 @@ impl Arena {
         to: Point,
         radius: f32,
         mark: Option<usize>,
+        // Feet at release, not today's position or the end of the weapon.
+        origin: Option<V>,
     ) -> (Point, Option<usize>, bool) {
         let steps = (dist(xy(from), xy(to)).hypot(from[2] - to[2]) / 2.)
             .ceil()
@@ -843,7 +988,8 @@ impl Arena {
             };
             if let Some(id) = candidate {
                 let body = &self.foes[id];
-                if p[2] + radius >= body.z
+                if origin.is_none_or(|o| dist(o, body.p) <= tempo::RANGED_REACH + 0.001)
+                    && p[2] + radius >= body.z
                     && p[2] <= body.body(66.)[2] + radius
                     && self.clear(xy(last), body.p)
                 {
@@ -864,9 +1010,19 @@ impl Arena {
         self.strike(i, damage, c, Strike::touch(sub(self.foes[i].p, self.p)));
     }
     fn strike(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
-        if self.dueling && i == 0 {
+        // A second hit can come from the far side of the same branch
+        // (e.g. a summon and its owner). Keep independent paths until the
+        // duel has tested both against the tick's original target position.
+        let separate = self.dealt.damage > 0.
+            && self
+                .walls
+                .colliders
+                .last()
+                .is_some_and(|c| c.tag == elder::BARK);
+        if self.dueling && i == 0 && !separate {
             self.dealt.add(damage, strike);
-        } else if self.dueling && self.foes.len() > 2 && self.foes[i].p != duel::ABSENT {
+        } else if self.dueling && (i == 0 || self.foes.len() > 2) && self.foes[i].p != duel::ABSENT
+        {
             self.collateral.push((i, damage, strike));
         }
         self.hit_feedback(i, damage, c, strike);
@@ -901,25 +1057,26 @@ impl Arena {
             if dist(p, q) < r + 15. && self.clear(p, q) {
                 let d = towards(p, q);
                 if launch > 0. {
-                    self.strike(i, damage, c, Strike::blow(d, 2, 120., launch));
+                    self.strike(i, damage, c, Strike::blow(d, 2, 120., launch).from(p));
                     self.push(i, d, launch * 0.1);
                 } else {
-                    self.strike(i, damage, c, Strike::touch(d));
+                    self.strike(i, damage, c, Strike::touch(d).from(p));
                 }
             }
         }
     }
     fn prepare(&mut self, k: &Keys, angle: f32, combat: &combat::Combat) {
         self.time += STEP;
+        self.view_angle = angle;
         self.pose = None;
         self.alpha = 1.;
         self.scale = 1.;
         self.tint = WHITE;
         self.immune = false;
         self.armored = false;
+        self.channeling = false;
         self.crossing = false;
         self.reduction = 1.;
-        self.block = None;
         self.meter = Meter::default();
         self.mv = dir(screen_to_world(k.mv, angle));
         self.speed = self.hero.ground_speed(k);
@@ -944,16 +1101,29 @@ impl Arena {
             dec(t)
         }
         self.fx.tick();
-        for t in &mut self.foes {
+        // Active burns survive a live hero switch.
+        for i in 0..self.foes.len() {
+            let t = &mut self.foes[i];
             t.tick();
             if self.spar && self.hero.new_kit() && !t.held() {
                 let d = mul(t.vel, STEP);
                 t.p = self.walls.move_circle(t.p, d, 15., HEIGHT).pos;
                 t.vel = mul(t.vel, 1. - 6.2 * STEP);
             }
+            if t.p == duel::ABSENT {
+                continue;
+            }
+            if t.burn.pulsed() {
+                self.strike(
+                    i,
+                    crate::fire::BURN_DAMAGE,
+                    self.hero.color(),
+                    Strike::touch(O).sounding(HitSound::BurnTick),
+                );
+            }
         }
     }
-    fn incoming(&mut self, grove: &elder::Grove) {
+    fn incoming(&mut self, grove: &elder::Grove, swallow: &mut saya::Swallow) {
         if !self.spar || self.hero == Kumbaba {
             return;
         }
@@ -984,18 +1154,22 @@ impl Arena {
             }
             let at = pt(p, 39.);
             let mut end = bolt.remaining < 0. || self.walls.depth(p, 2., HEIGHT) > 0.;
-            if grove.obstacles().any(|b| b.distance(p) < 2.) {
+            let touching = gap < if self.total_shield() > 0. { 44. } else { 16. } && self.z < 50.;
+            if grove.obstacles().any(|b| b.distance(p) < 2.)
+                || (touching && grove.covers(p, self.p))
+            {
                 self.fx.burst(at, 8, [166, 242, 87], 85.);
                 end = true;
-            } else if self.block.is_some_and(|(b, r)| dist(b, p) < r) {
-                self.block_hit += 12.;
+            } else if let Some(slot) = self.ice_wall.at(p) {
+                self.ice_wall.hit(slot, 12.);
                 self.fx.burst(at, 16, ICE, 93.);
                 end = true;
-            } else if dist(p, self.p) < if self.shield > 0. { 44. } else { 16. } && self.z < 50. {
-                if !self.immune {
+            } else if touching {
+                if self.hero == Saya && swallow.parry(self, offset(self.p, d, -150.)) {
+                    self.fx.burst(at, 11, SUN, 140.);
+                } else if !self.immune {
                     let amount = 12. * self.reduction;
-                    let absorb = self.shield.min(amount);
-                    self.shield -= absorb;
+                    let absorb = self.absorb(amount);
                     self.hp -= amount - absorb;
                     self.lens.hurt(absorb > 0.);
                     self.hurt = if absorb == 0. { 0.18 } else { 0.03 };
@@ -1027,6 +1201,9 @@ pub(super) struct Roster {
     voids: abaraku::Shadow,
     hunter: bekonto::Hunter,
     grove: elder::Grove,
+    swallow: saya::Swallow,
+    varek: varek::Hunter,
+    master: master::Master,
     pub picking: bool,
     pub hover: Option<V>,
     cursor: Hero,
@@ -1042,6 +1219,9 @@ impl Roster {
             voids: Default::default(),
             hunter: Default::default(),
             grove: Default::default(),
+            swallow: Default::default(),
+            varek: Default::default(),
+            master: Default::default(),
             picking: false,
             cursor: hero,
             hover: None,
@@ -1111,6 +1291,9 @@ impl Roster {
         let before = a.p;
         a.prepare(k, angle, combat);
         if !a.tumbling() {
+            if a.hero == Ghoul && a.buttons.tap[C] {
+                self.master.aim_hunt(a);
+            }
             a.recovery_input();
         }
         match a.hero {
@@ -1125,9 +1308,13 @@ impl Roster {
             Abaraku => self.voids.step(a),
             Bekonto => self.hunter.step(a),
             Elder => self.grove.step(a),
+            Saya => self.swallow.step(a),
+            Varek => self.varek.step(a),
+            Ghoul => self.master.step(a),
             Colossus => {
                 self.ice.step(a);
                 a.armored = self.ice.armored();
+                a.channeling = self.ice.channeling();
             }
             _ => unreachable!(),
         }
@@ -1149,10 +1336,20 @@ impl Roster {
         let travelled = dist(a.p, before);
         let stride = match a.hero {
             Elder => 156.,
+            Ghoul if a.speed < 100. => 66.,
+            Ghoul => 108.,
+            // The stance foot travels 44 units over 4/15 of the imported
+            // running cycle. Ctrl uses a separate, shorter planted step.
+            Saya | Varek if a.speed < 100. => 56.,
+            Saya | Varek => 164.,
             _ if a.speed < 100. => 55.,
             _ => 98.,
         };
-        a.cycle = (a.cycle + travelled / stride).fract();
+        a.cycle = (a.cycle + a.stride_advance(travelled, stride)).rem_euclid(1.);
+        a.blend_stride();
+        if a.hero == Varek {
+            a.advance_whip(self.varek.cast.as_ref(), self.varek.water.as_ref());
+        }
         a.odometer += travelled;
         if a.z > 10. && a.alpha > 0.1 && !a.tumbling() {
             a.fx.ring(a.p, 13. + a.scale * 5., a.hero.color(), 0.77);
@@ -1189,7 +1386,7 @@ impl Roster {
                 }
             }
         }
-        a.incoming(&self.grove);
+        a.incoming(&self.grove, &mut self.swallow);
         a.buttons.clear();
         combat.hits = std::array::from_fn(|i| a.foes[i].hit_count);
     }
@@ -1337,10 +1534,6 @@ impl Field {
             .enumerate()
         {
             let contact = std::mem::take(c);
-            if a.foes[i].burn.pulsed() {
-                let tick = Strike::touch(O).sounding(HitSound::BurnTick);
-                a.strike(i, crate::fire::BURN_DAMAGE, a.hero.color(), tick);
-            }
             if contact.damage > 0. {
                 if contact.ignites && !a.foes[i].structure {
                     a.foes[i].burn.refresh();
@@ -1365,7 +1558,7 @@ impl Field {
         if let Some((at, d)) = self.combat.fire.cover_hit.take() {
             a.breach(at, d, 2., 42.)
         }
-        a.incoming(&self.roster.grove);
+        a.incoming(&self.roster.grove, &mut self.roster.swallow);
     }
     // The bare court has no static scenery. Project the freshly generated
     // stack instances around the same rounded centre that Susuki renders.

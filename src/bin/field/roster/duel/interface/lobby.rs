@@ -4,7 +4,15 @@ const EDGE: Colour = [58, 82, 106, 255];
 const PANEL: Colour = [13, 21, 35, 250];
 const DARK: Colour = [5, 12, 23, 255];
 const READY_FILL: Colour = [12, 51, 54, 255];
-pub(super) const TINT: [Colour; 4] = [CYAN, ROSE, GOLDEN, [191, 165, 255, 255]];
+// IDs survive a guest leaving, even if a smaller match starts next.
+pub(super) const TINT: [Colour; MAX_PLAYERS] = [
+    CYAN,
+    ROSE,
+    GOLDEN,
+    [191, 165, 255, 255],
+    [149, 220, 112, 255],
+    [126, 180, 255, 255],
+];
 
 fn hot(input: &UiInput, [x, y, w, h]: [f32; 4]) -> bool {
     input
@@ -16,7 +24,7 @@ fn panel(ui: &mut Ui, w: f32, h: f32) -> V {
     let x = ((sw - w) * 0.5).floor();
     let y = ((sh - h) * 0.5).floor();
     ui.rect(0., 0., sw, sh, [5, 9, 20, 202]);
-    ui.rect(x + 3., y + 5., w, h, [0, 0, 0, 125]);
+    ui.rect(x + 3., y + y.min(5.), w, h, [0, 0, 0, 125]);
     ui.rect(x, y, w, h, PANEL);
     ui.frame(x, y, w, h, EDGE);
     ui.rect(x + 1., y + 1., w - 2., 2., GOLDEN);
@@ -92,7 +100,7 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
         }
     }
     let mine = id == me;
-    let badge = if s.siege && w >= 85. {
+    let badge = if s.siege && w >= 59. {
         format!("P{} {}", id + 1, ["WEST", "EAST"][seat & 1])
     } else {
         format!("P{}", id + 1)
@@ -102,7 +110,7 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
         ui.rect(x + w - 30., y + 5., 25., 13., BONE);
         label(ui, x + w - 18., y + 8., 1., DARK, "YOU");
     } else {
-        let text = if mine {
+        let text = if mine && w >= 46. {
             format!("P{} YOU", id + 1)
         } else {
             badge
@@ -133,7 +141,7 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
         ui,
         center,
         row + if tall { 5. } else { 3. },
-        1.,
+        ((w - 4.) / width(hero.name(), 1.)).min(1.),
         BONE,
         hero.name(),
     );
@@ -141,7 +149,7 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
         ui,
         center,
         y + h - if tall { 14. } else { 12. },
-        1.,
+        ((w - 4.) / width(state, 1.)).min(1.),
         accent,
         state,
     );
@@ -152,7 +160,13 @@ fn slot(ui: &mut Ui, input: &UiInput, rect: [f32; 4], s: State, id: usize, me: u
     }
     hover && input.click
 }
-pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: Hero) -> Option<u8> {
+pub(super) fn choose_hero(
+    ui: &mut Ui,
+    input: &UiInput,
+    rect: [f32; 4],
+    hero: Hero,
+    teammate_has: impl Fn(Hero) -> bool,
+) -> Option<u8> {
     let [x, y, w, h] = rect;
     let step = ((w + 4.) / HEROES.len() as f32).floor().min(95.);
     let start = x + (w - HEROES.len() as f32 * step + 4.) * 0.5;
@@ -160,8 +174,9 @@ pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: He
     for (i, &option) in HEROES.iter().enumerate() {
         let left = (start + i as f32 * step).round();
         let bw = step - 4.;
-        let selected = option == hero;
-        let hover = hot(input, [left, y, bw, h]);
+        let taken = teammate_has(option);
+        let selected = !taken && option == hero;
+        let hover = !taken && hot(input, [left, y, bw, h]);
         let c = if selected {
             GOLDEN
         } else if hover {
@@ -177,25 +192,50 @@ pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: He
             h,
             if selected { [55, 41, 29, 255] } else { DARK },
         );
-        let d = (h - 4.).min(bw - 21.).min(40.);
+        // Keep all faces readable even in the group rematch
+        // strip. Narrow tiles put the shortcut beneath the active face.
+        let narrow = bw < 44.;
+        let d = (h - 4.).min(bw - if narrow { 4. } else { 23. }).min(40.);
+        let face_x = if narrow {
+            left + ((bw - d) * 0.5).floor()
+        } else {
+            left + 2.
+        };
         ui.image(
-            [left + 2., y + 2., d, d],
+            [face_x, y + ((h - d) * 0.5).floor(), d, d],
             [i as f32 * 144., 232., 40., 40.],
-            if active {
+            if taken {
+                [97, 113, 127, 255]
+            } else if active {
                 [255; 4]
             } else {
                 [198, 209, 221, 255]
             },
         );
-        let tx = left + d + 2. + (bw - d - 2.) * 0.5;
-        label(
-            ui,
-            tx,
-            y + ((h - 7.) * 0.5).floor(),
-            1.,
-            if active { c } else { COOL },
-            option.shortcut(),
-        );
+        if taken {
+            let tag = if bw >= width("ALLY", 1.) + 2. {
+                "ALLY"
+            } else {
+                "X"
+            };
+            ui.rect(left + 1., y + h - 13., bw - 2., 11., INK);
+            label(ui, left + bw * 0.5, y + h - 12., 1., CYAN, tag);
+        } else if narrow {
+            if active {
+                ui.rect(left + 1., y + h - 13., bw - 2., 11., INK);
+                label(ui, left + bw * 0.5, y + h - 12., 1., c, option.shortcut());
+            }
+        } else {
+            let tx = left + d + 2. + (bw - d - 2.) * 0.5;
+            label(
+                ui,
+                tx,
+                y + ((h - 7.) * 0.5).floor(),
+                1.,
+                if active { c } else { COOL },
+                option.shortcut(),
+            );
+        }
         ui.frame(left, y, bw, h, c);
         if selected {
             ui.rect(left + 1., y + h - 3., bw - 2., 2., GOLDEN);
@@ -205,6 +245,40 @@ pub(super) fn choose_hero(ui: &mut Ui, input: &UiInput, rect: [f32; 4], hero: He
         }
     }
     pick
+}
+
+#[test]
+fn lobby_and_rematch_keep_the_last_face_visible_and_clickable() {
+    let mut ui = Ui::default();
+    let last = *HEROES.last().unwrap();
+    for [w, h] in [[290., 26.], [300., 24.], [381., 36.], [592., 38.]] {
+        let size = [w + 20., h + 20.];
+        let strip = [10., 10., w, h];
+        ui.clear(size);
+        choose_hero(&mut ui, &UiInput::default(), strip, last, |_| false);
+        let [x, y, d, _] = ui
+            .quads
+            .iter()
+            .find(|q| q.uv[0] == last as usize as f32 * 144. && q.uv[2..] == [40., 40.])
+            .unwrap()
+            .rect;
+        assert!(d >= 20. && x + d < w + 10.);
+        let click = UiInput {
+            pointer: Some([x + d * 0.5, y + d * 0.5]),
+            click: true,
+            ..Default::default()
+        };
+        ui.clear(size);
+        assert_eq!(
+            choose_hero(&mut ui, &click, strip, Elder, |_| false),
+            Some(last as u8)
+        );
+        ui.clear(size);
+        assert_eq!(
+            choose_hero(&mut ui, &click, strip, Elder, |h| h == last),
+            None
+        );
+    }
 }
 
 impl Game {
@@ -361,7 +435,8 @@ impl Game {
             (52., 29., 113.)
         };
         let mode = match (s.four, s.siege) {
-            (true, true) => "TWIN GATES  2V2",
+            (true, true) if s.count() > 4 => "TWIN GATES  3V3",
+            (true, true) => "TWIN GATES  2V2 / 3V3",
             (true, false) => "ARENA  FFA",
             (false, true) => "TWIN GATES  1V1",
             (false, false) => "ARENA  1V1",
@@ -375,7 +450,11 @@ impl Game {
                 &format!("PRIVATE LOBBY    {}/{}", s.count(), s.capacity()),
             );
         }
-        let title_size = if compact { 1. } else { 2. };
+        let title_size = if compact || inner < width(mode, 2.) + 260. {
+            1.
+        } else {
+            2.
+        };
         ui.text(l, y + if tiny { 12. } else { 24. }, title_size, BONE, mode);
         let copy_w = if tiny { 55. } else { 72. };
         let copy_y = y + if tiny {
@@ -407,11 +486,24 @@ impl Game {
         let mut warning = None;
         if host {
             let bw = if tiny { 64. } else { 80. };
-            if button(ui, input, l + bw * 0.5, by, [bw, bh], GOLDEN, "TAB MAP") {
-                action = Some(Action::Rules {
-                    siege: !s.siege,
-                    four: s.four,
-                });
+            let map_ok = s.count() <= 4;
+            if button(
+                ui,
+                input,
+                l + bw * 0.5,
+                by,
+                [bw, bh],
+                if map_ok { GOLDEN } else { COOL },
+                "TAB MAP",
+            ) {
+                if map_ok {
+                    action = Some(Action::Rules {
+                        siege: !s.siege,
+                        four: s.four,
+                    });
+                } else {
+                    warning = Some("ARENA HOLDS UP TO FOUR PLAYERS");
+                }
             }
             let two_ok = s.count() <= 2;
             if button(
@@ -424,7 +516,7 @@ impl Game {
                 if s.four {
                     "SET 1V1"
                 } else if s.siege {
-                    "4 PLAYERS"
+                    "2V2 / 3V3"
                 } else {
                     "3-4 FFA"
                 },
@@ -462,6 +554,8 @@ impl Game {
                 s.players.iter().flatten().filter(|m| m.ready).count(),
                 if s.lineup_ready() {
                     s.count()
+                } else if s.siege && s.four && s.count() < 4 {
+                    4
                 } else {
                     s.capacity()
                 }
@@ -478,19 +572,21 @@ impl Game {
         let bottom = y + h - footer;
         let gap = if tiny { 4. } else { 8. };
         let n = s.capacity() as f32;
-        let extra = if s.four && s.siege { gap } else { 0. };
+        let teams = s.four && s.siege;
+        let extra = if teams { gap } else { 0. };
+        let per_team = s.capacity() / 2;
         let card_w = ((inner - (n - 1.) * gap - extra) / n).floor().min(179.);
         let total = n * card_w + (n - 1.) * gap + extra;
         for index in 0..s.capacity() {
-            let i = if s.four && s.siege {
-                [0, 2, 1, 3][index]
+            let i = if teams {
+                2 * (index % per_team) + index / per_team
             } else {
                 index
             };
             let id = s.order()[i];
             let left = (center - total * 0.5
                 + index as f32 * (card_w + gap)
-                + if index >= 2 { extra } else { 0. })
+                + if index >= per_team { extra } else { 0. })
             .round();
             if slot(ui, input, [left, top, card_w, bottom - top], s, id, me) {
                 action = Some(Action::Partner(id as u8));
@@ -498,11 +594,15 @@ impl Game {
         }
         let hint = if let Some((text, _)) = note {
             text
-        } else if host && s.four && s.siege {
-            if tiny {
-                "CLICK TO PICK A TEAMMATE"
+        } else if teams {
+            if s.count() == 5 {
+                "WAITING FOR ONE MORE PLAYER FOR 3V3"
+            } else if s.count() == 4 {
+                "START 2V2 OR WAIT FOR SIX TO PLAY 3V3"
+            } else if host && s.count() > 1 {
+                "CLICK EAST PLAYERS TO TEAM UP"
             } else {
-                "CLICK AN EAST PLAYER TO TEAM UP"
+                "4 PLAYERS FOR 2V2  /  6 FOR 3V3"
             }
         } else if s.siege {
             "PUSH A LANE  /  BREAK THE ENEMY CORE"
@@ -538,7 +638,9 @@ impl Game {
         } else {
             38.
         };
-        if let Some(id) = choose_hero(ui, input, [l, pick_y, inner, pick_h], r.hero) {
+        if let Some(id) = choose_hero(ui, input, [l, pick_y, inner, pick_h], r.hero, |hero| {
+            s.teammate_has(me, hero as u8)
+        }) {
             action = Some(Action::Hero(id));
         }
         let height = if tiny {
@@ -563,7 +665,16 @@ impl Game {
         }
         let bw = if tiny { 116. } else { 154. };
         let (text, color) = if host {
-            if s.can_start() {
+            if s.can_start() && teams {
+                (
+                    if s.count() == 6 {
+                        "ENTER START 3V3"
+                    } else {
+                        "ENTER START 2V2"
+                    },
+                    GOLDEN,
+                )
+            } else if s.can_start() {
                 ("ENTER START", GOLDEN)
             } else if s.lineup_ready() {
                 ("WAITING FOR READY", COOL)
@@ -580,7 +691,7 @@ impl Game {
         // The extra shortcut must fit between the two lobby buttons,
         // including on a narrow browser canvas with a long hero name.
         let available = inner - back_width - bw;
-        let full = format!("F1-F6 / 7    {}", r.hero.name());
+        let full = format!("F1-F6 / 7-9 / N    {}", r.hero.name());
         let details = if width(&full, 1.) + 12. <= available {
             &full
         } else {

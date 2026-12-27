@@ -13,6 +13,8 @@ pub(super) struct PlayerSwitch {
     blooms: (usize, u32),
     bolts: Option<(bekonto::Tip, usize, u32, u32)>,
     rolls: [u32; 3],
+    scissors: [u32; 2],
+    pursuit: [u32; 2],
     flickers: [u32; 3],
     detonations: [u32; 3],
 }
@@ -33,6 +35,8 @@ impl PlayerSwitch {
         for &until in self
             .rolls
             .iter()
+            .chain(&self.scissors)
+            .chain(&self.pursuit)
             .chain(&self.flickers)
             .chain(&self.detonations)
         {
@@ -55,6 +59,8 @@ impl PlayerSwitch {
         };
         match old.roster.hero() {
             Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
+            Saya => self.scissors = old.roster.swallow.refills.map(deadline),
+            Varek => self.pursuit = old.roster.varek.refills.map(deadline),
             Elder => self.blooms = (old.roster.grove.spent, deadline(old.roster.grove.refill)),
             StarBoy => {
                 let light = &old.roster.light;
@@ -77,6 +83,8 @@ impl PlayerSwitch {
         match hero {
             Kumbaba => next.ward.inherit_recharge(8, left(self.glass)),
             Scorch => next.combat.skills.refuel_in(left(self.fuel)),
+            Saya => next.roster.swallow.refills = self.scissors.map(left),
+            Varek => next.roster.varek.refills = self.pursuit.map(left),
             Elder if self.blooms.1 > frame => {
                 next.roster.grove.spent = self.blooms.0;
                 next.roster.grove.refill = left(self.blooms.1);
@@ -129,7 +137,19 @@ impl PlayerSwitch {
     }
 }
 
+pub(super) fn teammate_has(heroes: &[Hero], seat: usize, hero: Hero) -> bool {
+    (seat & 1..heroes.len())
+        .step_by(2)
+        .any(|other| other != seat && heroes[other] == hero)
+}
+
 impl<const N: usize> Contest<N> {
+    // next_heroes tracks live changes as well as locked rematch votes.
+    // A fallen teammate still owns their hero when they respawn.
+    pub(super) fn teammate_has(&self, seat: usize, hero: Hero) -> bool {
+        self.siege.is_some() && teammate_has(&self.next_heroes, seat, hero)
+    }
+
     pub(super) fn choose_starter(&mut self, i: usize, hero: Hero) {
         if self.initial[i].roster.hero() == hero {
             return;
@@ -142,6 +162,10 @@ impl<const N: usize> Contest<N> {
     }
 
     pub(super) fn switch_hero(&mut self, i: usize, hero: Hero) {
+        if self.teammate_has(i, hero) {
+            self.players[i].roster.a.say(HERO_TAKEN);
+            return;
+        }
         if self.players[i].roster.hero() == hero || self.players[i].ward.flurry_active() {
             return;
         }
@@ -170,6 +194,11 @@ impl<const N: usize> Contest<N> {
         // Keep catches, forced movement and KO, never the old kit's casts,
         // shields, minions summoned by a spell, or projectiles.
         a.foes.clone_from(&prev.foes);
+        if prev.hero == Colossus {
+            for foe in &mut a.foes {
+                foe.clear_frost();
+            }
+        }
         if prev.hero == Elder {
             // An untriggered seed belongs to this caster. It cannot pause
             // while playing another hero and spring back after a swap.

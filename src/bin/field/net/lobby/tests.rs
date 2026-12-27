@@ -1,6 +1,6 @@
 use super::*;
 
-// Opt-in, talks to the same built-in relays as a live game. Four independent
+// Opt-in, talks to the same built-in relays as a live game. Up to six independent
 // endpoints, no invite data in stdout or on disk.
 fn next(l: &Lobby, until: Instant) -> Event {
     loop {
@@ -56,8 +56,25 @@ fn room(relay_only: bool) {
     };
     drop(extra);
     let mut gen = 1;
-    for siege in [false, true] {
-        if siege {
+    for (siege, count) in [(false, 4), (true, 4), (true, 6)] {
+        if count == 6 {
+            // Let both late joiners pick Ghoul. They are on opposite teams.
+            let ghoul = crate::roster::Hero::Ghoul as u8;
+            for expected in [5, 6] {
+                let guest = Lobby::join(ghoul, &code, relay_only).unwrap();
+                let (s, id) = roster(&guest, |s| s.count() == expected);
+                assert_eq!(s.players[id].unwrap().hero, ghoul);
+                assert_eq!(s.lineup_ready(), expected == 6);
+                ids.push(id);
+                group.push(guest);
+            }
+            // A request for a teammate's hero must leave the pick intact.
+            let (s, _) = roster(&group[0], |s| s.complete());
+            let ally = s.order()[s.seat(ids[4]) & 1];
+            group[4]
+                .send(gen, Action::Hero(s.players[ally].unwrap().hero))
+                .unwrap();
+        } else if siege {
             group[0]
                 .send(
                     gen,
@@ -70,11 +87,13 @@ fn room(relay_only: bool) {
             let (s, _) = roster(&group[0], |s| s.siege);
             group[0].send(s.generation, Action::Partner(1)).unwrap();
             for c in &group {
-                gen = roster(c, |s| s.partner == 1).0.generation;
+                gen = roster(c, |s| s.order()[2] == 1).0.generation;
             }
         }
         for (i, c) in group.iter().enumerate().skip(1) {
-            c.send(gen, Action::Hero(5 - i as u8)).unwrap();
+            if count == 4 {
+                c.send(gen, Action::Hero(5 - i as u8)).unwrap();
+            }
             c.send(gen, Action::Ready(true)).unwrap();
         }
         roster(&group[0], |s| s.can_start());
@@ -84,6 +103,14 @@ fn room(relay_only: bool) {
             let (s, id) = roster(c, |s| s.playing);
             assert_eq!(id, ids[i]);
             assert_eq!(s.siege, siege);
+            assert_eq!(s.count(), count);
+            assert!(s.unique_heroes());
+            if i >= 4 {
+                assert_eq!(
+                    s.players[id].unwrap().hero,
+                    crate::roster::Hero::Ghoul as u8
+                );
+            }
             gen = s.generation;
             seats.push(s.seat(id));
         }
@@ -97,9 +124,9 @@ fn room(relay_only: bool) {
             std::thread::sleep(Duration::from_millis(12));
         }
         for (i, c) in group.iter().enumerate() {
-            let mut received = [0u32; 4];
+            let mut received = vec![0u32; count];
             let end = wait();
-            for _ in 0..3 * FRAMES {
+            for _ in 0..(count as u32 - 1) * FRAMES {
                 match next(c, end) {
                     Event::Input(g, source, packet, _) => {
                         assert_eq!(g, gen);
@@ -119,8 +146,8 @@ fn room(relay_only: bool) {
                 assert_eq!(*n, if seat == seats[i] { 0 } else { FRAMES });
             }
         }
-        eprintln!("4 playable seats, siege={siege}, both directions in order");
-        if !siege {
+        eprintln!("{count} playable seats, siege={siege}, both directions in order");
+        if count == 4 {
             group[0].send(gen, Action::Return).unwrap();
             for c in &group {
                 gen = roster(c, |s| !s.playing).0.generation;

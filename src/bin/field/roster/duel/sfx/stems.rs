@@ -221,5 +221,7 @@ pub(super) enum Stem {
     VineLash,
     BloomSnap,
     LeafSpray,
+    Bubble,
+    Welling,
 }
-pub(super) const N: usize = 219;
+pub(super) const N: usize = 221;

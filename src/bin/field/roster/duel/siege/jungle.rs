@@ -67,7 +67,9 @@ impl<const N: usize> Battlefield<N> {
         }
         let p = u.p;
         let dealt = u.hurt(damage);
-        if strike.heavy {
+        if strike.pull {
+            u.draw_in(strike);
+        } else if strike.heavy {
             u.held = u.held.max(14);
         }
         if !u.alive() {
@@ -149,6 +151,10 @@ impl<const N: usize> Battlefield<N> {
                 u.cooldown = u.cooldown.saturating_sub(1);
                 u.swing = u.swing.saturating_sub(1);
                 u.flash = u.flash.saturating_sub(1);
+                if u.push != O {
+                    let delta = u.drift();
+                    u.p = u.moved(players, delta);
+                }
                 if u.held > 0 {
                     continue;
                 }

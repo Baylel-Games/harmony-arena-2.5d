@@ -4,17 +4,19 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve Twin Gates arasında geçiş yap. Üstteki sekmeler de tıklanabilir. [Twin Gates](twin-gates.md) açıkken **Y** veya **BOT** düğmesi rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. **1–7** veya karta tıklamak seçtiğin kahramanla bot maçını başlatır. İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6** veya **7** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9** veya **N** ile doğrudan 1v1 başlatabilirsin.
 
-**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates 2v2** iki kişilik iki takımla oynanır. Kurucu EAST tarafındaki bir karta tıklayarak takım arkadaşını değiştirebilir. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
+İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9** veya **N** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
-Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6** veya **7** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+**Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates** dört kişiyle 2v2, altı kişiyle 3v3 oynanır. Kurucu EAST tarafındaki kartlara tıklayarak takım arkadaşlarını değiştirebilir. Takım arkadaşları farklı kahramanlar seçer. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
+
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6**, **7–9** veya **N** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
 ## Maçta kahraman değiştir
 
-Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
+Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi, Saya için **8**’i, Varek için **9**’u, Master Ghoul için **N**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
 
-Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te düştükten **12 saniye** sonra son seçtiğin kahramanla üssünde doğarsın.
+Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te son seçtiğin kahramanla üssünde doğarsın. Bekleme süren 12 saniyeden başlar ve düştüğün ana kadar maçta geçen her tam dakika için 1 saniye artar.
 
 ## Maç bildirimleri ve minyonlar
 
@@ -38,6 +40,8 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 
 ## Hızlı deneme
 
+Seçim ekranında **1–9** veya **N** tuşlarını kullan. Aşağıdaki tuşlarla lobide, antrenmanda veya maçta kahraman değiştirebilirsin.
+
 | Tuş | Kahraman | Can | İlk deneme |
 |---|---|---:|---|
 | F1 | Kumbaba | 250 | Koşarak Momentum doldur. Hedefe yaklaş, sol tıkla üçlü kombo yap. Havada sol tıkla altı bıçak gönder. |
@@ -46,7 +50,10 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 | F4 | Colossus | 300 | Boşluk tuşunu basılı tut. İniş noktasını görüp bırak. Zirveye yakınken hedefe nişan alıp sol tıkla dal. |
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
-| 7 | Elder | 225 | Q ile küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
+| 7 | Elder | 225 | Q ile iki küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
+| 8 | [Saya](saya.md) | 210 | Q ile yüksel. Havada sol tıkla farklı rakiplerin üzerinden sek. R ile birini duvara vur. |
+| 9 | [Varek](#varek) | 215 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sabitleyip Hüküm alanında tut. |
+| N | [Master Ghoul](ghoul.md) | 235 | Sağ tıkla Frostbone’u çağır. C ile işaretlediğin rakibe ilk pençe darben 5 ek hasar verir. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -56,11 +63,12 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6, 7, H | İlk altı kahramanı F1–F6 ile, Elder’ı rakam tuşu 7 ile seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7–9, N, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
 | Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
+| G | Twin Gates’te yakındaki dost çeşmeden iç. 10 saniyede azami canının %40’ını yeniler. Tüm dost çeşmeler için kişisel bekleme süren 90 saniye. |
 | U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
 | Fare | Serbest kamerayı kaydırmak için imleci ekranın kenarına getir veya orta tuşu basılı tutup sürükle. |
 | F | Kamera kahramanını takip etmeye başlar. Serbest kameraya dönmek için tekrar F’ye bas. |
@@ -71,19 +79,25 @@ Oyun arayüzü açık kalır. Işık, yağmur ve sis 90 saniyelik bir döngüde 
 
 ## Yetenekler
 
+### Menzil ve siper
+
+Scorch, Abar’aku, Bekonto, Star Boy ve Elder’ın sol tık menzili **450 birim**. Menzili atışın çıktığı anda, ayak hizasından hedefin merkezine kadar zeminde ölç. Bu mesafe avluda yaklaşık 4,7 yatay karo eder. Yükseklik, kamera açısı ve hedefe kilitlenmek menzili uzatmaz.
+
+Mermi yoldayken geri çekilebilir veya ışınlanabilirsin. Menzil atışı yaptığın yere bağlı kalır. Bu beş kahramanın doğrudan hasar veren ok, ışın ve dalgalarında da aynı sınır geçerli. Daha kısa beceriler kendi mesafelerini korur. Bir patlamanın veya yerde kurulan alanın ayrıca kendi etki yarıçapı vardır.
+
 ### Twin Gates’te ilk yetenek
 
-Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alttaki **+** işaretli simgeye tıkla ya da **Ctrl** ile yeteneğin tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu açarsın. Her seviye için bir puan kazanırsın. **R** 4. seviyeden itibaren seçilebilir. Kumbaba’nın **Tab** yeteneği R ile açılır. 7. seviyede yedi tuşu da açabilirsin. [Kişisel XP ve orman kampları](twin-gates.md#kişisel-xp-ve-yetenekler) Twin Gates’e özgüdür. Arena ve antrenmanda tüm yeteneklerin açık.
+Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alttaki **+** işaretli simgeye tıkla ya da **Ctrl** ile yeteneğin tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu açarsın. Her seviye için bir puan kazanırsın. **R** yeteneği olan kahramanlar bu yeteneği 4. seviyeden itibaren açabilir. Kumbaba’nın **Tab** yeteneği R ile açılır. 7. seviyeye kadar yedi puan kazanırsın. Varek’te **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** birer puan ister. [Kişisel XP ve orman kampları](twin-gates.md#kişisel-xp-ve-yetenekler) Twin Gates’e özgüdür. Arena ve antrenmanda tüm yeteneklerin açık.
 
 ### Kumbaba
 
 Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 276 birim koşar, Ctrl basılıyken 72,45 birim yürür.
 
-- **Sol tık** art arda üç kılıç darbesi indirir. Yerdeki üç darbenin temel yarıçapı sırasıyla 150, 158 ve 166 birimdir. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 1.417,5 birimdir. Kılıçlar %25 daha hızlı uçar. Her birinin yere çarptığında hasar verdiği alan %20 büyüdü.
+- **Sol tık** art arda üç kılıç darbesi indirir. Yerdeki üç darbenin temel yarıçapı sırasıyla 112,5, 118,5 ve 124,5 birimdir. Her savuruşta menzile giren en yakın minyon veya rakip kahraman tam hasar alır. Aynı savuruşun diğer hedefleri hasarın %40’ını alır. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 1.417,5 birimdir. Kılıçlar %25 daha hızlı uçar. Her birinin yere çarptığında hasar verdiği alan %20 büyüdü.
 - **Sağ tık** basılıyken Sandstorm Guard gelen atışları kaynağına yansıtır. Y ile deneyebilirsin.
 - **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Dalganın dairesel hasar alanı %40 büyüdü. Yarıçapı yaklaşık 54,3 birim. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Minyonlar ve kuleler bu hareketi kesmez.
 - **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Her sütunun zemin halkası ve isabet yarıçapı %20 büyüyerek yaklaşık 45,2 birime çıktı. Bekleme süresi 6 saniyedir.
-- **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
+- **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Shift bu gizliliği bozmaz veya süresini uzatmaz. Normal saldırı yaptığında görünür olursun. Kopya yalnızca rakip kahramanlara vurur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
 - **R** Sand Flurry yaklaşık 285 birim içindeki en yakın görünür ve erişilebilir rakip kahramanı seçer. Geçerli hedef yoksa ulti başlamaz ve bekleme süresine girmez. Hazırlık 0,15 saniye sürer. Ulti başladıktan sonra hareket, saldırı, başka bir yetenek veya kahraman değişimiyle iptal edemezsin. Ulti sırasında ölürsen yeniden doğmayı beklerken kahraman değiştirebilirsin. Hazırlık sırasında tüm hedefler kaybolursa Kumbaba ileri atılmaz. Kumbaba hedefi yakaladığı andan beşinci kesiğe kadar tutar. İlk dört kesiğin her biri 10,35 hasar, son kesik ise 20,7 hasar verir. Beşi de isabet ederse toplam hasar 62,1 olur. Alana giren diğer düşman kahramanlar da ilk isabetten itibaren tutulur. Minyonlar, orman yaratıkları ve yapılar ultiyi tetiklemez ve hasar görmez.
 - **Shift** Rush sırasında WASD ile yön ver. **Boşluk** ile sıçra, havada yeniden basarak Cyclone ile yüksel. İkinci sıçramanın yatay itişi ve dikey yay yüksekliği %50 arttı. İleri atılmak için yön tuşunu basılı tut.
 
@@ -94,7 +108,7 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 - **C** Giant Fireball ile büyük bir ateş topu fırlatır. Uçuş hızı %35 arttı.
 - **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Yanık her 0,45 saniyede 2 hasar verir. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
 - **Q** Bombardment seçilen alana her biri 9 hasar veren dört meteor indirir. Her meteorun etki yarıçapı %20 artarak 81 birime çıktı. Dördü de isabet ederse yanık hariç 36 hasar verir. Bekleme süresi 4,5 saniyedir.
-- **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga %25 daha hızlı ilerler. Hazırlık süresi ve menzili aynı kaldı.
+- **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga 450 birime kadar ilerler.
 - **R** Inferno Fist hedefleri delip geçer. Sipere çarptığında durur ve gedik açar. **Shift** Flame Dash ile atıl. **Boşluk** ile zıpla, ikinci basışta tuşu tutarak Rocket Flight’ı çalıştır. Yakıtı sol üstten izle.
 
 ### Abar’aku
@@ -105,17 +119,24 @@ Kumbaba’nın temel hareket hızı standart değerden %15 yüksektir. Saniyede 
 
 ### Colossus
 
-- **Sol tık** ileri adımlı üç saldırıyı zincirler. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
-- **C** Glacier Bomb çarpınca parçalanır. **Q** Ice Block ile önünde koruma oluştur. Bloğa dönüp yumruk atarak fırlatabilirsin. **E** kar fırtınasını başlatır. Fırtına altı saniyede yedi kez etki eder. Aynı alanda kalan rakibin yavaşlaması %20’den %60’a çıkar.
+- **Sol tık** ileri adımlı üç saldırıyı zincirler. Yumrukların menzili ve vuruş yarıçapı %40, her darbedeki ileri adım %15 arttı. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
+- **C · Permafrost Fist** ile en fazla 420 birim uzaktaki zemini işaretle. 0,45 saniye sonra 85 birim yarıçaplı alandan bir buz yumruğu çıkar. 26 temel hasar verir ve rakipleri en fazla 140 birim sana doğru çeker. Yakındaki rakipler yumruk menzilinde durur. Ön sıradaki minyonlar hedef seçimini engellemez. Rakip işaretten çıkarak veya yeterince yükseğe zıplayarak kaçabilir. Bekleme süresi 8 saniye.
+- **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Diğerleri yerinde kalır. Bekleme süresi 8,25 saniye.
+- **E · Heart of Winter** 4 saniyeliğine 45 canlık kalkan verir. 210 birim içindeki rakipler %20 yavaşlar. Kendi koşu hızın değişmez. Yumrukların isabet ettikçe her hedefte ayrı ayrı en fazla üç Frost yükü birikir. Kombonun üç temaslı son yumruğu hedef başına tek yük verir.
+  - **E’ye tekrar basarak** kalan kalkanı harcar ve yakındaki düşmanlara vurursun. Kalkan kırılmış olsa bile E’yi patlatabilirsin. Dört saniye dolunca kendiliğinden patlar. 16 saniyelik bekleme süresi ilk basışta başlar.
+  - Yüksüz patlama 10 hasar verir. Bir yükte 15 hasar ve bir saniye %25 yavaşlatma, iki yükte 20 hasar ve bir saniye %40 yavaşlatma uygular. Üç yükte 25 hasar verir ve 0,75 saniye dondurur. Yapılar yük almaz ve patlamadan etkilenmez.
+  - **Skyfall ile yaklaşmak için** Boşluk tuşunu basılı tutup bırak, havadayken imleci hedefe götür ve sol tıkla. İnişin ardından C ile rakibi geri çekebilir, E açıkken yumruklarla yük biriktirebilirsin. Skyfall kendi başına Frost yükü vermez.
+- **R ve şarjlı sıçrama** hazırlanırken normal vuruşlar ve zamanla gelen hasar canını azaltır. Yavaşlatma da hazırlığı kesmez. Sersemleme, donma, ağa yakalanma, tutulma, çekilme veya doğrudan havaya fırlatılma hazırlığı keser. R dalgası çıktıktan sonra ilerlemeye devam eder.
 - **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
 - **Shift** ile yuvarlanırken WASD ile yön ver. Hasar alırsın ama darbe veya savrulma yuvarlanmayı kesmez. Sersemletme, donma veya yakalanma keser. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
+  - **Skyfall’dan kaçarken** beyaz halkanın turuncu merkeze ulaşmasına dikkat et. Hedef en az 0,34 saniye önceden sabitlenir. Turuncu alandan hızla çık. Mavi sınır içindeki dış dalgayı zıplamayla veya kilitlendikten sonra en az 80 birimlik bir atılışla geçebilirsin. Normal koşu için mavi alanın dışına çıkmalısın. Tam güçte merkeze doğrudan isabet 43,7, dış dalga ise uzaklığa göre 39,1–26,6 hasar verir. Kaçan kahraman savrulmaz.
 
 ### Bekonto
 
 - **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
 - **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
 - **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Isırık hasarı ve 16 saniyelik bekleme süresi aynı kaldı. **Q** Hunter Net ile ağ atar. **E** Steel Traps ile yedi kapan ve aralarındaki telleri kurar. Kapanlar 0,37 saniyede kurulur. Aktif kapana basan veya teli geçen rakip kahraman anında 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
-- **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık menzildeki düşmanlara birer ok gönderir. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
+- **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık 450 birim içindeki düşmanlara birer ok gönderir. Atıştan sonra bu çemberin dışına kaçan rakibe ok yetişmez. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
   - Arena düellosunda ok havadayken Kumbaba Mirage kullanırsa önceden atılmış ok onu takip eder. Twin Gates ve serbest Arena’da gizlenmek takibi keser. Daha önce çağrılan birimler bu kuralı değiştirmez.
 - **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
 
@@ -133,7 +154,7 @@ Zehir, yapılara işlemez. Diğer hedeflere yarım saniyede bir, toplam altı ke
 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 1.181,25 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 450 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
 - **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.
@@ -142,17 +163,20 @@ C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakını
 
 ### Elder
 
-![Elder, ağaç devi ve üç etçil bitkisi Kadim Orman içinde](../preview/AFOR-Elder.png)
+![Elder, ağaç devi ve beş etçil bitkisi Kadim Orman içinde](../preview/AFOR-Elder.png)
 
-**E ile siperin etrafından yakala.** Sarmaşık 0,3 saniyede filizlenir. İmleci önde tutup yavaşça yana kaydırarak ucu döndür. Sarmaşık zeminde en çok 840 birim ilerler. Takım arkadaşlarını, bitkileri ve minyonları geçer. İlk rakip kahramana değdiğinde onu tutar ve Elder aynı yolu yer altından izler. Tutulan rakip her yarım saniyede 3 hasar alır. Yerden çıkış çevreye 20 hasar verir ve yakalanan kahramanı 1 saniye sersemletir.
+**E ile siperin etrafından yakala.** Sarmaşık 0,3 saniyede filizlenir. İmleci önde tutup yavaşça yana kaydırarak ucu döndür. Sarmaşık zeminde en çok 450 birim ilerler. Takım arkadaşlarını, bitkileri ve minyonları geçer. Sarmaşık ilk rakip kahramanı yakalar. Tutulan rakip her yarım saniyede 3 hasar alır.
 
-Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin bekleme süresi 6 saniye.
+**İsabetten sonra 1,5 saniye içinde E’ye tekrar basarsan** sarmaşığın izlediği yoldan yer altına dalıp isabet noktasının hemen önünde çıkarsın. Beklerken yürüyebilir ve saldırabilirsin. Rakibin tutulma süresi sarmaşığın katettiği mesafeye bağlıdır. Beklemek tutuşu uzatmaz. Rakip kurtulup uzaklaşırsa işaret eski yerinde kalır. Çıkış çevreye 20 hasar verir ve ilk yakaladığın kahraman hâlâ bu alandaysa onu 1 saniye sersemletir. İkinci kez basmazsan dalış ve çıkış saldırısı gerçekleşmez.
+
+Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin 6 saniyelik bekleme süresi ilk basışta başlar. İkinci basış süreyi sıfırlamaz.
 
 - **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
-- **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak her 0,58 saniyede bir dal fırlatırsın. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
+- **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak ortalama 0,486 saniyede bir dal fırlatırsın. Dallar saniyede 1.269 birim ilerler. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
+  - Düşmanla arana tek bir dal girmesi yeterli. Dal vuruş hattını keserse hasar ve o vuruşun sersemletme ya da sabitleme etkisi engellenir. Fırlattığın dalın bıraktığı boşluktan veya yandan gelen atışlar geçer. Daha önce başlayan yanma ve zehir sürer.
   - Dost kule ve minyonlar dalların arasından ateş edebilir. Rakip kuleler ve minyonlar duvarın arkasındaki hedefi göremez. İsabetten önce araya duvar girmesi de atışı durdurur.
   - Dost minyonlar duvardan geçebilir. Sağlam dallar rakip minyonları itildiklerinde bile durdurur. Tarafsız kamp yaratıkları iki takımın da dallarına takılır.
-- **Q** ile en fazla 500 birim uzağa 65 canlı küçük bir Treant çağır. 12 saniye yaşar, her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki küçük Treant’ın yerini yenisi alır. R ile çağırdığın büyük Treant ayrı kalır.
+- **Q** ile en fazla 500 birim uzağa aynı anda iki küçük Treant çağır. Her birinin 65 canı vardır, 12 saniye yaşar ve her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki çağrının yerini yeni ikili alır. R ile çağırdığın büyük Treant ayrı kalır.
   - **LINK** sırasında Treant ile aranda en fazla 550 birim var. Bir rakibe, minyona veya kamp yaratığına nişan alarak Treant’ı o hedefe yönlendir.
   - Twin Gates’te uzaklaştığında Treant **PUSH** durumuna geçer. En yakın koridordan ilerler. Geçerli bir hedef göstermediğinde de koridordaki rakiplere saldırır. Kule ve core’a ancak yapı açıksa ve dost dalga desteği varsa vurabilir. Tek başına bu desteği sağlayamaz.
   - Rakip kahramanlar, minyonlar ve kuleler küçük Treant’a saldırabilir. Öldüğünde XP vermez, küre düşürmez.
@@ -160,13 +184,32 @@ Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan so
   - Kumbaba, küçük Treant’ın darbesini ona dönükken savuşturabilir. Vuruş anında aralarındaki mesafe 80 birimi aşarsa hasarın %65’i küçük Treant’a döner.
   - Arena’da koridor yok. Uzaklaştığında **GUARD** durumunda yakınındaki rakiplerle savaşır, ortalık sakinse sana döner.
 - **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitki 10 saniye yaşar. Isırık 10 hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
-- **R** ile 15 saniyeliğine üç bitki ve bir ağaç devi çağırırsın. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 30 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
-- **Shift** ile bir sıçrama yaprağı yerleştir. Üzerine basıp yükseldikten sonra **sol tık** ile işaretlediğin yere dal ve çevreye 25 hasar ver.
-- **Boşluk** ile zıpla. Havada ikinci kez yön vermeden basarsan bir daldan güç alıp yükselirsin. Yön vererek basarsan köklerin üzerinde ileri atılırsın.
+- **R** ile 369,6 birim yarıçaplı bir ormanda 15 saniyeliğine beş etçil bitki ve bir ağaç devi çağırırsın. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 35 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
+- **Shift · Thornbound** ayağında bir yaprak açar ve seni hemen havaya fırlatır. **WASD** ile yön ver. Havadayken **sol tıkla** en fazla 390 birim uzağa dal. İniş çevreye 25 hasar verir ve rakipleri 1,5 saniye boyunca %30 yavaşlatır. Sıçramadan önce sol tıkı basılı tutuyorsan dalmak için bırakıp tekrar tıkla. Tıklamazsan normal inersin. Bekleme süresi 10 saniye.
+- **Boşluk** ile zıpla. Havada ikinci kez yön vermeden basarsan bir daldan güç alıp yükselirsin. Yön vererek basarsan köklerin üzerinde 0,713 saniyede 289,8 birim ileri atılırsın. Yönlü atılışın bekleme süresi 5,5 saniye.
+
+### Saya
+
+**Q → sol tık → sol tık** ile tek hedefe diz vuruşu ve iki dalış yapabilirsin. İkinci dalışta farklı bir düşmana isabet ettirirsen yeniden sekersin. **E** ile bir saldırıyı savuşturup rakibin yakınına sıçra. **R** ile yakaladıktan sonra şut yönünü fareyle değiştir. [Saya’nın sekiz hareketi ve kombo örnekleri](saya.md)
+
+### Varek
+
+**9** ile Varek’i seç.
+
+- **Sol tık · Zincirli Kırbaç** için sol tuşu basılı tut. İlk iki savuruşun her biri yalnızca tek hedefe hasar verir. Savuruş sırasında kırbacın ucu veya zincirin herhangi bir halkası önce hangi rakibe değerse o rakip hasar alır. Üçüncü savuruş önündeki düşmanları süpürür. Kırbacın menzili **291,87 birim**. Vururken normal hızının %45’iyle hareket edebilirsin.
+- **Sağ tık · Chain Snare** ile 425 birime kadar zincir fırlat. Zincir ilk rakibin atılmasını keser ve 16 hasar verir. Rakip 145 birimden uzaktaysa aranızda 145 birim kalana kadar onu kendine çekersin. Ardından sol tıkla kırbaç serisine başla. Bekleme süresi 8 saniye.
+- **C · Gümüş Kazık** ile 396 birim içindeki rakibe nişan al. Varek en fazla 334 birim ileri atılıp kazığı saplar. Kazık isabet ederse 34 hasar verir, rakibi **saldırı yönünde 50 birim** iter ve 0,6 saniye sabitler. Varek de 160 birim geriye takla atar. Iskalarsan takla atmazsın.
+- **Q · İlahi Hüküm** ile nişan aldığın noktaya kutsal haç indir. Haç 105 birim yarıçap içinde hasar verir. Merkeze yakın rakipler daha fazla hasar alır.
+- **E · Kutsal Su** ile yerde veya havada üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla **338 birim** uzağa düşer. Diğer iki şişe bu noktanın sağına ve soluna düşer. Oluşan alan 3 saniye boyunca içindeki düşmanları %40 yavaşlatır. Şişelerin etkileri üst üste birikmez.
+- **E → sol tık** ile şişeleri havada kırabilirsin. Şişeler havaya çıktığında **LMB SHATTER** yazısını görür görmez yeniden sol tıkla. Bu fırsat 0,3 saniye sürer. Sol tuşu basılı tutuyorsan önce bırak. Şişeler kırıldığında ileriye 30 hasar veren bir alev dalgası gider ve yerde alan oluşmaz.
+- **R · Kıyamet Çanı (Doom Bell)** ile önündeki 480 birim yarıçaplı yarım daireyi tara. İlk çan 0,5 saniye sonra çalar, 20 hasar verir ve isabet alan düşmanları işaretler. İşaretler 0,6 saniye boyunca hedefleri takip eder. İkinci çanda işaretler yere sabitlenir. **0,5 saniye sonra** her işaretin üzerine kutsal bir ışık sütunu iner ve bir haç belirir. Hüküm, 78 birim yarıçap içindeki düşmanlara 55 hasar verir. Alanlar çakışsa bile her düşman bir kez hasar alır. Bekleme süresi 42 saniye.
+- **R → C** için ilk çandan sonra kazığı sapla. İkinci çan çalana kadar işaret de rakiple birlikte hareket eder. İlk çanın ardından hedefi kendine çekmek için **sağ tık**, konum değiştirmek için **Shift** de kullanabilirsin. İkinci çandan sonra rakibi Hüküm alanından çıkarmamaya dikkat et.
+- **Shift · Hunter’s Pursuit** ile yerde veya havada 210 birim atıl. **WASD** ile yön verirsen o yönde, hareket tuşuna basmıyorsan nişan aldığın yöne gidersin. Atılmak kırbaç serisini bozmaz. İki hakkın var. Haklar sırayla, 5’er saniyede dolar. Shift simgesindeki sayaç kalan haklarını, altındaki iki çubuk dolum durumunu gösterir.
+- **Boşluk · Vault** için önce zıpla. Havadayken tekrar **Boşluk** tuşuna basarak kırbacını aşağı savur. Önündeki 150 birim içinde bir rakibe isabet edersen ona hasar vermeden üzerinden yükselirsin. Bu sırada **E** ile aşağıya şişe atabilirsin. Yere inene kadar Vault’u bir daha kullanamazsın.
 
 ### Yakalanınca ne olur?
 
-Star Boy’un C veya R ışını, Kumbaba’nın R’si ya da Elder’ın E sarmaşığı seni yakaladığında devam eden hamlen kesilir. Son vuruşa kadar hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
+Star Boy’un C veya R ışını, Kumbaba’nın R’si, Elder’ın E sarmaşığı ya da Varek’in sağ tık zinciri seni yakaladığında devam eden hamlen kesilir. Tutulduğun sürece hareket edemez, saldıramaz, kaçış becerisi kullanamaz veya kahraman değiştiremezsin. Bu sırada bastığın tuşlar sonraya saklanmaz. Kaçışının dokunulmazlık süresi ilk temasta başlamışsa yakalanmazsın. Son vuruşun savurma ve sersemletme etkileri normal şekilde işler.
 
 ## Hareketi ve etki alanını dene
 
@@ -181,12 +224,12 @@ Avlunun ortasında **F4** ile Colossus’u seç. Soldaki mankenin biraz altında
 | Colossus R buz hattının tam genişliği | 120 birim | 270 birim |
 | Scorch R yumruğunun en geniş çapı | 84 birim | 189 birim |
 | Scorch R ilerleme hızı | 430 birim/sn | 967,5 birim/sn |
-| Scorch R engelsiz menzili | 468 birim | 1.053 birim |
+| Scorch R engelsiz menzili | 468 birim | 450 birim |
 | Scorch E ilerleme hızı | 227,5 birim/sn | 388,5 birim/sn |
 | Scorch E ilk isabet | 1,017 sn | 0,658 sn |
 | Kumbaba E kopyasının koşu hızı | 254,8 birim/sn | 532,4 birim/sn |
 | Kumbaba E ilk isabet | 0,842 sn | 0,525 sn |
 
-İlk isabet süreleri, avlunun ortasından sağdaki mankene karşı tuşa basıldığı andan itibaren 120 Hz’de ölçüldü. İki E’nin de hazırlık süresi korundu. Scorch’un R’si elden çıktıktan sonra tam menzili yaklaşık 1,09 saniyede kateder. Avlu sınırı veya siper bu yolculuğu kısaltabilir.
+İlk isabet süreleri, avlunun ortasından sağdaki mankene karşı tuşa basıldığı andan itibaren 120 Hz’de ölçüldü. İki E’nin de hazırlık süresi korundu. Scorch’un R’si elden çıktıktan sonra tam menzili yaklaşık 0,44 saniyede kateder. Avlu sınırı veya siper bu yolculuğu kısaltabilir.
 
 Yetenek tuşuna toparlanmanın bitmesine 0,25 saniye kala basabilirsin. En son verdiğin komut, kahraman hazır olduğunda bir kez çalışır. Yerden zıplama için bu süre 0,12 saniyedir. Erken basılan bir zıplama havada tekrar çalışmaz.

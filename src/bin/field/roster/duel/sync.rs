@@ -43,15 +43,24 @@ impl<const N: usize> Simulation<N> {
         if local >= N {
             return Err("Unknown local player".into());
         }
-        if siege && N == 3 {
-            return Err("Twin Gates requires two or four players".into());
+        if siege && !matches!(N, 2 | 4 | 6) {
+            return Err("Twin Gates requires two, four or six players".into());
+        }
+        if !siege && !(2..=4).contains(&N) {
+            return Err("Arena requires two to four players".into());
+        }
+        if siege && (0..N).any(|i| switch::teammate_has(&heroes, i, heroes[i])) {
+            return Err("Teammates must choose different heroes".into());
         }
         let (mut confirmed, boards) = Contest::new(assets, heroes)?;
         if siege {
             confirmed.set_siege();
         }
+        Ok(Self::from_contest(confirmed, boards, local))
+    }
+    pub(super) fn from_contest(confirmed: Contest<N>, boards: Stages<N>, local: usize) -> Self {
         let checks = VecDeque::from([(0, confirmed.signature())]);
-        Ok(Self {
+        Self {
             view: confirmed.clone(),
             confirmed,
             boards,
@@ -65,7 +74,7 @@ impl<const N: usize> Simulation<N> {
             correction: false,
             clock_offset: None,
             stalled_for: 0.,
-        })
+        }
     }
     pub fn waiting(&self) -> bool {
         self.pending[self.local].len() >= if N > 2 { GROUP_WINDOW } else { WINDOW }
@@ -172,7 +181,7 @@ impl<const N: usize> Simulation<N> {
             self.view = self.confirmed.clone();
             self.predicted = 0;
         }
-        // Never block a local action on a slower third or fourth player.
+        // Never block a local action on a slower remote player.
         // Confirm only complete input sets. Remote button edges are not held.
         for n in self.predicted..self.pending[self.local].len() {
             // One high-latency connection must not hide a second guest's

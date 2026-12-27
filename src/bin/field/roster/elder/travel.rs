@@ -2,19 +2,30 @@
 //! point, never toward a client camera or the nearest hidden actor.
 use super::*;
 
-const RANGE: f32 = 840.;
+const RANGE: f32 = tempo::RANGED_REACH;
 const SPEED: f32 = 476.;
+// Parking the tip should still give the original time to catch a crossing.
+const GUIDE_TIME: f32 = 840. / SPEED;
 const TURN: f32 = 2.85;
 const BURROW: f32 = 1050.;
 const LINGER: f32 = 1.1;
+const RECAST: u16 = 180; // 1.5 s at 120 Hz, starting on contact.
 const SINK: f32 = 0.48;
 const RISE: f32 = 0.43;
-const PAD_RADIUS: f32 = tempo::court(310.) * 0.8;
+const LAUNCH_SPEED: f32 = 448.;
+const DIVE_RANGE: f32 = 390.;
+const DIVE_RADIUS: f32 = tempo::area(456.);
+const RUSH_SPEED: f32 = tempo::air(1800.) / 0.62;
+const RUSH_DURATION: f32 = tempo::air(1800.) * 1.15 / RUSH_SPEED;
+
+#[cfg(test)]
+mod rush_tests;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Stage {
     Guide,
     Linger,
+    Caught,
     Sink,
     Travel,
     Emerge,
@@ -30,6 +41,8 @@ struct Vine {
     path: Vec<V>,
     next: usize,
     target: Option<usize>,
+    hold_left: u16,
+    recast_left: u16,
     poison: f32,
 }
 impl Vine {
@@ -44,6 +57,8 @@ impl Vine {
             path: vec![a.p],
             next: 1,
             target: None,
+            hold_left: 0,
+            recast_left: 0,
             poison: 0.,
         }
     }
@@ -51,25 +66,51 @@ impl Vine {
         self.stage = stage;
         self.age = 0.;
     }
-    fn commit(&mut self, a: &mut Arena, target: Option<usize>) {
-        self.target = target;
+    fn catch(&mut self, a: &mut Arena, i: usize) {
         // Emerge on the near side of a caught hero. Truncate the actual
         // sampled path so a curved approach never cuts a corner through rock.
-        if let Some(i) = target {
-            let at = a.foes[i].p;
-            while self.path.len() > 1 && dist(*self.path.last().unwrap(), at) < 34. {
-                self.path.pop();
-            }
-            let before = *self.path.last().unwrap();
-            self.tip = offset(at, towards(at, before), 34_f32.min(dist(at, before)));
-            a.foes[i].tag("ENSNARED", 0.9);
-            a.fx.shock(at, 32., THORN, 0.28);
-            a.say("ENSNARED");
-        } else {
-            a.say("BURROW");
+        let at = a.foes[i].p;
+        while self.path.len() > 1 && dist(*self.path.last().unwrap(), at) < 34. {
+            self.path.pop();
         }
+        let before = *self.path.last().unwrap();
+        self.tip = offset(at, towards(at, before), 34_f32.min(dist(at, before)));
         self.path.push(self.tip);
+        // The old automatic ride determined the length of the hold. Do
+        // not add the decision window to that control or its poison.
+        let length: f32 = self.path.windows(2).map(|p| dist(p[0], p[1])).sum();
+        self.hold_left =
+            (SINK / STEP).ceil() as u16 + ((length / (BURROW * STEP)).ceil() as u16).max(1);
+        self.recast_left = RECAST;
+        self.target = Some(i);
+        self.enter(Stage::Caught);
+        a.foes[i].tag("ENSNARED", f32::from(self.hold_left) * STEP);
+        a.fx.shock(at, 32., THORN, 0.28);
+        a.say("ENSNARED");
+        a.casts.clear();
+    }
+    fn held(&self) -> Option<usize> {
+        self.target.filter(|_| self.hold_left > 0)
+    }
+    fn commit(&mut self, a: &mut Arena) {
+        let waited = if self.stage == Stage::Caught {
+            // Rejoin the nearest part of the vine instead of snapping back
+            // to the cast origin if Elder has walked toward the mark.
+            self.next = self
+                .path
+                .iter()
+                .enumerate()
+                .min_by(|(_, p), (_, q)| dist(a.p, **p).total_cmp(&dist(a.p, **q)))
+                .map_or(0, |(index, _)| index);
+            f32::from(RECAST - self.recast_left) * STEP
+        } else {
+            self.path.push(self.tip);
+            0.
+        };
+        a.say("BURROW");
         self.enter(Stage::Sink);
+        self.age = waited.min(SINK);
+        self.recast_left = 0;
         a.casts.clear();
     }
     fn guide(&mut self, a: &mut Arena) {
@@ -109,20 +150,21 @@ impl Vine {
                     a.hero_target(i)
                         && !t.hidden
                         && t.z < 56.
+                        && dist(self.start, t.p) <= RANGE + 0.001
                         && near_segment(from, self.tip, t.p) <= 32.
                         && a.clear(from, t.p)
                 })
                 .min_by(|&i, &j| dist(from, a.foes[i].p).total_cmp(&dist(from, a.foes[j].p)));
-            if victim.is_some() {
-                self.commit(a, victim);
+            if let Some(i) = victim {
+                self.catch(a, i);
                 return;
             }
         }
-        if self.len >= RANGE - 0.01 || self.age >= 0.30 + RANGE / SPEED {
+        if self.len >= RANGE - 0.01 || self.age >= 0.30 + GUIDE_TIME {
             self.enter(Stage::Linger);
         }
         if a.buttons.tap[E] && self.len > 1. {
-            self.commit(a, None);
+            self.commit(a);
         }
     }
     fn draw(&self, a: &mut Arena) {
@@ -180,7 +222,7 @@ impl Vine {
             }
             from = p;
         }
-        let tip = self.target.map_or(self.tip, |i| a.foes[i].p);
+        let tip = self.held().map_or(self.tip, |i| a.foes[i].p);
         let hue = if active { LEAF } else { THORN };
         if active {
             // The outside ring is the exact catch distance, including when
@@ -224,6 +266,45 @@ impl Vine {
             );
         }
     }
+    // Run independently of other casts. The mark stays at the hit point
+    // after the hold ends and never tracks a fleeing hero.
+    fn update_catch(&mut self, a: &mut Arena, can_dive: bool) -> bool {
+        // A defeated or vanished opponent leaves the planted route behind.
+        if self
+            .target
+            .is_some_and(|i| !a.hero_target(i) || a.foes[i].hidden)
+        {
+            self.hold_left = 0;
+            self.target = None;
+        }
+        if let Some(i) = self.held() {
+            self.hold_left -= 1;
+            self.poison += STEP;
+            if self.poison >= 0.50 {
+                self.poison -= 0.5;
+                a.hit(i, 3., LEAF);
+            }
+            if !a.dueling {
+                a.foes[i].stun = STEP;
+            }
+        }
+        if self.stage == Stage::Caught {
+            if a.buttons.tap[E] && can_dive && a.z <= 0. && !a.tumbling() {
+                self.commit(a);
+            } else {
+                self.recast_left -= 1;
+                if self.recast_left == 0 {
+                    return false;
+                }
+                a.meter(
+                    "E TO BURROW",
+                    f32::from(self.recast_left) / f32::from(RECAST),
+                );
+                self.draw(a);
+            }
+        }
+        true
+    }
     fn step(&mut self, a: &mut Arena, dives: &mut u32) -> bool {
         self.age += STEP;
         if self.stage == Stage::Linger
@@ -237,26 +318,14 @@ impl Vine {
         }
         a.vel = O;
         a.mv = O;
-        if let Some(i) = self.target {
-            if !a.hero_target(i) || a.foes[i].p == duel::ABSENT || a.foes[i].hidden {
-                return false;
-            }
-            self.poison += STEP;
-            if self.poison >= 0.50 {
-                self.poison -= 0.5;
-                a.hit(i, 3., LEAF);
-            }
-            if !a.dueling {
-                a.foes[i].stun = STEP;
-            }
-        }
         match self.stage {
             Stage::Guide => self.guide(a),
+            Stage::Caught => unreachable!("pending hit handled alongside normal movement"),
             Stage::Linger => {
                 a.set("elder-vine", 1.);
                 a.meter("E TO BURROW", 1. - self.age / LINGER);
                 if a.buttons.tap[E] && self.len > 1. {
-                    self.commit(a, None);
+                    self.commit(a);
                 } else if self.age >= LINGER {
                     return false;
                 }
@@ -301,6 +370,7 @@ impl Vine {
                 }
                 if self.next == self.path.len() {
                     let caught = self.target.take();
+                    self.hold_left = 0;
                     a.face(polar(self.yaw));
                     let radius = tempo::court(280.);
                     arrows::spikes(a, a.p, radius, LEAF);
@@ -334,14 +404,18 @@ impl Vine {
 #[derive(Default, Clone)]
 pub(super) struct Travel {
     vine: Option<Vine>,
-    leaf: Option<(V, f32, f32)>,
     lifted: bool,
     dive: Option<(V, V, f32, f32)>,
     rush: Option<(V, f32, f32)>,
 }
 impl Travel {
+    pub(super) fn marked(&self) -> bool {
+        self.vine.as_ref().is_some_and(|v| v.stage == Stage::Caught)
+    }
     pub(super) fn busy(&self) -> bool {
-        self.vine.is_some() || self.dive.is_some() || self.rush.is_some()
+        self.vine.as_ref().is_some_and(|v| v.stage != Stage::Caught)
+            || self.dive.is_some()
+            || self.rush.is_some()
     }
     pub(super) fn interrupt(&mut self) {
         self.vine = None;
@@ -350,22 +424,43 @@ impl Travel {
         self.lifted = false;
     }
     pub(super) fn hint(&self) -> Option<&'static str> {
+        if self.dive.is_some() {
+            return Some("SPIRAL THORN");
+        }
+        if self.rush.is_some() {
+            return Some("ROOT RUSH");
+        }
+        if self.lifted {
+            return Some("LMB  SPIRAL THORN");
+        }
         if let Some(v) = &self.vine {
             return Some(match v.stage {
                 Stage::Guide => "AIM   E TO DIVE",
                 Stage::Linger => "E DIVE  WASD END",
+                Stage::Caught => "E  BURROW TO MARK",
                 _ => "BURROW",
             });
         }
-        self.lifted.then_some("LMB  SPIRAL THORN")
+        None
     }
     pub(super) fn root(&mut self, a: &mut Arena) {
         self.vine = Some(Vine::new(a));
         a.start(E, 6., "BURROWING VINE");
     }
-    pub(super) fn pad(&mut self, a: &mut Arena, p: V) {
-        self.leaf = Some((p, 0., 0.35));
-        a.fx.shock(p, PAD_RADIUS, LEAF, 0.22);
+    pub(super) fn thornbound(&mut self, a: &mut Arena) {
+        a.start(SHIFT, 10., "THORNBOUND");
+        a.jump(LAUNCH_SPEED);
+        self.lifted = true;
+        if a.mv != O {
+            a.face(a.mv);
+            a.vel = mul(a.mv, a.speed * 0.72);
+        }
+        // The leaf blooms beneath Elder once. It has no persistent trigger.
+        let leaf =
+            a.fx.obj("grove-spring", pt(a.p, 0.), 0.82, a.yaw, WHITE, 1.);
+        a.fx.fade(leaf, 1.24, [0., 0., 0.], 0., 0., 0.55);
+        a.fx.shock(a.p, 58., LEAF, 0.27);
+        a.fx.debris("grove-leaf", a.feet(), 12, WHITE, 138.);
     }
     pub(super) fn double(&mut self, a: &mut Arena) {
         if a.mv == O {
@@ -389,52 +484,36 @@ impl Travel {
         }
     }
     pub(super) fn passive(&mut self, a: &mut Arena, spring_blocked: bool) {
+        // Accept the press on this tick even during a spell's recovery.
+        // Grove::step lets that spell finish before advancing the dive.
+        let can_dive = self.dive.is_none() && self.rush.is_none();
+        if let Some(v) = &mut self.vine {
+            if !v.update_catch(a, can_dive) {
+                self.vine = None;
+            }
+        }
         if a.z <= 0. {
             self.lifted = false;
         }
-        if let Some((p, age, lock)) = &mut self.leaf {
-            *age += STEP;
-            dec(lock);
-            let u = smooth(*age / 0.35) * smooth((8. - *age) / 0.28);
-            let stretch = 1. + 0.035 * (*age * 5.).sin() - 0.17 * smooth((*lock - 0.35) * 4.);
-            a.fx.piece(
-                "grove-spring",
-                pt(*p, 0.),
-                u * stretch * PAD_RADIUS / 48.,
-                -0.12 * age.sin(),
-                WHITE,
-                1.,
-            );
-            a.fx.ring(
-                *p,
-                PAD_RADIUS * u,
-                LEAF,
-                if *lock > 0. { 0.33 } else { 0.87 },
-            );
-            if *lock <= 0.
-                && !spring_blocked
-                && a.z < 13.
-                && a.vz <= 0.
-                && dist(a.p, *p) <= PAD_RADIUS
-                && !a.tumbling()
-                && self.vine.is_none()
-                && self.dive.is_none()
-                && self.rush.is_none()
-            {
-                *lock = 0.6;
-                a.jump(448.);
-                a.say("LEAF SPRING");
-                self.lifted = true;
-                a.fx.debris("grove-leaf", a.feet(), 9, WHITE, 128.);
-            }
-            if *age >= 8. {
-                self.leaf = None;
+        if spring_blocked {
+            // A root, freeze or stun also stops an already committed dive.
+            self.lifted = false;
+            self.dive = None;
+        }
+    }
+    pub(super) fn air_pose(&mut self, a: &mut Arena) {
+        if self.lifted && self.rush.is_none() {
+            if a.z <= 0. {
+                self.lifted = false;
+            } else {
+                a.set("elder-jump", sat(a.air_time / (2. * LAUNCH_SPEED / G)));
             }
         }
     }
     pub(super) fn dive_input(&mut self, a: &mut Arena) -> bool {
-        if self.lifted && (a.buttons.tap[L] || a.buttons.fire) && a.z > 10. {
-            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(390.), RADIUS);
+        // Holding basic attack on takeoff must not commit an escape to a dive.
+        if self.lifted && a.buttons.tap[L] && a.z > 0. {
+            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(DIVE_RANGE), RADIUS);
             self.dive = Some((a.p, at, a.z, 0.));
             self.lifted = false;
             a.vel = O;
@@ -445,7 +524,7 @@ impl Travel {
         false
     }
     pub(super) fn step(&mut self, a: &mut Arena, dives: &mut u32) -> bool {
-        if let Some(v) = &mut self.vine {
+        if let Some(v) = self.vine.as_mut().filter(|v| v.stage != Stage::Caught) {
             if !v.step(a, dives) {
                 self.vine = None;
                 a.casts.clear();
@@ -455,8 +534,10 @@ impl Travel {
         if let Some((from, to, z, t)) = &mut self.dive {
             *t += STEP;
             let u = sat((*t - 0.26) / 0.33);
-            let radius = tempo::area(456.);
-            a.p = mix(*from, *to, smooth(u));
+            let radius = DIVE_RADIUS;
+            // A wall can appear after the ground marker has been placed.
+            let goal = mix(*from, *to, smooth(u));
+            a.move_by(sub(goal, a.p));
             a.z = (*z + 26. * smooth(*t / 0.26)) * (1. - u * u);
             a.yaw += STEP * 17.;
             a.set("elder-curl", (*t * 2.7).fract());
@@ -468,6 +549,9 @@ impl Travel {
                     let t = a.foes[i];
                     if !t.hidden && t.z < 64. && dist(a.p, t.p) <= radius && a.clear(a.p, t.p) {
                         a.hit(i, 25., THORN);
+                        if !t.structure {
+                            a.foes[i].hinder(0.30, 1.5);
+                        }
                     }
                 }
                 arrows::spikes(a, a.p, radius, SAP);
@@ -477,14 +561,15 @@ impl Travel {
             return true;
         }
         if let Some((axis, z, t)) = &mut self.rush {
-            *t += STEP;
-            let u = sat(*t / 0.62);
+            // End on the exact range even when the last step is fractional.
+            let dt = STEP.min(RUSH_DURATION - *t);
+            *t += dt;
+            let u = sat(*t / RUSH_DURATION);
             a.face(*axis);
             a.set("elder-vine", u);
             a.crossing = true;
             let prev = a.p;
-            let v = tempo::air(1800.) / 0.62;
-            a.move_by(mul(*axis, STEP * v));
+            a.move_by(mul(*axis, dt * RUSH_SPEED));
             a.z = *z + u * 3. + 4. * u * (1. - u) * 25.;
             a.vz = 0.;
             a.fx.piece("grove-tendril", pt(a.p, a.z - 8.), 1.16, a.yaw, WHITE, 1.);
@@ -514,6 +599,9 @@ impl Grove {
     pub(super) fn digest_travel(&self, add: &mut impl FnMut(u32)) {
         if let Some(v) = &self.travel.vine {
             add(1 + v.stage as u32);
+            add(v.target.map_or(0, |i| 1 + i as u32));
+            add(u32::from(v.hold_left));
+            add(u32::from(v.recast_left));
             add(v.next as u32);
             add(v.path.len() as u32);
             for p in &v.path {
@@ -527,11 +615,6 @@ impl Grove {
         } else {
             add(0);
         }
-        if let Some((p, age, lock)) = self.travel.leaf {
-            for x in [p[0], p[1], age, lock] {
-                add((x * 120.).round() as i32 as u32);
-            }
-        }
         if let Some((from, to, z, t)) = self.travel.dive {
             for x in [from[0], from[1], to[0], to[1], z, t] {
                 add((x * 120.).round() as i32 as u32);
@@ -544,17 +627,19 @@ impl Grove {
         }
         add(self.travel.lifted as u32);
     }
+    pub(in crate::roster) fn can_spiral(&self) -> bool {
+        self.travel.lifted && !self.travel.busy()
+    }
     pub(in crate::roster) fn held_target(&self) -> Option<usize> {
-        self.travel.vine.as_ref().and_then(|v| v.target)
+        self.travel.vine.as_ref().and_then(Vine::held)
     }
     pub(in crate::roster) fn recast(&self, i: usize) -> bool {
         (i == B && self.branches() > 0)
             || (i == E
-                && self
-                    .travel
-                    .vine
-                    .as_ref()
-                    .is_some_and(|v| v.len > 1. && matches!(v.stage, Stage::Guide | Stage::Linger)))
+                && self.travel.vine.as_ref().is_some_and(|v| {
+                    v.stage == Stage::Caught
+                        || (v.len > 1. && matches!(v.stage, Stage::Guide | Stage::Linger))
+                }))
     }
     pub(in crate::roster) fn missed(&mut self) {
         self.travel.vine = None;

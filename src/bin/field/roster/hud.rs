@@ -12,7 +12,7 @@ const ICON: [usize; 9] = [0, 1, 2, 4, 5, 6, 7, 3, 8];
 // Input uses this exact layout, including the compact and nine-slot bars.
 #[derive(Clone, Copy)]
 pub(super) struct BarLayout {
-    n: usize,
+    slots: &'static [usize],
     span: f32,
     x0: f32,
     h0: f32,
@@ -21,7 +21,8 @@ pub(super) struct BarLayout {
 impl BarLayout {
     pub fn new(hero: Hero, [w, h]: V) -> Self {
         let tight = h < 295. || w < 490.;
-        let n = if hero == Kumbaba { 9 } else { 8 };
+        let slots = hero.slots();
+        let n = slots.len();
         let span = ((w - 16.) / n as f32)
             .min(if tight { 40. } else { 49. })
             .floor()
@@ -30,7 +31,7 @@ impl BarLayout {
         let h0 = if tight { 36. } else { 47. };
         let row = (h - h0 - if tight { 6. } else { 12. }).floor();
         Self {
-            n,
+            slots,
             span,
             x0,
             h0,
@@ -42,8 +43,28 @@ impl BarLayout {
             return None;
         }
         let slot = ((p[0] - self.x0) / self.span) as usize;
-        (slot < self.n).then_some(slot)
+        self.slots.get(slot).copied()
     }
+}
+
+// Charge deadlines include time spent waiting for the previous charge.
+// Draw the earliest refill on the left even when the first slot was reused.
+fn pursuit_bars(refills: [f32; 2]) -> [f32; 2] {
+    let [a, b] = refills.map(|t| sat(1. - t / varek::PURSUIT_REFILL));
+    [a.max(b), a.min(b)]
+}
+
+fn bell_status(frame: f32, count: usize) -> Option<String> {
+    if count == 0 || !(varek::BELL_HIT..varek::BELL_STRIKE).contains(&frame) {
+        return None;
+    }
+    // Round up to the next tenth so the last live frames never read 0.0s.
+    let left = |until: f32| ((until - frame) / 6.).ceil() / 10.;
+    Some(if frame < varek::BELL_LOCK {
+        format!("MARKS {count}   {:.1}S", left(varek::BELL_LOCK))
+    } else {
+        format!("JUDGMENT   {:.1}S", left(varek::BELL_STRIKE))
+    })
 }
 
 fn rgba(c: Tint, alpha: u8) -> Colour {
@@ -84,6 +105,9 @@ impl Hero {
             Bekonto => "HUNT",
             StarBoy => "LIGHT",
             Elder => "GROVE",
+            Saya => "TALON",
+            Varek => "HUNTER",
+            Ghoul => "WRAITH",
         }
     }
     fn tip(self) -> &'static str {
@@ -93,8 +117,11 @@ impl Hero {
             Abaraku => "Fire at the ground to open a void. Aim at it and press Shift or RMB.",
             Colossus => "Hold Space to charge. Release to leap, then aim and click to dive.",
             Bekonto => "1 Venom   2 Frost   3 Blast      R then click for each volley.",
-            Elder => "Steer E with the mouse. Hit a hero to burrow or press E again.",
+            Elder => "Steer E with the mouse. Press E again to burrow to the tip.",
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
+            Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
+            Ghoul => "RMB summons Frostbone. Mark a foe with C, then strike with LMB.",
+            Varek => "RMB pulls foes in. Shift follows WASD or aim.",
         }
     }
     fn moves(self) -> [&'static str; 8] {
@@ -132,9 +159,9 @@ impl Hero {
             Colossus => [
                 "Frost Fists",
                 "Shoulder Charge",
-                "Glacier Bomb",
+                "Permafrost Fist",
                 "Ice Block",
-                "Snowstorm",
+                "Heart of Winter",
                 "Fault Line",
                 "Boulder Roll",
                 "Charged Leap",
@@ -153,10 +180,10 @@ impl Hero {
                 "Briar Volley",
                 "Branch Wall",
                 "Carnivorous Bloom",
-                "Little Treant",
+                "Little Treants",
                 "Burrowing Vine",
                 "Ancient Forest",
-                "Leaf Spring",
+                "Thornbound",
                 "Root Rush",
             ],
             StarBoy => [
@@ -169,20 +196,54 @@ impl Hero {
                 "Flicker",
                 "Vertical Flicker",
             ],
+            Saya => [
+                "Talon",
+                "Feather Fan",
+                "Low Sweep",
+                "Backflip",
+                "Last Second",
+                "Bicycle Kick",
+                "Scissors",
+                "Spread Wings",
+            ],
+            Ghoul => [
+                "Rake", "Call / Recall", "Hunt", "Black Grasp",
+                "Homecoming", "Death Wail", "Shadow", "Double Jump",
+            ],
+            Varek => [
+                "Chain Lash",
+                "Chain Snare",
+                "Silver Stake",
+                "Divine Judgment",
+                "Holy Water",
+                "Doom Bell",
+                "Hunter's Pursuit",
+                "Vault",
+            ],
         }
     }
     // Tooltips use the same eight positions as the input map. Prefer
     // actionable follow-ups to descriptions that repeat the skill name.
     fn advice(self, slot: usize) -> &'static str {
         (match self {
+            Ghoul => [
+                "Hold to alternate claws. Each swing sweeps a 150 degree arc.",
+                "Summon Frostbone or recall it. A fallen guardian returns after 12s.",
+                "Mark a hero for 4s. Frostbone pursues them. Your first claw deals +5.",
+                "Root foes near your aim point after 0.45s.",
+                "Rise and call ten Voidbones inward. Up to three hits per target.",
+                "After a breath, stun nearby enemies and deal four pulses of damage.",
+                "Sink for one second of immunity and move 25% faster.",
+                "Press Space again in the air for a second jump.",
+            ],
             Kumbaba => [
-                "Hold for three wide cuts. In the air, throw six blades.",
+                "Nearest unit takes full damage. Cleave deals 40%. Air throws six blades.",
                 "Hold to reflect shots back to their source.",
                 "Invulnerable. Pass troops and stop at the first hero.",
                 "Raise a line of sand pillars toward the cursor.",
                 "Vanish. Your double curves toward heroes ahead and ignores troops.",
                 "Lock onto the nearest hero. Five cuts deal 62.1 damage to heroes only.",
-                "Steer with WASD. Attack or jump to break out.",
+                "Keeps Mirage stealth. Steer with WASD. Attack or jump to exit.",
                 "Jump again to rise. Hold a direction to surge.",
             ],
             Scorch => [
@@ -208,12 +269,12 @@ impl Hero {
             Colossus => [
                 "Hold for a combo. Punch an ice block to launch it.",
                 "Charge through enemies and break through masonry.",
-                "Throw a bomb that shatters on impact.",
-                "Raise cover. Face the block and punch it to launch.",
-                "Carry a blizzard that chills nearby enemies.",
-                "Send an advancing line of ice through the arena.",
+                "Mark the ground. An ice fist pulls enemies toward you.",
+                "Raise 3 ice blocks. Aim and punch to launch one.",
+                "Shield and slow. Punch for Frost. Recast E to shatter.",
+                "Send a line of ice. Only hard control stops the wind-up.",
                 "WASD steers. Hits cannot stop the roll. Stuns or Shift can.",
-                "Only a charged leap lets you dive with LMB.",
+                "Hold to charge through hits. LMB in the air for Skyfall.",
             ],
             Bekonto => [
                 "Hold to fire. Change bolts with 1 Venom, 2 Frost, 3 Blast.",
@@ -229,10 +290,10 @@ impl Hero {
                 "Third hit plants a parasite. A dash triggers a root.",
                 "Tap to grow a wall. Hold RMB to throw its branches.",
                 "Plant two biting blooms. Both recharge together.",
-                "65 HP. Fights your target within 550, else pushes lane.",
-                "Steer with mouse. Catch a hero or recast to burrow.",
-                "Summon a Treant and three blooms. Punish jumps inside.",
-                "Bounce on the leaf. Click in the air to dive.",
+                "Two Treants, 65 HP each. Follow your aim within 550 or push.",
+                "Catch a hero. Press E again within 1.5s to burrow.",
+                "Summon a giant Treant and five blooms. Punish jumps inside.",
+                "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
                 "Jump again to spring up. Add WASD to rush forward.",
             ],
             StarBoy => [
@@ -245,11 +306,52 @@ impl Hero {
                 "Blink with WASD. Keeps your current cannon charge.",
                 "Jump again to blink upward using a Flicker charge.",
             ],
+            Saya => [
+                "Hold for 14 / 18 kicks at 128 / 138 range. Click in air to dive.",
+                "Three feathers travel 660. Hit for 14, then 5 each. Recoil in air.",
+                "Hit grounded enemies within 165 for 18. Slow 30% for 1s.",
+                "Rise 130-240 toward your aim. Knee hits for 19. Click to dive.",
+                "Parry a hero strike in 0.35s to leap at them. Miss and stall.",
+                "Grab a hero within 160. Aim for 0.35s. Kick into a wall or rival.",
+                "Dash 170 with WASD or aim. Two charges, even in air.",
+                "Press again in air. Hover for 0.4s, then glide or click to dive.",
+            ],
+            Varek => [
+                "Lashes 1 and 2 hit the first foe touched by any link. Lash 3 sweeps.",
+                "Reach 425. Stop the first foe's dash and pull them within 145.",
+                "Reach 396. Deal 34, push 50 forward, root for 0.6s and flip back 160.",
+                "Call down a holy cross. Hits enemies within 105 of your aim.",
+                "Aim up to 338. Slow 40% for 3s or click in flight for a wave dealing 30.",
+                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.5s.",
+                "Dash 210 with WASD or aim, even in air. Two charges, 5s each.",
+                "Press Space in air. Bounce off a foe within 150 and cast E.",
+            ],
         })[slot]
+    }
+    fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
+        let full = self.advice(slot);
+        if self != Varek || width(full, 1.) + 22. < w {
+            return full;
+        }
+        // Both the picker and the match HUD can fit 49 characters at 320px.
+        [
+            "Lashes 1-2 hit the first foe touched by any link.",
+            "Stop a dash. Pull from 425 to within 145.",
+            "Push 50 forward, root for 0.6s, flip back 160.",
+            "Strike within 105 of your aim.",
+            "Slow 40% for 3s or click midair for 30 damage.",
+            "Mark foes within 480 for 20. Seals hit for 55.",
+            "Dash 210 with WASD or aim. Two charges.",
+            "Press again in air to bounce off a foe.",
+        ][slot]
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
         if self == Elder && i == Q {
-            treant_mark(ui, x, y, d, c);
+            pixel_mark(ui, x, y, d, c, &TREANT_MARK);
+            return;
+        }
+        if self == Colossus && i == C {
+            pixel_mark(ui, x, y, d, c, &FIST_MARK);
             return;
         }
         if i == 8 {
@@ -269,31 +371,52 @@ impl Hero {
         )
     }
 }
-// The original Q atlas cell depicts spears, now part of RMB. Use the same
-// ivory, learned and cooldown tints for the sapling on every skill bar.
-fn treant_mark(ui: &mut Ui, x: f32, y: f32, d: f32, c: Colour) {
-    const MASK: [&[u8; 18]; 18] = [
-        b"..................",
-        b"..........###.....",
-        b"....###..####.....",
-        b"....####.###......",
-        b"..#..###.#...#..#.",
-        b"..##....##...#.##.",
-        b"..###.######.###..",
-        b"...############...",
-        b"....##########....",
-        b"....#...##...#....",
-        b"....##..##..##....",
-        b"....##########....",
-        b"...###.####.###...",
-        b"...##..####..##...",
-        b"..##..##..##..##..",
-        b".....###..###.....",
-        b"....##......##....",
-        b"..................",
-    ];
-    let pixel = |origin: f32, n: usize| (origin + d * n as f32 / MASK.len() as f32).round();
-    for (row, line) in MASK.iter().enumerate() {
+// The original atlas cells depict Elder's old spears and Colossus' bomb.
+// Apply the same learned and cooldown tints as the other skill icons.
+type SkillMark = [&'static [u8; 18]; 18];
+const FIST_MARK: SkillMark = [
+    b"..................",
+    b"........##........",
+    b".....##.##.##.....",
+    b"..##.##.##.##.....",
+    b"..##.##.##.##.##..",
+    b"..##.##.##.##.##..",
+    b"..##.##.##.##.##..",
+    b"..##.......#.###..",
+    b"..########..####..",
+    b"..#######..#####..",
+    b"...####..######...",
+    b"#...##########...#",
+    b".##..########..##.",
+    b".....########.....",
+    b"###..#.####.#..###",
+    b"..##...####...##..",
+    b".################.",
+    b"..................",
+];
+const TREANT_MARK: SkillMark = [
+    b"..................",
+    b"..........###.....",
+    b"....###..####.....",
+    b"....####.###......",
+    b"..#..###.#...#..#.",
+    b"..##....##...#.##.",
+    b"..###.######.###..",
+    b"...############...",
+    b"....##########....",
+    b"....#...##...#....",
+    b"....##..##..##....",
+    b"....##########....",
+    b"...###.####.###...",
+    b"...##..####..##...",
+    b"..##..##..##..##..",
+    b".....###..###.....",
+    b"....##......##....",
+    b"..................",
+];
+fn pixel_mark(ui: &mut Ui, x: f32, y: f32, d: f32, c: Colour, mask: &SkillMark) {
+    let pixel = |origin: f32, n: usize| (origin + d * n as f32 / mask.len() as f32).round();
+    for (row, line) in mask.iter().enumerate() {
         let top = pixel(y, row);
         let mut i = 0;
         while i < line.len() {
@@ -323,7 +446,11 @@ impl Audition {
     // In particular Eclipse needs more space than a dodge or basic hit.
     const LENGTHS: [u32; 9] = [72, 90, 90, 102, 114, 168, 75, 84, 108];
     pub(super) fn check_frames() -> u32 {
-        Self::LENGTHS[..8].iter().sum::<u32>() * HEROES.len() as u32 + Self::LENGTHS[8]
+        HEROES
+            .iter()
+            .flat_map(|hero| hero.slots())
+            .map(|&i| Self::LENGTHS[i])
+            .sum()
     }
 
     fn start(&mut self, h: Hero, slot: usize) {
@@ -340,13 +467,13 @@ impl Audition {
             self.active = None;
         }
     }
-    /// Audition all 48 core inputs plus Kumbaba's extra action through
+    /// Audition every hero's core inputs plus Kumbaba's extra action through
     /// the identical playback path, even during an audio-only bench run.
     pub(super) fn check(&mut self, frame: u32) -> Hero {
         let mut t = frame.saturating_sub(1) % Self::check_frames();
         for hero in HEROES {
-            let count = if hero == Kumbaba { 9 } else { 8 };
-            for (slot, &span) in Self::LENGTHS[..count].iter().enumerate() {
+            for &slot in hero.slots() {
+                let span = Self::LENGTHS[slot];
                 if t < span {
                     self.active = Some((hero, slot));
                     self.remaining = Self::SPAN * (1. - t as f32 / span as f32);
@@ -362,6 +489,46 @@ impl Audition {
     }
 }
 
+#[derive(Default)]
+pub(crate) enum TwinPick {
+    #[default]
+    Fresh,
+    Hover(Option<Hero>, f32),
+    Pinned,
+}
+
+impl TwinPick {
+    fn update(&mut self, input: &UiInput, hovered: Option<Hero>, cursor: &mut Hero) {
+        if let Some(hero) = hovered.filter(|_| input.click) {
+            *cursor = hero;
+            *self = Self::Pinned;
+        } else if input.left || input.right || input.down || input.up {
+            *self = Self::Pinned;
+        } else if let Self::Hover(last, time) = self {
+            // Moving to the bot buttons can cross another card, especially
+            // in the two-row layout. A brief crossing mustn't change the pick.
+            if *last != hovered {
+                *last = hovered;
+                *time = 0.;
+            }
+            *time += input.dt;
+            if let Some(hero) = hovered.filter(|_| *time >= 0.15) {
+                *cursor = hero;
+            }
+        } else if let Some(hero) = hovered.filter(|_| input.moved && matches!(self, Self::Fresh)) {
+            *cursor = hero;
+            *self = Self::Hover(hovered, 0.);
+        }
+    }
+}
+
+pub(crate) struct MapPicker<'a> {
+    pub twin: &'a mut bool,
+    pub rival: Option<Hero>,
+    pub audio: &'a mut Audition,
+    pub focus: &'a mut TwinPick,
+}
+
 impl Field {
     pub(crate) fn picker(&mut self, ui: &mut Ui, input: &UiInput) {
         self.pick_map(ui, input, None)
@@ -370,7 +537,7 @@ impl Field {
         &mut self,
         ui: &mut Ui,
         input: &UiInput,
-        mode: Option<(&mut bool, Hero, &mut Audition)>,
+        mut mode: Option<MapPicker<'_>>,
     ) {
         let [w, h] = ui.size;
         let cx = (w * 0.5).floor();
@@ -380,7 +547,7 @@ impl Field {
         // the audition strip between the two rows. A pointer can reach
         // it from either row without passing over a different portrait.
         let columns = if w < 515. && h >= 410. {
-            4
+            HEROES.len().div_ceil(2)
         } else {
             HEROES.len()
         };
@@ -398,44 +565,50 @@ impl Field {
         let ww = (((w - pad * 2. + gap) / columns as f32 - gap)
             .min(((h - budget) / rows as f32 - 36.) * 0.86))
         .floor()
-        .clamp(35., 160.);
+        .clamp(24., 160.);
         let portrait = (ww * 7. / 6.).floor();
         let hh = portrait + if short { 27. } else { 40. };
         let block = (hh + row_gap) * rows as f32 - row_gap;
         let top = (cy - block * 0.5 - if short { 0. } else { 9. }).round();
         let start = (cx - ((ww + gap) * columns as f32 - gap) * 0.5).round();
         let rect = |i: usize| {
+            let count = (HEROES.len() - (i / columns) * columns).min(columns);
+            let inset = ((columns - count) as f32 * (ww + gap) * 0.5).round();
             [
-                start
-                    + (ww + gap)
-                        * ((i % columns) as f32 + if rows == 2 && i >= columns { 0.5 } else { 0. }),
+                start + inset + (ww + gap) * (i % columns) as f32,
                 top + (hh + row_gap) * (i / columns) as f32,
             ]
         };
         let r = &mut self.roster;
-        let delta = if input.right {
-            1
+        let i = r.cursor as usize;
+        let next = if input.right {
+            (i + 1) % HEROES.len()
         } else if input.left {
-            -1
-        } else if input.down {
-            columns as i32
-        } else if input.up {
-            -(columns as i32)
+            (i + HEROES.len() - 1) % HEROES.len()
+        } else if rows == 2 && (input.down || input.up) {
+            // Keep the column when moving between rows.
+            if i < columns {
+                (i + columns).min(HEROES.len() - 1)
+            } else {
+                i - columns
+            }
         } else {
-            0
+            i
         };
-        r.cursor = HEROES[(r.cursor as i32 + delta).rem_euclid(HEROES.len() as i32) as usize];
-        if let Some([px, py]) = input.pointer {
-            if input.moved || input.click {
-                for (i, &hero) in HEROES.iter().enumerate() {
-                    let [x, y] = rect(i);
-                    if (x..x + ww).contains(&px) && (y - 5.0..y + hh).contains(&py) {
-                        r.cursor = hero;
-                        if input.click {
-                            r.queued = Some(hero)
-                        }
-                    }
-                }
+        r.cursor = HEROES[next];
+        let hovered = input.pointer.and_then(|[px, py]| {
+            HEROES.iter().enumerate().find_map(|(i, &hero)| {
+                let [x, y] = rect(i);
+                ((x..x + ww).contains(&px) && (y - 5.0..y + hh).contains(&py))
+                    .then_some(hero)
+            })
+        });
+        if let Some(picker) = mode.as_mut().filter(|m| *m.twin) {
+            picker.focus.update(input, hovered, &mut r.cursor);
+        } else if let Some(hero) = hovered.filter(|_| input.moved || input.click) {
+            r.cursor = hero;
+            if input.click {
+                r.queued = Some(hero);
             }
         }
         if input.accept {
@@ -454,7 +627,10 @@ impl Field {
         let mut opponent = None;
         let mut audition = None;
         let checking = self.scripted && self.demo == "soundcheck";
-        if let Some((twin, rival, audio)) = mode {
+        if let Some(MapPicker { twin, rival, audio, focus }) = mode {
+            if !*twin {
+                *focus = TwinPick::Fresh;
+            }
             if !checking {
                 audio.tick(input.dt);
             }
@@ -569,7 +745,7 @@ impl Field {
                     }
                 }
                 let names = if tab_w >= 135. {
-                    ["ARENA  /  FFA", "TWIN GATES  /  2V2"]
+                    ["ARENA  /  FFA", "TWIN GATES 2V2 3V3"]
                 } else {
                     ["ARENA", "TWIN GATES"]
                 };
@@ -582,14 +758,12 @@ impl Field {
                     names[i],
                 );
             }
-            if *twin {
-                opponent = Some(rival);
-            }
+            opponent = rival;
             if tall {
                 let info = if *twin {
-                    "PUSH ONE LANE   /   BREAK THE ENEMY CORE"
+                    "CLICK A HERO   /   CHOOSE 1V1 OR 3V3 BOTS"
                 } else {
-                    "PRACTICE   /   ONLINE 1V1 OR FREE FOR ALL"
+                    "Y CHANGE BOT   /   ONLINE 1V1 OR FFA"
                 };
                 mid(ui, cx, y + bar_h + 9., 1., [156, 183, 208, 255], info);
             }
@@ -639,24 +813,30 @@ impl Field {
                 diamond(ui, x + ww * 0.5, y, 4, SAND);
                 diamond(ui, x + ww * 0.5, y, 2, INK);
             }
-            ui.rect(x + 5., y + 5., 15., 14., if sel { SAND } else { INK });
+            // Zero stays reserved for practice.
+            let key = if hero == Ghoul { hero.shortcut().to_owned() } else { (i + 1).to_string() };
+            let badge = (width(&key, 1.) + 6.).max(15.);
+            let inset = ((ww - badge) * 0.5).floor().min(5.);
+            ui.rect(x + inset, y + 5., badge, 14., if sel { SAND } else { INK });
             mid(
                 ui,
-                x + 12.,
+                x + inset + (badge * 0.5).floor(),
                 y + 8.,
                 1.,
                 if sel { INK } else { MILK },
-                &(i + 1).to_string(),
+                &key,
             );
-            if opponent == Some(hero) && ww > 51. {
+            if opponent == Some(hero) && ww > badge + 36. {
                 let rose = [255, 143, 111, 255];
                 ui.rect(x + ww - 30., y + 5., 25., 14., [25, 11, 17, 238]);
                 ui.frame(x + ww - 30., y + 5., 25., 14., [205, 87, 68, 217]);
                 mid(ui, x + ww - 17., y + 8., 1., rose, "BOT");
             }
-            // A 320px-wide window has room for six glyphs per card.
+            // Leave room for all cards even in a 320px-wide window.
             let name = if ww < width(hero.name(), 1.) + 4. {
-                ["KUMBA", "SCOR", "ABAR", "COLO", "BEKO", "STAR"][i]
+                [
+                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL",
+                ][i]
             } else {
                 hero.name()
             };
@@ -700,11 +880,15 @@ impl Field {
         let mut detail = None;
         if d >= 8. && w >= 300. {
             let space = (w / 10.).min(60.).floor();
-            let count = if selected == Kumbaba { 9 } else { 8 };
-            for (i, key) in KEYS.iter().take(count).enumerate() {
-                let x = cx + space * (i as f32 - (count - 1) as f32 * 0.5);
+            let count = selected.slots().len();
+            // The narrower cards move this strip up. Keep a little touch
+            // padding below each key, clear of the buttons at the bottom.
+            let hit_bottom = (y + d + 20.).min(button_top);
+            for (column, &i) in selected.slots().iter().enumerate() {
+                let key = KEYS[i];
+                let x = cx + space * (column as f32 - (count - 1) as f32 * 0.5);
                 let hot = input.pointer.is_some_and(|p| {
-                    (p[0] - x).abs() < space * 0.43 && (y - 3.0..y + d + 15.).contains(&p[1])
+                    (p[0] - x).abs() < space * 0.43 && (y - 3.0..hit_bottom).contains(&p[1])
                 });
                 if let Some(a) = audition.as_mut() {
                     if hot && input.click && !checking {
@@ -786,7 +970,7 @@ impl Field {
         }
         let tip = match detail {
             Some(8) => "Kumbaba's extra action. Press Tab during play.",
-            Some(i) => selected.advice(i),
+            Some(i) => selected.advice_for_width(i, w),
             None => selected.tip(),
         };
         if show_label || (can_show_tip && audition.is_none()) {
@@ -887,6 +1071,14 @@ impl Field {
         }
         let mut status = if a.notice > 0. { a.last } else { "" };
         let mut meter = a.meter;
+        let airborne_hunter = hero == Varek && a.z > 0. && r.varek.air_ready() && !a.tumbling();
+        let vault = airborne_hunter
+            && !r.varek.mobility_blocked
+            && !a.basic_jump_only
+            && !a.jump_used
+            && a.ready(JUMP)
+            && level.is_none_or(|(p, _)| p.has(JUMP));
+        let airborne_water = airborne_hunter && a.ready(E) && level.is_none_or(|(p, _)| p.has(E));
         let subline = match hero {
             Kumbaba => {
                 let (title, v) = self.ward.status();
@@ -903,7 +1095,21 @@ impl Field {
             }
             Bekonto => r.hunter.info(),
             Elder => r.grove.info(a),
+            Saya => r.swallow.info(a),
+            Varek if vault => "SPACE   VAULT".into(),
+            Varek if airborne_water => "E   HOLY WATER".into(),
+            Varek if !r.varek.followup(a, L) => r
+                .varek
+                .bell
+                .as_ref()
+                .and_then(|b| bell_status(b.f, b.marks.len()))
+                .unwrap_or_else(|| r.varek.info(a)),
+            Varek => r.varek.info(a),
+            Ghoul => r.master.info(),
             Abaraku => r.voids.info(),
+            Colossus if r.ice.winter_live() && !r.ice.can_skyfall(a) => {
+                format!("E  SHATTER  {:.1}S", r.ice.winter_remaining())
+            }
             Colossus => if level.is_some_and(|(p, _)| !p.has(JUMP)) {
                 "SPACE   JUMP"
             } else if r.ice.can_skyfall(a) {
@@ -937,8 +1143,9 @@ impl Field {
         ui.rect(y, y + height - 1., w0, 1., ink);
         let left = y + height + 5.;
         ui.text(left, y + 5., 1., ink, hero.name());
-        let hp = if a.shield > 0. {
-            format!("{}+{}", a.hp.ceil() as u32, a.shield.ceil() as u32)
+        let shield = a.total_shield();
+        let hp = if shield > 0. {
+            format!("{}+{}", a.hp.ceil() as u32, shield.ceil() as u32)
         } else {
             format!("{} HP", a.hp.ceil() as u32)
         };
@@ -956,7 +1163,7 @@ impl Field {
             },
             EDGE,
         );
-        if a.shield > 0. {
+        if shield > 0. {
             ui.rect(
                 left,
                 y + 15.,
@@ -1052,7 +1259,7 @@ impl Field {
             }
         }
         let BarLayout {
-            n,
+            slots,
             span,
             x0,
             h0,
@@ -1141,10 +1348,15 @@ impl Field {
         }
         let mut hovered = None;
         let mut advice = None;
-        for (i, &key) in KEYS.iter().take(n).enumerate() {
-            let xx = x0 + i as f32 * span;
+        for (column, &i) in slots.iter().enumerate() {
+            let key = KEYS[i];
+            let xx = x0 + column as f32 * span;
             let cx = xx + span * 0.5;
-            let (remaining, duration) = if hero == Elder && r.grove.recast(i) {
+            let shatter = hero == Colossus && i == E && r.ice.winter_live();
+            let vine = hero == Elder && i == E && r.grove.recast(E);
+            let wave = hero == Varek && r.varek.followup(a, i);
+            let pop = (hero == Saya && r.swallow.followup(a, i)) || shatter || wave;
+            let (remaining, duration) = if (hero == Elder && r.grove.recast(i)) || pop {
                 (0., 0.)
             } else {
                 self.recharge(i)
@@ -1155,13 +1367,27 @@ impl Field {
             if hot {
                 hovered = Some(if i == 8 {
                     "Glass Cataclysm"
+                } else if vine {
+                    advice = Some("Press E again to travel along the vine.");
+                    "Burrow"
+                } else if shatter {
+                    advice = Some("Burst for 10-25 damage. Freeze at three Frost stacks.");
+                    "Winter Shatter"
+                } else if wave {
+                    advice = Some("Click now for a flame wave that deals 30 damage.");
+                    "Holy Wave"
+                } else if pop && hero == Saya {
+                    advice = Some(
+                        "Dive 360. Gold bounces, teal lands. Same hero takes 16, 16, then 11.",
+                    );
+                    "Talon Dive"
                 } else {
-                    advice = Some(hero.advice(i));
+                    advice = Some(hero.advice_for_width(i, w));
                     hero.moves()[i]
                 })
             }
             if let Some((progress, _)) = level.filter(|(progress, _)| !progress.has(i)) {
-                let can = progress.available(i);
+                let can = progress.available_for(hero, i);
                 let tint = if can { SAND } else { PALE };
                 let edge = if can && hot {
                     MILK
@@ -1244,6 +1470,10 @@ impl Field {
             let instant = duration <= 0.46 && remaining > 0.;
             let cold = remaining > 0. && duration > 0.46;
             let on = hot
+                || (vault && i == JUMP)
+                || (airborne_water && i == E)
+                || vine
+                || pop
                 || instant
                 || i == L && self.combat.held
                 || i == B && self.input.hero.guard_held
@@ -1280,23 +1510,39 @@ impl Field {
                 };
                 mid(ui, cx, row + (h0 - 15.) * 0.5 - 3., 1., MILK, &text);
             }
-            if let Some(q) = a.charges.get(i).copied().flatten() {
+            let pursuit = hero == Varek && i == SHIFT;
+            let charges = if pursuit {
+                // The picker can switch a hero before the first simulation tick.
+                Some(
+                    a.charges[SHIFT]
+                        .unwrap_or_else(|| r.varek.refills.iter().filter(|&&t| t <= 0.).count()),
+                )
+            } else {
+                a.charges.get(i).copied().flatten()
+            };
+            if let Some(q) = charges {
                 ui.rect(xx + span - 12., row + 1., 10., 11., edge);
                 mid(ui, xx + span - 7., row + 3., 1., INK, &q.to_string());
             }
             ui.frame(xx + 1., row, span - 2., h0, if on { edge } else { EDGE });
-            ui.rect(
-                xx + 2.,
-                row + h0 - 15.,
-                (span - 4.)
-                    * if cold {
-                        sat(1. - remaining / duration)
-                    } else {
-                        1.
-                    },
-                2.,
-                edge,
-            );
+            let baseline = row + h0 - 15.;
+            if pursuit {
+                let pip = ((span - 6.) * 0.5).floor();
+                for (j, fill) in pursuit_bars(r.varek.refills).into_iter().enumerate() {
+                    let left = xx + 2. + j as f32 * (span - 4. - pip);
+                    ui.rect(left, baseline, pip, 2., EDGE);
+                    if fill > 0. {
+                        ui.rect(left, baseline, (pip * fill).round(), 2., SAND);
+                    }
+                }
+            } else {
+                let fill = if cold {
+                    sat(1. - remaining / duration)
+                } else {
+                    1.
+                };
+                ui.rect(xx + 2., baseline, (span - 4.) * fill, 2., edge);
+            }
             mid(
                 ui,
                 cx,
@@ -1314,7 +1560,15 @@ impl Field {
         }
         let mut row = row;
         if let Some((progress, _)) = level {
-            let points = progress.points();
+            let points = if hero
+                .slots()
+                .iter()
+                .any(|&i| progress.available_for(hero, i))
+            {
+                progress.points()
+            } else {
+                0
+            };
             let here = self
                 .roster
                 .hover
@@ -1329,7 +1583,9 @@ impl Field {
                     "JUMP READY   /   SPECIAL LOCKED"
                 }
                 .to_owned(),
-                Some(i) if progress.available(i) => format!("CLICK OR CTRL + {} TO LEARN", KEYS[i]),
+                Some(i) if progress.available_for(hero, i) => {
+                    format!("CLICK OR CTRL + {} TO LEARN", KEYS[i])
+                }
                 Some(8) if !progress.has(R) => "UNLOCKS WITH R".to_owned(),
                 Some(i) if !progress.has(i) => "NEEDS 1 SKILL POINT".to_owned(),
                 _ if points > 0 => {
@@ -1375,7 +1631,10 @@ impl Field {
         if !meter.title.is_empty() {
             status = meter.title
         }
-        if let Some(name) = hovered {
+        if a.notice > 0. && a.last == HERO_TAKEN {
+            status = HERO_TAKEN;
+            meter = Meter::default();
+        } else if let Some(name) = hovered {
             status = name;
             meter = Meter::default();
         }
@@ -1405,11 +1664,104 @@ impl Field {
     }
     pub(crate) fn controls(&self) -> String {
         if self.roster.picking {
-            return "Select a hero    1-7".into();
+            return "Select a hero    1-9 / N".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6/7 heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7-9/N heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
+    }
+}
+
+#[test]
+fn varek_bell_hud_tracks_marks_and_ground_judgment() {
+    assert_eq!(bell_status(29.5, 1), None);
+    assert_eq!(bell_status(30., 0), None);
+    assert_eq!(bell_status(30., 2).as_deref(), Some("MARKS 2   0.6S"));
+    assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.5S"));
+    assert_eq!(bell_status(95.5, 2).as_deref(), Some("JUDGMENT   0.1S"));
+    assert_eq!(bell_status(96., 2), None);
+}
+
+#[test]
+fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
+    assert_eq!(Varek.slots(), &[L, B, C, Q, E, R, SHIFT, JUMP]);
+    assert_eq!(Varek.moves()[R], "Doom Bell");
+    assert_eq!(Varek.moves()[JUMP], "Vault");
+    for size in [[320., 180.], [480., 270.], [800., 450.]] {
+        let bar = BarLayout::new(Varek, size);
+        for (index, &slot) in Varek.slots().iter().enumerate() {
+            let at = [
+                bar.x0 + (index as f32 + 0.5) * bar.span,
+                bar.row + bar.h0 * 0.5,
+            ];
+            assert_eq!(bar.slot(at), Some(slot));
+            let hint = Varek.advice_for_width(slot, size[0]);
+            assert!(!Varek.moves()[slot].is_empty() && !hint.is_empty());
+            assert!(width(hint, 1.) + 22. < size[0], "{slot} {hint}");
+        }
+    }
+    assert_eq!(pursuit_bars([0., 0.]), [1., 1.]);
+    assert_eq!(pursuit_bars([0., 2.5]), [1., 0.5]);
+    assert_eq!(pursuit_bars([7.5, 2.5]), [0.5, 0.]);
+    assert_eq!(pursuit_bars([5., 10.]), [0., 0.]);
+}
+
+#[test]
+fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
+    let (_, mut f) = crate::tests::start();
+    let mut ui = Ui::default();
+    assert_eq!(HEROES.len(), 10);
+    assert_eq!(Ghoul.shortcut(), "N");
+    assert_eq!(Varek.shortcut(), "9");
+    assert_eq!(Saya.shortcut(), "8");
+    for size in [[320., 180.], [414., 736.], [800., 450.]] {
+        ui.clear(size);
+        f.picker(&mut ui, &UiInput::default());
+        let portraits: Vec<_> = ui
+            .quads
+            .iter()
+            .filter(|q| q.uv[2..] == [144., 168.])
+            .map(|q| (q.rect, q.uv[0]))
+            .collect();
+        assert_eq!(portraits.len(), HEROES.len());
+        if size == [414., 736.] {
+            // The highlighted portrait sits five pixels above its row.
+            let highlighted = f.roster.cursor;
+            let row_y =
+                |i: usize| portraits[i].0[1] + if HEROES[i] == highlighted { 5. } else { 0. };
+            assert!(row_y(0) < row_y(5));
+            for &hero in &HEROES[..5] {
+                f.roster.cursor = hero;
+                ui.clear(size);
+                f.picker(
+                    &mut ui,
+                    &UiInput {
+                        down: true,
+                        ..Default::default()
+                    },
+                );
+                assert!(HEROES[5..].contains(&f.roster.cursor));
+            }
+            for i in 0..5 {
+                assert_eq!(portraits[i + 5].0[0], portraits[i].0[0]);
+                assert_eq!(row_y(i), row_y(0));
+                assert_eq!(row_y(i + 5), row_y(5));
+            }
+        }
+        for (&hero, ([x, y, w, h], offset)) in HEROES.iter().zip(portraits) {
+            assert_eq!(offset, hero as usize as f32 * 144.);
+            assert!(x > 0. && y > 0. && x + w < size[0] && y + h < size[1]);
+            ui.clear(size);
+            f.picker(
+                &mut ui,
+                &UiInput {
+                    pointer: Some([x + w * 0.5, y + h * 0.5]),
+                    click: true,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(f.roster.queued.take(), Some(hero));
+        }
     }
 }

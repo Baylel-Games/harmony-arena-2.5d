@@ -77,8 +77,8 @@ impl Game {
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         if self.solo.roster.picking {
-            let trailer = !self.twin || w >= 488.;
-            let n = 3. + (trailer as u8 + self.twin as u8) as f32;
+            let trailer = w >= 488.;
+            let n = 4. + trailer as u8 as f32 + self.twin as u8 as f32;
             let bw = ((w - 10.) / n).floor().min(143.) - 4.;
             let bh = if h < 315. { 15. } else { 21. };
             let y = h - bh - if h < 315. { 5. } else { 9. };
@@ -93,31 +93,37 @@ impl Game {
                 [bw, bh],
                 GOLDEN,
                 if self.twin {
+                    "1V1 BOT"
+                } else if self.opponent().is_some() {
                     if tight {
-                        "1-7 BOT"
+                        "1-9/N BOT"
                     } else {
-                        "1-7  PLAY VS BOT"
+                        "1-9/N VS BOT"
                     }
                 } else if tight {
-                    "1-7 PLAY"
+                    "ENTER TRAIN"
                 } else {
-                    "1-7  PRACTICE"
+                    "1-9/N PRACTICE"
                 },
             ) {
                 self.solo.roster.queued = Some(self.solo.roster.cursor);
             }
-            if self.twin {
-                let rival = self.bot_hero;
-                let text = if tight {
-                    format!("Y {}", rival.name())
-                } else {
-                    format!("Y  BOT  {}", rival.name())
-                };
-                if button(ui, input, first + dx, y, [bw, bh], ROSE, &text) {
-                    self.cycle_bot();
-                }
+            let text = match self.opponent() {
+                Some(rival) if tight => format!("Y {}", rival.name()),
+                Some(rival) => format!("Y  BOT  {}", rival.name()),
+                None => "Y  BOT OFF".to_owned(),
+            };
+            let bot_label = if width(&text, 1.) + 6. <= bw { &text } else { "Y BOT" };
+            if button(ui, input, first + dx, y, [bw, bh], ROSE, bot_label) {
+                self.cycle_bot();
             }
-            let host = first + dx * if self.twin { 2. } else { 1. };
+            let mut host = first + dx * 2.;
+            if self.twin {
+                if button(ui, input, host, y, [bw, bh], GOLDEN, "3V3 BOTS") {
+                    self.action = session::TEAM_BOTS;
+                }
+                host += dx;
+            }
             if button(
                 ui,
                 input,
@@ -288,6 +294,22 @@ impl Game {
             }
             me.combat
                 .pointer_at(ui, input, me.position, marks, me.roster.tracking_shot());
+            // The previous hover selected this opponent. Keep the 1v1
+            // reticle within the same small margin as Saya's dive press.
+            if self.aim.lock
+                && !hidden
+                && d.siege.is_none()
+                && matches!(d.phase, Phase::Live(_))
+                && me.roster.hero() == Saya
+                && me.roster.height() > 0.
+                && !me.roster.a.tumbling()
+                && me.roster.swallow.held_target().is_none()
+            {
+                me.combat.target = input
+                    .pointer
+                    .and_then(|p| combat::pointer_hit(p, over, ui.zoom, true))
+                    .map(|_| 0);
+            }
             self.aim.heading = me.combat.aim;
             self.aim.point = me.combat.skills.ground;
             self.aim.lock = me.combat.target == Some(0) && !hidden;
@@ -371,7 +393,7 @@ impl Game {
                     if enemy.hurt > 0.05 { ROSE } else { c },
                     [65, 79, 99, 245],
                 );
-                if enemy.shield > 0. {
+                if enemy.total_shield() > 0. {
                     ui.rect(
                         left + 5.,
                         l + 15.,
@@ -382,6 +404,8 @@ impl Game {
                 }
                 let (info, color) = if self.preview {
                     ("DUEL PREVIEW".to_string(), COOL)
+                } else if self.room.as_ref().is_some_and(|r| r.offline) {
+                    ("VS BOT".to_owned(), GOLDEN)
                 } else if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
                     network_label(route)
                 } else {
@@ -534,10 +558,85 @@ impl Game {
             if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
                 ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
             } else if w > 750. {
-                ui.label(88., h - 20., 1., BONE, "F1-F6/7  HERO");
+                let keys = if w >= 850. {
+                    "F1-F6/7-9/N  HERO"
+                } else {
+                    "F1-F6/7-9/N"
+                };
+                ui.label(88., h - 20., 1., BONE, keys);
             }
         }
         ui.zoom = saved;
+        if let Some(room) = self.room.as_mut().filter(|r| r.await_start) {
+            let title = format!("{}  VS  {}", me.roster.hero().name(), enemy.hero.name());
+            let size = if w < 390. { 1. } else { 2. };
+            let quick = Self::bot_scene(&self.solo.demo);
+            let bw = (width(&title, size) + 32.).max(if quick { 252. } else { 216. });
+            let top = (h * 0.21)
+                .round()
+                .max(if quick && h < 240. { 27. } else { 46. });
+            ui.rect(x - bw * 0.5, top, bw, if quick { 102. } else { 76. }, INK);
+            ui.rect(x - bw * 0.5, top, bw, 2., GOLDEN);
+            label(ui, x, top + 9., size, BONE, &title);
+            if button(
+                ui,
+                input,
+                x,
+                top + 30.,
+                [bw - 24., 22.],
+                CYAN,
+                if room.siege {
+                    "ENTER   START TWIN GATES"
+                } else if quick {
+                    "ENTER   START ARENA"
+                } else {
+                    "ENTER   START DUEL"
+                },
+            ) || input.accept
+            {
+                room.await_start = false;
+                self.settings.block_mouse = true;
+            }
+            if quick {
+                let half = (bw - 30.) * 0.5;
+                let shift = half * 0.5 + 3.;
+                if button(
+                    ui,
+                    input,
+                    x - shift,
+                    top + 56.,
+                    [half, 20.],
+                    GOLDEN,
+                    if room.siege {
+                        "TAB   ARENA"
+                    } else {
+                        "TAB   TWIN GATES"
+                    },
+                ) {
+                    room.start_choice = Some(session::StartChoice::Map);
+                }
+                if button(
+                    ui,
+                    input,
+                    x + shift,
+                    top + 56.,
+                    [half, 20.],
+                    BONE,
+                    "0   PRACTICE",
+                ) {
+                    room.start_choice = Some(session::StartChoice::Practice);
+                }
+            }
+            label(
+                ui,
+                x,
+                top + if quick { 85. } else { 60. },
+                1.,
+                COOL,
+                "Y  CHANGE BOT   /   F9  HEROES",
+            );
+            return;
+        }
         let (title, sub) = match d.phase {
             _ if waiting => ("SYNCING".into(), "WAITING FOR RIVAL"),
             Phase::Ready(t) if d.siege.is_some() => (
@@ -631,8 +730,12 @@ impl Game {
                         format!("{title}   {} - {}", d.score[local], d.score[1 - local])
                     },
                 );
-                let hint = if d.siege.is_some() && self.room.as_ref().is_some_and(|r| r.offline) {
-                    "TWIN GATES   /   PLAY AGAIN"
+                let hint = if self.room.as_ref().is_some_and(|r| r.offline) {
+                    if d.siege.is_some() {
+                        "TWIN GATES   /   PLAY AGAIN"
+                    } else {
+                        "ARENA VS BOT   /   PLAY AGAIN"
+                    }
                 } else if ready {
                     "WAITING FOR RIVAL"
                 } else if d.votes[1 - local] {

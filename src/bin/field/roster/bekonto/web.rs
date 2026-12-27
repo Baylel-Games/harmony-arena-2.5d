@@ -27,6 +27,7 @@ struct Catch {
 
 #[derive(Clone)]
 pub(super) struct Net {
+    origin: V,
     from: Point,
     at: V,
     axis: V,
@@ -37,9 +38,11 @@ pub(super) struct Net {
 }
 
 impl Net {
-    pub fn new(from: Point, at: V, direction: V, distance: f32) -> Self {
+    pub fn new(origin: V, from: Point, at: V, direction: V) -> Self {
         let axis = towards(xy(from), at);
+        let distance = dist(origin, at);
         Self {
+            origin,
             from,
             at,
             axis: if axis == O { direction } else { axis },
@@ -70,7 +73,11 @@ impl Net {
         let mut best = f32::INFINITY;
         let mut victim = None;
         for (i, foe) in a.foes.iter().enumerate() {
-            if foe.snare_blocked || foe.net > 0. || !a.clear(xy(p), foe.p) {
+            if foe.snare_blocked
+                || foe.net > 0.
+                || dist(self.origin, foe.p) > NET_RANGE + 0.001
+                || !a.clear(last, foe.p)
+            {
                 continue;
             }
             let delta = sub(foe.p, last);
@@ -109,7 +116,7 @@ impl Net {
                 i,
                 9.,
                 GOLD,
-                Strike::touch(self.axis).sounding(HitSound::Net),
+                Strike::touch(self.axis).sounding(HitSound::Net).from(last),
             );
             a.foes[i].net = HOLD;
             a.foes[i].tag("NETTED", HOLD);
@@ -123,6 +130,14 @@ impl Net {
     pub fn tick(&mut self, a: &mut Arena) -> bool {
         self.time += STEP;
         if self.caught.is_none() {
+            if self.time <= self.flight + STEP {
+                let last = xy(self.center(self.time - STEP));
+                let next = xy(self.center(self.time));
+                if !a.clear(last, next) {
+                    a.fx.burst(pt(last, 36.), 7, GOLD, 85.);
+                    return false;
+                }
+            }
             if self.time > self.flight + 14. {
                 return false;
             }
@@ -180,10 +195,11 @@ impl Net {
                     let s = f.scale.max(1.);
                     let (radius, height) = match f.form {
                         Some(Colossus) => (28., 72.),
+                        Some(Ghoul) => (27., 45.),
                         Some(Kumbaba) => (18., 51.),
                         Some(Bekonto) => (18., 54.),
                         Some(StarBoy) => (17.5, 54.),
-                        Some(Scorch | Elder) => (18.5, 54.),
+                        Some(Scorch | Elder | Saya | Varek) => (18.5, 54.),
                         Some(Abaraku) => (17.5, 60.),
                         None => (17., 42.),
                     };
@@ -413,7 +429,7 @@ mod tests {
         field.select(&mut scene, art(), Bekonto, true);
         let a = &mut field.roster.a;
         let goal = add(a.p, [239., 0.]);
-        let mut net = Net::new(pt(a.p, 48.), goal, [1., 0.], 239.);
+        let mut net = Net::new(a.p, pt(a.p, 48.), goal, [1., 0.]);
         a.foes[0].p = goal;
         a.foes[0].z = 139.;
         a.foes[1].p = add(goal, [0., 384.]);

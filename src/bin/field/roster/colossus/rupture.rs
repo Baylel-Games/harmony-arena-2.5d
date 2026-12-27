@@ -143,7 +143,7 @@ impl Crack {
                 i,
                 68. * force,
                 ICE,
-                Strike::blow(launch, 3, 200. * force, 7800. * force),
+                Strike::blow(launch, 3, 200. * force, 7800. * force).from(contact),
             );
             a.push(i, launch, tempo::court(7800.) * force);
             a.foes[i].tag("LAUNCH", 0.65);

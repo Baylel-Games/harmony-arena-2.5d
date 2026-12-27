@@ -8,6 +8,27 @@ const ORDER: [usize; BRANCHES] = [4, 3, 5, 2, 6, 1, 7, 0, 8];
 const ARC: f32 = 115. * PI / 180.;
 pub(in crate::roster) const BARK: usize = usize::MAX - 2;
 
+// Only the trunk between the source and the victim can screen a hit.
+// Neither the canopy nor the empty arc between spent branches is cover.
+fn screens(branch: &Collider, from: V, to: V) -> bool {
+    let ray = sub(to, from);
+    let along = dot(sub(branch.pos, from), ray);
+    let length2 = dot(ray, ray);
+    along > 0. && along < length2 && branch.distance(offset(from, ray, along / length2)) <= 0.
+}
+
+impl Arena {
+    pub(in crate::roster) fn branch_cover(&self, from: V, to: V) -> bool {
+        // Growth::sync appends only hostile trunks from the current snapshot.
+        self.walls
+            .colliders
+            .iter()
+            .rev()
+            .take_while(|c| c.tag == BARK)
+            .any(|c| screens(c, from, to))
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct Wall {
     age: f32,
@@ -30,6 +51,7 @@ impl Wall {
 }
 #[derive(Clone)]
 pub(super) struct Seed {
+    origin: V,
     from: Point,
     to: Point,
     age: f32,
@@ -87,7 +109,7 @@ impl Parasite {
             a.fx.ring(at, radius * (1. - time / 0.35), SAP, 0.9);
             if time <= 0. {
                 if !t.hidden && dist(t.p, at) <= radius && t.z < 60. && a.clear(at, t.p) {
-                    a.hit(i, 15., THORN);
+                    a.strike(i, 15., THORN, Strike::touch(sub(t.p, a.p)).from(at));
                     let t = &mut a.foes[i];
                     t.net = t.net.max(0.75);
                     t.tag("ROOTED", 0.75);
@@ -127,7 +149,13 @@ impl Grove {
         }
         for shot in &self.shots {
             add(shot.kind as u32);
-            for x in shot.from.into_iter().chain(shot.to).chain([shot.age]) {
+            for x in shot
+                .origin
+                .into_iter()
+                .chain(shot.from)
+                .chain(shot.to)
+                .chain([shot.age])
+            {
                 add((x * 120.).round() as i32 as u32);
             }
         }
@@ -140,6 +168,10 @@ impl Grove {
                     .then(|| Collider::new(Solid::Round(11.7), p, 0., 1., [0., 86.], BARK))
             })
         })
+    }
+    // Practice bolts have no enemy Arena from which to read hostile terrain.
+    pub(in crate::roster) fn covers(&self, from: V, to: V) -> bool {
+        self.obstacles().any(|c| screens(&c, from, to))
     }
     pub(in crate::roster) fn branches(&self) -> usize {
         self.wall
@@ -235,15 +267,11 @@ impl Grove {
         let spear = k == 3;
         let hand = a.socket(usize::from(k != 1));
         let speed = if spear {
-            tempo::court(4700.)
+            tempo::court(4700.) * BRANCH_RATE
         } else {
             tempo::court(3442.5)
         };
-        let range = if spear {
-            tempo::court(6800.)
-        } else {
-            speed * 1.65
-        };
+        let range = tempo::RANGED_REACH;
         let radius = if spear { 9. } else { 11.25 };
         let aim = a.first(a.p, a.aim, range, radius);
         let mut from = if a.clear(a.p, xy(hand)) && a.free(xy(hand), radius) {
@@ -263,6 +291,7 @@ impl Grove {
         }
         let time = dist(xy(from), xy(to)).hypot(from[2] - to[2]).max(4.) / speed;
         self.shots.push(Seed {
+            origin: a.p,
             from,
             to,
             age: 0.,
@@ -281,11 +310,13 @@ impl Grove {
             s.age += STEP;
             let intended = mix3(s.from, s.to, sat(s.age / s.time));
             let k = s.kind;
-            let (p, hit, blocked) = a.trace_shot(prev, intended, if k == 3 { 9. } else { 11.25 });
+            let radius = if k == 3 { 9. } else { 11.25 };
+            let (p, hit, blocked) = a.trace_toward(prev, intended, radius, None, Some(s.origin));
             let tint = COLORS[k];
             let angle = facing(sub(xy(s.to), xy(s.from)));
             if let Some(i) = hit {
-                a.hit(i, [10., 10., 16., 12.][k], tint);
+                let strike = Strike::touch(sub(xy(p), xy(prev))).from(xy(prev));
+                a.strike(i, [10., 10., 16., 12.][k], tint, strike);
                 if k == 2 && a.hero_target(i) {
                     // A defended hit must not replace the existing seed.
                     // Practice has no defender pass, so plant immediately.
@@ -316,5 +347,28 @@ impl Grove {
             }
             true
         });
+    }
+}
+
+#[test]
+fn faster_spear_travel_preserves_reach_and_basic_throw_velocity() {
+    use crate::tests::{art, start};
+    let (mut scene, mut f) = start();
+    f.select(&mut scene, art(), Elder, true);
+    let a = &mut f.roster.a;
+    a.aim = [0., -1.];
+    a.aimed();
+    a.foes.clear();
+    for (kind, expected) in [
+        (0, tempo::court(3442.5)),
+        (1, tempo::court(3442.5)),
+        (2, tempo::court(3442.5)),
+        (3, 1269.),
+    ] {
+        f.roster.grove.launch(a, kind);
+        let shot = f.roster.grove.shots.pop().unwrap();
+        let length = dist(xy(shot.from), xy(shot.to)).hypot(shot.from[2] - shot.to[2]);
+        assert!((length / shot.time - expected).abs() < 0.01);
+        assert!((dist(a.p, xy(shot.to)) - 450.).abs() < 0.01);
     }
 }

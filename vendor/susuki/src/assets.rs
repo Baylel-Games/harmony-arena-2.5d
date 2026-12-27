@@ -588,12 +588,14 @@ impl Palette {
 }
 
 /// Many poses have a wide bounding box with only a hand or foot at either
-/// end. If trimming clear margins saves at least 25%, keep one RGBA texel
+/// end. If trimming clear margins saves at least 15%, keep one RGBA texel
 /// per row (first x, count, byte offset LE), then the original indices.
 /// Tiny and dense planes retain the single-index lookup. Transparent holes
 /// *inside* a span continue to refer to the palette's exact clear entry.
 fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>) -> bool {
-    if w > 255 || w * h < 1024 || w * h + 4 * h > u16::MAX as usize {
+    // Paired upper/lower poses leave many small, sparse planes along a
+    // boot or coat hem. Include 12×16 and larger planes in this pass.
+    if w > 255 || w * h < 192 || w * h + 4 * h > u16::MAX as usize {
         return false;
     }
     dst.clear();
@@ -604,7 +606,7 @@ fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>)
         let [lo, hi] = (dst.len() as u16).to_le_bytes();
         dst[4*y..4*y+4].copy_from_slice(&[first as u8, (last-first) as u8, lo, hi]);
         dst.extend_from_slice(&row[first..last]);
-        if dst.len()*4 > src.len()*3 {
+        if dst.len().next_multiple_of(4)*20 > src.len()*17 {
             return false;
         }
     }

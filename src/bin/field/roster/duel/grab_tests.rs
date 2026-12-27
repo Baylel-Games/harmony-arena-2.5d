@@ -69,7 +69,11 @@ fn captured<const N: usize>(
     let mut damage = Vec::new();
     for frame in 0..160 {
         let mut commands = [Command::default(); N];
-        commands[0] = if frame == 0 { opener } else { opener.hold() };
+        commands[0] = if frame == 0 || (slot == E && frame == caught) {
+            opener
+        } else {
+            opener.hold()
+        };
         if N == 4 && frame == caught {
             // P2 has the same hero as P4 but is outside the attack.
             commands[1] = escape(0);
@@ -420,7 +424,11 @@ fn every_hero_loses_control_during_a_confirmed_combo() {
             let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), point, false);
             let mut duration = 0;
             for frame in 0..135 {
-                let attack = if frame == 0 { cast } else { cast.hold() };
+                let attack = if frame == 0 || (slot == E && duration == 0 && game.captured(1)) {
+                    cast
+                } else {
+                    cast.hold()
+                };
                 let input = if game.captured(1) {
                     duration += 1;
                     escape(duration - 1)

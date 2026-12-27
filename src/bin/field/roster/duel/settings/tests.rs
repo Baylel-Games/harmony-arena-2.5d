@@ -7,6 +7,7 @@ fn temp_file(name: &str) -> PathBuf {
 }
 const PLAYING: Context = Context {
     hero: Some(Scorch),
+    taken: [false; HEROES.len()],
     online: false,
     hosting: false,
     room: true,
@@ -36,7 +37,29 @@ fn click(x: f32, y: f32) -> UiInput {
 }
 
 #[test]
-fn the_entire_audio_panel_and_all_six_choices_fit_even_small_windows() {
+fn teammate_portraits_do_not_close_the_menu_or_queue_a_switch() {
+    let mut settings = Settings {
+        open: true,
+        ..Default::default()
+    };
+    let mut ctx = PLAYING;
+    ctx.taken[Elder as usize] = true;
+    let mut ui = Ui::default();
+    ui.clear([320., 180.]);
+    settings.panel(&mut ui, &UiInput::default(), ctx);
+    let [x, y, w, h] = ui
+        .quads
+        .iter()
+        .find(|q| q.uv[0] == Elder as usize as f32 * 144. && q.uv[2..] == [40., 40.])
+        .unwrap()
+        .rect;
+    ui.clear([320., 180.]);
+    settings.panel(&mut ui, &click(x + w * 0.5, y + h * 0.5), ctx);
+    assert!(settings.open && settings.pending_hero.is_none());
+}
+
+#[test]
+fn the_entire_audio_panel_and_all_hero_choices_fit_even_small_windows() {
     for size in [
         [320., 180.],
         [360., 204.],
@@ -60,10 +83,11 @@ fn the_entire_audio_panel_and_all_six_choices_fit_even_small_windows() {
             .quads
             .iter()
             .filter(|q| q.uv[2..] == [40., 40.])
-            .map(|q| q.rect)
+            .map(|q| (q.rect, q.uv[0]))
             .collect();
         assert_eq!(faces.len(), HEROES.len());
-        for (&hero, [x, y, w, h]) in HEROES.iter().zip(faces) {
+        for (&hero, ([x, y, w, h], offset)) in HEROES.iter().zip(faces) {
+            assert_eq!(offset, hero as usize as f32 * 144.);
             settings.open = true;
             assert_eq!(
                 panel(&mut settings, size, click(x + w * 0.5, y + h * 0.5)),

@@ -5,6 +5,18 @@ fn bundle(output: &str, dirs: &[&str]) {
     let mut names = Vec::new();
     for dir in dirs {
         println!("cargo:rerun-if-changed={dir}");
+        // Optional additive sheets live alongside the volume pack. Include
+        // them in both the standalone game and the browser build.
+        let sprites = PathBuf::from(dir).join("sprites");
+        if sprites.join("sprites.json").is_file() {
+            names.push(format!("{dir}/sprites/sprites.json"));
+            for entry in fs::read_dir(sprites).unwrap() {
+                let path = entry.unwrap().path();
+                if path.extension().is_some_and(|x| x == "png") {
+                    names.push(path.to_str().unwrap().replace('\\', "/"));
+                }
+            }
+        }
         names.push(format!("{dir}/objects.json"));
         let manifest = fs::read_to_string(format!("{dir}/objects.json")).unwrap();
         for entry in fs::read_dir(format!("{dir}/sheets")).unwrap() {
@@ -47,6 +59,8 @@ fn main() {
             "assets/techniques",
             "assets/siege",
             "assets/grove",
+            "assets/varek",
+            "assets/ghoul",
         ],
     );
 }
