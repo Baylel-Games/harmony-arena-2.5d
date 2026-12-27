@@ -4,7 +4,7 @@ pub(crate) enum Kind {
     Hit,
     Punch,
     Blast,
-    Root,
+    Eruption,
     Voice,
     Summon,
     Dust,
@@ -131,10 +131,10 @@ impl Burst {
             Kind::Hit => (0.36, 56., 15),
             Kind::Summon => (0.64, 55., 18),
             Kind::Punch => (0.44, 77., 19),
-            Kind::Voice => (0.48, 180., 23),
+            Kind::Voice => (0.48, WAIL_RADIUS, 23),
             Kind::Blast => (0.49, 57., 15),
             Kind::Fizzle => (0.31, 19., 4),
-            Kind::Root => (0.51, 67., 17),
+            Kind::Eruption => (0.51, 67., 17),
         };
         let t = age / life;
         if t >= 1. {
@@ -155,7 +155,7 @@ impl Burst {
                 if d <= 0. {
                     continue;
                 }
-                let r = 0.15 + 2.28 * d;
+                let r = 0.15 + 2.28 * d * (WAIL_RADIUS / 180.);
                 particle(
                     sc,
                     a,
@@ -236,7 +236,7 @@ impl Burst {
             let height = match self.kind {
                 Kind::Voice => self.z * (1. - t) + t * 10. + 21. * (f * 3.1).cos(),
                 Kind::Fizzle => 9. + t * 55.,
-                Kind::Root | Kind::Summon => 6. + (47. + 51. * m) * t,
+                Kind::Eruption | Kind::Summon => 6. + (47. + 51. * m) * t,
                 Kind::Dust => self.z + 34. * t * (1. - t),
                 _ => self.z + (m * 2. - 0.65) * radius * t * 1.9 - 74. * t * t,
             };
@@ -367,6 +367,7 @@ impl Visuals<'_> {
         match self.action {
             3 => stroke(2, 0.16, 0.4),
             4 => stroke(1, 0.09, 0.27),
+            SWARM => stroke(1, 0.06, 0.24),
             5 => {
                 stroke(1, 0.30, 0.45);
                 stroke(2, 0.30, 0.45);
@@ -565,7 +566,7 @@ impl Visuals<'_> {
             } else {
                 for i in 0..12 {
                     let theta = TAU * i as f32 / 12. + t * 0.78;
-                    let q = at(p, theta, 157. + 10. * pulse);
+                    let q = at(p, theta, WAIL_RADIUS - 23. + 10. * pulse);
                     particle(
                         sc,
                         a,

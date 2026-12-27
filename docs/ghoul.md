@@ -8,30 +8,30 @@ Doğrudan maç açmak için Arena’da `--scene ghoul-bot`, Twin Gates’te `--s
 
 ## Antrenman avlusu
 
-Masaüstünde `--scene ghoul` ayrı bir antrenman avlusu açar. Colossus ile Elder yan yana durur. İkisine birden vurmak için ortaya yaklaş ve aralarına nişan al. Y ile karşı saldırıları açabilirsin. İki rakip de yerinde kalır, yere işaret koyar ve o noktaya saldırır. Köklenmiş rakip saldırabilir, sersemlemiş rakip saldırısını keser.
+Masaüstünde `--scene ghoul` ile Master Ghoul’u doğrudan antrenmanda aç. Rakiplerden birinin üzerine nişan alıp Q ile atla. İkisini birden vurmak için E ile aralarına nişan al.
 
 ![Avluda Death Wail her iki rakibi de sersemletiyor](../preview/AFOR-Master-Ghoul.png)
 
 ```sh
-cargo run --release --locked --features ghoul --bin field -- --scene ghoul
+cargo run --release --locked --bin field -- --scene ghoul
 ```
 
-WASD ile koş, Ctrl ile yürü. Fareyle nişan al. V yakın çekime geçer, Z ve X kamerayı çevirir. Backspace antrenmanı sıfırlar, M sesi açar veya kapatır. Esc ile çıkabilirsin.
+WASD ile koş, Ctrl ile yürü. Fareyle nişan al. F ile takip kamerasını açıp kapat.
 
 | Tuş | Hareket | Denenecek davranış |
 | --- | --- | --- |
 | Sol tık veya J | Rake | Basılı tutunca sol ve sağ pençe sırayla büyür. Her savuruş 110 birim içinde 150° tarar. Pençe 0,29 saniye sonra hedefe değer ve 17 hasar verir. |
-| Sağ tık | Call / Recall | 200 canlı Frostbone’u çağırır. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
-| C | Hunt | Tuşa bastığın anda imlece en yakın canlı rakibi seçer. Frostbone gerekirse diğer rakibin etrafından dolaşır. İşaret dört saniye sürer ve ilk pençe isabetine beş ek hasar verir (toplam 22). Hedef ölürse işaret ve kalan bonus silinir. |
-| Q | Black Grasp | Yerde ilerleyen karanlık 0,45 saniye sonra 68 birim içindeki rakipleri 1,1 saniye kökler. |
-| E | Homecoming | Ghoul havalanıp döner. 280 birim ötedeki on Voidbone merkeze koşar. Her biri ilk temas ettiği canlı rakibin yanında anında patlar. Her rakip ilk üç patlamadan 12’şer hasar alır. |
+| Sağ tık | Call / Recall | 200 canlı Frostbone’u çağırır. Saniyede 260–360 birim koşar ve 320 birimden 12 hasarlık buz mermileri atar. Yeniden çağırınca canı ve saldırı bekleme süresi korunur. Ölürse 12 saniye sonra geri gelebilir. |
+| C | Hunt | Tuşa bastığın anda imlece en yakın canlı rakibi seçer. Frostbone bu hedefe öncelik verir. Mermiyi önüne geçen başka bir rakip durdurabilir. İşaret dört saniye sürer ve ilk pençe isabetine beş ek hasar verir (toplam 22). Hedef ölürse işaret ve kalan bonus silinir. |
+| Q | Pounce | İmlecin altındaki rakibe 360 birimden 0,22 saniyede atlar. İnişte 17 hasar verir ve rakibi 2 saniyeliğine %70 yavaşlatır. Geçersiz hedef bekleme süresini başlatmaz. |
+| E | Grave Swarm | İki sıra hâlinde yerden çıkan 14 küçük gulyabani, imleç yönünde 460 birim ilerler. Geçtikleri her hedefe bir kez 20 hasar, sonraki 1,35 saniyede üç kez 2 hasar verirler. |
 | Shift | Shadow | Yere girdikten sonra bir saniye boyunca hasar almaz ve %25 daha hızlı ilerler. |
 | Space | Double Jump | İlk sıçrayış sırasında tekrar basınca bulunduğu yükseklikten sıçrar. |
-| R | Death Wail | 0,6 saniye nefes alır, ardından 180 birim içindeki rakipleri 1,65 saniye sersemletir. Dört dalganın her biri dört hasar verir. |
+| R | Death Wail | 0,6 saniye nefes alır, ardından 320 birim içindeki rakipleri 1,65 saniye sersemletir. Dört dalganın her biri dört hasar verir. |
 
 ## Çekim ve test
 
-Dört çekim de aynı antrenman kodunu kullanır. İlkinde kamera hareket eder, ikincisinde normal oyun arayüzü görünür. Üçüncü çekim yürüyüş, koşu, dönüş ve duruşu 11 saniyelik sabit bir rotada gösterir. Dördüncü çekimde kamera önce Frostbone’un yürüyüşünü ve yumruğunu izler. Sonra bir Voidbone’un ilk çarpışmasını dört kat yavaşlatılmış olarak gösterir. Oyun sırasında bu yavaşlatma uygulanmaz. Video kaydı için FFmpeg gerekir.
+İkinci çekim güncel antrenman modunu gösterir. Diğer üç çekim eski yeteneklerin animasyonlarını korur. İlkinde kamera hareket eder. Üçüncü çekim yürüyüş, koşu, dönüş ve duruşu 11 saniyelik sabit bir rotada gösterir. Dördüncü çekimde kamera önce Frostbone’un yürüyüşünü ve yumruğunu izler. Sonra bir Voidbone’un ilk çarpışmasını dört kat yavaşlatılmış olarak gösterir. Oyun sırasında bu yavaşlatma uygulanmaz. Video kaydı için FFmpeg gerekir.
 
 ```sh
 cargo test --release --locked --features ghoul --bin field

@@ -161,8 +161,8 @@ fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec
         c+=flash*(gh_mint*gh_soft(q,82.)+gh_ice*.66*gh_stroke(q-57.,6.));
       }
     }
-    if (power>0. && r<310.) {
-      let radius=select(180.,280.,swarm);
+    if (power>0. && r<max(310.,face.w+32.)) {
+      let radius=select(face.w,280.,swarm);
       let a=atan2(d.y,d.x+.0001);
       let phase=select(max(0.,t-.6)*2.424,(t-.16)*1.76,swarm);
       let cycle=fract(phase);
@@ -203,7 +203,7 @@ fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec
     let a=atan2(plane.y,plane.x+.001);
     let radius=length(plane);
     let fringe=sin(a*19.+now*7.)*sin(a*8.-now*11.);
-    let edge=radius-(21.+151.*u)+fringe*5.;
+    let edge=radius-(21.+(face.w-29.)*u)+fringe*5.;
     let rim=gh_stroke(edge,1.3)+gh_stroke(edge+8.+fringe*3.,.74)*.55;
     let air=gh_iris*gh_soft(edge,27.)*.49+gh_mint*(.81*rim+.26*gh_soft(edge,11.));
     c+=wave*air*select(1.,.45,solid);

@@ -49,7 +49,7 @@ const DIRS: &[&str] = &[
     "assets/ghoul",
 ];
 const HELP: &str = "0 opens hero select in practice. Press 1-9 or N on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. H cycles heroes.
-In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens his original practice room. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
+In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT or 3V3 BOTS. U opens the tactical map in a match.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
 F1-F6 and 7-9/N choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
@@ -988,7 +988,7 @@ fn main() {
         if app::parse_with(DIRS, std::env::args().skip(1), HELP).is_ok_and(|args| {
             matches!(
                 args.scene.as_deref(),
-                Some("ghoul" | "ghoul-film" | "ghoul-motion" | "ghoul-creatures")
+                Some("ghoul-film" | "ghoul-motion" | "ghoul-creatures")
             )
         }) {
             return app::main_with(

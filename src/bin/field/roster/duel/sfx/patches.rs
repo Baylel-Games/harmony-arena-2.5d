@@ -32,8 +32,8 @@ cues! {
     FrostboneRecall 910 { [Phase,Pull] 40 122 0; [Boulder,Dirt] 29 112 354; }
     FrostboneHunt 590 { [Nick,Whip] 41 96 0; [IceTick,Plate] 23 114 83; }
     FrostboneHit 830 { [Thud,Body,Knock] 44 91 0; [IcePunch,IceElbow] 32 102 3; }
-    BlackGrasp 1930 { [Dirt,Scuff] 41 88 0; [Rubble,StoneRoll] 30 112 451; }
-    Homecoming 2200 { [ClothSurge,Scuff] 39 96 0; [Pull,Phase] 28 116 21; }
+    GhoulPounce 520 { [ClothSurge,Whip] 41 126 0; [Knuckle,Smack] 30 112 220; }
+    GraveSwarm 1680 { [Dirt,Scuff] 39 96 125; [Rubble,StoneRoll] 28 116 285; }
     VoidboneBlast 395 { [Knuckle,Smack] 45 131 0; [Violet,Negative] 28 143 7; }
     ShadowIn 1240 { [Shade,Negative] 41 93 0; [VacuumSeal,Pull] 20 101 172; }
     ShadowOut 850 { [Dirt,Scuff] 46 101 0; [Phase,Shade] 28 116 96; }
@@ -372,8 +372,8 @@ fn ghoul_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         FrostboneRecall => (4, 0.91),
         FrostboneHunt => (5, 0.91),
         FrostboneHit => (6, 0.90),
-        BlackGrasp => (7, 0.94),
-        Homecoming => (8, 0.92),
+        GhoulPounce => (12, 0.76),
+        GraveSwarm => (8, 0.74),
         VoidboneBlast => (9, 0.88),
         ShadowIn => (10, 0.96),
         ShadowOut => (11, 0.91),
@@ -513,9 +513,9 @@ impl Mixer {
         if fx.sustained()
             || matches!(
                 fx,
-                Fx::BlackGrasp
+                Fx::GhoulPounce
                     | Fx::DeathWail
-                    | Fx::Homecoming
+                    | Fx::GraveSwarm
                     | Fx::FrostboneCall
                     | Fx::FrostboneRecall
             )

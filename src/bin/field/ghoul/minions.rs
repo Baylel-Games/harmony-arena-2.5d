@@ -3,6 +3,8 @@
 //! while a runner detonates on the first body its path actually crosses.
 use super::*;
 
+const RING: f32 = 280.;
+
 #[derive(Clone, Copy)]
 pub(super) struct Pet {
     pub pos: V,
@@ -311,7 +313,7 @@ impl Practice {
             }
         }
         for imp in &self.imps {
-            imp.draw(sc, a, self);
+            imp.draw(sc, a, self, RUSH);
         }
     }
 }

@@ -914,20 +914,21 @@ impl Fight {
                 match hero {
                     Ghoul => {
                         if period.is_multiple_of(SAMPLE) && a.clear(p, q) {
-                            // Cross exposed ground before locking into a summon.
-                            // Keep Shadow for the approach in a duel, where
-                            // there are no soldiers to screen the opening cast.
-                            if map.is_none() && a.ready(SHIFT) && (180. ..=410.).contains(&d) {
-                                keys.hero.dash = true;
-                            } else if kind == Focus::Rival && has(R) && a.ready(R) && d < 150. {
+                            use crate::ghoul_kit::{POUNCE_RANGE, SWARM_RANGE, WAIL_RADIUS};
+                            if kind == Focus::Rival && has(R) && a.ready(R) && d < WAIL_RADIUS - 36. {
                                 keys.secondary = true;
+                            } else if kind == Focus::Rival && has(Q) && a.ready(Q)
+                                && (92. ..=POUNCE_RANGE).contains(&d) && !low && !danger && safe(q, 45.)
+                            {
+                                keys.skills[0] = true;
+                                return Command::free_point(&keys, q);
+                            } else if has(E) && a.ready(E) && d < SWARM_RANGE - 20. {
+                                keys.skills[1] = true;
                             } else if has(B) && a.ready(B) && f.roster.master.pet.is_none() {
                                 keys.skills[2] = true;
-                            } else if has(Q) && a.ready(Q) && d <= 320. {
-                                keys.skills[0] = true;
-                            } else if has(E) && a.ready(E) && d < 175. {
-                                keys.skills[1] = true;
-                            } else if kind == Focus::Rival && has(C) && a.ready(C) && d < 290. {
+                            } else if map.is_none() && a.ready(SHIFT) && (180. ..=410.).contains(&d) {
+                                keys.hero.dash = true;
+                            } else if kind == Focus::Rival && has(C) && a.ready(C) && d < 320. {
                                 keys.hero.giant = true;
                             }
                         }

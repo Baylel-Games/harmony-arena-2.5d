@@ -21,6 +21,36 @@ fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
 }
 
 #[test]
+fn ghoul_swarm_damages_a_lane_unit_and_the_tower_behind_it_over_time() {
+    let (mut d, mut b) = full_kits([Ghoul, Scorch]);
+    let post = post_id(1, 0, 0);
+    let p = d.siege.as_ref().unwrap().posts[post].p;
+    d.stage([add(p, [-292., 0.]), base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    m.spawn(0);
+    let tower_hp = m.posts[post].hp;
+    let minion = &mut m.units[TROOPS];
+    minion.p = add(p, [-113., 0.]);
+    minion.hp = 100.;
+    minion.held = 185;
+    let mut keys = Keys::default();
+    keys.skills[1] = true;
+    d.step(&mut b, art(), [Command::free_point(&keys, p), Command::default()]);
+    for _ in 1..60 {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    let first = (m.units[TROOPS].hp, m.posts[post].hp);
+    assert!(first.0 < 100. && first.1 < tower_hp, "{first:?}");
+    for _ in 0..82 {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    assert!(m.units[TROOPS].hp < first.0);
+    assert!(m.posts[post].hp < first.1);
+}
+
+#[test]
 fn six_players_summon_tags_keep_owner_index_and_cast_distinct() {
     let mut seen = std::collections::HashSet::new();
     for owner in 0..MAX_PLAYERS {

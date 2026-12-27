@@ -561,9 +561,9 @@ impl Arena {
             self.casts.clear();
             if self.cd[slot] <= tempo::BUFFER_TIME {
                 // Preserve the original ground point or facing across recovery.
-                let vector = if matches!((self.hero, slot), (Varek, E) | (Ghoul, Q)) {
+                let vector = if self.hero == Varek && slot == E {
                     self.goal
-                } else if self.hero == Varek && slot == R {
+                } else if matches!((self.hero, slot), (Varek, R) | (Ghoul, E)) {
                     self.aim
                 } else {
                     self.buttons.dash_axis
@@ -598,9 +598,9 @@ impl Arena {
             self.buttons.tap[slot] = true;
             if slot == SHIFT {
                 self.dash_direction = vector;
-            } else if matches!((self.hero, slot), (Varek, E) | (Ghoul, Q)) {
+            } else if self.hero == Varek && slot == E {
                 self.goal = vector;
-            } else if self.hero == Varek && slot == R && self.want(R) {
+            } else if matches!((self.hero, slot), (Varek, R) | (Ghoul, E)) && self.want(slot) {
                 self.aim = vector;
             }
         }
@@ -1291,8 +1291,18 @@ impl Roster {
         let before = a.p;
         a.prepare(k, angle, combat);
         if !a.tumbling() {
-            if a.hero == Ghoul && a.buttons.tap[C] {
-                self.master.aim_hunt(a);
+            if a.hero == Ghoul {
+                if a.buttons.tap[C] {
+                    self.master.aim_hunt(a);
+                }
+                if a.buttons.tap[Q] {
+                    self.master.aim_leap(a, combat.skills.ground);
+                }
+                if a.buttons.tap[E] && a.target.is_none() {
+                    if let Some(p) = combat.skills.ground.filter(|&p| dist(p, a.p) > 0.1) {
+                        a.aim = towards(a.p, p);
+                    }
+                }
             }
             a.recovery_input();
         }

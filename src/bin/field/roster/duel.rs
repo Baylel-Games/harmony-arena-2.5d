@@ -512,6 +512,10 @@ impl<const N: usize> Contest<N> {
                 keys.mv = O;
                 keys.hero.dash = false;
                 keys.hero.jump = false;
+                if f.roster.hero() == Ghoul {
+                    keys.skills[0] = false;
+                    f.roster.master.cancel_leap();
+                }
                 if f.roster.hero() == Colossus {
                     keys.secondary = false;
                 }

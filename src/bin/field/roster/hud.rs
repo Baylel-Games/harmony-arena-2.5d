@@ -135,7 +135,7 @@ impl Hero {
             Elder => "Steer E with the mouse. Press E again to burrow to the tip.",
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
             Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
-            Ghoul => "RMB summons Frostbone. Mark a foe with C, then strike with LMB.",
+            Ghoul => "Pounce with Q, then aim E through the pack. RMB calls Frostbone.",
             Varek => "RMB pulls foes in. Shift follows WASD or aim.",
         }
     }
@@ -222,8 +222,8 @@ impl Hero {
                 "Spread Wings",
             ],
             Ghoul => [
-                "Rake", "Call / Recall", "Hunt", "Black Grasp",
-                "Homecoming", "Death Wail", "Shadow", "Double Jump",
+                "Rake", "Call / Recall", "Hunt", "Pounce",
+                "Grave Swarm", "Death Wail", "Shadow", "Double Jump",
             ],
             Varek => [
                 "Chain Lash",
@@ -243,11 +243,11 @@ impl Hero {
         (match self {
             Ghoul => [
                 "Hold to alternate claws. Deal 17 damage in a 150 degree arc.",
-                "Summon or recall Frostbone (200 HP). Returns 12s after death.",
+                "Summon or recall a fast, ranged Frostbone (200 HP). Revives in 12s.",
                 "Mark a hero for 4s. Frostbone pursues them. Your first claw deals +5.",
-                "Root foes near your aim point after 0.45s.",
-                "Rise and call ten Voidbones inward. Up to three hits per target.",
-                "After a breath, stun nearby enemies and deal four pulses of damage.",
+                "Leap to a target within 360. Deal 17 damage and slow by 70% for 2s.",
+                "Send a wave toward the cursor. Deal 20 damage plus 6 over 1.35s.",
+                "Stun foes within 320 for 1.65s. Four waves deal 4 damage each.",
                 "Sink for one second of immunity and move 25% faster.",
                 "Press Space again in the air for a second jump.",
             ],

@@ -4,7 +4,9 @@ use super::*;
 use crate::ghoul_kit as kit;
 
 use crate::ghoul_visuals::{fx, Burst, Imp, Kind, State, Visuals};
-use kit::GUARD_HP;
+use kit::{GUARD_HP, POUNCE, SWARM};
+
+const BOLT_RANGE: f32 = 360.;
 
 const SOUL: Tint = [90, 233, 239];
 
@@ -29,11 +31,56 @@ pub(super) struct Guardian {
     swing: Option<(usize, f32)>,
 }
 
+#[derive(Clone, Copy)]
+struct Bolt {
+    origin: V,
+    axis: V,
+    distance: f32,
+}
+
+impl Bolt {
+    // At most one bolt can be in flight. Its lifetime is shorter than
+    // Frostbone's attack cooldown, which also survives Recall.
+    fn advance(&mut self, a: &mut Arena, bursts: &mut Vec<Burst>) -> bool {
+        let start = pt(offset(self.origin, self.axis, self.distance), 39.);
+        self.distance = (self.distance + 560. * STEP).min(BOLT_RANGE);
+        let end = pt(offset(self.origin, self.axis, self.distance), 39.);
+        let (p, hit, blocked) = a.trace_shot(start, end, 8.);
+        let tail = pt(offset(xy(p), self.axis, -self.distance.min(37.)), p[2]);
+        a.fx.streak(tail, p, 4., SOUL, 0.9);
+        a.fx.orb(p, 9., ICE, 1.);
+        a.fx.star(p, 13., SOUL, 0.8);
+        a.fx.glow(p, SOUL, 0.6);
+        if let Some(i) = hit {
+            let strike = Strike::touch(self.axis)
+                .from(self.origin)
+                .sounding(HitSound::Hound);
+            // Keep the summon as the source for blocks and reflected damage.
+            if a.dueling && a.hero_target(i) {
+                a.sapling_hit[0] = Some((i, self.origin, 12.));
+                a.hit_feedback(i, 12., ICE, strike);
+            } else {
+                a.strike(i, 12., ICE, strike);
+            }
+            bursts.push(Burst::new(xy(p), p[2], Kind::Punch));
+            return false;
+        }
+        if blocked || self.distance >= BOLT_RANGE {
+            bursts.push(Burst::new(xy(p), p[2], Kind::Fizzle));
+            return false;
+        }
+        true
+    }
+}
+
 #[derive(Clone, Default)]
 pub(super) struct Master {
     cast: Option<Cast>,
     right: bool,
     pending_hunt: Option<usize>,
+    pending_leap: Option<usize>,
+    bolt: Option<Bolt>,
+    wave_hits: crate::HitMask,
     mark: Option<usize>,
     hunt: f32,
     bonus: bool,
@@ -83,7 +130,27 @@ impl Roster {
         let m = &self.master;
         self.ghoul_visuals().effects(sc, assets);
         for (i, foe) in a.foes.iter().enumerate() {
-            if foe.p != duel::ABSENT && !foe.hidden && !foe.structure {
+            if foe.p == duel::ABSENT || foe.hidden {
+                continue;
+            }
+            if foe.burn.signature() != 0 {
+                for j in 0..3 {
+                    let t = (a.time * 2.2 + j as f32 / 3.).fract();
+                    let p = offset(foe.p, polar(4. * a.time + 2.1 * j as f32), 20.);
+                    fx::particle(
+                        sc,
+                        assets,
+                        "fx-mote",
+                        p,
+                        foe.z + 7. + t * 43.,
+                        0.,
+                        1.25 - t * 0.6,
+                        SOUL,
+                        1. - t,
+                    );
+                }
+            }
+            if !foe.structure {
                 // The roster already draws shared stun stars.
                 fx::target(sc, assets, foe.p, foe.net, 0., m.mark == Some(i), a.time);
             }
@@ -96,7 +163,28 @@ impl Roster {
             }
         }
         for r in &m.runners {
-            r.draw(sc, assets, &a.fx);
+            if r.age < 0. {
+                continue;
+            }
+            let start = sc.objects.len();
+            r.draw(sc, assets, &a.fx, kit::SWARM_SPEED);
+            if matches!(r.state, State::Running) {
+                let rise = kit::smooth(0., 0.15, r.age);
+                for body in &mut sc.objects[start..] {
+                    body.alt -= 38. * (1. - rise);
+                }
+                fx::particle(
+                    sc,
+                    assets,
+                    "fx-seal",
+                    r.pos,
+                    1.,
+                    r.yaw + a.time * 2.,
+                    0.44 + 0.32 * (1. - rise),
+                    SOUL,
+                    0.66 - 0.35 * rise,
+                );
+            }
         }
     }
 
@@ -129,6 +217,7 @@ impl Roster {
             if g.hp <= 0. {
                 self.master.bursts.push(Burst::new(g.p, 22., Kind::Blast));
                 self.master.pet = None;
+                self.master.bolt = None;
                 self.a.cd[B] = 12.;
                 self.a.total[B] = 12.;
             }
@@ -155,7 +244,59 @@ impl Master {
             .min_by(|&i, &j| dist(a.goal, a.foes[i].p).total_cmp(&dist(a.goal, a.foes[j].p)));
     }
 
+    pub(super) fn aim_leap(&mut self, a: &Arena, cursor: Option<V>) {
+        if a.target.is_none() && cursor.is_none() {
+            self.pending_leap = None;
+            return;
+        }
+        self.pending_leap = a
+            .foes
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                f.p != duel::ABSENT && !f.hidden && !f.structure && dist(a.goal, f.p) <= 48.
+            })
+            .min_by(|(_, x), (_, y)| dist(a.goal, x.p).total_cmp(&dist(a.goal, y.p)))
+            .map(|(i, _)| i);
+    }
+
+    pub(super) fn retire_target(&mut self, slot: usize) {
+        self.wave_hits &= !(1 << slot);
+        if self.mark == Some(slot) {
+            self.mark = None;
+            self.bonus = false;
+            self.hunt = 0.;
+        }
+        if self.pending_hunt == Some(slot) {
+            self.pending_hunt = None;
+        }
+        if self.pending_leap == Some(slot) {
+            self.pending_leap = None;
+        }
+        if let Some(c) = &mut self.cast {
+            if c.victim == Some(slot) {
+                c.victim = None;
+            }
+        }
+        if let Some(g) = &mut self.pet {
+            if g.swing.is_some_and(|(i, _)| i == slot) {
+                g.swing = None;
+            }
+        }
+    }
+
+    pub(super) fn cancel_leap(&mut self) {
+        self.pending_leap = None;
+        if self
+            .cast
+            .is_some_and(|c| c.clip == POUNCE && c.age < kit::LAND)
+        {
+            self.cast = None;
+        }
+    }
+
     pub(super) fn interrupt(&mut self) {
+        self.pending_leap = None;
         self.pending_hunt = None;
         self.cast = None;
     }
@@ -166,6 +307,15 @@ impl Master {
         add(self.right as u32 | ((self.bonus as u32) << 1));
         add(q(self.hunt));
         add(self.pending_hunt.map_or(0, |i| i as u32 + 1));
+        add(self.pending_leap.map_or(0, |i| i as u32 + 1));
+        for shift in [0, 32, 64, 96] {
+            add((self.wave_hits >> shift) as u32);
+        }
+        if let Some(b) = self.bolt {
+            for v in [b.origin[0], b.origin[1], b.axis[0], b.axis[1], b.distance] {
+                add(q(v));
+            }
+        }
         add(self.mark.map_or(0, |i| i as u32 + 1));
         if let Some(c) = self.cast {
             add(c.clip as u32);
@@ -185,24 +335,10 @@ impl Master {
             }
         }
         for r in &self.runners {
-            for v in [
-                r.pos[0],
-                r.pos[1],
-                r.goal[0],
-                r.goal[1],
-                if matches!(r.state, State::Running) {
-                    0.
-                } else {
-                    r.age
-                },
-            ] {
+            for v in [r.pos[0], r.pos[1], r.goal[0], r.goal[1], r.age] {
                 add(q(v));
             }
-            add(if let State::Hit(i) = r.state {
-                i as u32 + 1
-            } else {
-                0
-            });
+            add(matches!(r.state, State::Running) as u32);
         }
     }
 
@@ -237,6 +373,26 @@ impl Master {
             };
             goal = a.foes[i].p;
         }
+        if slot == Q {
+            victim = self.pending_leap.take().filter(|&i| {
+                let f = a.foes[i];
+                f.p != duel::ABSENT && !f.hidden && !f.structure
+            });
+            let Some(i) = victim else {
+                a.reject_cast("NO TARGET");
+                return;
+            };
+            goal = a.foes[i].p;
+            if dist(a.p, goal) > kit::POUNCE_RANGE {
+                a.reject_cast("OUT OF RANGE");
+                return;
+            }
+            if !a.clear(a.p, goal) {
+                a.reject_cast("BLOCKED");
+                return;
+            }
+            self.bursts.push(Burst::new(a.p, 2., Kind::Dust));
+        }
         let clip = match slot {
             L => {
                 self.right = !self.right;
@@ -248,8 +404,8 @@ impl Master {
             }
             B => 3,
             C => 4,
-            Q => 5,
-            E => 6,
+            Q => POUNCE,
+            E => SWARM,
             SHIFT => 7,
             R => 9,
             _ => unreachable!(),
@@ -261,9 +417,6 @@ impl Master {
         } else {
             facing(a.aim)
         };
-        if slot == Q {
-            goal = limited(a.p, goal, 320.);
-        }
         if slot == B {
             goal = a
                 .walls
@@ -279,8 +432,8 @@ impl Master {
             "RAKE",
             "FROSTBONE",
             "HUNT",
-            "BLACK GRASP",
-            "HOMECOMING",
+            "POUNCE",
+            "GRAVE SWARM",
             "DEATH WAIL",
             "SHADOW",
         ][slot];
@@ -330,7 +483,12 @@ impl Master {
             }
         }
         if let Some(g) = &mut self.pet {
-            g.step(a, self.mark, &mut self.bursts);
+            g.step(a, self.mark, &mut self.bolt);
+        }
+        if let Some(bolt) = &mut self.bolt {
+            if !bolt.advance(a, &mut self.bursts) {
+                self.bolt = None;
+            }
         }
         self.swarm(a);
     }
@@ -388,42 +546,10 @@ impl Master {
                     a.fx.streak(a.socket(1), a.foes[i].body(37.), 2., SOUL, 0.9);
                 }
             }
-            5 => {
-                if cross_at(t, 0.45) && a.clear(a.p, c.goal) {
-                    self.bursts.push(Burst::new(c.goal, 4., Kind::Root));
-                    for i in 0..a.foes.len() {
-                        let f = a.foes[i];
-                        if dist(f.p, c.goal) <= 68. && f.z < 45. && a.clear(c.goal, f.p) {
-                            if !f.structure {
-                                a.foes[i].net = f.net.max(1.1);
-                            }
-                            a.hit(i, 15., SOUL);
-                        }
-                    }
-                }
-            }
-            6 => {
-                (a.z, a.yaw) = kit::swarm_transform(c.yaw, t);
-                if cross_at(t, 0.59) {
-                    self.runners.clear();
-                    for i in 0..10 {
-                        let theta = c.yaw + TAU * i as f32 / 10.;
-                        let p = a.reach(a.p, polar(theta), kit::RING, 2.);
-                        self.runners.push(Imp {
-                            pos: p,
-                            goal: a.p,
-                            yaw: theta + PI,
-                            phase: (i as f32 * 0.382).fract(),
-                            state: State::Running,
-                            age: 0.,
-                        });
-                        self.bursts.push(Burst::new(p, 2., Kind::Dust));
-                    }
-                }
-                if cross_at(t, 2.05) {
-                    self.bursts.push(Burst::new(a.p, 2., Kind::Punch));
-                    a.land_now();
-                }
+            POUNCE => self.pounce(a, c),
+            SWARM if cross_at(t, 0.13) => {
+                self.bursts.push(Burst::new(a.p, 2., Kind::Eruption));
+                self.send_swarm(a, c.yaw);
             }
             7 => {
                 let sink = kit::smooth(0.05, 0.24, t) * (1. - kit::smooth(1.24, 1.47, t));
@@ -447,7 +573,7 @@ impl Master {
                         .push(Burst::new(xy(mouth), mouth[2], Kind::Voice));
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
-                        if dist(f.p, a.p) <= 180. && !f.structure && a.clear(a.p, f.p) {
+                        if dist(f.p, a.p) <= kit::WAIL_RADIUS && !f.structure && a.clear(a.p, f.p) {
                             a.foes[i].stun = f.stun.max(2.25 - t);
                             a.hit(i, 4., SOUL);
                         }
@@ -458,76 +584,134 @@ impl Master {
         }
     }
 
-    fn swarm(&mut self, a: &mut Arena) {
-        for j in 0..self.runners.len() {
-            let mut r = self.runners[j];
-            r.age += STEP;
-            if matches!(r.state, State::Running) {
-                let forward = polar(r.yaw);
-                let left = dist(r.pos, r.goal);
-                let step = (kit::RUSH * STEP).min(left);
-                let next = offset(r.pos, forward, step);
-                let hit = a
-                    .foes
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, f)| f.p != duel::ABSENT && f.z < 40.)
-                    .filter_map(|(i, f)| {
-                        let radius = kit::IMP_RADIUS
-                            + match f.form {
-                                Some(Colossus) => 33.,
-                                Some(Elder | Ghoul) => 24.,
-                                _ => 15.,
-                            };
-                        let d = kit::contact(r.pos, forward, step, f.p, radius)?;
-                        let p = offset(r.pos, forward, d);
-                        a.clear(p, f.p).then_some((i, p, d))
-                    })
-                    .min_by(|x, y| x.2.total_cmp(&y.2));
-                if let Some((i, p, _)) = hit {
-                    r.pos = p;
-                    r.state = State::Hit(i);
-                    r.age = STEP;
-                    if self
-                        .runners
-                        .iter()
-                        .filter(|o| matches!(o.state, State::Hit(n) if n == i))
-                        .count()
-                        < 3
-                    {
-                        a.strike(
-                            i,
-                            12.,
-                            SOUL,
-                            Strike::touch(forward).from(p).sounding(HitSound::Meteor),
-                        );
-                    }
-                    let core = a.fx.socket("imp-burst", 0., pt(p, 0.), r.yaw, 1., 0);
-                    self.bursts.push(Burst::new(xy(core), core[2], Kind::Blast));
-                } else if left <= step || !a.free(next, 2.) {
-                    r.state = State::Fading;
-                    r.age = STEP;
-                    self.bursts.push(Burst::new(r.pos, 7., Kind::Fizzle));
-                } else {
-                    r.pos = next;
-                    r.phase = (r.phase + step / kit::IMP_STRIDE).fract();
-                }
-            }
-            self.runners[j] = r;
+    fn pounce(&mut self, a: &mut Arena, c: Cast) {
+        if c.age >= kit::LAND + STEP {
+            a.set(
+                "gh-left",
+                0.46 + 0.54 * sat((c.age - kit::LAND) / (kit::LENGTH[POUNCE] - kit::LAND)),
+            );
+            return;
         }
-        // Keep early contacts in the per-cast hit cap until the last imp fades.
-        if self
-            .runners
-            .iter()
-            .all(|r| !matches!(r.state, State::Running) && r.age >= kit::POP)
-        {
-            self.runners.clear();
+        let u = sat(c.age / kit::LAND);
+        let victim = c.victim.filter(|&i| {
+            let f = a.foes[i];
+            !f.hidden && f.p != duel::ABSENT && !f.structure
+        });
+        let goal = victim.map_or(c.goal, |i| a.foes[i].p);
+        let axis = towards(a.p, goal);
+        let before = a.p;
+        // Recompute the landing point while the victim moves, but never
+        // follow a teleport across the map or phase through solid terrain.
+        let remaining = (kit::LAND + STEP - c.age).max(STEP);
+        let step = (dist(before, goal) - 42.).max(0.) * STEP / remaining;
+        a.move_by(mul(axis, step.min(1800. * STEP)));
+        a.vz = 0.;
+        a.z = 4. * 62. * u * (1. - u);
+        a.set("gh-jump", u);
+        a.fx.streak(
+            pt(offset(before, axis, -24.), a.z + 27.),
+            pt(a.p, a.z + 34.),
+            4.,
+            SOUL,
+            0.8,
+        );
+        if let Some(i) = victim {
+            a.fx.ring(goal, 28. + 16. * (1. - u), SOUL, 0.85);
+            if cross_at(c.age, kit::LAND)
+                && dist(a.p, goal) <= 77.
+                && a.foes[i].z < 82.
+                && a.clear(a.p, goal)
+            {
+                a.foes[i].hinder(0.70, 2.);
+                a.hit(i, 17., SOUL);
+                self.bursts.push(Burst::new(goal, 35., Kind::Hit));
+            }
+        }
+        if cross_at(c.age, kit::LAND) {
+            a.land_now();
+            self.bursts.push(Burst::new(a.p, 2., Kind::Dust));
+        }
+    }
+
+    fn send_swarm(&mut self, a: &Arena, yaw: f32) {
+        self.wave_hits = 0;
+        self.runners.clear();
+        let forward = polar(yaw);
+        // Two staggered ranks. Only the emergence line belongs to the
+        // caster. Once released each lane travels independently of the hero.
+        for rank in 0..2 {
+            for lane in -3..=3 {
+                let lateral = lane as f32 * 33. + (rank as f32 - 0.5) * 13.;
+                let pos = offset(a.p, side(forward), lateral);
+                if !a.free(pos, 2.) || !a.clear(a.p, pos) {
+                    continue;
+                }
+                self.runners.push(Imp {
+                    pos,
+                    goal: offset(pos, forward, kit::SWARM_RANGE),
+                    yaw,
+                    state: State::Running,
+                    phase: ((lane + 3 + rank * 7) as f32 * 0.382).fract(),
+                    age: -0.16 * rank as f32,
+                });
+            }
+        }
+    }
+
+    fn swarm(&mut self, a: &mut Arena) {
+        for r in &mut self.runners {
+            r.age += STEP;
+            if r.age < 0. || !matches!(r.state, State::Running) {
+                continue;
+            }
+            let forward = polar(r.yaw);
+            let left = dist(r.pos, r.goal);
+            let step = (kit::SWARM_SPEED * STEP).min(left);
+            let next = offset(r.pos, forward, step);
+            let blocked = !a.free(next, 2.);
+            for i in 0..a.foes.len() {
+                let f = a.foes[i];
+                if f.p == duel::ABSENT || self.wave_hits & (1 << i) != 0 || f.z >= 60. {
+                    continue;
+                }
+                let radius = kit::IMP_RADIUS + 15. * f.scale.max(1.);
+                let Some(d) = kit::contact(r.pos, forward, step, f.p, radius) else {
+                    continue;
+                };
+                let p = offset(r.pos, forward, d);
+                if dot(sub(r.goal, f.p), forward) > kit::SWARM_RANGE || !a.clear(p, f.p) {
+                    continue;
+                }
+                // A wave pierces the entire pack, but overlapping lanes and
+                // the trailing rank share a single hit and three decay ticks.
+                self.wave_hits |= 1 << i;
+                a.foes[i].burn.refresh();
+                a.strike(
+                    i,
+                    20.,
+                    SOUL,
+                    Strike::touch(forward).from(p).sounding(HitSound::Meteor),
+                );
+                self.bursts.push(Burst::new(f.p, 24., Kind::Blast));
+            }
+            if blocked || left <= step {
+                r.state = State::Fading;
+                r.age = STEP;
+                self.bursts.push(Burst::new(r.pos, 7., Kind::Fizzle));
+            } else {
+                r.pos = next;
+                r.phase = (r.phase + step / kit::IMP_STRIDE).fract();
+            }
+        }
+        self.runners.retain(|r| !r.finished());
+        if self.runners.is_empty() {
+            self.wave_hits = 0;
         }
     }
 }
 
 impl Guardian {
-    fn step(&mut self, a: &mut Arena, mark: Option<usize>, bursts: &mut Vec<Burst>) {
+    fn step(&mut self, a: &mut Arena, mark: Option<usize>, bolt: &mut Option<Bolt>) {
         dec(&mut self.cooldown);
         dec(&mut self.flash);
         dec(&mut self.rise);
@@ -540,25 +724,17 @@ impl Guardian {
             let t = age + STEP;
             pose = ("be-punch", sat(t / kit::PUNCH));
             if cross_at(t, kit::CONTACT) {
-                let fist = offset(self.p, polar(self.yaw), 75.);
-                if let Some(f) = a
-                    .foes
-                    .get(i)
-                    .copied()
-                    .filter(|f| f.z < 79. && dist(f.p, fist) <= 37. && a.clear(self.p, f.p))
-                {
-                    let strike = Strike::touch(sub(f.p, self.p))
-                        .from(self.p)
-                        .sounding(HitSound::Hound);
-                    if a.dueling && a.hero_target(i) {
-                        a.sapling_hit[0] = Some((i, self.p, 12.));
-                        a.hit_feedback(i, 12., ICE, strike);
-                    } else {
-                        a.strike(i, 12., ICE, strike);
+                let f = a.foes[i];
+                if !f.hidden && f.p != duel::ABSENT && a.clear(self.p, f.p) {
+                    let axis = towards(self.p, f.p);
+                    if axis != O {
+                        self.yaw = facing(axis);
                     }
-                    let hand =
-                        a.fx.socket("be-punch", pose.1, pt(self.p, 0.), self.yaw, 1., 1);
-                    bursts.push(Burst::new(xy(hand), hand[2], Kind::Punch));
+                    *bolt = Some(Bolt {
+                        origin: self.p,
+                        axis: polar(self.yaw),
+                        distance: 0.,
+                    });
                 }
             }
             self.swing = (t < kit::PUNCH).then_some((i, t));
@@ -567,7 +743,7 @@ impl Guardian {
                 a.foes
                     .iter()
                     .enumerate()
-                    .filter(|(_, f)| !f.hidden && dist(f.p, a.p) <= 210.)
+                    .filter(|(_, f)| !f.hidden && dist(f.p, a.p) <= 420.)
                     .min_by(|(_, x), (_, y)| dist(x.p, self.p).total_cmp(&dist(y.p, self.p)))
                     .map(|(i, _)| i)
             });
@@ -579,19 +755,19 @@ impl Guardian {
                 if len(axis) > 0. {
                     self.yaw = facing(axis);
                 }
-                if (53. ..=88.).contains(&d) && a.clear(self.p, p) {
+                if d <= 320. && a.clear(self.p, p) {
                     if self.cooldown <= 0. {
                         self.cooldown = 1.5;
                         self.swing = Some((i, 0.));
                     }
                     goal = self.p;
                 } else {
-                    goal = offset(p, polar(self.yaw), -75.);
+                    goal = p;
                 }
             }
             let d = dist(self.p, goal);
             if d > 4. {
-                let speed = kit::STRIDE / 0.66 + (d - 105.).clamp(0., 118.);
+                let speed = 260. + (d - 105.).clamp(0., 100.);
                 let delta = mul(towards(self.p, goal), (speed * STEP).min(d));
                 if target.is_none() {
                     self.yaw = facing(delta);

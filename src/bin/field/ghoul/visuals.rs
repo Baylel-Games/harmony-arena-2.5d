@@ -111,7 +111,7 @@ impl Visuals<'_> {
             [self.action as f32, self.elapsed, self.yaw, self.shadow],
             [self.goal[0], self.goal[1], self.summon[0], self.summon[1]],
             pet.map_or([0.; 4], |(p, flash)| [p[0], p[1], 1., flash]),
-            [eye[0], eye[1], eye[2], 0.],
+            [eye[0], eye[1], eye[2], WAIL_RADIUS],
             [claw[0], claw[1], claw[2], rake],
             hit,
         ]
@@ -121,7 +121,11 @@ impl Visuals<'_> {
 #[derive(Clone, Copy)]
 pub(crate) enum State {
     Running,
-    // Preserve the victim for the entire cast, even after the visual fades.
+    // The scripted courtyard films retain the original one-shot explosions.
+    #[cfg_attr(
+        not(all(feature = "ghoul", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     Hit(usize),
     Fading,
 }
@@ -145,7 +149,7 @@ impl Imp {
         }
     }
 
-    pub(crate) fn draw(&self, sc: &mut Scene, a: &Assets, socket: &dyn Sockets) {
+    pub(crate) fn draw(&self, sc: &mut Scene, a: &Assets, socket: &dyn Sockets, speed: f32) {
         if self.finished() {
             return;
         }
@@ -207,9 +211,9 @@ impl Imp {
                 State::Running => {
                     // Each mote stays in world space while the runner
                     // pulls away, then floats up and evaporates.
-                    let t = (k as f32 + (imp.age * RUSH / 8.).fract()) * 0.25;
+                    let t = (k as f32 + (imp.age * speed / 8.).fract()) * 0.25;
                     let back = 32. * t;
-                    if back > RUSH * imp.age {
+                    if back > speed * imp.age {
                         continue;
                     }
                     let origin = sub(imp.pos, mul(forward, back));

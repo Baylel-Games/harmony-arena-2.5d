@@ -462,7 +462,7 @@ impl Practice {
                     );
                     self.burst([x, y], 1., Kind::Dust);
                 }
-                self.burst(self.goal, 4., Kind::Root);
+                self.burst(self.goal, 4., Kind::Eruption);
                 for i in 0..2 {
                     if len(sub(self.goal, self.foes[i].pos)) <= 68. && self.foes[i].hp > 0. {
                         self.foes[i].root = 1.1;
@@ -495,7 +495,7 @@ impl Practice {
                     self.burst([x, y], h, Kind::Voice)
                 }
                 for i in 0..2 {
-                    if len(sub(self.pos, self.foes[i].pos)) <= 180. && self.foes[i].hp > 0. {
+                    if len(sub(self.pos, self.foes[i].pos)) <= WAIL_RADIUS && self.foes[i].hp > 0. {
                         self.foes[i].stun = 2.25 - t;
                         if pulse {
                             self.damage(i, 4.)

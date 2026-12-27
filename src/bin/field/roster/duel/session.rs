@@ -826,7 +826,10 @@ impl Game {
             let keep_bell = roster.hero() == Varek
                 && self.input.buttons & (VOTE | TAP_MASK) == 1 << R
                 && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
-            if keep_primary || keep_toss || keep_bell {
+            let keep_ghoul = roster.hero() == Ghoul
+                && self.input.buttons & ((1 << Q) | (1 << E) | (1 << C)) != 0
+                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+            if keep_primary || keep_toss || keep_bell || keep_ghoul {
                 next.point = self.input.point;
                 next.heading = self.input.heading;
                 next.buttons = (next.buttons & !(AIM | LOCK)) | (self.input.buttons & (AIM | LOCK));
@@ -3165,6 +3168,30 @@ mod menu_tests {
                 assert_eq!(a.ice_wall.target(HOME, axis), Some(slot), "{angle} {slot}");
                 assert!(cmd.keys().primary);
             }
+        }
+    }
+
+    #[test]
+    fn ghoul_keeps_the_pressed_target_and_direction_until_the_wire_tick() {
+        let (mut g, _) = start_game();
+        let mut m = Match::new(art(), [Ghoul, Scorch], 0).unwrap();
+        let target = add(HOME, [193., 37.]);
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.stage([HOME, target]);
+        for slot in [Q, E, C] {
+            let k = kit_tests::at(slot, target).keys();
+            g.input = Command::default();
+            g.aim.heading = Some(towards(HOME, target));
+            g.aim.point = Some(target);
+            g.aim.lock = slot != E;
+            g.gather(&m, &k, 0.);
+            g.aim.point = Some(add(HOME, [-200., 30.]));
+            g.aim.lock = !g.aim.lock;
+            g.gather(&m, &Keys::default(), 0.);
+            let cmd = Command::decode(g.input.encode(7, 0, 0), 7).unwrap().0;
+            assert_ne!(cmd.buttons & (1 << slot), 0);
+            assert_eq!(cmd.buttons & LOCK != 0, slot != E);
+            assert_eq!(add(HOME, cmd.point.map(|d| d as f32 / POINT_SCALE)), target);
         }
     }
 

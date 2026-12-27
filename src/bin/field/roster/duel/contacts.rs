@@ -257,6 +257,7 @@ fn bind<const N: usize>(
                     f.roster.voids.retire_target(slot);
                     f.roster.light.retire_target(slot);
                     f.roster.varek.retire_target(slot);
+                    f.roster.master.retire_target(slot);
                     f.ward.stunned[slot] = 0.;
                     f.combat.fire.retire_target(slot, ABSENT);
                     if f.combat.target == Some(slot) {
@@ -285,6 +286,7 @@ fn bind<const N: usize>(
             f.ward.hidden_targets |= 1 << slot;
             f.combat.fire.retire_target(slot, ABSENT);
             f.roster.varek.retire_target(slot);
+            f.roster.master.retire_target(slot);
             continue;
         };
         target.p = b.p;

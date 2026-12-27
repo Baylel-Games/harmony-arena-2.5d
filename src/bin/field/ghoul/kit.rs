@@ -1,10 +1,17 @@
 //! Common timing, hit geometry and clips for practice and live matches.
 use super::{TAU, V};
-// Action IDs are shared with the floor shader and the HUD.
-pub(crate) const LENGTH: [f32; 11] = [
-    0., 0.64, 0.64, 0.76, 0.60, 0.82, 2.2, 1.50, 0.78, 2.65, 0.38,
+// Action IDs are shared with the floor shader and the HUD. The original
+// courtyard films still use clips 5 and 6 for their scripted choreography.
+pub(crate) const POUNCE: usize = 11;
+pub(crate) const SWARM: usize = 12;
+pub(crate) const POUNCE_RANGE: f32 = 360.;
+pub(crate) const LAND: f32 = 0.22;
+pub(crate) const SWARM_RANGE: f32 = 460.;
+pub(crate) const WAIL_RADIUS: f32 = 320.;
+pub(crate) const LENGTH: [f32; 13] = [
+    0., 0.64, 0.64, 0.76, 0.60, 0.82, 2.2, 1.50, 0.78, 2.65, 0.38, 0.38, 0.52,
 ];
-pub(crate) const CLIPS: [&str; 11] = [
+pub(crate) const CLIPS: [&str; 13] = [
     "gh-idle",
     "gh-left",
     "gh-right",
@@ -16,6 +23,8 @@ pub(crate) const CLIPS: [&str; 11] = [
     "gh-jump",
     "gh-scream",
     "gh-hit",
+    "gh-jump",
+    "gh-point",
 ];
 pub(crate) fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let u = ((x - a) / (b - a)).clamp(0., 1.);
@@ -47,7 +56,8 @@ pub(crate) const STRIDE: f32 = 110.;
 pub(crate) const PET_RADIUS: f32 = 17.;
 pub(crate) const IMP_STRIDE: f32 = 64.;
 pub(crate) const IMP_RADIUS: f32 = 14.;
-pub(crate) const RING: f32 = 280.;
+pub(crate) const SWARM_SPEED: f32 = 340.;
+#[cfg(all(feature = "ghoul", not(target_arch = "wasm32")))]
 pub(crate) const RUSH: f32 = 260.;
 pub(crate) const POP: f32 = 0.27;
 pub(crate) const FADE: f32 = 0.15;
