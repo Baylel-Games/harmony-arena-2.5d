@@ -30,6 +30,7 @@ struct Globals {
   tiles: vec4<f32>,       // the ground's tile layer: the map's corner x, y in the world, px along a tile (0: none), tiles in a row of the sheet
   tiles2: vec4<f32>,      // cells across and down the map, tiles on the sheet
   shadow: vec4<f32>,      // px either side of a ground shadow's edge that are dithered (0: a hard edge)
+  player_fx: array<array<vec4<f32>, 7>, 6>,
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var colour_tex: texture_2d<f32>;

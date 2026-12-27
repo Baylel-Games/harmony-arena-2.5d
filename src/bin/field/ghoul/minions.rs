@@ -20,7 +20,7 @@ impl Pet {
     pub fn new(pos: V, yaw: f32) -> Self {
         Self {
             pos,
-            hp: 150.,
+            hp: GUARD_HP,
             yaw,
             emerge: RISE,
             flash: 0.,
@@ -55,34 +55,6 @@ impl Pet {
             ("be-punch", age / PUNCH, false)
         } else {
             ("be-idle", (time / 2.4).fract(), true)
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum State {
-    Running,
-    // Preserve the victim for the entire cast, even after the visual fades.
-    Hit(usize),
-    Fading,
-}
-
-#[derive(Clone, Copy)]
-pub(super) struct Imp {
-    pub pos: V,
-    yaw: f32,
-    goal: V,
-    state: State,
-    age: f32,
-    phase: f32,
-}
-
-impl Imp {
-    fn finished(self) -> bool {
-        match self.state {
-            State::Running => false,
-            State::Hit(_) => self.age >= POP,
-            State::Fading => self.age >= FADE,
         }
     }
 }
@@ -155,7 +127,7 @@ impl Practice {
                     .pan(Cue::Stomp, (pet.pos[0] - self.pos[0]) / 400.);
                 for sole in [2, 3] {
                     let [x, y, _] =
-                        self.socket("be-emerge", 0.65, false, sole, pet.pos, 0., pet.yaw);
+                        self.joint("be-emerge", 0.65, false, sole, pet.pos, 0., pet.yaw);
                     self.burst([x, y], 1., Kind::Dust);
                 }
             }
@@ -168,7 +140,7 @@ impl Practice {
             if age < CONTACT && next >= CONTACT {
                 let target = self.foes[i].pos;
                 let [x, y, z] =
-                    self.socket("be-punch", CONTACT / PUNCH, false, 1, pet.pos, 0., pet.yaw);
+                    self.joint("be-punch", CONTACT / PUNCH, false, 1, pet.pos, 0., pet.yaw);
                 // Keep the 75-unit gameplay reach independent of the baked
                 // knuckle's small sideways offset. Light follows the knuckle.
                 let fist = add(pet.pos, mul(dir(pet.yaw), 75.));
@@ -246,7 +218,7 @@ impl Practice {
         // The heels plant at phases .2975 and .7975 in minions.mjs.
         for (plant, sole) in [(0.2975, 3), (0.7975, 2)] {
             if pet.gait < plant && cycle >= plant {
-                let [x, y, _] = self.socket("be-run", cycle, true, sole, pet.pos, 0., pet.yaw);
+                let [x, y, _] = self.joint("be-run", cycle, true, sole, pet.pos, 0., pet.yaw);
                 self.sounds.pan(Cue::Stomp, (x - self.pos[0]) / 400.);
                 self.burst([x, y], 1., Kind::Dust);
             }
@@ -305,7 +277,7 @@ impl Practice {
             if prior < 3 {
                 self.damage(i, 12.);
             }
-            let [x, y, z] = self.socket("imp-burst", 0., false, 0, imp.pos, 0., imp.yaw);
+            let [x, y, z] = self.joint("imp-burst", 0., false, 0, imp.pos, 0., imp.yaw);
             self.burst([x, y], z, Kind::Blast);
             self.sounds
                 .pan(Cue::Blast, (imp.pos[0] - self.pos[0]) / 400.);
@@ -327,105 +299,19 @@ impl Practice {
             let (clip, u, looped) = pet.pose(self.time, &self.tracks);
             // A tiny roll on actor() makes Susuki clip buried slices at the floor.
             let z = -96. * (1. - smooth(0., 0.38, RISE - pet.emerge));
-            self.actor(sc, a, clip, u, looped, pet.pos, z, pet.yaw);
+            actor(sc, a, clip, u, looped, pet.pos, z, pet.yaw);
             if let Some(body) = sc.objects.last_mut() {
                 body.flash = pet.flash;
                 body.opacity = self.visibility(pet.pos, 110., 49.);
             }
             if let Some((_, age)) = pet.swing {
                 fx::trail(sc, a, age, 0.34, CONTACT, |when| {
-                    self.socket("be-punch", when / PUNCH, false, 1, pet.pos, 0., pet.yaw)
+                    self.joint("be-punch", when / PUNCH, false, 1, pet.pos, 0., pet.yaw)
                 });
             }
         }
-        for imp in self.imps.iter().filter(|imp| !imp.finished()) {
-            let (clip, u, opacity, flash) = match imp.state {
-                State::Running => ("imp-run", imp.phase, (imp.age / 0.08).min(1.), 0.),
-                State::Hit(_) => {
-                    let t = imp.age / POP;
-                    let flash = 0.3 * (1. - smooth(0., 0.23, t))
-                        + 0.86 * smooth(0.38, 0.65, t) * (1. - smooth(0.65, 1., t));
-                    ("imp-burst", t, 1. - smooth(0.65, 1., t), flash)
-                }
-                State::Fading => ("imp-burst", 0.4 * imp.age / FADE, 1. - imp.age / FADE, 0.),
-            };
-            self.actor(
-                sc,
-                a,
-                clip,
-                u,
-                matches!(imp.state, State::Running),
-                imp.pos,
-                0.,
-                imp.yaw,
-            );
-            if let Some(body) = sc.objects.last_mut() {
-                body.opacity = opacity;
-                body.flash = flash;
-            }
-            // Keep the ember on the belly through the leap, tuck and burst.
-            let running = matches!(imp.state, State::Running);
-            let [x, y, z] = self.socket(clip, u, running, 0, imp.pos, 0., imp.yaw);
-            let size = 1.15 + 0.15 * (imp.phase * TAU).cos() + flash;
-            particle(
-                sc,
-                a,
-                "fx-mote",
-                [x, y],
-                z - 3. * size,
-                imp.yaw,
-                size,
-                [75, 255, 225],
-                opacity,
-            );
-            particle(
-                sc,
-                a,
-                "fx-orb",
-                [x, y],
-                z - 7.,
-                imp.yaw,
-                0.46,
-                [33, 244, 218],
-                opacity * 0.26,
-            );
-
-            let forward = dir(imp.yaw);
-            for k in 0..4 {
-                let (at, h, fade) = match imp.state {
-                    State::Running => {
-                        // Each mote stays in world space while the runner
-                        // pulls away, then floats up and evaporates.
-                        let t = (k as f32 + (imp.age * RUSH / 8.).fract()) * 0.25;
-                        let back = 32. * t;
-                        if back > RUSH * imp.age {
-                            continue;
-                        }
-                        let origin = sub(imp.pos, mul(forward, back));
-                        let phase = imp.phase - back / IMP_STRIDE;
-                        let [x, y, h] = self.socket("imp-run", phase, true, 0, origin, 0., imp.yaw);
-                        ([x, y], h + 8. * t, 1. - t)
-                    }
-                    State::Hit(_) => {
-                        let angle = imp.yaw + TAU * (k as f32 * 0.25 + u * 0.45);
-                        let radius = 15. * (1. - smooth(0., 0.45, u)) + 27. * smooth(0.48, 1., u);
-                        let p = add([x, y], mul(dir(angle), radius));
-                        (p, z + radius * (k as f32 - 1.) * 0.43, 1. - u)
-                    }
-                    State::Fading => break,
-                };
-                particle(
-                    sc,
-                    a,
-                    "fx-mote",
-                    at,
-                    h,
-                    imp.yaw,
-                    0.38 + 0.38 * fade,
-                    [96, 245, 234],
-                    opacity * fade,
-                );
-            }
+        for imp in &self.imps {
+            imp.draw(sc, a, self);
         }
     }
 }

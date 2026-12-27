@@ -324,7 +324,7 @@ impl Fire {
         scene: &mut Scene,
         tilt: f32,
         shots: impl Iterator<Item = (Point, f32, combat::Fireball)>,
-    ) {
+    ) -> std::ops::Range<usize> {
         let rise = tilt.to_radians().cos();
         for (i, t) in self.heat.iter().enumerate() {
             let o = &mut scene.objects[self.base + i];
@@ -404,9 +404,12 @@ impl Fire {
                 ..Default::default()
             };
         }
+        let end = self.base + 2 + CAPACITY;
+        let free = end - slots.len()..end;
         for o in slots {
             o.opacity = 0.;
         }
+        free
     }
 }
 

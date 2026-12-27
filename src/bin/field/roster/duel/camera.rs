@@ -396,6 +396,19 @@ impl View {
                 ];
             }
         }
+        // Only visible casters contribute to the shared floor and air pass.
+        let mut count = 0;
+        for (i, p) in duel.players.iter().enumerate() {
+            if feet[i] != missing
+                && p.roster.hero() == Ghoul
+                && p.roster.a.hp > 0.
+                && duel.siege.as_ref().is_none_or(|map| !map.down(i))
+            {
+                g.player_fx[count] = p.roster.ghoul_lighting();
+                count += 1;
+            }
+        }
+        g.world[3] = count as f32;
         let packed = feet[1][0].round() + feet[1][1].round() * 2048.;
         g.ground2 = [feet[0][0], feet[0][1], -packed, 0.];
         if let Some(map) = &duel.siege {

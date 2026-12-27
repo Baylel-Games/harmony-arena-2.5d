@@ -1,7 +1,50 @@
 //! Master Ghoul in the real match loop. These commands are identical to the
 //! ones used by remote players, including the third enemy's fixed slot.
 use super::*;
+use crate::tests::art;
 use kit_tests::{at, game, play};
+
+#[test]
+fn master_ghoul_match_paints_the_authored_effects_without_changing_simulation() {
+    for (slot, frames, action, effect) in [
+        (L, 19, 1, "fx-laser"),
+        (B, 25, 3, "be-emerge"),
+        (C, 22, 4, "fx-seal"),
+        (Q, 31, 5, "gh-talon"),
+        (E, 50, 6, "imp-run"),
+        (R, 45, 9, "gh-echo"),
+    ] {
+        let (mut d, mut b) = game([Ghoul, Scorch], false, [O, [88., 0.]]);
+        let target = d.players[1].position;
+        play(&mut d, &mut b, 0, at(slot, target), frames);
+        let signature = d.signature();
+        let size = b.boards[0].objects.len();
+        let visible = |sc: &Scene, id: &str| {
+            let def = art().def(id).unwrap();
+            sc.objects
+                .iter()
+                .filter(|o| o.def == def && o.opacity > 0.)
+                .count()
+        };
+        let lights = d.players[0].roster.ghoul_lighting();
+        assert_eq!(lights[1][0], action as f32);
+        for _ in 0..2 {
+            d.players[0].paint(&mut b.boards[0], art());
+            let sc = &b.boards[0];
+            assert_eq!(sc.objects.len(), size);
+            assert!(visible(sc, "gh-flame") >= 6);
+            assert!(visible(sc, effect) > 0, "missing {effect}");
+            if slot == E {
+                assert_eq!(visible(sc, "imp-run"), 10);
+                assert!(visible(sc, "gh-swarm") > 1, "missing spinning afterimages");
+            }
+            assert_eq!(signature, d.signature());
+        }
+        play(&mut d, &mut b, 0, Command::default(), 255);
+        d.players[0].paint(&mut b.boards[0], art());
+        assert_eq!(visible(&b.boards[0], effect), 0, "stale {effect}");
+    }
+}
 
 fn battle() -> (Contest<6>, Stages<6>) {
     game(
@@ -23,15 +66,15 @@ fn master_ghoul_rake_and_hunt_hit_all_three_opponents_but_never_allies() {
     play(&mut d, &mut b, 0, Command::default(), 2);
     for (i, p) in d.players.iter().enumerate() {
         let damage = match i {
-            1 | 3 => 14.,
-            5 => 19.,
+            1 | 3 => 17.,
+            5 => 22.,
             _ => 0.,
         };
         assert_eq!(p.roster.a.hp, p.roster.hero().hp() - damage, "seat {i}");
     }
     play(&mut d, &mut b, 0, Command::default(), 23);
     play(&mut d, &mut b, 0, at(L, target), 20);
-    assert_eq!(d.players[5].roster.a.hp, StarBoy.hp() - 33.);
+    assert_eq!(d.players[5].roster.a.hp, StarBoy.hp() - 39.);
 }
 
 #[test]
@@ -50,8 +93,8 @@ fn master_ghoul_buffered_hunt_and_grasp_keep_the_original_target() {
             assert_eq!(d.control(3).net, 0.);
         } else {
             play(&mut d, &mut b, 0, at(L, target), 20);
-            assert_eq!(d.players[1].roster.a.hp, Elder.hp() - 33.);
-            assert_eq!(d.players[3].roster.a.hp, Saya.hp() - 28.);
+            assert_eq!(d.players[1].roster.a.hp, Elder.hp() - 39.);
+            assert_eq!(d.players[3].roster.a.hp, Saya.hp() - 34.);
         }
     }
 }
@@ -89,9 +132,15 @@ fn master_ghoul_guardian_has_a_real_enemy_slot_and_recall_preserves_hp() {
     play(&mut d, &mut b, 0, at(B, target), 54);
     assert_eq!(
         d.players[0].roster.summon(elder::SAPLING).unwrap().1,
-        99. / 150.
+        149. / 200.
     );
     d.players[1].roster.a.hit(slot, 100., ICE);
+    play(&mut d, &mut b, 0, Command::default(), 2);
+    assert_eq!(
+        d.players[0].roster.summon(elder::SAPLING).unwrap().1,
+        49. / 200.
+    );
+    d.players[1].roster.a.hit(slot, 49., ICE);
     play(&mut d, &mut b, 0, Command::default(), 2);
     assert_eq!(d.players[1].roster.a.foes[slot].p, ABSENT);
     assert!(d.players[0].roster.a.cd[B] > 11.9);

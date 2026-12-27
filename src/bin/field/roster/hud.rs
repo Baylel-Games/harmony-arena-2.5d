@@ -242,8 +242,8 @@ impl Hero {
     fn advice(self, slot: usize) -> &'static str {
         (match self {
             Ghoul => [
-                "Hold to alternate claws. Each swing sweeps a 150 degree arc.",
-                "Summon Frostbone or recall it. A fallen guardian returns after 12s.",
+                "Hold to alternate claws. Deal 17 damage in a 150 degree arc.",
+                "Summon or recall Frostbone (200 HP). Returns 12s after death.",
                 "Mark a hero for 4s. Frostbone pursues them. Your first claw deals +5.",
                 "Root foes near your aim point after 0.45s.",
                 "Rise and call ten Voidbones inward. Up to three hits per target.",

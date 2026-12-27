@@ -7,6 +7,8 @@ mod fire;
 mod ghoul;
 #[path = "ghoul/kit.rs"]
 mod ghoul_kit;
+#[path = "ghoul/visuals.rs"]
+mod ghoul_visuals;
 mod kumbaba;
 mod meadow;
 mod net;
@@ -450,7 +452,19 @@ impl Field {
         if let Some(legs) = legs {
             scene.objects[self.hero + POOL] = legs;
         }
-        self.combat.draw(scene, self.tilt);
+        let slots = self.combat.draw(scene, self.tilt);
+        if hero == Hero::Ghoul && !self.roster.knocked_out() {
+            let start = scene.objects.len();
+            self.roster.draw_ghoul_fx(scene, assets);
+            // Reuse the free end of the combat pool, after projectiles and
+            // gameplay models. A full pool can drop only cosmetic particles.
+            let rise = self.tilt.to_radians().cos();
+            for (dst, src) in slots.zip(start..scene.objects.len()) {
+                scene.objects[src].alt *= rise;
+                scene.objects.swap(dst, src);
+            }
+            scene.objects.truncate(start);
+        }
         if self.roster.dueling() {
             for o in &mut scene.objects[self.hero + 1 + POOL..self.hero + 3 + POOL] {
                 o.opacity = 0.;
@@ -778,6 +792,10 @@ impl Play for Field {
         }
         g.light[0] = -0.54;
         g.light[1] = 0.60;
+        if self.roster.hero() == Hero::Ghoul && !self.roster.knocked_out() {
+            g.world[3] = 1.;
+            g.player_fx[0] = self.roster.ghoul_lighting();
+        }
         self.roster.draw_star_light(frame);
     }
     fn ui(&mut self, ui: &mut susuki::ui::Ui, input: &susuki::ui::UiInput) -> app::Ask {
@@ -947,6 +965,8 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
                     concat!(include_str!("siege.wgsl"), include_str!("arena.wgsl"))
                 },
                 include_str!("field_light.wgsl"),
+                "const gh_courtyard = false;\n",
+                include_str!("ghoul/light.wgsl"),
             ]
             .concat(),
         ),

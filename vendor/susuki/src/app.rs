@@ -651,6 +651,7 @@ pub fn globals(assets: &Assets, scene: &Scene, cam: &Camera, lit: bool, outline:
         tiles: [0.0; 4],
         tiles2: [0.0; 4],
         shadow: [scene.shadow_edge.clamp(0.0, 3.0).round(), 0.0, 0.0, 0.0],
+        player_fx: [[[0.; 4]; 7]; 6],
     }
 }
 
