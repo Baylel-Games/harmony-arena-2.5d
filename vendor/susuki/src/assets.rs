@@ -422,58 +422,24 @@ fn cut_sheet(cuts: &mut Vec<Cut>, out: &mut Vec<u8>, dir: &Path, name: &str, w: 
 
 /// Reads one pack's `objects.json` and its sheets. `pack` is the folder's place in the list being loaded; the pixels
 /// of the trimmed slices are added to `px`.
-fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>, _indexed: &mut IndexedAtlas) -> Result<(ManifestJson, Vec<Loaded>), String> {
+fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>, indexed: &mut IndexedAtlas) -> Result<(ManifestJson, Vec<Loaded>), String> {
     let text = files::read_text(&dir.join("objects.json"))
         .map_err(|e| format!("{e}. The assets folder is rebuilt with tools/export.js and tools/make-sprites.js: see the README."))?;
     let mut manifest: ManifestJson = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", dir.join("objects.json").display()))?;
 
     let objects = std::mem::take(&mut manifest.objects);
     let mut all = Vec::with_capacity(objects.len());
-    // Each object owns independent PNGs. Decode large packs concurrently
-    // and join in manifest order so indices, errors and atlas layout are stable.
-    #[cfg(not(target_arch = "wasm32"))]
-    if objects.len() >= 3 && objects.iter().any(|o| o.indexed) {
-        let n = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8).min(objects.len());
-        let work = std::sync::Mutex::new(objects.into_iter().enumerate());
-        let mut pieces = std::thread::scope(|scope| {
-            let jobs: Vec<_> = (0..n).map(|_| scope.spawn(|| {
-                let mut out = Vec::new();
-                loop {
-                    let next = work.lock().unwrap().next();
-                    let Some((id, object)) = next else {break};
-                    let mut raw = Vec::new();
-                    let loaded = read_object(dir, pack, object, &mut raw);
-                    out.push((id, loaded, raw));
-                }
-                out
-            })).collect();
-            jobs.into_iter().flat_map(|job| job.join().unwrap()).collect::<Vec<_>>()
-        });
-        pieces.sort_unstable_by_key(|s| s.0);
-        px.reserve(pieces.iter().map(|(_,_,b)| b.len()).sum());
-        for (_, loaded, mut raw) in pieces {
-            let mut item = loaded?;
-            for cut in &mut item.cuts {cut.from += px.len();}
-            px.append(&mut raw);
+    // Keep only one decoded animation in memory on both targets. The
+    // twelve-hero roster would otherwise retain gigabytes of RGBA planes.
+    let mut scratch = Vec::new();
+    for o in objects {
+        if o.indexed {
+            scratch.clear();
+            let mut item = read_object(dir, pack, o, &mut scratch)?;
+            indexed.append(&mut item, &scratch)?;
             all.push(item);
-        }
-    } else {
-        for o in objects {all.push(read_object(dir, pack, o, px)?)}
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        // Wasm memory grows but cannot shrink. Reuse a single object's RGBA
-        // scratch space instead of retaining every animation until finish().
-        let mut scratch = Vec::new();
-        for o in objects {
-            if o.indexed {
-                scratch.clear();
-                let mut item = read_object(dir, pack, o, &mut scratch)?;
-                _indexed.append(&mut item, &scratch)?;
-                all.push(item);
-            } else {
-                all.push(read_object(dir, pack, o, px)?);
-            }
+        } else {
+            all.push(read_object(dir, pack, o, px)?);
         }
     }
     Ok((manifest, all))
@@ -626,10 +592,19 @@ fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>)
     for (y, row) in src[..w*h].chunks_exact(w).enumerate() {
         let Some(first) = row.iter().position(|&i| i != clear) else { continue };
         let last = row.iter().rposition(|&i| i != clear).unwrap() + 1;
-        let [lo, hi] = (dst.len() as u16).to_le_bytes();
-        dst[4*y..4*y+4].copy_from_slice(&[first as u8, (last-first) as u8, lo, hi]);
-        dst.extend_from_slice(&row[first..last]);
-        if dst.len().next_multiple_of(4)*20 > src.len()*17 {
+        // Offsets can share data. Reuse an identical run or a short
+        // common edge without ever referencing the span table itself.
+        let span = &row[first..last];
+        let data = &dst[4*h..];
+        let shared = if data.ends_with(span) {
+            span.len()
+        } else {
+            (1..=span.len().min(8)).rev().find(|&n| data.ends_with(&span[..n])).unwrap_or(0)
+        };
+        let [lo, hi] = ((dst.len() - shared) as u16).to_le_bytes();
+        dst[4*y..4*y+4].copy_from_slice(&[first as u8, span.len() as u8, lo, hi]);
+        dst.extend_from_slice(&span[shared..]);
+        if dst.len().next_multiple_of(4)*20 > src.len()*19 {
             return false;
         }
     }
@@ -698,15 +673,9 @@ impl IndexedAtlas {
 
 /// Packs the slices of every object into the atlas, numbers the blinking lamps and loads the flat sprites.
 fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet) -> Result<Assets, String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    let mut indexed = indexed;
     let mut sizes = Vec::new();
-    for loaded in &mut all {
-        if loaded.bank.is_some() {
-            // Browser objects were already encoded one at a time in read_pack.
-            #[cfg(not(target_arch = "wasm32"))]
-            indexed.append(loaded, &px)?;
-        } else {
+    for loaded in &all {
+        if loaded.bank.is_none() {
             sizes.extend(loaded.cuts.iter().map(|cut| [cut.w, cut.h]));
         }
     }

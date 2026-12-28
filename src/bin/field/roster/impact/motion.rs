@@ -13,6 +13,7 @@ pub(super) const DOWN: [&str; STOCK_HEROES.len()] = [
     "saya-knock",
     "varek-knock",
     "gh-sink",
+    "wind-knock",
 ];
 const RISE: [&str; STOCK_HEROES.len()] = [
     "sand-getup",
@@ -25,6 +26,7 @@ const RISE: [&str; STOCK_HEROES.len()] = [
     "saya-getup",
     "varek-getup",
     "gh-rise",
+    "wind-getup",
 ];
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];
@@ -180,7 +182,7 @@ impl Flight {
             o.flash = (0.73 * (1. - sat(self.age / 0.12))).max(a.hurt * 1.85);
             return;
         }
-        let i = a.hero as usize;
+        let i = a.hero.stock_index();
         let (key, u) = if land >= self.rest() {
             (RISE[i], sat((land - self.rest()) / STAND))
         } else if land >= 0. {

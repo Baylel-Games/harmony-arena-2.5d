@@ -108,6 +108,7 @@ impl Progress {
             return None;
         }
         let order: &[usize] = match hero {
+            WindDancer => &[B, E, Q, R, SHIFT, C, JUMP],
             Kumbaba => &[Q, C, SHIFT, R, JUMP, B, E],
             Scorch => &[Q, E, SHIFT, R, C, B, JUMP],
             Abaraku => &[B, C, Q, R, E, SHIFT, JUMP],

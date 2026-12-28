@@ -664,9 +664,9 @@ span.path {
   position: absolute;
   bottom: 1.65cqw;
   left: 50%;
-  width: 29cqw;
+  width: 35cqw;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1.05cqw;
   transform: translateX(-50%);
 }
@@ -962,7 +962,7 @@ span.path {
     font-size: max(11px, 2.75cqw);
   }
   .faces {
-    width: 34cqw;
+    width: 41cqw;
     bottom: 2cqw;
     gap: 1.05cqw;
   }
@@ -1007,7 +1007,7 @@ span.path {
     bottom: 34%;
   }
   .faces {
-    width: 40cqw;
+    width: 48cqw;
     bottom: 11cqw;
   }
   .hall .launch {
@@ -1275,14 +1275,14 @@ button:focus-visible {
     top: 6.5cqw;
   }
   .hall:has(#abilities-panel:not([hidden])) .faces {
-    width: 36cqw;
+    width: 43cqw;
     bottom: 11.5cqw;
   }
 }
 
 @container (min-width: 471px) and (max-width: 600px) {
   .hall .faces {
-    width: 29cqw;
+    width: 35cqw;
     bottom: 1.65cqw;
   }
   .hall .launch {

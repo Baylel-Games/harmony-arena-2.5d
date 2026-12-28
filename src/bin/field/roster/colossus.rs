@@ -218,7 +218,7 @@ impl Ice {
         fist_fx::slam(a, center, radius, last);
         for j in 0..a.foes.len() {
             let q = a.foes[j].p;
-            if brawler::includes(2, sub(q, a.p), self.axis, 1.) && a.clear(a.p, q) {
+            if !a.foes[j].ground_immune && brawler::includes(2, sub(q, a.p), self.axis, 1.) && a.clear(a.p, q) {
                 let knock = if last {
                     Strike::blow(self.axis, 1, 150., 950.)
                 } else {
@@ -506,7 +506,7 @@ impl Ice {
                 for i in 0..a.foes.len() {
                     let q = a.foes[i].p;
                     let distance = dist(a.p, q);
-                    if distance <= edge && a.clear(a.p, q) {
+                    if !a.foes[i].ground_immune && distance <= edge && a.clear(a.p, q) {
                         if a.hero_target(i)
                             && !a.foes[i].forced_motion
                             && drop.evaded(i, a.foes[i].z, distance, r)

@@ -946,7 +946,7 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
             Kumbaba => (0.86, 1.15, 1.75),
             Colossus => (0.86, 1.15, 2.22),
             Saya | Varek | Ghoul | Boran => (0.86, 1.15, 1.40),
-            Scorch | Abaraku | Bekonto | StarBoy | Elder => (0.34, 0.72, 1.),
+            Scorch | Abaraku | Bekonto | StarBoy | Elder | WindDancer => (0.34, 0.72, 1.),
         };
         for supported in [false, true] {
             let mut m = Siege::default();

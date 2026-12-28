@@ -837,6 +837,7 @@ fn fatal_bolt_during_jump_inherits_air_motion() {
     a.spar = true;
     a.hp = 8.;
     a.hostile.push(Hostile {
+        source: 1,
         p: add(a.p, [9., 0.]),
         d: [-1., 0.],
         remaining: 100.,
@@ -1436,7 +1437,7 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
         for (index, &slot) in hero.slots().iter().enumerate() {
             let column = index as f32 + 0.5 - n * 0.5;
             let input = UiInput {
-                pointer: Some([400. + 60. * column, 334.]),
+                pointer: Some([400. + 60. * column, 210.]),
                 moved: true,
                 ..Default::default()
             };

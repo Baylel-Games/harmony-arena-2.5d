@@ -539,6 +539,9 @@ impl Hunter {
                     Tip::Blast => base,
                 };
                 let amount = scaled * multiplier;
+                if a.deflections.intercept(i, amount, xy(p)) {
+                    return false;
+                }
                 let tangent = sub(xy(p), xy(last));
                 let strike = if b.draw >= 0. {
                     Strike::blow(tangent, 3, 145., 700. + 1400. * b.draw)
@@ -797,7 +800,7 @@ impl Hunter {
         }
         for i in 0..a.foes.len() {
             let strike = a.foes[i].p;
-            if a.foes[i].structure || self.trapped & (1 << i) != 0 {
+            if a.foes[i].structure || a.foes[i].ground_immune || self.trapped & (1 << i) != 0 {
                 continue;
             }
             if let Some(n) = self

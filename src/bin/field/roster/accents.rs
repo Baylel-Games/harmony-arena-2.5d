@@ -106,6 +106,10 @@ fn choreography(hero: Hero, slot: usize) -> Pattern {
             Halo(6, 51., 244.), Fold(6, 74., 40.), Wake(3, 21., 40.), Scatter(3, 69., 38.),
         ],
         Varek | Boran => unreachable!("authored trails follow the animation"),
+        WindDancer => [
+            Volley(2, 0.38), Cut(3, 27., 88.), Fold(2, 42., 24.), Halo(3, 29., 41.),
+            Scatter(3, 64., 68.), Fold(5, 67., 52.), Wake(2, 16., 83.), Halo(2, 20., 14.),
+        ],
         Scorch => [
             Volley(2, 0.36),
             Volley(3, 0.97),
@@ -205,6 +209,7 @@ impl Arena {
             Varek => "iron-1",
             Ghoul => "gh-talon",
             Boran => return,
+            WindDancer => "wind-curl",
         };
         let hand = if n.is_multiple_of(2) { -1. } else { 1. };
         let facing_dir = polar(self.yaw);

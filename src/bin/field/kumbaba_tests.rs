@@ -585,8 +585,8 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
         (Hero::Saya, "saya-idle"),
         (Hero::Varek, "varek-idle"),
         (Hero::Ghoul, "gh-idle"),
-        #[cfg(not(target_arch = "wasm32"))]
         (Hero::Boran, "boran-idle"),
+        (Hero::WindDancer, "wind-idle"),
         (Hero::Kumbaba, "kum-idle"),
     ];
     assert_eq!(order.len(), crate::roster::arena_heroes().len());

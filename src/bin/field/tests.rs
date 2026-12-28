@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 pub(super) fn art() -> &'static Assets {
     static ART: OnceLock<Assets> = OnceLock::new();
     ART.get_or_init(|| {
-        files::mount(PACK).unwrap();
+        files::mount_static(test_pack()).unwrap();
         susuki::assets::load_packs(&DIRS.iter().map(Path::new).collect::<Vec<_>>(), None).unwrap()
     })
 }
@@ -36,13 +36,24 @@ fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, 
     }
 }
 
+// Preserve the original ten-hero upload budget alongside the full roster check.
+const ROSTER_MIB: usize = 192;
+#[test]
+fn original_ten_hero_atlas_budget() {
+    files::mount_static(test_pack()).unwrap();
+    let dirs = DIRS.iter().filter(|&&d| d != "assets/wind" && !d.starts_with("assets/boran")).map(Path::new).collect::<Vec<_>>();
+    let a = susuki::assets::load_packs(&dirs, None).unwrap();
+    println!("Standard roster atlas {} rows", a.atlas_h);
+    assert!(a.atlas.len() <= ROSTER_MIB * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+}
+
 // The shared roster fits one page. Desktop animation packs use only
 // the additional pages needed at the same per-layer budget.
 pub(super) fn check_atlas_budget(a: &Assets) {
     assert_eq!(a.atlas.len(), (a.atlas_h * susuki::assets::ATLAS_W * 4) as usize);
     let layers = a.atlas_layers();
     assert_eq!(layers, (a.atlas.len() as u32).div_ceil(192 * 1024 * 1024));
-    assert!(layers <= if a.def("boran-idle").is_some() { 3 } else { 1 });
+    assert!(layers <= if a.def("boran-idle").is_some() { 3 } else { 2 });
     assert!(a.atlas_h <= 16384);
     assert_eq!(a.atlas_h % layers, 0);
     assert!(a.atlas.len() / layers as usize <= 192 * 1024 * 1024, "atlas needs {} rows", a.atlas_h);

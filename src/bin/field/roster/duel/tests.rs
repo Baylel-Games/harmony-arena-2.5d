@@ -1266,3 +1266,65 @@ fn mirage_rush_stays_hidden_to_rivals_until_the_original_expiry() {
         }
     }
 }
+
+#[test]
+fn wind_tether_snaps_on_separation_in_a_three_hero_match() {
+    let (mut game, mut boards) = Contest::new(art(), [WindDancer, StarBoy, Scorch]).unwrap();
+    let at = add(HOME, [0., -200.]);
+    let other = add(HOME, [330., 0.]);
+    game.stage([at, HOME, other]);
+    game.phase = Phase::Live(LIMIT);
+    let mut k = Keys::default();
+    k.hero.giant = true;
+    let cast = Command::from_keys(&k, 0., Some([0., 1.]), Some(HOME), true);
+    game.step(&mut boards, art(), [cast, IDLE, IDLE]);
+    assert_eq!(game.players[0].action_counts()[C], 1);
+    let run = Command::from_keys(
+        &Keys {
+            mv: [1., 0.],
+            ..Default::default()
+        },
+        0.,
+        None,
+        None,
+        false,
+    );
+    for _ in 0..50 {
+        game.step(&mut boards, art(), [IDLE, IDLE, run]);
+    }
+    for i in [1, 2] {
+        let a = &game.players[i].roster.a;
+        assert_eq!(a.hp, a.hero.hp() - 24.);
+    }
+}
+
+#[test]
+fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
+    let (mut game, mut boards) = fight([WindDancer, StarBoy], 342.);
+    let start = game.players[1].position;
+    let mut lifted = false;
+    let mut snapped = false;
+    for tick in 0..220 {
+        let mut k = Keys::default();
+        k.hero.giant = tick == 0;
+        k.skills[1] = tick == 4;
+        k.secondary = tick == 8;
+        let cmd = Command::from_keys(&k, 0., Some([1., 0.]), Some(start), true);
+        game.step(&mut boards, art(), [cmd, IDLE]);
+        lifted |= game.players[1].roster.a.z > 72.;
+        snapped |= game.players[0].roster.a.foes[0].tag == "SNAP";
+    }
+    let target = &game.players[1];
+    for i in [C, E, R] {
+        assert_eq!(game.players[0].action_counts()[i], 1);
+    }
+    assert!(lifted);
+    assert!(
+        snapped,
+        "movement {}, hp {}",
+        dist(start, target.position),
+        target.roster.a.hp
+    );
+    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 24. - 110.);
+    assert!(dist(start, target.position) > 500.);
+}

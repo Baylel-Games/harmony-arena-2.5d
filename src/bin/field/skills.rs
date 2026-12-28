@@ -606,6 +606,13 @@ impl Skills {
                     {
                         f.mask |= 1 << i;
                         if visible(terrain, f.origin, target) {
+                            if fire
+                                .deflections
+                                .intercept(i, 80., ahead(start, f.dir, along))
+                            {
+                                end = true;
+                                break;
+                            }
                             hit(
                                 i,
                                 fire,
@@ -680,6 +687,9 @@ impl Skills {
                 let mut end = next;
                 let mut impact = (next >= lava::RANGE).then_some((0., None));
                 for (i, &target) in targets.iter().enumerate() {
+                    if fire.ground_immune & (1 << i) != 0 {
+                        continue;
+                    }
                     let [x, y] = delta(target, lava.start);
                     let along = x * lava.dir[0] + y * lava.dir[1];
                     let across = x * side[0] + y * side[1];
@@ -716,6 +726,9 @@ impl Skills {
                     let p = ahead(ahead(lava.start, lava.dir, end), side, shift);
                     let mut landed = false;
                     for (i, &target) in targets.iter().enumerate() {
+                        if fire.ground_immune & (1 << i) != 0 {
+                            continue;
+                        }
                         let [x, y] = delta(target, p);
                         let along = x * lava.dir[0] + y * lava.dir[1];
                         let across = x * side[0] + y * side[1];

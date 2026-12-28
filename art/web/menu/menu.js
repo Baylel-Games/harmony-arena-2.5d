@@ -23,7 +23,10 @@ const atlases = [
   ["saya", "#ff8e72"],
   ["varek", "#ffb56e"],
   ["ghoul", "#79eaff"],
+  ["boran", "#b28bff"],
+  ["liora", "#ff93a5"],
 ].map(([name, color]) => ({ url: new URL("./" + name + ".png", import.meta.url), color }));
+const letterKeys = ["N", "B", "L"];
 const glyphs = [0, 1, 2, 4, 5, 6, 7, 3];
 const atlas = (i) => atlases[i - statues.length];
 const keys = ["LMB", "RMB", "C", "Q", "E", "R", "Shift", "Space", "Tab"];
@@ -273,7 +276,7 @@ document.addEventListener("keydown", (e) => {
     send("mode");
   } else if (arrow) choose(hero + (code === "ArrowLeft" ? -1 : 1));
   else if (/^(Digit[1-9]|F[1-6])$/.test(code)) choose(+code.at(-1) - 1);
-  else if (code === "KeyN") choose(9);
+  else if (code.startsWith("Key") && letterKeys.includes(code.slice(3))) choose(9 + letterKeys.indexOf(code.slice(3)));
   else if (code === "Tab" && !e.shiftKey) showAbilities(abilities.hidden);
   else if (code === "KeyY" && twin && solo) changeBot();
   else if (code === "KeyO") find("#more").click();
@@ -341,7 +344,7 @@ export const menu = {
     heroes.forEach((fighter, i) => {
       const select = () => choose(i);
       const face = button(fighter.name, "portrait", select);
-      face.title = fighter.name + " (" + (i === 9 ? "N" : i + 1) + ")";
+      face.title = fighter.name + " (" + (letterKeys[i - 9] ?? i + 1) + ")";
       find(".faces").append(face);
       const art = atlas(i);
       if (art) {

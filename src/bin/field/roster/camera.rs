@@ -110,6 +110,7 @@ impl BattleView {
             Varek => (1.03, 0.94),
             Ghoul => (1.09, 0.96),
             Boran => (0.91, 1.36),
+            WindDancer => (1.02, 0.71),
         };
         let Some(old) = self.last.replace(pt(p, z)) else {
             return;

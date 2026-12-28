@@ -793,7 +793,7 @@ impl<const N: usize> Battlefield<N> {
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
                             Saya | Varek | Ghoul | Boran => 0.88 + near * 0.44,
-                            Scorch | Elder => 0.88 + near * 0.19,
+                            Scorch | Elder | WindDancer => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
                         let p = u.p;

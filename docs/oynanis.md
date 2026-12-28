@@ -4,13 +4,13 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9**, **N** veya **B** ile doğrudan 1v1 başlatabilirsin.
+**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9**, **N**, **B** veya **L** ile doğrudan 1v1 başlatabilirsin.
 
-İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9**, **N** veya **B** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9**, **N**, **B** veya **L** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
 **Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates** dört kişiyle 2v2, altı kişiyle 3v3 oynanır. Kurucu EAST tarafındaki kartlara tıklayarak takım arkadaşlarını değiştirebilir. Takım arkadaşları farklı kahramanlar seçer. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
 
-Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6**, **7–9**, **N** veya **B** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6**, **7–9**, **N**, **B** veya **L** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
 ## Maçta kahraman değiştir
 
@@ -40,7 +40,7 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 
 ## Hızlı deneme
 
-Seçim ekranında **1–9**, **N** veya **B** tuşlarını kullan. Silver Storm’u Arena, Twin Gates ve antrenmanda kartına tıklayarak ya da **B** ile seçebilirsin. Maç sırasında **Esc** menüsünden de seçim yapabilirsin.
+Seçim ekranında **1–9**, **N**, **B** veya **L** tuşlarını kullan. Silver Storm’u Arena, Twin Gates ve antrenmanda kartına tıklayarak ya da **B** ile seçebilirsin. Maç sırasında **Esc** menüsünden de seçim yapabilirsin.
 
 | Tuş | Kahraman | Can | İlk deneme |
 |---|---|---:|---|
@@ -55,6 +55,7 @@ Seçim ekranında **1–9**, **N** veya **B** tuşlarını kullan. Silver Storm�
 | 9 | [Varek](#varek) | 240 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sersemletip Hüküm alanında tut. |
 | N | [Master Ghoul](ghoul.md) | 235 | Sağ tıkla Frostbone’u çağır. C ile işaretlediğin rakibe ilk pençe darben 5 ek hasar verir. |
 | B | [Silver Storm](../art/boran/README.md) | 300 | Shift ile rakiplerin arasına dal. Q ile anında 30 kalkan ve yakındaki her rakip kahraman için 15 ek kalkan kazan. E ile yakaladığın rakibi sol tık veya E ile fırlat. |
+| L | [Liora](liora.md) | 200 | C ile rakibi bağla. Sol tıkla atışını rüzgâr çapasından sektir. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -64,7 +65,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6, 7–9, N, B, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B ile seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7–9, N, B, L, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B, Liora’yı L ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |

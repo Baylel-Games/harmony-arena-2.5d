@@ -163,6 +163,7 @@ impl Rig {
             Elder => ("elder-jump", 0.16 + 0.60 * strain),
             Saya => ("saya-jump", 0.17 + 0.53 * strain),
             Varek => ("varek-jump", 0.16 + 0.55 * strain),
+            WindDancer => ("wind-knock", 0.09 + 0.10 * strain),
             Ghoul | Boran => unreachable!(),
         };
         let upper = clock(id, phase);
@@ -193,7 +194,7 @@ impl Rig {
                     belt,
                 )
             }
-            Colossus => (upper.clone(), hip),
+            Colossus | WindDancer => (upper.clone(), hip),
             _ => {
                 let (gait, u) = match a.hero {
                     Abaraku => ("shadow-knock", 0.09 + 0.115 * (PI * kick).sin()),

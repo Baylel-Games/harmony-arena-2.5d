@@ -38,6 +38,9 @@ fn action(hero: Hero, slot: usize) -> Fx {
                 _ => unreachable!("Varek action without a bound input"),
             }
         }
+        WindDancer => [
+            WandFlick, RoseCrescent, WindLink, WindSphere, Updraft, Tempest, Jete, Pirouette,
+        ],
         Kumbaba => [
             Cut, Guard, Sandwhirl, Eruption, MirageStep, Flurry, Rush, Cyclone,
         ],
@@ -115,6 +118,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         HitSound::Normal | HitSound::Heavy => {}
     }
     (match hero {
+        WindDancer => [Glint, Spark],
         Kumbaba => [SteelHit, Cleave],
         Scorch => [Burn, Blast],
         Abaraku => [Spark, Implode],
@@ -206,6 +210,14 @@ fn casts(
         match (hero, i) {
             (Ghoul, L) if n.is_multiple_of(2) => fx = RakeRight,
             (Ghoul, B) if r.master.pet.is_some() => fx = FrostboneRecall,
+            (WindDancer, L) => {
+                rate = [1.11, 1.21, 1.32, 0.94][r.wind.beat];
+                gain = 0.32;
+            }
+            (WindDancer, B) => {
+                rate = 0.72;
+                gain = 0.57;
+            }
             (Kumbaba, L) if player.ward.action_detail().0 => {
                 fx = AirBlades;
                 gain = 0.56;
@@ -301,6 +313,7 @@ impl Details {
     fn on_ground(&mut self, p: &Field, frame: u32, ear: V, axis: V) -> Option<(Fx, f32, f32)> {
         let hero = p.roster.hero();
         let hit = match hero {
+            WindDancer => p.roster.wind.surface,
             Abaraku => return self.pull(p, frame, ear, axis),
             Scorch => p.combat.fire.surface,
             Colossus => p.roster.ice.surface,
@@ -316,6 +329,7 @@ impl Details {
         }
         self.next_surface = frame + 8;
         let (cue, gain) = match (hero, hit.sound) {
+            (WindDancer, _) => (Spark, 0.23),
             (Colossus, _) => (IceBreak, 0.34),
             (_, HitSound::Heavy | HitSound::Lava) => (ScorchedStone, 0.34),
             _ => (Fizzle, 0.27),
@@ -568,6 +582,7 @@ impl Details {
                 // Barrage are autonomous and use a separate, lighter voice.
                 edge(3, r.light.orbs as u32, Satellite, 0.22, 1.08, 11);
             }
+            WindDancer => edge(1, r.wind.guard.count, Parried, 0.42, 1.26, 5),
         }
     }
 }
@@ -624,6 +639,7 @@ impl Boots {
             && (v[1].abs() - siege::lane_y(v[0])).abs() > 125.
             && (v[0] - siege::CROSS * (v[0] / siege::CROSS).round()).abs() > siege::BRIDGE;
         let (cue, rate, weight) = match h {
+            WindDancer => (LeatherStep, 1.23, 0.066),
             Colossus => (ArmouredStep, 0.89, 0.15),
             Kumbaba => (SandStep, 0.92, 0.093),
             Bekonto => (LeatherStep, 1.08, 0.089),
@@ -1515,7 +1531,8 @@ mod tests {
                         "fx-saya-feather",
                         "fx-mace",
                         "gh-talon",
-                    ][hero as usize],
+                        "fx-wind-curl",
+                    ][hero.stock_index()],
                 )
                 .unwrap();
             for slot in (0..8).filter(|&i| hero.supports_slot(i)) {

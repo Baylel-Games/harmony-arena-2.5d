@@ -334,6 +334,14 @@ fn bind<const N: usize>(
 }
 
 impl Field {
+    fn deflections(&mut self) -> &mut crate::strike::Deflections {
+        if self.roster.hero().new_kit() {
+            &mut self.roster.a.deflections
+        } else {
+            &mut self.combat.fire.deflections
+        }
+    }
+
     fn blocks_from(&self, from: V) -> (Option<usize>, bool) {
         let b = &self.roster.a;
         let wall = b.ice_wall.intercept(from, b.p);
@@ -388,7 +396,7 @@ impl<const N: usize> Contest<N> {
         std::array::from_fn(|i| {
             let f = &self.players[i];
             let passing = match f.roster.hero() {
-                Saya | Varek | Ghoul => f.roster.a.crossing,
+                Saya | Varek | Ghoul | WindDancer => f.roster.a.crossing,
                 Boran => f.roster.boran.rushing(),
                 _ => false,
             };
@@ -396,7 +404,8 @@ impl<const N: usize> Contest<N> {
                 p: f.position,
                 z: f.roster.height(),
                 scale: f.roster.a.scale.max(1.),
-                hidden: f.ward.concealed() || f.ward.phasing(),
+                hidden: f.ward.concealed() || f.ward.phasing()
+                    || (f.roster.hero() == WindDancer && f.roster.wind.jete.ascending()),
                 // A duel keeps the fallen target during its finishing camera shot.
                 // Live free-for-all and lane opponents must lose their locks.
                 alive: (N == 2 && self.siege.is_none())
@@ -583,7 +592,7 @@ impl<const N: usize> Contest<N> {
     }
 
     pub(super) fn substep(&mut self, boards: &mut Stages<N>, live: bool) {
-        let old = self.snapshot();
+        let mut old = self.snapshot();
         let siege = self.siege.is_some();
         let slots: [[Option<usize>; N]; N] =
             std::array::from_fn(|i| std::array::from_fn(|j| enemy_slot(i, j, siege)));
@@ -602,14 +611,59 @@ impl<const N: usize> Contest<N> {
         let growth = Growth::sample(&self.players);
         let base = base_slots::<N>(siege);
         let mut pet_damage = [[0.; elder::PETS]; N];
+        let guarding = self.players.each_ref().map(|f| {
+            live && f.roster.hero() == WindDancer && f.roster.wind.guard.guards_step(&f.roster.a)
+        });
+        // Snapshot before moving either player. Ignore only floor contacts,
+        // before the attacker consumes a trap, moves a body or adds a debuff.
+        let airborne = self.players.each_ref().map(|f| {
+            live && f.roster.hero() == WindDancer
+                && (f.roster.wind.jete.clears_ground(&f.roster.a)
+                    || (!f.roster.wind.jete.active()
+                        && f.roster.wind.footwork.clears_ground(&f.roster.a)))
+        });
+        // Include the takeoff tick before either side acquires a target.
+        for (i, f) in self.players.iter().enumerate() {
+            if live && f.roster.hero() == WindDancer {
+                old[i].hidden = f.ward.concealed() || f.ward.phasing()
+                    || f.roster.wind.jete.evades_next(&f.roster.a);
+            }
+        }
+        let mut returns = Vec::new();
         let mut outgoing = [[Contact::default(); N]; N];
         let mut screened = [[false; N]; N];
         for (i, f) in self.players.iter_mut().enumerate() {
             bind(f, i, &old, self.siege.as_deref(), &growth);
             f.roster.grove.spring_blocked = mobility_blocked[i];
             f.roster.varek.mobility_blocked = mobility_blocked[i];
+            let mut above_ground = 0;
+            for (j, &slot) in slots[i].iter().enumerate() {
+                if let Some(s) = slot.filter(|_| airborne[j]) {
+                    above_ground |= 1 << s;
+                }
+            }
+            f.combat.fire.ground_immune = above_ground;
+            for (s, target) in f.roster.a.foes.iter_mut().enumerate() {
+                target.ground_immune = above_ground & (1 << s) != 0;
+            }
+            let deflections = f.deflections();
+            deflections.guarded = 0;
+            if old[i].alive {
+                for (j, &slot) in slots[i].iter().enumerate() {
+                    if let Some(s) = slot.filter(|_| guarding[j]) {
+                        deflections.guarded |= 1 << s;
+                    }
+                }
+            }
             let keys = f.input;
             f.tick(&mut boards.boards[i], &keys);
+            for (slot, damage, at) in f.deflections().caught.drain(..) {
+                if let Some(j) = slots[i].iter().position(|&s| s == Some(slot)) {
+                    if let Some(source) = slots[j][i] {
+                        returns.push((j, source, damage, at));
+                    }
+                }
+            }
             let a = &mut f.roster.a;
             // A trio's third player has no slot-zero opponent. Both of
             // their hits travel through the secondary contact list below.
@@ -647,6 +701,15 @@ impl<const N: usize> Contest<N> {
         }
         if live {
             self.resolve_thrown_contacts(&old, &slots, &mut outgoing);
+        }
+        // Publish only after every fighter has stepped. All returns start
+        // flying on the next tick and use the defender's own target slots.
+        for (j, source, damage, at) in returns {
+            let defender = &mut self.players[j].roster;
+            let a = &mut defender.a;
+            let point = pt(limited(a.p, at, wind::INTERCEPT), a.z + 39.);
+            defender.wind.guard.send_back(a, source, point, damage);
+            self.labels[j].block(self.frame, "DEFLECT");
         }
         let openings: [_; N] =
             std::array::from_fn(|i| self.players[i].combo_holds() & !previous[i]);
@@ -1092,7 +1155,9 @@ impl<const N: usize> Contest<N> {
             } else {
                 (O, O)
             };
-            let vanished = f.ward.concealed() || f.ward.phasing() || (siege && a.knock.is_some());
+            let vanished = f.ward.concealed() || f.ward.phasing()
+                || (hero == WindDancer && f.roster.wind.jete.ascending())
+                || (siege && a.knock.is_some());
             for (i, row) in slots.iter().enumerate() {
                 let Some(slot) = row[j] else { continue };
                 let target = &mut self.players[i].roster.a.foes[slot];

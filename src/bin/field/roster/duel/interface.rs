@@ -106,14 +106,14 @@ impl Game {
                     "1V1 BOT"
                 } else if self.opponent().is_some() {
                     if bw >= 88. {
-                        "1-9/N/B BOT"
+                        "1-9/N/B/L BOT"
                     } else {
                         "ENTER BOT"
                     }
-                } else if tight {
-                    "ENTER TRAIN"
+                } else if bw >= 52. {
+                    "PRACTICE"
                 } else {
-                    "1-9/N/B TRAIN"
+                    "1-9/N/B/L TRAIN"
                 },
             ) {
                 self.solo.roster.queued = Some(self.solo.roster.cursor);
@@ -421,7 +421,10 @@ impl Game {
                         [232, 204, 255, 255],
                     );
                 }
-                let (info, color) = if self.preview {
+                let practice = self.room.as_ref().is_some_and(|r| r.wind_trial);
+                let (info, color) = if practice {
+                    ("PRACTICE BOT".into(), GOLDEN)
+                } else if self.preview {
                     ("DUEL PREVIEW".to_string(), COOL)
                 } else if self.room.as_ref().is_some_and(|r| r.offline) {
                     ("VS BOT".to_owned(), GOLDEN)
@@ -466,7 +469,17 @@ impl Game {
                     BONE,
                     &score,
                 );
-                if w >= 530. {
+                if practice {
+                    let hint = if d.frame == 0 {
+                        "MOVE OR CAST TO START"
+                    } else {
+                        "BACKSPACE  RESET"
+                    };
+                    let top = sy + if w < 530. { 19. } else { 30. };
+                    let span = width(hint, 1.) + 12.;
+                    ui.rect(sx - span * 0.5, top, span, 15., INK);
+                    label(ui, sx, top + 4., 1., GOLDEN, hint);
+                } else if w >= 530. {
                     label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
                 }
                 if !hidden && me.combat.target == Some(0) {

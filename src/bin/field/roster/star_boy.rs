@@ -229,12 +229,11 @@ impl Light {
                 self.embers.push(sunlight::Afterglow::new(s, p, contact));
             }
             if let Some(i) = hit {
-                a.strike(
-                    i,
-                    if s.pair { 8. } else { 5. },
-                    hue,
-                    Strike::touch(sub(xy(p), xy(b))).from(xy(b)),
-                );
+                let damage = if s.pair { 8. } else { 5. };
+                if a.deflections.intercept(i, damage, xy(p)) {
+                    return false;
+                }
+                a.strike(i, damage, hue, Strike::touch(sub(xy(p), xy(b))).from(xy(b)));
                 if s.pair && !a.foes[i].structure {
                     self.chain[i] += 1;
                     if self.chain[i].is_multiple_of(3) {

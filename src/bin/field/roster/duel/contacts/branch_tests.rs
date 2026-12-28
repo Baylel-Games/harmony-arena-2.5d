@@ -130,11 +130,12 @@ fn sparring_bolt_cannot_drain_a_shield_through_the_last_branch() {
     for (dx, shield) in [(40., 20.), (-40., 8.)] {
         let p = add(a.p, [dx, 0.]);
         a.hostile.push(Hostile {
+            source: 0,
             p,
             d: towards(p, a.p),
             remaining: 100.,
         });
-        a.incoming(&r.grove, &mut r.swallow);
+        a.incoming(&r.grove, &mut r.swallow, None);
         assert!(a.hostile.is_empty());
         assert_eq!(a.shield, shield);
     }

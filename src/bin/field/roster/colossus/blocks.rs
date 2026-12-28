@@ -31,6 +31,9 @@ impl Block {
         self.at = offset(self.at, self.d, SPEED * STEP);
         self.travel += SPEED * STEP;
         if let Some(i) = a.contact(last, self.at, 34.) {
+            if a.deflections.intercept(i, 36., self.at) {
+                return false;
+            }
             a.strike(
                 i,
                 36.,

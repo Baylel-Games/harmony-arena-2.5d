@@ -54,14 +54,18 @@ fn arena_sheet() {
     };
     let shared = read("assets/crest/arena.rgba");
     let boran = read("assets/crest/boran.rgba");
+    assert_eq!(shared.len(), 11 * HEIGHT * ROW);
     assert_eq!(boran.len(), HEIGHT * ROW);
     let mut sheet = Vec::with_capacity(shared.len() + boran.len());
     for (row, extra) in shared
         .chunks_exact(shared.len() / HEIGHT)
         .zip(boran.chunks_exact(ROW))
     {
-        sheet.extend_from_slice(row);
+        // The shared sheet ends in Liora. Silver Storm keeps roster ID 10.
+        let (stock, wind) = row.split_at(10 * ROW);
+        sheet.extend_from_slice(stock);
         sheet.extend_from_slice(extra);
+        sheet.extend_from_slice(wind);
     }
     fs::write(
         PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("arena.rgba"),
@@ -87,6 +91,7 @@ fn main() {
         "assets/ghoul",
         "assets/boran",
         "assets/boran_fists",
+        "assets/wind",
     ];
     arena_sheet();
     bundle("field.pack", &field);

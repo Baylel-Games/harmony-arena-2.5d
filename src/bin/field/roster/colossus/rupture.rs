@@ -105,7 +105,7 @@ impl Crack {
         };
         let stop = self.rows.last().unwrap().station;
         for i in 0..a.foes.len() {
-            if self.hit & (1 << i) != 0 {
+            if self.hit & (1 << i) != 0 || a.foes[i].ground_immune {
                 continue;
             }
             let target = a.foes[i].p;

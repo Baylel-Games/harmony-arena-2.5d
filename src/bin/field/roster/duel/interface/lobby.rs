@@ -197,7 +197,7 @@ pub(super) fn choose_hero(
         // Keep all faces readable even in the group rematch
         // strip. Narrow tiles put the shortcut beneath the active face.
         let narrow = bw < 44.;
-        let d = (h - 4.).min(bw - if narrow { 4. } else { 23. }).min(40.);
+        let d = (h - 4.).min(bw - if narrow { 2. } else { 23. }).min(40.);
         let face_x = if narrow {
             left + ((bw - d) * 0.5).floor()
         } else {

@@ -84,6 +84,7 @@ fn ultimate(hero: Hero) -> &'static str {
         Varek => "DOOM BELL",
         Ghoul => "DEATH WAIL",
         Boran => "WRATH OF THE STORM",
+        WindDancer => "KINETIC BLAST",
     }
 }
 fn hero_card(ui: &mut Ui, hero: Hero, dir: f32, f: f32) {

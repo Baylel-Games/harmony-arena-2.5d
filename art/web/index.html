@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=pr7">
+<link rel="stylesheet" href="./menu/menu.css?v=roster12">
 </head>
 <body>
 <canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
@@ -106,10 +106,12 @@
 </main>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=pr7";
+  import { menu } from "./menu/menu.js?v=roster12";
   window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");
+  // Right drag aims charged abilities. Keep the native menu off the court.
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
   const retry = document.getElementById("retry");
   retry.onclick = () => location.reload();
   const bar = document.getElementById("bar");
@@ -138,7 +140,16 @@
     if (event.button === 1) event.preventDefault();
   });
   // Never interpret marketing query parameters as Susuki command-line flags.
-  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+  if (location.search) {
+    const options = new URLSearchParams(location.search);
+    const flags = [];
+    const scene = options.get("scene");
+    if (["wind-dancer", "wind-duel", "liora", "liora-bot", "liora-gates", "siege-3v3-liora"].includes(scene)) {
+      flags.push("scene=" + scene);
+    }
+    if (options.has("mute")) flags.push("mute");
+    history.replaceState(null, "", location.pathname + (flags.length ? "?" + flags.join("&") : "") + location.hash);
+  }
 
   // Having WebGPU is not enough: the browser must also offer a graphics card for it.
   async function gpuProblem() {
@@ -149,7 +160,7 @@
   }
 
   // The parts are listed by the build. Each is fetched with one shared progress bar.
-  async function download(parts, total) {
+  async function download(parts, total, offset, combined) {
     const bytes = new Uint8Array(total);
     let at = 0, previous = -1;
     for (const part of parts) {
@@ -161,7 +172,7 @@
         if (done) break;
         bytes.set(value, at);
         at += value.length;
-        const percent = Math.floor(at / total * 100);
+        const percent = Math.floor((at + offset) / combined * 100);
         if (percent !== previous) {
           previous = percent;
           bar.setAttribute("aria-valuenow", percent);
@@ -184,9 +195,11 @@
       if (!response.ok) throw new Error("Could not load the game manifest.");
       const list = await response.json();
       menu.warmup();
-      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size);
+      const total = list.size + list.art.size;
+      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size, 0, total);
+      const pack = await download(list.art.parts.map((p) => "./pkg/" + p), list.art.size, list.size, total);
       what.textContent = "Starting";
-      const { default: init } = await import("./pkg/field.js?v=" + list.parts[0]);
+      const { default: init, start_arena } = await import("./pkg/field.js?v=" + list.parts[0]);
       // A Rust panic in a task reaches the page only as an error event.
       const onError = (e) => {
         const text = String(e.reason ?? e.error ?? e.message ?? "");
@@ -197,6 +210,7 @@
       canvas.addEventListener("pointerdown", () => canvas.focus({preventScroll:true}));
       try {
         await init({ module_or_path: bytes });
+        start_arena(pack);
       } catch (e) {
         // the window library leaves its start by throwing on purpose; anything else is a real error
         if (!String(e).includes("Using exceptions for control flow")) throw e;

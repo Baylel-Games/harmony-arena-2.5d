@@ -288,7 +288,7 @@ fn recall_keeps_damage_and_only_death_starts_the_twelve_second_cooldown() {
 }
 
 fn practice_assets() -> Assets {
-    files::mount(PACK).unwrap();
+    files::mount_static(test_pack()).unwrap();
     susuki::assets::load_packs(
         &super::DIRS
             .iter()
