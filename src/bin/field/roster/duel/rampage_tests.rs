@@ -9,12 +9,14 @@ fn rampage_drives_through_two_heroes_once_and_spills_them_to_opposite_sides() {
         false,
         [[-295., 0.], [-92., 21.], [288., -28.]],
     );
-    // WASD wins over the cursor. Releasing it during the load doesn't turn the run.
-    let mut dash = at(SHIFT, add(HOME, [-491., 0.]));
-    dash.mv = [127, 0];
+    // Both movement and facing oppose the cursor. The charge still runs east.
+    d.players[0].yaw = facing([-1., 0.]);
+    let mut dash = at(SHIFT, HOME);
+    dash.mv = [-127, 0];
     play(&mut d, &mut b, 0, dash, 1);
     let start = d.players[0].position;
-    play(&mut d, &mut b, 0, Command::default(), 9);
+    let turn = Command::free_point(&Keys::default(), add(start, [0., 180.]));
+    play(&mut d, &mut b, 0, turn, 9);
     assert!(dist(start, d.players[0].position) < 0.01);
     play(&mut d, &mut b, 0, Command::default(), 39);
     assert!(dist(add(start, [576., 0.]), d.players[0].position) < 0.05);
@@ -32,6 +34,24 @@ fn rampage_drives_through_two_heroes_once_and_spills_them_to_opposite_sides() {
     assert_eq!(d.players[2].roster.a.hp, Colossus.hp() - 18.);
     assert!(d.players[1].position[1] > HOME[1] + 106.);
     assert!(d.players[2].position[1] < HOME[1] - 106.);
+}
+
+#[test]
+fn buffered_rampage_keeps_the_pressed_aim_after_movement_and_cursor_change() {
+    let (mut d, mut b) = game([Boran, Scorch], true, [[-300., 0.], [-500., 110.]]);
+    let start = d.players[0].position;
+    d.players[0].roster.a.cd[SHIFT] = 0.10;
+    let mut charge = at(SHIFT, add(start, [170., 0.]));
+    charge.mv = [-127, 0];
+    play(&mut d, &mut b, 0, charge, 1);
+    assert_eq!(d.players[0].action_counts()[SHIFT], 0);
+    let mut change = Command::free_point(&Keys::default(), add(start, [-30., -180.]));
+    change.mv = [0, 127];
+    play(&mut d, &mut b, 0, change, 9);
+    let launch = d.players[0].position;
+    assert_eq!(d.players[0].action_counts()[SHIFT], 1);
+    play(&mut d, &mut b, 0, Command::default(), 65);
+    assert!(dist(d.players[0].position, add(launch, [600., 0.])) < 0.05);
 }
 
 #[test]

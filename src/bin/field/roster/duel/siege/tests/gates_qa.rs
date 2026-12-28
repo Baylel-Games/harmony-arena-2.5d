@@ -134,7 +134,9 @@ fn silver_storm_down_swaps_keep_ultimate_clock_and_respawn_without_storm() {
     let m = d.siege.as_ref().unwrap();
     assert_eq!(m.deaths[5], 1);
     assert!(!m.down(5) && m.safe[5] > 0);
-    assert_eq!(m.progress[5], Progress::complete());
+    assert_eq!(m.progress[5].xp, Progress::complete().xp + m.time / 30);
+    assert_eq!(m.progress[5].learned, Progress::complete().learned);
+    assert_eq!(m.progress[5].points(), 0);
     let f = &d.players[5];
     assert_eq!(f.roster.hero(), Boran);
     assert_eq!(f.roster.a.hp, Boran.hp());

@@ -150,10 +150,10 @@ for(let id=0;id<2;id++){
 
 // The first twelve poses form a full stride. The last six are the attack,
 // including anticipation, the swept blade / bow release and the return.
-for(let id=0;id<2;id++)for(let role=0;role<3;role++){
-  const bow=role===1, captain=role===2
+for(let id=0;id<2;id++)for(let role=0;role<4;role++){
+  const bow=role===1, captain=role===2, mega=role===3
   const cloth=teams[id], gem=gems[id], key=names[id]
-  stack((bow?'archer-':captain?'captain-':'guard-')+key,64,78,captain?42:35,(v,i)=>{
+  stack((bow?'archer-':captain?'captain-':mega?'mega-':'guard-')+key,64,mega?88:78,mega?45:captain?42:35,(v,i)=>{
     const strike=i>=12, phase=TAU*(i%12)/12, step=strike?0:sin(phase)
     const beat=strike?i-12:0
     const thrust=strike?[0,-.43,.44,1,.65,.1][beat]:0
@@ -215,7 +215,28 @@ for(let id=0;id<2;id++)for(let role=0;role<3;role++){
       v.rod([0,y+6.,z+21],[0,y+8.4,z+14],1.54,.8,brass)
       lathe(v,[[z+18.1,8.8,8.6],[z+20.,8.7,8.35]],brass,2.5,0,y)
       v.chain([[0,y+4,z+22,2.2],[0,y,z+26,3.],[0,y-5,z+28.,3.2],[0,y-12,z+27+step,2.],[0,y-16,z+22,.7]],cloth)
-      if(captain){
+      if(mega) {
+        // A broad mantlet, crenellated helm and two pennants. Its square
+        // silhouette distinguishes the breach guard from the horned captain.
+        for(const s of [-1,1]){
+          v.chain([[s*3,-3,z+6,4.7],[s*6,-8,z,4.9],[s*7,-12+step,z-10,4.5]],cloth)
+          v.rod([s*7,-5,z+6],[s*14,-7,z+33],1.2,1.3,brass)
+          v.loft([[z+16,s*15,-8+step,1,1],[z+25,s*16,-7,4,2],
+            [z+32,s*15,-7,3,1.9]],cloth,5)
+          v.ball(s*14,-7,z+34,2,2,2.4,gem[5])
+          v.ball(s*10,y,z+9,6.6,6.9,6.2,brass)
+          v.ball(s*10,y,z+11,5.9,6.1,5,cloth)
+          v.ball(s*12,y+4.8,z+12,2.9,2,2.9,gem[4])
+        }
+        lathe(v,[[z+11,8,7.3],[z+23,9.3,8.5],[z+25,8,7.3]],dark,4,0,y)
+        lathe(v,[[z+20,10,9],[z+23,10,9],[z+25,8,7.3]],brass,4,0,y)
+        box(v,0,y+8,z+16,6.5,1.4,2.2,gem[5])
+        box(v,0,y+9.3,z+12,1.1,1.1,10,brass)
+        for(const side of [-1,1])for(const end of [-1,1]){
+          box(v,side*6.5,y+end*5.6,z+22,2.8,2.6,6,brass)
+        }
+        v.ball(0,y,z+26,5,5,6.3,gem)
+      }else if(captain){
         // A broad split crest and gold-edged pauldrons. The heavy unit
         // remains recognisable from behind and at the long camera distance.
         for(const s of [-1,1]){
@@ -249,7 +270,21 @@ for(let id=0;id<2;id++)for(let role=0;role<3;role++){
       v.rod(grip(-4),grip(4),1.2,1.33,brass)
       const g=grip(4)
       v.rod([g[0]-4,g[1],g[2]],[g[0]+4,g[1],g[2]],1.37,1.37,brass)
-      if(captain) {
+      if(mega) {
+        box(v,sx-1,fy,z-8,8,2.6,22,brass)
+        box(v,sx-1,fy+1.5,z-6,6.6,2.6,18,cloth)
+        v.ball(sx-1,fy+4,z+3,3.8,1.8,5.4,gem)
+        // Two steel faces on a counterweighted, crystal-cored maul.
+        v.rod(grip(-6),grip(23),1.85,1.85,brass)
+        const [mx,my,mz]=grip(17)
+        v.rod([mx-8,my,mz],[mx+8,my,mz],6,6,dark,true)
+        for(const s of [-1,1]){
+          v.rod([mx+s*5,my,mz],[mx+s*7,my,mz],6.8,6.8,brass,true)
+          v.rod([mx+s*7,my,mz],[mx+s*10,my,mz],6.,7.,iron,true)
+          v.ball(mx+s*10,my,mz,1.3,4.3,4.3,gem[4])
+        }
+        v.ball(mx,my,mz,4,6.7,6.7,gem)
+      } else if(captain) {
         v.rod(g,grip(18),1.68,1.6,brass)
         const [mx,my,mz]=grip(17)
         v.rod([mx-6,my,mz],[mx+6,my,mz],4.8,4.8,iron)
@@ -385,6 +420,60 @@ const rust=swatch('492a35 763434 a84931 c96b36 ea9548 f6be65 f9d67a')
 const amber=swatch('773923 b05724 e68528 ffba3d ffd474 ffedab fffbdb')
 const nectar=swatch('075048 0d8c65 19b174 39df86 7fffa5 b9ffc6 ebfff3')
 glow.push(...amber.slice(4),...nectar.slice(3))
+// Siege workshops guard the outer passes. The sling pivots about a fixed
+// brass axle while the four spoked wheels advance with distance travelled.
+function firestone(v,x,y,z) {
+  v.ball(x,y,z,6.7,6.7,6.6,dark)
+  for(let j=0;j<5;j++){
+    const a=TAU*j/5
+    v.chain([[x,y,z+6,1.3],[x+cos(a)*5,y+sin(a)*5,z+4,1.1],
+      [x+cos(a+.24)*6.5,y+sin(a+.24)*6.5,z,1.25]],amber[4])
+  }
+}
+stack('shot',18,18,11,v=>firestone(v,0,0,7))
+stack('catapult',64,84,42,(v,i)=>{
+  const swing=i>=12, phase=swing?0:TAU*i/12
+  const kick=swing?[0,-.5,.1,1,.65,.16][i-12]:0
+  const z=13+abs(cos(phase))*.6
+  for(const a of [-1,1]){
+    v.rod([-21,a*13,10],[21,a*13,10],2.7,2.7,dark)
+    for(const s of [-1,1]){
+      const x=17*s,y=a*13
+      v.rod([x-3.1,y,10],[x+3.1,y,10],10.,10.,iron,true)
+      v.rod([x-3.4,y,10],[x+3.4,y,10],8.,8.,wood,true)
+      for(let j=0;j<6;j++){
+        const theta=j*PI/3+phase
+        v.rod([x+3*s,y,10],[x+3*s,y+7.6*sin(theta),10+7.6*cos(theta)],1.27,1.1,brass)
+      }
+      v.ball(x+3.5*s,y,10,2.6,3.4,3.4,brass)
+      v.ball(x+5.4*s,y,10,1.4,2,2,amber[4])
+    }
+  }
+  box(v,0,0,z-2,14.,19.,5.,bark)
+  for(const s of [-1,1]){
+    box(v,11*s,0,z-4,2.7,22.,8.,wood)
+    for(const a of [-1,1]){
+      box(v,11*s,a*18,z-4,3.1,2.2,9.,brass)
+      v.rod([11*s,a*15,z+3],[10*s,0,z+21],2.8,3.2,bark)
+    }
+    v.ball(10*s,0,z+21,4.7,4.7,4.7,brass)
+    v.ball(14*s,0,z+21,2.5,2.65,2.65,amber)
+    v.rod([10*s,11,z+3],[9*s,10,z+24],2.1,1.7,brass)
+    v.ball(9*s,10,z+25,2.4,2.4,3.4,amber[5])
+  }
+  box(v,0,18,z,10.,3.,9.,brass)
+  box(v,0,19,z+1,9.,3.,7.,rust)
+  v.ball(0,22,z+5,3.9,2.7,4.,amber)
+  v.rod([-11,0,z+21],[11,0,z+21],2.6,2.6,iron)
+  const angle=.29+1.52*kick
+  const arm=d=>[0,-cos(angle)*d,z+21+sin(angle)*d]
+  v.rod(arm(-11),arm(19),3.3,2.3,bark)
+  v.ball(...arm(-10),5.4,5.8,5.4,brass)
+  const [x,y,h]=arm(18)
+  v.ball(x,y,h,8.,8.,3.8,brass)
+  v.ball(x,y,h+1.4,7.,7.,3.,dark)
+  if(!swing||i<=14)firestone(v,x,y,h+5.)
+},18)
 for(const elder of [true,false]){
   stack(elder?'elder':'sprout',84,88,54,(v,i)=>{
     const swing=i>=12, phase=TAU*(i%12)/12

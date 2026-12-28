@@ -23,7 +23,7 @@ impl Arena {
             Varek => varek::STAKE_SHIELD,
             _ => VOID_SHIELD_HP,
         };
-        sat(self.total_shield() / capacity)
+        sat(self.total_shield() / self.level_bonus.apply(capacity))
     }
 }
 
@@ -466,7 +466,7 @@ impl Shadow {
             a.fx.piece("halo", raise(p, -49.), 1.58, a.time, VOID, 0.21);
             a.fx.rim(p, 47., a.time, 0.87, LILAC, 0.95);
             a.fx.rim(p, 47., -a.time, 1.92, VOID, 0.97);
-            a.meter("VOID SHIELD", a.shield / VOID_SHIELD_HP);
+            a.meter("VOID SHIELD", a.shield_fraction());
         }
     }
     fn jet(a: &mut Arena, start: Point, end: Point) {
@@ -731,7 +731,7 @@ impl Shadow {
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
                 if a.want(Q) {
                     self.shield = 4.;
-                    a.shield = VOID_SHIELD_HP;
+                    a.shield = a.level_bonus.apply(VOID_SHIELD_HP);
                     a.start(Q, 12., "VOID SHIELD");
                     self.pose("shadow-ward", 0.68)
                 } else if a.want(E) {

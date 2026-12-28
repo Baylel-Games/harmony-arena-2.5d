@@ -5,6 +5,9 @@
 use super::*;
 use std::sync::OnceLock;
 
+// A direct link reaches the next crossing, even from the far bank.
+const LINK_RANGE: f32 = CROSS + BANK + 45.;
+
 struct Paths {
     walls: Vec<(V, f32)>,
     nodes: Vec<V>,
@@ -51,7 +54,7 @@ impl Paths {
         for (i, &p) in paths.nodes.iter().enumerate() {
             for (j, &q) in paths.nodes[..i].iter().enumerate() {
                 let cost = dist(p, q);
-                if cost < 1200. && paths.open(p, q) {
+                if cost < LINK_RANGE && paths.open(p, q) {
                     paths.links[i].push((j, cost));
                     paths.links[j].push((i, cost));
                 }
@@ -70,7 +73,7 @@ impl Paths {
             .iter()
             .map(|&p| {
                 let d = dist(from, p);
-                let g = if d > 3. && d < 1200. && self.open(from, p) {
+                let g = if d > 3. && d < LINK_RANGE && self.open(from, p) {
                     d
                 } else {
                     f32::INFINITY
@@ -110,14 +113,14 @@ fn heroes_can_walk_out_of_either_shore_pocket_and_cross() {
     for x in [-1., 1.] {
         for y in [-1., 1.] {
             for (px, py, gate) in [
-                (590., -146., CROSS),
-                (425., -277., 0.),
-                (1475., -221., CROSS),
-                (1780., -180., FORK + 160.),
+                (885., -219., CROSS),
+                (637.5, -415.5, 0.),
+                (2212.5, -331.5, CROSS),
+                (2670., -270., FORK + 160.),
             ] {
                 let mut p = terrain.push_out(at(x * px, y * py), RADIUS, HEIGHT);
                 let goal = at(x * gate, y * (BANK + 159.));
-                for _ in 0..500 {
+                for _ in 0..750 {
                     if dist(p, goal) < 9. {
                         break;
                     }

@@ -14,7 +14,7 @@ Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
    ardından Enter’a basarlar. Kod 12 karakterdir.
    Tireler ve büyük harfler isteğe bağlı.
 3. Lobide portreye tıkla. F1–F6 ilk altı kahramanı, 7 Elder’ı,
-   8 Saya’yı, 9 Varek’i, N Ghoul’u seçer.
+   8 Saya’yı, 9 Varek’i, N Ghoul’u, B Silver Storm’u, L Liora’yı seçer.
    Herkes kendi kartında YOU işaretini görür. Kurucu P1’dir.
 4. Kurucu Tab ile haritayı değiştirebilir. Twin Gates’te EAST
    tarafındaki bir oyuncunun kartına tıklayıp onu yanına alabilir.
@@ -35,8 +35,9 @@ TWIN GATES    Dört kişiyle 2v2, altı kişiyle 3v3 başlar. Beş kişiyseniz
 1V1           İki kişi oynamak için kurucu SET 1V1 düğmesine basar.
               Arena’da 3-4 FFA, Twin Gates’te 2V2 / 3V3 grup modunu açar.
 
-Sonuç ekranında F1–F6, 7–9 veya N ile kahraman seç. Herkes Backspace ile onaylayınca
-rövanş başlar. Kurucu F8 ile grubu aynı lobiye döndürebilir.
+Sonuç ekranında F1–F6, 7–9, N, B veya L ile kahraman seç.
+Herkes Backspace ile onaylayınca rövanş başlar.
+Kurucu F8 ile grubu aynı lobiye döndürebilir.
 Bu işlem için Esc menüsündeki F8 LOBBY düğmesi de kullanılabilir.
 F9 lobiden veya maçtan çıkar. Misafir ayrılırsa maç durur ve kalan
 oyuncular lobiye döner. Boş yere aynı kodla tekrar girilebilir.
@@ -53,12 +54,12 @@ Seçim ekranında Tab ile haritayı değiştir veya üstteki sekmeye tıkla.
 Bir kahramanın kartına fareyle gel. Altındaki yetenek simgesine
 tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
 
-  ARENA        Karta tıkla ya da 1–9 veya N ile antrenmana gir.
+  ARENA        Karta tıkla ya da 1–9, N, B veya L ile antrenmana gir.
                Y ile karşı ateşi aç. 0 ile seçim ekranına dön.
   TWIN GATES   Y veya BOT düğmesiyle ilk rakibini seç. Kendi kartına
                tıklayarak veya yön tuşlarıyla seçimini sabitle.
   1V1 BOT      Seçtiğin kahramanla oynamak için bu düğmeye veya
-               Enter’a bas. 1–9 veya N doğrudan 1’e 1 maç başlatır.
+               Enter’a bas. 1–9, N, B veya L doğrudan 1’e 1 maç başlatır.
   2V2 BOTS     Takımına bir bot katılır, iki bota karşı oynarsın.
   3V3 BOTS     Bu düğmeyle yanına iki bot alıp üç rakiple maça gir.
 
@@ -66,15 +67,18 @@ TWIN GATES   /   İKİ KORİDOR
 
 • Kazanmak için aynı koridorda dıştan içe üç kuleyi yık.
   Böylece rakibin core’u açılır. Core’u yok eden taraf kazanır.
-  Her takımın her koridorda üçer kulesi var. Toplam 12 kule.
+  Her takımın iki koridorda üçer ve core çevresinde iki kulesi var.
+  Toplam 16 kule. İki üs kulesi core ile birlikte ateş eder.
   Dış kule 550, orta kule 605, iç kule 660 canla başlar.
-  Kılıçlı 66, okçu 46, yüzbaşı 150 cana sahiptir.
+  Üs kulelerinin her biri 490 canla başlar.
 • Sol tık ve normal zıplama hep açık. İlk puanını geri sayımda
   harcayabilirsin. Alttaki + işaretli simgeye tıkla veya Ctrl ile
   birlikte istediğin yeteneğin tuşuna bas. Örneğin Ctrl+Q.
   Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
-  R’yi 4. seviyeden itibaren bir puanla aç. Her seviye
-  bir puan verir. Son seviye 7.
+  R’yi 4. seviyeden itibaren bir puanla aç. İlk yedi seviyede
+  birer yetenek puanı kazanırsın. Sonra her 330 XP’de bir seviye
+  alırsın. Her ek seviye temel can, hasar, kalkan ve iyileştirme
+  değerlerine %5 ekler.
   Varek’te Ctrl+sağ tık ile Whipnado’yu, Ctrl+Boşluk ile Vault’u aç.
   Normal zıplama ücretsiz.
   4. seviyeden itibaren Ctrl+R ile Kıyamet Çanı’nı açabilirsin.
@@ -85,6 +89,10 @@ TWIN GATES   /   İKİ KORİDOR
 • İlk birlik sahada başlar. Sonraki gruplar yaklaşık 18 saniye
   arayla cepheye ulaşır. Üç kılıçlı ve bir okçu aynı hat üzerinden
   ilerler. Altın başlıklı yüzbaşılar kuşatmada daha dayanıklıdır.
+  Rakibin dış kulesi düşünce o koridordaki sonraki dalgalarına bir
+  kılıçlı eklenir. Orta kulede bir okçu, iç kulede bir mega minyon
+  daha katılır. Minyonlar ve kamp birlikleri her dakika temel can
+  ve hasarlarının %3'ü kadar güçlenir.
 • Minyonlarla ilerle. GUARDED yazan yapı, yalnız saldırırsan
   daha az hasar alır. LOCKED yazan yapı için önce dıştakini yık.
   Bir kule seni hedef alınca uyarı sesi gelir. Kule altındaki
@@ -95,9 +103,10 @@ TWIN GATES   /   İKİ KORİDOR
   gösterir. Üstteki küçük çubuklardan kulelerin canını izle.
   Vurulan kule haritada parıldar. Nişan aldığın hedefin canını
   küçük haritanın altında görürsün. İki yol arasında üç köprü var.
-• Köprü başlarında dört kamp bulunur. Küçük muhafız 25, taş dev
-  40 XP verir. Kamptaki son yaratığı kesersen ikisi de o taraftaki
-  koridora katılır. Başka koridora geçsen de senin için savaşırlar.
+• Dört Bruiser kampı (B) köprü başlarında, dört Siege kampı (S)
+  haritanın dış kenarlarında. Küçük muhafız 25, taş dev 40, her
+  mancınık 32 XP verir. Son vuruşu yaparsan iki birlik de senin
+  takımına katılır. Mancınıklar kuleleri uzaktan vurur.
 • Her dalgada yeşil küre taşıyan minyonu izle. Ölünce kürenin
   üzerinden geç. İlk 3 saniye rakip minyonun düşürdüğü küreyi
   sadece senin takımın alabilir. Dört saniye daha yerde kalır.
@@ -134,7 +143,7 @@ efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
 TEST SFX seçili kahramanın Q sesini çalar. DEFAULTS ilk ayarlara
 döner. Seviyeler otomatik kaydedilir. Esc ile oyuna dön.
 
-Maç sırasında F1–F6, 7–9, N veya Esc menüsündeki portrelerle
+Maç sırasında F1–F6, 7–9, N, B, L veya Esc menüsündeki portrelerle
 kahraman değiştir. Can oranın, konumun ve yetenek sürelerin korunur.
 Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
 maç devam eder. Bot maçı ve antrenman duraklar.
@@ -157,6 +166,7 @@ maç devam eder. Bot maçı ve antrenman duraklar.
               Diğer altı kapan merkezden 126,4 birim uzağa yerleşir.
               Her plakanın tetiklenme yarıçapı 30,8 birim.
               Tellerin iki yanında da 13,8 birim temas payı var.
+              E’nin bekleme süresi 12 saniye.
 6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
 7  Elder      Sağ tıkla duvar kur, basılı tutarak dalları at.
               Q ile 65’er canlı iki küçük Treant çağır. 550 birim içinde
@@ -213,6 +223,11 @@ N  Ghoul      Sağ tıkla Frostbone’u çağır. C ile hedefini işaretle.
               Q rakipleri sabitler. E ile on Voidbone çağırırsın.
               R ile yakındaki düşmanları sersemlet. Shift ile gölgeye
               gir, Boşluk ile havada ikinci kez zıpla.
+
+B  Silver Storm   Shift’e bastığın anda imleç yönüne hücum edersin.
+                  WASD tuşları hücum yönünü değiştirmez.
+L  Liora          C ile hedefi bağla. Shift ile sıçrayıp ineceğin
+                  yeri fareyle seç.
 
 F10 seçim ekranında ve antrenmanda tanıtımı açar. Boşlukla atla.
 Antrenman, bot maçı ve tanıtım çevrimdışı çalışır.

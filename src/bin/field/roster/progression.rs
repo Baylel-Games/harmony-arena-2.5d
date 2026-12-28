@@ -3,7 +3,10 @@
 use super::*;
 
 pub(super) const THRESHOLDS: [u32; 7] = [0, 90, 215, 380, 590, 860, 1190];
-pub(super) const MAX_LEVEL: usize = THRESHOLDS.len();
+const SKILL_LEVELS: usize = THRESHOLDS.len();
+const LAST_SKILL_XP: u32 = THRESHOLDS[SKILL_LEVELS - 1];
+const LEVEL_XP: u32 = 330;
+const BONUS_PER_LEVEL: u32 = 5;
 pub(super) const ULT_LEVEL: usize = 4;
 pub(super) const MINION_XP: u32 = 12;
 pub(super) const NEARBY_MINION_XP: u32 = 8;
@@ -11,6 +14,16 @@ pub(super) const HERO_XP: u32 = 75;
 pub(super) const TOWER_XP: u32 = 90;
 pub(super) const GUARD_XP: u32 = 25;
 pub(super) const ELDER_XP: u32 = 40;
+
+/// Percentage of base stats earned after the last skill point. Arena and
+/// practice use the zero default. Always calculate from base, never compound.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(super) struct LevelBonus(pub u32);
+impl LevelBonus {
+    pub fn apply(self, base: f32) -> f32 {
+        base + base * self.0 as f32 / 100.
+    }
+}
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(super) struct Progress {
@@ -32,10 +45,30 @@ impl Hero {
 
 impl Progress {
     pub fn level(self) -> usize {
-        THRESHOLDS.partition_point(|&at| self.xp >= at)
+        if self.xp < LAST_SKILL_XP {
+            THRESHOLDS.partition_point(|&at| self.xp >= at)
+        } else {
+            SKILL_LEVELS + self.extra_levels() as usize
+        }
+    }
+    fn extra_levels(self) -> u32 {
+        self.xp.saturating_sub(LAST_SKILL_XP) / LEVEL_XP
+    }
+    pub fn bonus(self) -> LevelBonus {
+        LevelBonus(self.extra_levels() * BONUS_PER_LEVEL)
+    }
+    /// Progress within the current level and XP cost of that level.
+    pub fn xp_bar(self) -> (u32, u32) {
+        if self.xp >= LAST_SKILL_XP {
+            ((self.xp - LAST_SKILL_XP) % LEVEL_XP, LEVEL_XP)
+        } else {
+            let level = self.level();
+            let floor = THRESHOLDS[level - 1];
+            (self.xp - floor, THRESHOLDS[level] - floor)
+        }
     }
     pub fn points(self) -> usize {
-        self.level() - self.learned.count_ones() as usize
+        self.level().min(SKILL_LEVELS) - self.learned.count_ones() as usize
     }
     pub fn has(self, slot: usize) -> bool {
         slot == L || (slot <= JUMP && self.learned & (1 << slot) != 0)
@@ -61,16 +94,13 @@ impl Progress {
     }
     pub fn gain(&mut self, now: u32, amount: u32) {
         let before = self.level();
-        if before == MAX_LEVEL {
-            return;
-        }
-        let next = (self.xp + amount).min(THRESHOLDS[MAX_LEVEL - 1]);
-        if amount > 1 {
+        let next = self.xp.saturating_add(amount);
+        if amount > 1 && next > self.xp {
             let recent = self
                 .recent
                 .filter(|(t, _)| now.saturating_sub(*t) < 14)
                 .map_or(0, |(_, xp)| xp);
-            self.recent = Some((now, recent + next - self.xp));
+            self.recent = Some((now, recent.saturating_add(next - self.xp)));
         }
         self.xp = next;
         if self.level() > before {
@@ -124,7 +154,7 @@ impl Progress {
     #[cfg(test)]
     pub fn complete() -> Self {
         Self {
-            xp: THRESHOLDS[MAX_LEVEL - 1],
+            xp: LAST_SKILL_XP,
             learned: 0xfe,
             ..Default::default()
         }
@@ -197,8 +227,36 @@ mod tests {
         for key in [C, B, JUMP, Q, E] {
             assert!(p.learn(key));
         }
-        assert_eq!(p.xp, THRESHOLDS[6]);
-        assert_eq!((p.level(), p.points()), (7, 0));
+        assert_eq!(p.xp, THRESHOLDS[3] + 5000);
+        assert_eq!((p.level(), p.points()), (19, 0));
         assert_eq!(p.learned, Progress::complete().learned);
+    }
+
+    #[test]
+    fn levels_continue_with_linear_stats_but_no_eighth_skill_point() {
+        let mut p = Progress::default();
+        p.gain(1, LAST_SKILL_XP - 1);
+        assert_eq!((p.level(), p.xp_bar()), (6, (329, 330)));
+        p.gain(2, 1);
+        assert_eq!((p.level(), p.points(), p.xp_bar()), (7, 7, (0, 330)));
+        assert_eq!(p.bonus().apply(200.), 200.);
+        p.gain(3, 329);
+        assert_eq!((p.level(), p.xp_bar()), (7, (329, 330)));
+        p.gain(4, 1);
+        assert_eq!((p.level(), p.xp_bar()), (8, (0, 330)));
+        assert_eq!(p.leveled, Some(4));
+        assert_eq!(p.bonus().apply(200.), 210.);
+        p.gain(5, 2 * 330 + 7);
+        assert_eq!((p.level(), p.points(), p.xp_bar()), (10, 7, (7, 330)));
+        assert_eq!(p.bonus().apply(200.), 230.);
+        for key in B..=JUMP {
+            assert!(p.learn(key));
+        }
+        assert_eq!(p.points(), 0);
+        assert_eq!(p.bot_pick(Scorch), None);
+        p.gain(6, u32::MAX);
+        p.gain(7, 12);
+        assert_eq!(p.xp, u32::MAX);
+        assert!(p.xp_bar().0 < LEVEL_XP && p.bonus().apply(200.).is_finite());
     }
 }

@@ -97,6 +97,8 @@ Y toggles practice targets. --bench --scene boran-blast shows the 35 damage, 360
 --bench --scene boran-idle|boran-walk|boran-run isolates a gait. boran-compare shows Colossus, Silver Storm and Varek at the same scale.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames N --wav FILE records the skill sounds in roster order. Use a high frame limit to include every hero.
 --scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
+--bench --scene siege-middle|siege-camp|siege-outer-camp|siege-base shows the crossings, river camp, outer camp or Core defenses.
+--bench --scene siege-reinforcements --frames 581 previews the seven-unit wave after a breach.
 --scene siege-3v3 or siege-3v3-ghoul starts Twin Gates with five bots. Add --bench for six bots.
 --bench --scene audio|music|siege-menu|siege-switch|siege-mix includes music. Other benchmarks isolate the effects.
 --bench --scene siege-push --frames 15000 previews an undefended lane up to the final scorecard.
@@ -106,11 +108,11 @@ const MOBILITY: f32 = 1.30;
 // Lava Wave and Mirage share a tempo, independent of movement and cooldowns.
 const E_RATE: f32 = 1.30;
 
-// Twin Gates has up to three enemy heroes, seven defensive structures, four
-// fountains, 24 soldiers, eight recruits and eight neutral creatures.
+// Twin Gates has up to three enemy heroes, nine defensive structures, four
+// fountains, 50 soldiers, 16 recruits and 16 neutral creatures.
 // Reserve a stable summon block for each opposing seat. Swapping the
 // Elder to another player must never rebind an attack already in flight.
-const MATCH_TARGETS: usize = 54;
+const MATCH_TARGETS: usize = 98;
 const MAX_TARGETS: usize = MATCH_TARGETS + net::lobby::MAX_PLAYERS / 2 * roster::ELDER_PETS;
 type HitMask = u128;
 const _: () = assert!(MAX_TARGETS <= HitMask::BITS as usize);

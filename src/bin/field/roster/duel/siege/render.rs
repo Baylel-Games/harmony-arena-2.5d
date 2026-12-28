@@ -133,7 +133,8 @@ impl Painter<'_> {
             let crowns = crowns(i == 0);
             let flag = ["tg-standard-tide", "tg-standard-sun"][i ^ self.local];
             let lamp = ["tg-lamp-tide", "tg-lamp-sun"][i ^ self.local];
-            for j in -43i32..=43 {
+            let fringe = (HALF[0] / 71.).floor() as i32;
+            for j in -fringe..=fringe {
                 let k = j as f32 * 2.384 + s;
                 let x = j as f32 * 71. + 13. * k.sin();
                 let limit = HALF[1].min(CORNER - x.abs());
@@ -141,17 +142,21 @@ impl Painter<'_> {
                 if !self.visible(p, 265.) {
                     continue;
                 }
-                let id = (j + 44) as usize;
+                let id = (j + fringe + 1) as usize;
+                // Keep the siege circle readable behind the foreground canopy
+                // at the normal 33-degree tilt, including a rotated camera.
+                let gap = (x.abs() - OUTER_CAMP[0]).abs();
+                let canopy = 1. - 0.41 * smooth(sat((292. - gap) / 130.));
                 self.plant(
                     crowns[id % 7],
                     add(p, [11. * k.sin(), s * (32. + 19. * k.cos())]),
-                    1.2 + 0.29 * k.cos(),
+                    (1.2 + 0.29 * k.cos()) * canopy,
                     k,
                 );
                 self.plant(
                     crowns[(id * 3 + 1) % 7],
                     add(p, [39., s * (104. + 41. * k.sin())]),
-                    1.58 + 0.4 * k.sin(),
+                    (1.58 + 0.4 * k.sin()) * canopy,
                     -k,
                 );
                 if id % 3 != 1 {
@@ -166,10 +171,11 @@ impl Painter<'_> {
                     self.plant("tg-flowers", add(p, [31., -s * 75.]), 1.25, k);
                 }
             }
-            for j in -7i32..=7 {
+            let yard = ((CORNER - HALF[0]) / 69.).ceil() as i32;
+            for j in -yard..=yard {
                 let k = j as f32 * 2.991 + s;
                 let y = j as f32 * 69.;
-                let id = (j + 9) as usize;
+                let id = (j + yard + 2) as usize;
                 self.plant(
                     crowns[(id + 3) % 7],
                     at(s * (HALF[0] + 37. + 19. * k.cos()), y),
@@ -179,12 +185,12 @@ impl Painter<'_> {
                 self.plant(banks[id % 3], at(s * (HALF[0] - 7.), y + 20.), 1.02, k);
             }
             for a in [-1., 1.] {
-                self.plant(flag, at(s * 2989., a * 154.), 1.22, -s * 0.41);
-                self.plant(lamp, at(s * 2651., a * 234.), 1.06, 0.41);
-                self.plant(flag, at(s * 2464., a * 805.), 1.08, a * 0.23);
-                self.plant(lamp, at(s * 1940., a * 960.), 0.86, 0.);
-                self.plant(flag, at(s * 1370., a * 1058.), 0.91, 0.2 * s);
-                for j in 0..19 {
+                self.plant(flag, at(s * (SPAWN + 122.), a * 154.), 1.22, -s * 0.41);
+                self.plant(lamp, at(s * 4156., a * 227.), 1.06, 0.41);
+                self.plant(flag, at(s * 3696., a * 1207.), 1.08, a * 0.23);
+                self.plant(lamp, at(s * 3072., a * 1320.), 0.86, 0.);
+                self.plant(flag, at(s * 2055., a * 1787.), 0.91, 0.2 * s);
+                for j in 0..(FORK / 116.).ceil() as usize {
                     let k = 1.736 * j as f32 + s * 2. + a;
                     let x = 89. + j as f32 * 116. + 21. * k.cos();
                     let p = at(s * x, a * (lane_y(x) + 195. + 41. * k.sin()));
@@ -235,21 +241,21 @@ impl Painter<'_> {
                 {
                     self.plant(
                         crowns[j],
-                        add(center, off),
+                        add(center, mul(off, 1.5)),
                         if j < 3 { 1.35 } else { 1.04 },
                         s * j as f32 * 2.7,
                     );
                 }
             }
-            for j in 0..13 {
+            for j in 0..21 {
                 let a = j as f32 * 2.399 + i as f32 * 1.572;
-                let d = if j < 5 {
-                    j as f32 * 0.145
+                let d = if j < 9 {
+                    j as f32 * 0.085
                 } else {
                     0.77 + 0.12 * a.sin()
                 };
                 let p = offset(center, polar(a), r * d);
-                if j < 5 {
+                if j < 9 {
                     if sealed {
                         continue;
                     }
@@ -280,7 +286,7 @@ impl Painter<'_> {
             if !self.visible(center, r + 120.) {
                 continue;
             }
-            for j in 0..7 {
+            for j in 0..13 {
                 let a = j as f32 * 2.31 + i as f32 * 1.257;
                 self.plant(
                     "tg-lily",
@@ -289,8 +295,8 @@ impl Painter<'_> {
                     a,
                 );
             }
-            for j in 0..12 {
-                let a = j as f32 * TAU / 12. + i as f32 * 2.895;
+            for j in 0..18 {
+                let a = j as f32 * TAU / 18. + i as f32 * 2.895;
                 let p = offset(center, polar(a), r - 4.);
                 if shore_distance(p) < -14. {
                     continue;
@@ -307,15 +313,15 @@ impl Painter<'_> {
             }
         }
         for x in [-CROSS, 0., CROSS] {
-            for dx in [-107., 107.] {
-                for dy in [-151., 151.] {
+            for dx in [-160.5, 160.5] {
+                for dy in [-226.5, 226.5] {
                     self.plant("tg-crook", at(x + dx, dy), 1.06, 0.);
                 }
-                for dy in [-48., 48.] {
+                for dy in [-72., 72.] {
                     self.plant("tg-crook", at(x + dx, dy), 0.66, 0.);
                 }
-                if self.visible(at(x + dx, 0.), 287.) {
-                    for (a, b) in [(-151., -48.), (-48., 48.), (48., 151.)] {
+                if self.visible(at(x + dx, 0.), 360.) {
+                    for (a, b) in [(-226.5, -72.), (-72., 72.), (72., 226.5)] {
                         let m = at(x + dx, (a + b) * 0.5);
                         self.line(
                             pt(at(x + dx, a), if a < -90. { 24. } else { 15. }),
@@ -340,7 +346,7 @@ impl Painter<'_> {
         if !self.visible(p, 235.) {
             return;
         }
-        let s = sign(id / 2);
+        let s = sign(camp_side(id));
         let a = sign(id % 2);
         let totem = add(p, [134. * s, 39. * a]);
         if occupied {
@@ -644,7 +650,7 @@ impl Painter<'_> {
         }
         let walk = ((u.dist / 71.).fract() * 12.) as usize;
         let frame = if u.swing > 0 {
-            12 + (((1. - u.swing as f32 / if u.bow { 21. } else { 17. }) * 6.) as usize).min(5)
+            12 + (((1. - u.swing as f32 / u.kind.swing_ticks() as f32) * 6.) as usize).min(5)
         } else {
             walk
         };
@@ -654,35 +660,19 @@ impl Painter<'_> {
         } else {
             TEAMS[u.team ^ self.local]
         };
-        let model = if jungle {
-            if u.bow {
-                ["tg-sprout"; 2]
-            } else {
-                ["tg-elder"; 2]
-            }
-        } else if u.captain {
-            ["tg-captain-tide", "tg-captain-sun"]
-        } else if u.bow {
-            ["tg-archer-tide", "tg-archer-sun"]
-        } else {
-            ["tg-guard-tide", "tg-guard-sun"]
+        let (model, scale) = match u.kind {
+            UnitKind::Warden => (["tg-elder"; 2], 1.13),
+            UnitKind::Sprout => (["tg-sprout"; 2], 0.82),
+            UnitKind::Catapult => (["tg-catapult"; 2], 1.),
+            UnitKind::Mega => (["tg-mega-tide", "tg-mega-sun"], 1.32),
+            UnitKind::Captain => (["tg-captain-tide", "tg-captain-sun"], 1.1),
+            UnitKind::Archer => (["tg-archer-tide", "tg-archer-sun"], 0.87),
+            UnitKind::Warrior => (["tg-guard-tide", "tg-guard-sun"], 0.94),
         };
         let mut o = self.fx.obj(
             model[(u.team & 1) ^ self.local],
             pt(u.p, 0.),
-            if jungle {
-                if u.bow {
-                    0.82
-                } else {
-                    1.13
-                }
-            } else if u.captain {
-                1.10
-            } else if u.bow {
-                0.87
-            } else {
-                0.94
-            },
+            scale,
             u.yaw,
             WHITE,
             1.,
@@ -748,7 +738,7 @@ impl Painter<'_> {
         if u.globe {
             self.piece(
                 "tg-seed",
-                pt(u.p, if u.captain { 63. } else { 46. }),
+                pt(u.p, if u.kind.heavy() { 57. * scale } else { 46. }),
                 0.47,
                 self.time,
                 WHITE,
@@ -765,17 +755,17 @@ impl Painter<'_> {
             0.32,
         );
         self.put(o);
-        if u.captain {
+        if u.kind.heavy() {
             self.piece(
                 "sight",
                 pt(u.p, 1.3),
-                0.36,
+                if u.kind == UnitKind::Mega { 0.58 } else { 0.36 },
                 -self.time * 0.75,
                 [245, 193, 90],
                 0.84,
             );
         }
-        if !u.bow && (6..=12).contains(&u.swing) {
+        if !u.kind.ranged() && (6..=12).contains(&u.swing) {
             let p = offset(u.p, polar(u.yaw), 14.);
             let mut arc = self.fx.obj(
                 "sweep",
@@ -791,6 +781,7 @@ impl Painter<'_> {
     }
     fn shot(&mut self, b: Missile, players: &[Box<Field>]) {
         let tower = b.kind == EventKind::Tower;
+        let boulder = b.kind == EventKind::Boulder;
         let height = match b.target {
             Target::Hero(t) => players[t].roster.a.z + 39.,
             Target::Unit(_) | Target::Wild(_) | Target::Sapling { .. } => 25.,
@@ -800,7 +791,13 @@ impl Painter<'_> {
         let arc = |v: f32| {
             raise(
                 mix3(b.start, pt(b.to, height), v),
-                if tower { 14. } else { 26. } * (v * PI).sin(),
+                if boulder {
+                    83.
+                } else if tower {
+                    14.
+                } else {
+                    26.
+                } * (v * PI).sin(),
             )
         };
         let v = b.age as f32 / b.travel as f32;
@@ -815,7 +812,10 @@ impl Painter<'_> {
         };
         let tail = arc((v - 0.16).max(0.));
         self.line(tail, now, hue, 0.91);
-        if tower {
+        if boulder {
+            self.piece("tg-shot", now, 1., self.time * 6., WHITE, 1.);
+            self.piece("nova", pt(xy(now), now[2] - 9.), 0.46, self.time, hue, 0.78);
+        } else if tower {
             for i in 0..4 {
                 let p = arc((v - i as f32 * 0.04).max(0.));
                 self.piece(
@@ -847,8 +847,8 @@ impl Painter<'_> {
         }
         let hue = TEAMS[(e.team & 1) ^ self.local];
         match e.kind {
-            EventKind::Globe | EventKind::Drink | EventKind::Capture => {
-                let heal = e.kind != EventKind::Capture;
+            EventKind::Globe | EventKind::Drink | EventKind::Capture(_) => {
+                let heal = !matches!(e.kind, EventKind::Capture(_));
                 let c = if heal { LEAF } else { hue };
                 let r = if heal { 76. } else { 123. };
                 self.piece("ring", pt(p, 2.), 0.41 + dt * r / 31., 0., c, 1. - dt);
@@ -987,7 +987,9 @@ impl Painter<'_> {
                     );
                 }
             }
-            EventKind::Guard | EventKind::Parry | EventKind::Stone if dt < 0.25 => {
+            EventKind::Guard | EventKind::Parry | EventKind::Stone | EventKind::Boulder
+                if dt < 0.25 =>
+            {
                 self.piece(
                     "nova",
                     pt(p, 17.),
@@ -1063,7 +1065,7 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let a = &d.players[i].roster.a;
-            let at_base = dist(p, base(i & 1)) <= HEAL_ZONE && a.hp < a.hero.hp();
+            let at_base = dist(p, base(i & 1)) <= HEAL_ZONE && a.hp < a.max_hp();
             if self.regen[i] == 0 && self.fountain_hot[i] == 0 && !at_base {
                 continue;
             }

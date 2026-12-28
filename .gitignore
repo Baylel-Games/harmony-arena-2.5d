@@ -19,6 +19,7 @@
 !/preview/Harmony-Arena-Bekonto.png
 !/preview/Harmony-Arena-Twin-Gates.png
 !/preview/Harmony-Arena-Tactics.png
+!/preview/Harmony-Arena-Globe.png
 !/preview/Harmony-Arena-Siege.png
 !/preview/Harmony-Arena-Audio.png
 !/preview/Scorch.png
@@ -26,6 +27,12 @@
 !/preview/AFOR-Master-Ghoul.png
 !/preview/AFOR-Twin-Gates-Picker.png
 !/preview/AFOR-Twin-Gates-3v3.png
+!/preview/AFOR-Siege-Camp.png
+!/preview/AFOR-Bruiser-Camp.png
+!/preview/AFOR-Level.png
+!/preview/AFOR-Twin-Gates-Middle.png
+!/preview/AFOR-Core.png
+!/preview/AFOR-Mega-Wave.png
 __pycache__/
 *.pyc
 /vendor/susuki/target/

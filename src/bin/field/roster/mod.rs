@@ -255,11 +255,11 @@ struct Buttons {
     number: u8,
 }
 impl Buttons {
-    fn merge(&mut self, k: &Keys, held: bool, angle: f32) {
+    fn merge(&mut self, k: &Keys, held: bool, dash_axis: V) {
         // A whole press and release can fit between 120 Hz physics ticks.
         // Capture the direction in world space before the camera can turn.
         if k.hero.dash {
-            self.dash_axis = dir(screen_to_world(k.mv, angle));
+            self.dash_axis = dash_axis;
         }
         for (i, key) in [
             k.primary,
@@ -461,6 +461,7 @@ struct Arena {
     hostile: Vec<Hostile>,
     timer: f32,
     shooter: usize,
+    level_bonus: progression::LevelBonus,
     hp: f32,
     shield: f32,
     hurt: f32,
@@ -545,6 +546,7 @@ impl Arena {
             hostile: vec![],
             timer: 0.85,
             shooter: 0,
+            level_bonus: Default::default(),
             hp: hero.hp(),
             shield: 0.,
             hurt: 0.,
@@ -590,6 +592,20 @@ impl Arena {
     fn reject_cast(&mut self, text: &'static str) {
         self.casts.clear();
         self.say(text)
+    }
+    fn max_hp(&self) -> f32 {
+        self.level_bonus.apply(self.hero.hp())
+    }
+    // Keep both bars at their existing fraction. A level earned while
+    // dead cannot revive the hero, and a spent shield stays spent.
+    fn set_level_bonus(&mut self, next: progression::LevelBonus) {
+        if self.level_bonus == next {
+            return;
+        }
+        let hp = (self.hp / self.max_hp()).clamp(0., 1.);
+        self.shield = self.shield * next.apply(100.) / self.level_bonus.apply(100.);
+        self.level_bonus = next;
+        self.hp = hp * self.max_hp();
     }
     fn total_shield(&self) -> f32 {
         self.shield
@@ -1115,6 +1131,7 @@ impl Arena {
         self.hit_feedback(i, damage, c, strike);
     }
     fn hit_feedback(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
+        let damage = self.level_bonus.apply(damage);
         let target = &mut self.foes[i];
         // In a duel the defender resolves the hit after evasion, guard
         // and shield absorption. Only practice targets are simulated here.
@@ -1657,10 +1674,20 @@ impl Field {
             *keys = Keys::default();
         }
         if self.roster.hero().new_kit() {
-            self.roster
-                .a
-                .buttons
-                .merge(keys, self.combat.held, self.angle);
+            // Snapshot Rampage before target assist and recovery can change the aim.
+            let axis = if !keys.hero.dash {
+                O
+            } else if self.roster.hero() == Boran {
+                self.combat
+                    .aim
+                    .map(dir)
+                    .or_else(|| self.combat.skills.ground.map(|p| towards(self.position, p)))
+                    .filter(|&v| v != O)
+                    .unwrap_or_else(|| polar(self.yaw))
+            } else {
+                dir(screen_to_world(keys.mv, self.angle))
+            };
+            self.roster.a.buttons.merge(keys, self.combat.held, axis);
         }
         false
     }

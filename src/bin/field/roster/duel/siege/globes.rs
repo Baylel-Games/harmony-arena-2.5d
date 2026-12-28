@@ -44,7 +44,7 @@ impl<const N: usize> Battlefield<N> {
                 self.regen[seat] = 0;
             } else if self.regen[seat] > 0 {
                 self.regen[seat] -= 1;
-                a.hp = (a.hp + a.hero.hp() * (FRACTION / REGEN as f32)).min(a.hero.hp());
+                a.hp = (a.hp + a.max_hp() * (FRACTION / REGEN as f32)).min(a.max_hp());
             }
         }
         let mut drops = std::mem::take(&mut self.globes);

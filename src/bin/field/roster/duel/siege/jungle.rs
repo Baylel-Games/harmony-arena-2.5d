@@ -6,16 +6,48 @@ pub(super) const NEUTRAL: usize = 2;
 const RESPAWN_CAMP: u16 = 80 * 60;
 const RESET: u16 = 6 * 60;
 const AGGRO: f32 = 415.;
+const CATAPULT_XP: u32 = 32;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CampKind {
+    Bruiser,
+    Siege,
+}
+
+impl CampKind {
+    pub(super) fn of(camp: usize) -> Self {
+        if camp < 4 {
+            Self::Bruiser
+        } else {
+            Self::Siege
+        }
+    }
+
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Bruiser => "BRUISER",
+            Self::Siege => "SIEGE",
+        }
+    }
+}
+
+pub(super) fn camp_side(camp: usize) -> usize {
+    (camp / 2) % 2
+}
 
 pub(super) fn camp_center(camp: usize) -> V {
-    at(sign(camp / 2) * CROSS, sign(camp % 2) * CAMP_Y)
+    let [x, y] = match CampKind::of(camp) {
+        CampKind::Bruiser => [CROSS, CAMP_Y],
+        CampKind::Siege => geography::OUTER_CAMP,
+    };
+    at(sign(camp_side(camp)) * x, sign(camp % 2) * y)
 }
 fn camp_spawn(id: usize) -> V {
     let c = id / 2;
     add(
         camp_center(c),
         [
-            sign(id % 2) * sign(c / 2) * 41.,
+            sign(id % 2) * sign(camp_side(c)) * 41.,
             -sign(id % 2) * sign(c % 2) * 19.,
         ],
     )
@@ -23,13 +55,25 @@ fn camp_spawn(id: usize) -> V {
 
 impl Unit {
     pub(super) fn neutral(id: usize) -> Self {
+        let camp = id / 2;
+        let lane = camp % 2;
+        let p = camp_spawn(id);
+        let kind = match CampKind::of(camp) {
+            CampKind::Siege => UnitKind::Catapult,
+            CampKind::Bruiser if id % 2 == 0 => UnitKind::Warden,
+            CampKind::Bruiser => UnitKind::Sprout,
+        };
+        let watch = match CampKind::of(camp) {
+            CampKind::Bruiser => at(sign(camp_side(camp)) * CROSS * 0.84, 0.),
+            CampKind::Siege => lane_at(lane, (p[0] - HOME[0]) * 0.84, 0.),
+        };
         let mut u = Self {
             team: NEUTRAL,
-            p: camp_spawn(id),
-            lane: (id / 2) % 2,
-            file: 1,
-            bow: id % 2 == 1,
-            yaw: facing(towards(camp_spawn(id), at(0., sign((id / 2) % 2) * 815.))),
+            p,
+            lane,
+            file: id % 2,
+            kind,
+            yaw: facing(towards(p, watch)),
             ..Default::default()
         };
         u.hp = u.max();
@@ -40,7 +84,6 @@ impl Unit {
             owner: Some(seat),
             team: seat & 1,
             station: 3,
-            yaw: facing([0., sign((id / 2) % 2)]),
             ..Self::neutral(id)
         };
         u.hp = u.max();
@@ -73,7 +116,13 @@ impl<const N: usize> Battlefield<N> {
             u.held = u.held.max(14);
         }
         if !u.alive() {
-            self.progress[i].gain(self.time, if u.bow { GUARD_XP } else { ELDER_XP });
+            let xp = match u.kind {
+                UnitKind::Warden => ELDER_XP,
+                UnitKind::Sprout => GUARD_XP,
+                UnitKind::Catapult => CATAPULT_XP,
+                _ => unreachable!("only neutral camp units have wild slots"),
+            };
+            self.progress[i].gain(self.time, xp);
         }
         self.event(
             p,
@@ -95,9 +144,10 @@ impl<const N: usize> Battlefield<N> {
             let slot = (i & 1) * TROOPS + LINE_UNITS + body;
             debug_assert!(!self.units[slot].alive());
             self.units[slot] = Unit::recruit(body, i);
+            self.units[slot].scale_to(self.time);
             self.wild[body].fallen = 0;
         }
-        self.event(camp_center(camp), EventKind::Capture, i, 0.);
+        self.event(camp_center(camp), EventKind::Capture(camp), i, 0.);
     }
 
     pub(super) fn jungle_turn(&mut self, players: &[Box<Field>; N]) {
@@ -117,6 +167,7 @@ impl<const N: usize> Battlefield<N> {
                     } else {
                         for id in ids {
                             self.wild[id] = Unit::neutral(id);
+                            self.wild[id].scale_to(self.time);
                         }
                     }
                 }
@@ -159,45 +210,46 @@ impl<const N: usize> Battlefield<N> {
                     continue;
                 }
                 let mut goal = camp_spawn(id);
+                let (range, cooldown, force, leash, speed) = match u.kind {
+                    UnitKind::Warden => (51., 73, 9., 305., 129.),
+                    UnitKind::Sprout => (228., 88, 6.5, 137., 92.),
+                    UnitKind::Catapult => (300., 103, 10., 125., 78.),
+                    _ => unreachable!("only neutral camp units take a jungle turn"),
+                };
                 if let Some(i) = rival {
                     let p = players[i].position;
-                    let range = if u.bow { 228. } else { 51. };
                     let distance = dist(u.p, p);
                     u.yaw = facing(towards(u.p, p));
                     if distance <= range && Self::clear_shot(players, NEUTRAL, u.p, p) {
                         if u.cooldown == 0 {
-                            u.cooldown = if u.bow { 88 } else { 73 };
-                            u.swing = if u.bow { 21 } else { 17 };
+                            u.cooldown = cooldown;
+                            u.swing = u.kind.swing_ticks();
                             self.shots.push(Missile {
-                                source: Actor::Wild(if u.bow { "SPROUT" } else { "WARDEN" }),
+                                source: Actor::Wild(u.kind.name()),
                                 start: pt(u.p, 38.),
                                 to: p,
                                 team: NEUTRAL,
                                 target: Target::Hero(i),
                                 age: 0,
-                                travel: if u.bow {
+                                travel: if u.kind.ranged() {
                                     (distance / 6.) as u16 + 8
                                 } else {
                                     13
                                 },
-                                force: if u.bow { 6. } else { 8. },
-                                kind: if u.bow {
-                                    EventKind::Arrow
-                                } else {
-                                    EventKind::Sword
-                                },
+                                force: force * (1. + u.growth),
+                                kind: u.kind.attack_event(),
                             });
                         }
                         continue;
                     }
-                    goal = limited(center, p, if u.bow { 137. } else { 305. });
+                    goal = limited(center, p, leash);
                 } else if self.alert[camp] == 0 {
                     u.hp = (u.hp + u.max() / 210.).min(u.max());
                 }
                 let stride = limited(
                     O,
                     sub(goal, u.p),
-                    (if u.bow { 92. } else { 129. }) / 60. * (1. - u.slow.clamp(0., 0.75)),
+                    speed / 60. * (1. - u.slow.clamp(0., 0.75)),
                 );
                 if len(stride) > 0.01 {
                     u.yaw = facing(stride);

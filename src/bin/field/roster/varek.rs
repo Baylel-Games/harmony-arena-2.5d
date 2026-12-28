@@ -273,7 +273,7 @@ impl Hunter {
         }
         t.stun = t.stun.max(STAKE_STUN);
         t.tag("STUNNED", t.stun);
-        a.shield = a.shield.max(STAKE_SHIELD);
+        a.shield = a.shield.max(a.level_bonus.apply(STAKE_SHIELD));
         let chest = a.chest();
         a.fx.flash(chest, 22., GOLD);
         a.fx.burst(chest, 7, GOLD, 83.);

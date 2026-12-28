@@ -79,6 +79,13 @@ impl Cry {
         self.shield
     }
 
+    pub(crate) fn set_shield(&mut self, amount: f32) {
+        self.shield = amount;
+        if amount == 0. {
+            self.remaining = 0.;
+        }
+    }
+
     pub(crate) fn remaining(&self) -> f32 {
         self.remaining
     }
@@ -98,10 +105,7 @@ impl Cry {
     // Same contract as roster::Arena::absorb. The caller applies any excess.
     pub(crate) fn absorb(&mut self, amount: f32) -> f32 {
         let spent = self.shield.min(amount.max(0.));
-        self.shield -= spent;
-        if self.shield == 0. {
-            self.remaining = 0.;
-        }
+        self.set_shield(self.shield - spent);
         spent
     }
 

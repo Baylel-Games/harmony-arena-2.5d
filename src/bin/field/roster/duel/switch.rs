@@ -194,7 +194,8 @@ impl<const N: usize> Contest<N> {
         a.yaw = next.yaw;
         a.lens.clone_from(&prev.lens);
         a.time = prev.time;
-        a.hp = (prev.hp / prev.hero.hp()).clamp(0., 1.) * hero.hp();
+        a.level_bonus = prev.level_bonus;
+        a.hp = (prev.hp / prev.max_hp()).clamp(0., 1.) * a.max_hp();
         a.hurt = prev.hurt;
         // Statuses on the shooter's foe slots belong to the people hit.
         // Keep catches, forced movement and KO, never the old kit's casts,

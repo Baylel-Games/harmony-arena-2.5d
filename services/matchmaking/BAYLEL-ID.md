@@ -38,7 +38,7 @@ import { baylelID } from "./baylel-id.js";
 
 const id = baylelID({
   game: "afor",
-  protocol: "44",
+  protocol: "45",
   origin: "https://match.baylel.games",
 });
 const { available, handle } = await id.refresh();

@@ -50,7 +50,7 @@ impl<const N: usize> Battlefield<N> {
     pub(in crate::roster::duel) fn drink(&mut self, seat: usize, player: &Field) {
         if self.down(seat)
             || self.fountain_cd[seat] != 0
-            || player.roster.a.hp >= player.roster.hero().hp()
+            || player.roster.a.hp >= player.roster.a.max_hp()
         {
             return;
         }
@@ -73,8 +73,8 @@ impl<const N: usize> Battlefield<N> {
                 self.fountain_hot[seat] = 0;
             } else if self.fountain_hot[seat] > 0 {
                 self.fountain_hot[seat] -= 1;
-                let per_tick = a.hero.hp() * HEAL_FRACTION / f32::from(FOUNTAIN_HOT);
-                a.hp = (a.hp + per_tick).min(a.hero.hp());
+                let per_tick = a.max_hp() * HEAL_FRACTION / f32::from(FOUNTAIN_HOT);
+                a.hp = (a.hp + per_tick).min(a.max_hp());
             }
         }
     }

@@ -238,7 +238,7 @@ fn play_to_win(d: &Contest<4>, local: usize, angle: f32) -> (Keys, Cursor) {
         // Run the two attackers along the actual curved north lane. One
         // clears the western camp while the other carries on to the tower.
         let [x, y] = rel;
-        let camp_target = if local == 0 && (-1220. ..-540.).contains(&x) && map.time < 60 * 60 {
+        let camp_target = if local == 0 && (x + siege::CROSS).abs() < 325. && map.time < 60 * 60 {
             (0..2)
                 .filter_map(|id| {
                     let p = me.roster.a.foes[siege::Target::Wild(id).slot()].p;
@@ -248,10 +248,10 @@ fn play_to_win(d: &Contest<4>, local: usize, angle: f32) -> (Keys, Cursor) {
         } else {
             None
         };
-        let destination = if x < -siege::FORK && y > -460. {
-            siege::at(-siege::FORK - 96., -533.)
+        let destination = if x < -siege::FORK && y > -siege::ROAD + 210. {
+            siege::at(-siege::FORK - 144., -siege::ROAD + 100.)
         } else if camp_target.is_some() {
-            siege::at(-siege::CROSS, -532.)
+            siege::at(-siege::CROSS, -siege::CAMP_Y - 194.)
         } else if tower.is_none() && x > siege::FORK - 100. {
             add(post.p, [-283., -156. + local as f32 * 32.])
         } else {

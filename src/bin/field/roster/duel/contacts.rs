@@ -436,12 +436,14 @@ impl<const N: usize> Contest<N> {
     // towards the actual attacker, which can be a summon rather than a hero.
     fn defend(
         &mut self,
+        attacker: usize,
         victim: usize,
         from: V,
         damage: f32,
         evading: bool,
         blockable: bool,
     ) -> Option<f32> {
+        let bonus = self.players[attacker].roster.a.level_bonus;
         let defender = &mut self.players[victim];
         let label = &mut self.labels[victim];
         if evading || defender.roster.a.immune {
@@ -458,7 +460,7 @@ impl<const N: usize> Contest<N> {
         let (wall, guard) = defender.blocks_from(from);
         let b = &mut defender.roster.a;
         if let Some(slot) = wall {
-            b.ice_wall.hit(slot, damage);
+            b.ice_wall.hit(slot, bonus.apply(damage));
             label.block(self.frame, "ICE BLOCK");
             return Some(0.);
         }
@@ -691,7 +693,7 @@ impl<const N: usize> Contest<N> {
                 if slot >= base {
                     let (owner, k) = pet_id(i, slot - base, siege);
                     if old[i].alive && live && owner < N && growth.pets[owner][k].is_some() {
-                        pet_damage[owner][k] += damage;
+                        pet_damage[owner][k] += a.level_bonus.apply(damage);
                     }
                     return false;
                 }
@@ -764,7 +766,12 @@ impl<const N: usize> Contest<N> {
         let mut loudest = [0.; N];
         let mut pull = [O; N];
         let mut grounded = [false; N];
+        // Hero contacts are still in base units, including throws, DoTs and
+        // summon swings. Scale each source before merging simultaneous hits.
+        // A reflected hit belongs to the defender and gets just their bonus.
+        let bonuses = self.players.each_ref().map(|f| f.roster.a.level_bonus);
         let mut record = |attacker: usize, victim: usize, damage: f32, strike: Strike| {
+            let damage = bonuses[attacker].apply(damage);
             contacts[victim].add(damage, strike);
             if damage > loudest[victim] {
                 source[victim] = attacker;
@@ -788,9 +795,9 @@ impl<const N: usize> Contest<N> {
                     if self.players[i].roster.a.branch_cover(from, old[j].p) {
                         continue;
                     }
-                    if let Some(reflected) = self.defend(j, from, damage, evading[j], true) {
+                    if let Some(reflected) = self.defend(i, j, from, damage, evading[j], true) {
                         if !self.players[j].roster.a.branch_cover(old[j].p, from) {
-                            pet_damage[i][elder::SAPLING + index] += reflected;
+                            pet_damage[i][elder::SAPLING + index] += bonuses[j].apply(reflected);
                         }
                     } else {
                         let strike = Strike::touch(sub(old[j].p, from));
@@ -850,7 +857,7 @@ impl<const N: usize> Contest<N> {
                         self.labels[j].block(self.frame, "PARRY");
                         Some(0.)
                     } else {
-                        self.defend(j, from, incoming, evading[j], blockable)
+                        self.defend(i, j, from, incoming, evading[j], blockable)
                     }
                 } else {
                     Some(0.)

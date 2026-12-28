@@ -45,9 +45,9 @@ komutunu kullan.
 
 ### Shift · Rampage
 
-**WASD** ile yön verip **Shift** tuşuna bas.
-Hareket tuşuna basmıyorsan Silver Storm imlece doğru koşar. Dört ayak üzerinde
-normal formda **600 birim**, ulti formunda **708 birim** ilerler.
+İmleci gitmek istediğin yöne getir ve **Shift** tuşuna bas.
+WASD basılıyken de hücum yönü tuşa bastığın anda sabitlenir.
+Silver Storm dört ayak üzerinde normal formda **600 birim**, ulti formunda **708 birim** ilerler.
 Omzuyla çarptığı her rakibe koşu başına bir kez **18 hasar** verir ve
 rakibi yana doğru **144 birim** (640 cm) savurur. Duvara çarparsa durur.
 Omuzların isabet alanı %75 genişledi. Normal formda koşu çizgisinin her iki

@@ -205,13 +205,13 @@ pub struct Moved {
 #[derive(Clone)]
 pub struct World {
     pub colliders: Vec<Collider>,
-    grid: Grid,
+    grid: std::sync::Arc<Grid>,
 }
 
 impl World {
     pub fn new(colliders: Vec<Collider>) -> World {
         let boxes: Vec<[f32; 4]> = colliders.iter().map(Collider::bounds).collect();
-        World { grid: Grid::new(48.0, &boxes), colliders }
+        World { grid: std::sync::Arc::new(Grid::new(48.0, &boxes)), colliders }
     }
 
     /// A shape for every object that stands still and is solid: its own `solid` if it has one, otherwise its

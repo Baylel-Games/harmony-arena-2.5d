@@ -3,7 +3,7 @@
 import { baylelID } from "./baylel-id.js?v=id1";
 const $ = id => document.getElementById("q-" + id);
 const local = ["127.0.0.1", "localhost"].includes(location.hostname);
-const id = baylelID({game:"afor",protocol:"44",
+const id = baylelID({game:"afor",protocol:"45",
   origin:local ? "http://" + location.hostname + ":8787" : "https://match.baylel.games"});
 const {request} = id;
 const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gates 3v3"};

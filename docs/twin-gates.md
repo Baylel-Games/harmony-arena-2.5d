@@ -2,7 +2,9 @@
 
 [Hızlı başlangıç](../art/windows/BASLA.txt) · [Kahramanlar](oynanis.md) · [İnternet maçı](multiplayer.md) · [Geliştirme](gelistirme.md)
 
-Bir koridorda rakibin üç kulesini dıştan içe yık. Ardından iki yolun birleştiği noktadaki core’u kır. Tek bir koridoru açman yeterli. Rakip kahraman düştüğünde koridoru itmek veya bir orman kampını ele geçirmek için maç ilerledikçe daha çok zamanın olur. Maç süresizdir. XP her oyuncuya ayrı yazılır. Kazandığın puanlarla rakibine göre yetenek seç.
+Bir koridorda rakibin üç kulesini dıştan içe yık. Sonraki minyon dalgaların o koridorda güçlenir. İki yolun birleştiği noktadaki core açılınca üst ve alt girişlerdeki üs kulelerine dikkat et. İstersen önce önündeki üs kulesini yık, istersen minyonların ateşi üstlenirken doğrudan core’a saldır. Tek bir koridoru açman yeterli. Maç süresizdir. XP her oyuncuya ayrı yazılır.
+
+Harita **9.300 × 4.150 birim**. İlk sürüme göre genişlik %50, yükseklik %66 arttı. Orta köprünün hizasında iki koridorun merkezleri arasında 2.200 birim var. Göletlerle ağaçların arasından geçerek yan köprülere ulaşabilir, köprü başındaki Bruiser kamplarından ön saflara destek alabilirsin. Mancınık için koridorların dışındaki Siege kamplarına git.
 
 ![Üst ve alt koridorlar ile üç köprü](../preview/Harmony-Arena-Twin-Gates.png)
 
@@ -30,19 +32,19 @@ Masaüstünde ve tarayıcıda [Silver Storm](oynanis.md#silver-storm) kartını 
 4. Rakibin minyonlarını temizle, kendi birliğinle kuleye yaklaş. Önce rakip kahramana vurursan kule odağını sana çevirebilir. Kırmızı menzil çemberini ve hedef uyarısını takip et.
 5. Rakip üste yığıldıysa üç köprüden birini kullanıp alta geç. Canın azsa dost çeşmenin yanına gidip **G**’ye bas ya da hızlıca iyileşmek için üssüne dön.
 
-Üstte her takımın üçer çubuktan oluşan iki grubu var. Soldaki grup kuzeydeki, sağdaki grup güneydeki kulelerin kalan canını gösterir. Vurulan yapı küçük haritada kısa süreliğine vurgulanır. Nişan aldığın düşmanın adı ve kalan canı haritanın altında görünür. **N TOWER 1** kuzeydeki dış kuleyi, **S TOWER 3** güneydeki iç kuleyi gösterir. Dar pencerelerde hedefin üzerindeki can çubuğunu kullan. Kule ve core, canlarının her çeyreğini kaybettiklerinde taş veya kristal parçaları döker.
+Üstte her takımın dörder çubuktan oluşan iki grubu var. Soldaki grup kuzeydeki, sağdaki grup güneydeki kulelerin kalan canını gösterir. Her grubun son çubuğu o taraftaki üs kulesine aittir. Vurulan yapı küçük haritada kısa süreliğine vurgulanır. Nişan aldığın düşmanın adı ve kalan canı haritanın altında görünür. **N TOWER 1** kuzeydeki dış kuleyi, **S TOWER 3** güneydeki iç kuleyi, **S BASTION** güneydeki üs kulesini gösterir. Dar pencerelerde hedefin üzerindeki can çubuğunu kullan. Kule ve core, canlarının her çeyreğini kaybettiklerinde taş veya kristal parçaları döker.
 
 **Harita görüşü** takımca paylaşılır. Sen ve hayattaki takım arkadaşın 650 birim, dost minyonlar ve takımına katılan kamp birlikleri 320 birim çevreyi gösterir. Ağaç kümeleri, kayalıklar ve rakip Elder’ın sağlam dalları görüşü keser. Kuleler kendi başlarına rakibi göstermez.
 
 Rakip görüşten çıkınca işareti küçük haritadan ve **U** haritasından hemen silinir. Görünmezlik de rakibi gizler. Karanlık bölgelerdeki düşman birlikleri ve küreler görünmez. Kampın yeri sabit kalır, savaş ve yenilenme bilgisi gizlenir. Kamerayı kaydırmak bu iki haritadaki görüş alanını genişletmez.
 
-**U** taktik haritayı açar. Altın baklavalar orman kamplarını, artı işaretleri çeşmeleri, yeşil noktalar iyileştirme kürelerini gösterir. Süre işlemeye devam eder. Sarı ok sıradaki yapıyı, elmaslar minyonları, portreler kahramanları gösterir. **LV** kişisel seviyeni, **CS** son vuruşu yaptığın minyon sayısını gösterir. Tekrar U’ya basarak veya bir saldırı başlatarak haritayı kapatabilirsin. **F9** seçim ekranına döndürür.
+**U** taktik haritayı açar. **B** Bruiser kampını, **S** Siege kampını, artı işaretleri çeşmeleri, yeşil noktalar iyileştirme kürelerini gösterir. Süre işlemeye devam eder. Sarı ok sıradaki yapıyı, elmaslar minyonları, portreler kahramanları gösterir. Geniş ekranda koridor adının yanında sıradaki dalganın minyon sayısı görünür. **LV** kişisel seviyeni, **CS** son vuruşu yaptığın minyon sayısını gösterir. Tekrar U’ya basarak veya bir saldırı başlatarak haritayı kapatabilirsin. **F9** seçim ekranına döndürür.
 
 ![Can, kuleler, dalga ve kahraman konumlarını gösteren taktik ekran](../preview/Harmony-Arena-Tactics.png)
 
 ## Kişisel XP ve yetenekler
 
-Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. Her yeni seviye bir puan daha verir. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca.
+Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. İlk yedi seviyede birer yetenek puanı kazanırsın. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca.
 
 - Simgedeki **+** işaretine tıkla ya da **Ctrl** ile yetenek tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu, **Ctrl+Boşluk** ile özel zıplamayı açarsın.
 - [Silver Storm](oynanis.md#silver-storm) ile **Ctrl+Boşluk** ikinci sıçrayışı açar. İlk sıçrayış ücretsizdir. **Ctrl+R** ile 4. seviyeden itibaren Wrath of the Storm’u açabilirsin. Q yalnızca rakip kahramanları sayar. E ile minyonların arasındaki rakip kahramanı yakalayıp başka bir kahramana fırlatabilirsin.
@@ -52,7 +54,8 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
   - **Ctrl+Shift** ile iki atılma hakkı kazanırsın. Her 4,5 saniyede bir hak dolar. **Ctrl+Boşluk** ile çift zıplamayı (Vault) açarsın. Vault kullandıktan sonra yere indiğinde 4 saniyelik bekleme başlar. İlk zıplama ücretsizdir ve bu sürede de kullanılabilir.
   - **4. seviyeden** itibaren **Ctrl+R** ile Kıyamet Çanı’nı açabilirsin. Çan rakip kahramanları ve minyonları işaretler. Yapılara hasar vermez.
 - [Bekonto](oynanis.md#bekonto) ile **Ctrl+E** tuşlarına basarak kapanları aç. Köprü girişini tutmak için merkez kapanı en fazla 277,875 birim uzağa yerleştir. Dış kapanlar merkezden 126,4 birim uzağa kurulur. Ok tipini değiştirmek için puan harcamazsın.
-- Puan biriktirebilirsin. 7. seviyeye kadar toplam yedi puan kazanırsın.
+- Harcamadığın puanları biriktirebilirsin. 7. seviyeden sonra her **330 XP** bir seviye daha kazandırır. Bu seviyelerde ek yetenek puanı gelmez.
+- 8. seviyeden itibaren her seviyede azami canına, verdiğin hasara, kazandığın kalkanlara ve iyileştirmelerine temel değerlerinin **%5’i** eklenir. 8. seviyede toplam artış %5, 10. seviyede %15, 17. seviyede %50 olur. Örneğin Scorch’un 220 canı 10. seviyede 253’e, 16 hasarlı atışı 18,4’e çıkar. Seviye aldığında canının ve mevcut kalkanının doluluk oranı korunur.
 - Takım arkadaşınla ayrı ayrı XP kazanırsınız. Pasif olarak her saniye **2 XP** alırsın. Yeniden doğmayı beklerken bu artış devam eder. Ele geçirdiğin kamp yaratıklarının yaptığı son vuruşlar sana yazılır.
 - Hayattayken **550 birim** yakınında bir rakip minyon ölürse **8 XP** kazanırsın. Mesafe, minyon öldüğü anda yerdeki konumunuzdan ölçülür. Kule ya da dost minyon son vuruşu yapsa bile menzildeki her takım arkadaşı ayrı ayrı 8 XP alır.
 - Son vuruşu sen yaparsan mesafeden bağımsız olarak **toplam 12 XP** kazanırsın. Örneğin koridorda iki arkadaşsanız ve minyonu sen kesersen sen 12, yakındaki arkadaşın 8 XP alır. Minyon sayacı (CS) yalnızca son vuruşu yapana yazılır.
@@ -64,6 +67,7 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 | Rakip minyona son vuruş | 12 |
 | Küçük kamp muhafızına son vuruş | 25 |
 | Taş deve son vuruş | 40 |
+| Mancınığa son vuruş | 32 |
 | Rakip kahramana son vuruş | 75 |
 | Kuleye son vuruş | 90 |
 
@@ -71,17 +75,22 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Toplam XP | 0 | 90 | 215 | 380 | 590 | 860 | 1190 |
 
-![İlk puanla seçilebilen altı yetenek ve 4. seviyede açılan R](../preview/Harmony-Arena-Skills.png)
+![10. seviyedeki Scorch’un %15 güç bonusu ve sonraki seviye için topladığı 32 XP](../preview/AFOR-Level.png)
 
 ## Orman kampları
 
-Kuzeyde çamlar ve mor çiçekler, güneyde bakır renkli ağaçlar var. İki koridoru üç köprü birbirine bağlar. İki yan köprünün her iki ucunda birer kamp bulunur. Takımın koridoru itiyorsa karşı kıyıya geçip rakibin tarafındaki kampı da alabilirsin.
+İki koridoru üç köprü birbirine bağlar. Haritanın iki yarısında da kuzey ve güney koridorları için birer Bruiser ve Siege kampı var. **Sekiz kampın** hepsini iki takım da ele geçirebilir.
 
-Her kampta 112 canlı bir taş dev (**Warden**) ve 68 canlı bir menzilli muhafız (**Sprout**) bekler. İlk saldırında kamp karşılık verir. Yaratıkları ayrı ayrı kestiğinde XP alırsın. Son yaratığı kim keserse iki yaratık da onun takımına katılır. Rakip son yaratığı alırsa ilk yaratıktan kazandığın XP sende kalır.
+![Üç geçiş, kıyı boyunca açılan yollar ve yan köprülerin başındaki kamplar](../preview/AFOR-Twin-Gates-Middle.png)
 
-Taş dev ve muhafız, kampın bulunduğu kuzey veya güney koridoruna çıkar. İlk açık kuleye ilerleyip minyonlarınla savaşırlar. Ele geçirilen kampın yenilenmesi **80 saniye** sürer. İki muhafızdan biri hâlâ savaşıyorsa kamp onun da düşmesini bekler.
+- **Bruiser (B)** kampları yan köprülerin iki ucunda bulunur. Oyunun başında taş devin (**Warden**) 125, menzilli muhafızın (**Sprout**) 76 canı vardır. Katıldıklarında 220 ve 110 temel canla savaşırlar. Rakip minyonları temizlemekte iyidirler.
+- **Siege (S)** kampları koridorların dış kenarlarında bulunur. Her birinde 100’er temel canlı iki mancınık vardır. Katıldıklarında 135’er temel canla yola çıkarlar. Yapıları 332 birimden hedef alıp 302 birim menzilli kulenin dışında kalabilirler. Rakip kahraman ve minyonlardan onları koru.
 
-![Yan köprüdeki taş dev ve menzilli muhafız](../preview/Harmony-Arena-Camp.png)
+İlk saldırında kamp karşılık verir. Her son vuruş ayrı XP kazandırır. İkinci birimi kim keserse ikisi de onun takımına katılıp kampın bulunduğu koridora çıkar. Rakip ikinci birimi alırsa ilkinden kazandığın XP sende kalır. Ele geçirilen kampın yenilenmesi **80 saniye** sürer. Birliklerden biri hâlâ savaşıyorsa kamp onun da düşmesini bekler.
+
+| Köprü başındaki Bruiser kampı | Dış koridordaki Siege kampı |
+|---|---|
+| ![Taş dev ve muhafız](../preview/AFOR-Bruiser-Camp.png) | ![İki mancınık](../preview/AFOR-Siege-Camp.png) |
 
 ## Üs ve iyileştirme çeşmeleri
 
@@ -105,17 +114,20 @@ Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil k
 
 ## Yapılar
 
-Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulelerin merkezleri yaklaşık **768 ve 791 birim** aralıklı. Kule menzili 302 birim. İki menzil arasında en az 164 birimlik geçiş alanı var. Toplam **12 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
+Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi var. Kuzey ve güneydeki üs kuleleri ayrı hedeflere ateş edebilir. Core kendi savunmasını sürdürür. Kulelerin menzili 302, core’un menzili 278 birimdir. Toplam **16 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
+
+![Üst ve alt girişi savunan üs kuleleri](../preview/AFOR-Core.png)
 
 | Yapı | Can | Kahramana tek atış hasarı | Minyona tek atış hasarı |
 |---|---:|---:|---:|
 | Dış kule | 550 | 28,75 | 31,25 |
 | Orta kule | 605 | 28,75 | 31,25 |
 | İç kule | 660 | 28,75 | 31,25 |
+| Üs kulesi | 490 | 28,75 | 31,25 |
 | Core | 656 | 27 | 25 |
 | Çeşme | 250 | — | — |
 
-- **LOCKED** yazan yapı hasar almaz. Önündeki kuleyi yık. Core için iki iç kuleden birinin yıkılması yeterli.
+- **LOCKED** yazan yapı hasar almaz. Önündeki kuleyi yık. İki iç kuleden biri düşünce core ve iki üs kulesi birlikte açılır. Core’a vurmak için üs kulelerini yıkman gerekmez.
 - **GUARDED** yazan yapı açıktır. Bir dost minyon veya ele geçirilmiş kamp birliği yapının merkezine 355 birimden daha yakın olduğunda dalga desteği başlar. Son birlik ölünce ya da menzilden çıkınca destek 2 saniye daha sürer.
 - İlk iç kule düştüğünde iki taraf da core’un açıldığını görür ve duyar. Rakip core’una saldırdığında ayrı bir uyarı alırsın.
 - Yeniden doğma süresi **12 saniyeden** başlar. Maçta geçen her tam dakika için 1 saniye eklenir. Örneğin 0:59’da düşersen 12 saniye, 1:00’da düşersen 13 saniye, 5:00’te düşersen 17 saniye beklersin. Geri sayım başladıktan sonra süre uzamaz. Rövanşta süre yeniden 12 saniyeden başlar. Bekleme süreleri bu sırada işler. Üsten çıkarken 1,4 saniye korunursun. Saldırmak bu korumayı erken bitirir.
@@ -135,15 +147,28 @@ Kumbaba’nın koridor minyonlarına verdiği hasar 110 birime kadar ×1,45’ti
 
 ## Minyonlar
 
-Her takım iki koridora da üç yakın dövüşçü ve bir okçu yollar. İlk dalga önden başladığı için ikinci dalga 3 saniye sonra üsten çıkar. Devamında her **18 saniyede** bir yeni birlik gelir.
+Her takım iki koridora da üç yakın dövüşçü ve bir okçu yollar. İlk dalga önden başladığı için ikinci dalga 3 saniye sonra üsten çıkar. Devamında her **18 saniyede** bir yeni birlik gelir. Bir koridorda rakibin kulesini yıkmak yalnızca o koridordaki sonraki dalgalarını güçlendirir.
+
+| Yıkılan rakip kulesi | Kalıcı takviye | Dalga büyüklüğü |
+|---|---|---:|
+| Dış | +1 kılıçlı | 5 |
+| Orta | +1 okçu | 6 |
+| İç | +1 mega minyon | 7 |
+
+Üs kuleleri ve çeşmeler takviye vermez. Her dalga yine bir iyileştirme küresi taşır.
+
+![İç kulenin ardından gelen yedi minyonlu dalga](../preview/AFOR-Mega-Wave.png)
 
 | Birim | Can | Temel saldırı | Vuruş aralığı |
 |---|---:|---:|---:|
 | Kılıçlı | 66 | 6 | 1,13 sn |
 | Okçu | 46 | 9 | 1,42 sn |
 | Yüzbaşı | 150 | 6 | 1,13 sn |
+| Mega minyon | 230 | 15 | 1,25 sn |
 
-Kahramana karşı tablodaki hasarın %62’sini uygularlar. Yüzbaşı diğer minyonlara ve yapılara daha fazla vurur. Her üçüncü dalgada bir kılıçlı yerine gelir. Rakibin orta kulesini yıktığın koridorda her dalgada bir, iç kuleyi de yıktığında iki yüzbaşı çıkar.
+Kahramana karşı tablodaki hasarın %62’sini uygularlar. Her üçüncü dalgada bir kılıçlının yerini yüzbaşı alır. Yüzbaşı ve mega minyon yapılara ve rakip minyonlara daha fazla vurur.
+
+Minyonlar, tarafsız kamp birlikleri ve takıma katılmış kamp birlikleri her dakika **temel can ve hasarlarının %3’ü** kadar güçlenir. Artış her saniye maç saatine göre hesaplanır. 10. dakikada %30, 20. dakikada %60 ek güç kazanırlar. Sahadaki yaralı birliklerin can oranı korunur.
 
 ## Botun rotası ve nişanı
 
@@ -159,7 +184,25 @@ Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley oklar
 
 ## Denge kontrolü
 
-### 0.7.1 bot maçları
+### Liora öncesi 11 kahramanla 1v1 · 9.300 × 4.150
+
+Bu testte Liora eklenmeden önceki 11 kahramanın tüm eşleşmeleri her iki başlangıç koridorunda denendi. **242 bot maçının tamamı** core yıkımıyla sonuçlandı. Ortanca maç süresi **6 dakika 6 saniye** oldu. En kısa maç 2 dakika 26 saniye, en uzun maç 17 dakika 32 saniye sürdü.
+
+| Başlangıç koridoru | Batı galibiyeti | Doğu galibiyeti | Ortanca süre |
+|---|---:|---:|---:|
+| Üst | 58 | 63 | 6 dk 3 sn |
+| Alt | 58 | 63 | 6 dk 8 sn |
+| Toplam | 116 | 126 | 6 dk 6 sn |
+
+- 227 maçta en az bir kahraman 7. seviyeyi geçti. Maç sonundaki ortanca seviye 10, en yüksek seviye 26 oldu.
+- 214 maçta en az bir kamp alındı. Botlar toplam 1.269 kamp ele geçirdi.
+- Her maçta kazanan takım, ilerlediği koridorun üs kulesini de yıktı. Rakip core’un açılmasından yıkılmasına kadar geçen ortanca süre 1 dakika 46 saniyeydi.
+- Ayrı bir denemede 11 kahramanın her biri ilk seviyede iki kamp türünü de yalnızca normal saldırılarla tek başına temizledi. Bruiser için süreler 4,43–13,97 saniye, Siege için 4,93–13,97 saniye arasındaydı.
+- Kahramanlar üslerinde beklerken 10 dakika boyunca iki takımın minyonlarını karşılaştırdık. 36.000 adımın her birinde karşılıklı minyonların konumları birbirinin ayna görüntüsüydü. Canları ve saldırı bekleme süreleri eşit kaldı. Hiçbir yapı hasar almadı.
+
+İki tarafın aynı kahramanı seçtiği maçlar hariç tutulduğunda Scorch ve Varek botlarının her biri 40 maçın 35’ini kazandı. Master Ghoul botu 40 maçta galibiyet alamadı. Bu sonuçlar botların rota ve yetenek tercihlerinden de etkileniyor. İnsan oyuncularla takım maçlarının dengesi ayrıca ölçülmeli.
+
+### Önceki sürümün yedi kahramanlı 0.7.1 bot maçları
 
 Windows x64 üzerinde Rust 1.100.1 ile her eşleşmeyi hem doğudan hem batıdan oynattık. İlk maçlar kuzeyden, rövanşlar güneyden başladı. 98 maçın tamamı core yıkılarak bitti. 73 maç 15 dakika içinde sonuçlandı. Ortanca süre 11 dakika 4,5 saniyeydi. En uzun maçta güneyden başlayan iki Kumbaba 76 dakika 14 saniye oynadı.
 
@@ -252,7 +295,7 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 </details>
 
 <details>
-<summary>On bir kahramanla bot maçlarını ve rövanşları çalıştırma</summary>
+<summary>On iki kahramanla bot maçlarını ve rövanşları çalıştırma</summary>
 
 `lane_report` on iki kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok. İki botlu tam denemede kazanan çıkmazsa test hata verir. Süreyi artırıp o eşleşmeyi tekrar çalıştır. Kısa bir bölümü incelemek için `LANE_TRACE` ile tek kahraman seçebilirsin. Silver Storm’un sahne adı `boran-gates` olur.
 
@@ -262,7 +305,7 @@ $env:LANE_TRACE = $null
 $env:LANE_RIVALS = $null
 $env:LANE_LIMIT = '5400'
 try {
-    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek','ghoul','boran-gates')) {
+    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek','ghoul','boran-gates','liora-gates')) {
         $env:LANE_HERO = $rival
         $env:LANE_REMATCH = $null
         cargo test --release --locked --bin field lane_report -- --ignored --nocapture

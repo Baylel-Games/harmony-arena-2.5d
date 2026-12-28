@@ -178,12 +178,17 @@ impl<const N: usize> Battlefield<N> {
         };
         for u in &self.units {
             if u.team != local & 1 && u.alive() {
-                consider(u.p, 40., 17.);
+                let large = u.kind == UnitKind::Mega || u.owner.is_some();
+                consider(
+                    u.p,
+                    if large { 63. } else { 40. },
+                    if large { 23. } else { 17. },
+                );
             }
         }
         for u in &self.wild {
             if u.alive() {
-                consider(u.p, if u.bow { 49. } else { 65. }, 24.);
+                consider(u.p, if u.kind.ranged() { 49. } else { 65. }, 24.);
             }
         }
         for p in &self.posts {
@@ -219,7 +224,7 @@ impl<const N: usize> Battlefield<N> {
             Target::Hero(i) if i & 1 == enemy && sight.heroes[i] => {
                 let f = players[i];
                 let hero = f.roster.hero();
-                (hero.name(), f.roster.a.hp, hero.hp())
+                (hero.name(), f.roster.a.hp, f.roster.a.max_hp())
             }
             Target::Post(id) if self.posts[id].team == enemy => {
                 let p = self.posts[id];
@@ -234,24 +239,11 @@ impl<const N: usize> Battlefield<N> {
             }
             Target::Wild(id) if sight.sees(self.wild[id].p) => {
                 let u = self.wild[id];
-                (if u.bow { "SPROUT" } else { "WARDEN" }, u.hp, u.max())
+                (u.kind.name(), u.hp, u.max())
             }
             Target::Unit(id) if self.units[id].team == enemy && sight.sees(self.units[id].p) => {
                 let u = self.units[id];
-                let name = if u.owner.is_some() {
-                    if u.bow {
-                        "SPROUT"
-                    } else {
-                        "WARDEN"
-                    }
-                } else if u.captain {
-                    "CAPTAIN"
-                } else if u.bow {
-                    "ARCHER"
-                } else {
-                    "SWORD"
-                };
-                (name, u.hp, u.max())
+                (u.kind.name(), u.hp, u.max())
             }
             _ => return None,
         };
@@ -288,9 +280,9 @@ impl<const N: usize> Battlefield<N> {
                 diamond(ui, [x + 7., at + 7.], 1, DARK);
                 ui.label(x + 14., at + 4., 1., PAPER, name);
                 let read = if w > 140. {
-                    format!("{} / {} HP", hp.ceil() as u32, total as u32)
+                    format!("{} / {} HP", hp.ceil() as u32, total.ceil() as u32)
                 } else {
-                    format!("{}/{}", hp.ceil() as u32, total as u32)
+                    format!("{}/{}", hp.ceil() as u32, total.ceil() as u32)
                 };
                 ui.label(x + w - width(&read, 1.) - 5., at + 4., 1., RED, &read);
                 pip(ui, [x + w * 0.5, at + 14.], w - 10., 2., hp / total, RED);
@@ -474,24 +466,29 @@ impl<const N: usize> Battlefield<N> {
             };
             ui.label(lx, bottom + if small { 5. } else { 9. }, 1., c, &line);
         }
+        // Keep both camp names clear of the longest Core label on narrow maps.
+        let compact = small || w < 600.;
+        let hint = if compact { "U CLOSE" } else { "U  CLOSE MAP" };
+        let baseline = bottom + if small { 5. } else { 9. };
         if w > 548. {
-            let at = bottom + 12.;
-            diamond(ui, [mid - 130., at], 4, YELLOW);
-            diamond(ui, [mid - 130., at], 2, INK);
-            ui.label(mid - 121., at - 3., 1., YELLOW, "CAMP");
-            ui.disc(mid - 84., at, 3.4, [113, 240, 143, 255]);
-            ui.label(mid - 75., at - 3., 1., [124, 247, 168, 255], "GLOBE");
+            let at = baseline + 3.;
+            let gap = if compact { 30. } else { 54. };
+            let legend = "B BRUISER  S SIEGE";
+            ui.label(mid - gap - width(legend, 1.), baseline, 1., YELLOW, legend);
             let cd = self.fountain_cd[local].div_ceil(60);
             let (tone, text) = if cd > 0 {
                 (TEXT, format!("FOUNTAIN {cd}S"))
             } else {
                 (TEAL, "G  FOUNTAIN".to_owned())
             };
-            fountains::cross(ui, [mid + 54., at], 3., tone);
-            ui.label(mid + 63., at - 3., 1., tone, &text);
+            fountains::cross(ui, [mid + gap, at], 3., tone);
+            ui.label(mid + gap + 9., baseline, 1., tone, &text);
+            if w > 652. {
+                ui.disc(mid + 146., at, 3.4, [113, 240, 143, 255]);
+                ui.label(mid + 154., at - 3., 1., [124, 247, 168, 255], "GLOBE");
+            }
         }
-        let hint = if small { "U  CLOSE" } else { "U  CLOSE MAP" };
-        align(ui, mid, bottom + if small { 5. } else { 9. }, PAPER, hint);
+        align(ui, mid, baseline, PAPER, hint);
         self.map_frame(ui, players, local, [x, y, w, h], true, &sight);
     }
 
@@ -515,23 +512,32 @@ impl<const N: usize> Battlefield<N> {
         ui.rect(x, y, w, h, [15, 35, 42, 241]);
         if large {
             // Light survey grid and shielded home pads, behind the lane art.
-            for i in -5..=5 {
+            let step = HALF[0] / 9.;
+            for i in -8..=8 {
                 ui.line(
-                    loc(at(i as f32 * 345., -HALF[1])),
-                    loc(at(i as f32 * 345., HALF[1])),
+                    loc(at(i as f32 * step, -HALF[1])),
+                    loc(at(i as f32 * step, HALF[1])),
                     1.,
                     [61, 129, 130, 38],
                 );
             }
-            for i in -2..=2 {
+            for i in -3..=3 {
                 ui.line(
-                    loc(at(-HALF[0], i as f32 * 345.)),
-                    loc(at(HALF[0], i as f32 * 345.)),
+                    loc(at(-HALF[0], i as f32 * step)),
+                    loc(at(HALF[0], i as f32 * step)),
                     1.,
                     [61, 129, 130, 38],
                 );
             }
             for side in 0..2 {
+                for rail in [-1., 1.] {
+                    ui.line(
+                        loc(at(sign(side) * (CORNER - HALF[1]), rail * HALF[1])),
+                        loc(at(sign(side) * HALF[0], rail * (CORNER - HALF[0]))),
+                        1.,
+                        [96, 143, 152, 108],
+                    );
+                }
                 let [cx, cy] = loc(self.posts[core_id(side)].p);
                 let mut team = colour(side, local);
                 team[3] = 37;
@@ -563,6 +569,17 @@ impl<const N: usize> Battlefield<N> {
                 [98, 106, 92, 245],
             );
         }
+        for side in [-1., 1.] {
+            for rail in [-1., 1.] {
+                let [x, y] = OUTER_CAMP;
+                ui.line(
+                    loc(at(x * side, lane_y(x) * rail)),
+                    loc(at(x * side, y * rail)),
+                    (road * 0.34).max(1.),
+                    [133, 103, 79, 212],
+                );
+            }
+        }
         for lane in 0..2 {
             let n = if large { 56 } else { 28 };
             for pass in if large { 0..3 } else { 2..3 } {
@@ -585,20 +602,30 @@ impl<const N: usize> Battlefield<N> {
         sight.shade(ui, [x, y, w, h]);
         for camp in 0..CAMPS {
             let p = loc(camp_center(camp));
-            if !sight.sees(camp_center(camp)) {
-                // Show the location, never a remote fight or respawn timer.
-                diamond(ui, p, if large { 5 } else { 2 }, LINE);
-                diamond(ui, p, if large { 3 } else { 1 }, INK);
-                continue;
-            }
-            let timer = self.camp_timer[camp];
+            // Camp type is public. Fog of war hides the timer and aggro.
+            let known = sight.sees(camp_center(camp));
+            let timer = if known { self.camp_timer[camp] } else { 0 };
             if timer == 0 {
-                let r = if large { 6 } else { 2 };
-                diamond(ui, p, r + 1, DARK);
-                diamond(ui, p, r, YELLOW);
+                let tone = if !known {
+                    TEXT
+                } else if self.alert[camp] > 0 {
+                    RED
+                } else {
+                    YELLOW
+                };
+                let siege = CampKind::of(camp) == CampKind::Siege;
                 if large {
-                    diamond(ui, p, r - 2, INK);
-                    diamond(ui, p, 2, if self.alert[camp] > 0 { RED } else { YELLOW });
+                    diamond(ui, p, 10, DARK);
+                    diamond(ui, p, 9, tone);
+                    diamond(ui, p, 8, INK);
+                    align(ui, p[0], p[1] - 3., tone, if siege { "S" } else { "B" });
+                } else if siege {
+                    ui.rect(p[0] - 2., p[1] - 2., 5., 5., DARK);
+                    ui.frame(p[0] - 2., p[1] - 2., 5., 5., tone);
+                } else {
+                    diamond(ui, p, 3, DARK);
+                    diamond(ui, p, 2, tone);
+                    diamond(ui, p, 1, INK);
                 }
             } else if large {
                 let label = format!("{}s", timer.div_ceil(60));
@@ -620,17 +647,26 @@ impl<const N: usize> Battlefield<N> {
             for lane in 0..2 {
                 let side = sign(lane);
                 for i in -12..=12 {
-                    let p = loc(lane_at(lane, i as f32 * 162., 0.));
+                    let p = loc(lane_at(lane, i as f32 * FORK / 13., 0.));
                     ui.rect(p[0] - 1., p[1], 3., 1., [142, 170, 192, 132]);
                 }
-                let obj = (0..3)
-                    .map(|t| post_id(1 - (local & 1), lane, t))
-                    .find(|&id| self.posts[id].alive());
+                let goal = self.lane_objective(1 - (local & 1), lane);
+                let obj = (!self.posts[goal].core()).then_some(goal);
                 let name = if lane == 0 { "NORTH" } else { "SOUTH" };
-                let label = if let Some(id) = obj {
-                    format!("{name}    /    TOWER {}", 1 + self.posts[id].index % 3)
+                let objective = if self.posts[goal].index >= BASTION {
+                    "BASTION".to_string()
+                } else if let Some(id) = obj {
+                    format!("TOWER {}", 1 + self.posts[id].index % 3)
                 } else {
-                    format!("{name}   /   CORE OPEN")
+                    "CORE OPEN".to_string()
+                };
+                let label = if w > 618. {
+                    format!(
+                        "{name}  /  {objective}  /  {} MINIONS",
+                        self.wave_size(local & 1, lane)
+                    )
+                } else {
+                    format!("{name} / {objective}")
                 };
                 if h > 168. {
                     align(
@@ -712,7 +748,17 @@ impl<const N: usize> Battlefield<N> {
                     diamond(ui, pt, 8, c);
                     diamond(ui, pt, 5, if active { PAPER } else { DARK });
                     diamond(ui, pt, 2, c);
-                    pip(ui, [x, y - 15.], (w * 0.083).round(), 4., p.hp / p.max, c);
+                    // Offset the core strip away from the northern bastion.
+                    if w > 450. {
+                        pip(
+                            ui,
+                            [x + sign(p.team) * w * 0.032, y - 13.],
+                            (w * 0.052).round(),
+                            4.,
+                            p.hp / p.max,
+                            c,
+                        );
+                    }
                 } else {
                     let s = (road * 0.28).round().clamp(3., 7.);
                     ui.rect(x - s - 1., y - s - 1., s * 2. + 3., s * 2. + 3., DARK);
@@ -722,7 +768,7 @@ impl<const N: usize> Battlefield<N> {
                     } else if p.flash > 0 {
                         ui.rect(x - s + 1., y - s + 1., s * 2. - 1., s * 2. - 1., PAPER);
                     }
-                    let h = if p.index < 3 { -1. } else { 1. };
+                    let h = sign(p.lane().unwrap());
                     pip(
                         ui,
                         [x, y + h * (s + 7.)],
@@ -776,11 +822,11 @@ impl<const N: usize> Battlefield<N> {
                     diamond(
                         ui,
                         [x, y],
-                        if u.captain { 5 } else { 3 },
-                        if u.captain { YELLOW } else { DARK },
+                        if u.kind.heavy() { 5 } else { 3 },
+                        if u.kind.heavy() { YELLOW } else { DARK },
                     );
                     diamond(ui, [x, y], 2, colour(u.team, local));
-                } else if u.captain {
+                } else if u.kind.heavy() {
                     diamond(ui, [x, y], 2, YELLOW);
                 }
                 ui.rect(x - 1., y, 2., 2., colour(u.team, local));
@@ -892,11 +938,15 @@ impl<const N: usize> Battlefield<N> {
             align(ui, px, top + 5., c, &tag);
             pip(ui, [px, top + 15.], side - 8., 3., f, c);
             if !small {
-                for idx in 0..6 {
-                    let span = (side - 14.) / 6.;
+                for idx in 0..8 {
+                    let span = (side - 14.) / 8.;
                     let left =
-                        px - side * 0.5 + 5. + idx as f32 * span + if idx >= 3 { 4. } else { 0. };
-                    let tower = self.posts[team * PER_SIDE + idx];
+                        px - side * 0.5 + 5. + idx as f32 * span + if idx >= 4 { 4. } else { 0. };
+                    let tower = self.posts[if idx % 4 == 3 {
+                        bastion_id(team, idx / 4)
+                    } else {
+                        post_id(team, idx / 4, idx % 4)
+                    }];
                     let width = (span - 2.).max(1.).floor();
                     let left = left.round();
                     ui.rect(left, top + 23., width, 3., [61, 73, 91, 255]);
@@ -1009,16 +1059,16 @@ impl<const N: usize> Battlefield<N> {
                 if dist_to_camp > 475. {
                     continue;
                 }
-                let totem = add(center, [134. * sign(id / 2), 39. * sign(id % 2)]);
+                let totem = add(center, [134. * sign(camp_side(id)), 39. * sign(id % 2)]);
                 let [x, y] = above(ui, totem, 74.);
                 if x < 50. || x > ui.size[0] - 50. || y < 89. || y > ui.size[1] - 77. {
                     continue;
                 }
-                let lane = if id % 2 == 0 { "NORTH" } else { "SOUTH" };
+                let camp = CampKind::of(id).name();
                 let label = if timer == 0 {
-                    format!("{lane} CAMP")
+                    format!("{camp} CAMP")
                 } else {
-                    format!("CAMP  {}S", timer.div_ceil(60))
+                    format!("{camp}  {}S", timer.div_ceil(60))
                 };
                 let w = width(&label, 1.) + 10.;
                 ui.rect(x - w * 0.5, y - 10., w, 13., INK);
@@ -1054,14 +1104,16 @@ impl<const N: usize> Battlefield<N> {
                 ui,
                 u.p,
                 if jungle {
-                    if u.bow {
+                    if u.kind.ranged() {
                         65.
                     } else {
                         85.
                     }
-                } else if u.captain {
+                } else if u.kind == UnitKind::Mega {
+                    85.
+                } else if u.kind == UnitKind::Captain {
                     64.
-                } else if u.bow {
+                } else if u.kind.ranged() {
                     48.
                 } else {
                     53.
@@ -1080,7 +1132,7 @@ impl<const N: usize> Battlefield<N> {
                     p,
                     if jungle {
                         32.
-                    } else if u.captain {
+                    } else if u.kind.heavy() {
                         25.
                     } else if small {
                         13.
@@ -1114,18 +1166,14 @@ impl<const N: usize> Battlefield<N> {
             occupied[i] = Some(p);
             let tone = colour(i, local);
             let w = if small { 38. } else { 58. };
-            pip(ui, p, w, 4., a.hp / a.hero.hp(), tone);
-            let lx = p[0] - w * 0.5 - 8.;
-            ui.rect(lx - 6., p[1] - 4., 12., 12., INK);
-            ui.frame(lx - 6., p[1] - 4., 12., 12., tone);
-            align(
-                ui,
-                lx,
-                p[1] - 2.,
-                PAPER,
-                &self.progress[i].level().to_string(),
-            );
-            let at_base = a.hp < a.hero.hp() && dist(f.position, base(i & 1)) <= HEAL_ZONE;
+            pip(ui, p, w, 4., a.hp / a.max_hp(), tone);
+            let level = self.progress[i].level().to_string();
+            let badge_width = (width(&level, 1.) + 5.).max(12.);
+            let lx = p[0] - w * 0.5 - 2. - badge_width;
+            ui.rect(lx, p[1] - 4., badge_width, 12., INK);
+            ui.frame(lx, p[1] - 4., badge_width, 12., tone);
+            align(ui, lx + badge_width * 0.5, p[1] - 2., PAPER, &level);
+            let at_base = a.hp < a.max_hp() && dist(f.position, base(i & 1)) <= HEAL_ZONE;
             if self.regen[i] > 0 || self.fountain_hot[i] > 0 || at_base {
                 let x = p[0] + w * 0.5 + 7.;
                 fountains::cross(ui, [x, p[1] + 2.], 3., [109, 250, 156, 255]);
@@ -1297,6 +1345,8 @@ impl<const N: usize> Battlefield<N> {
             } else {
                 let what = if index == CORE {
                     "CORE"
+                } else if index >= BASTION {
+                    POST_NAMES[index]
                 } else if index < 3 {
                     "NORTH TOWER"
                 } else {
@@ -1310,16 +1360,18 @@ impl<const N: usize> Battlefield<N> {
                     tone,
                 ))
             }
-        } else if let Some(e) = self
-            .events
-            .iter()
-            .rev()
-            .find(|e| e.kind == EventKind::Capture)
-        {
+        } else if let Some((e, id)) = self.events.iter().rev().find_map(|e| match e.kind {
+            EventKind::Capture(id) => Some((e, id)),
+            _ => None,
+        }) {
             let lane = if e.p[1] < HOME[1] { "NORTH" } else { "SOUTH" };
+            let camp = CampKind::of(id).name();
             let ally = (e.team ^ local) & 1 == 0;
             let name = if ally { "ALLIES" } else { "ENEMIES" };
-            Some((format!("{name} CLAIMED {lane} CAMP"), colour(e.team, local)))
+            Some((
+                format!("{name} CLAIMED {lane} {camp}"),
+                colour(e.team, local),
+            ))
         } else if self.regen[local] > globes::REGEN - 74 {
             Some(("GLOBE  /  HEALING".to_owned(), [125, 248, 161, 255]))
         } else if let Some(rival) = (0..N).find(|&j| j & 1 != local & 1 && self.down(j)) {

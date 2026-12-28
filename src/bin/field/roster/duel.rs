@@ -25,8 +25,13 @@ const RESERVED: u16 = 1 << 15;
 const SWITCH: u16 = VOTE | (1 << 7);
 const LEARN: u16 = VOTE | (1 << 6);
 const INTERACT: u16 = VOTE | (1 << 5);
-// Fifteen signed bits per axis fit the whole valley at quarter-unit accuracy.
+// The wider valley exceeds 15 bits on X. Pack a rectangular grid in the same
+// 30 bits, keeping quarter-unit precision and a margin for off-map cursors.
 const POINT_SCALE: f32 = 4.;
+const POINT_LIMIT: [i32; 2] = [22400, 11200];
+const POINT_WIDTH: u32 = (2 * POINT_LIMIT[0] + 1) as u32;
+const POINT_COUNT: u32 = POINT_WIDTH * (2 * POINT_LIMIT[1] + 1) as u32;
+const _: () = assert!(POINT_COUNT <= 1 << 30);
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Command {
@@ -80,8 +85,11 @@ impl Command {
             // even a failed attempt cannot release a charged shot or jump.
             buttons = (buttons & !TAP_MASK) | INTERACT;
         }
-        let point = sub(point.unwrap_or(HOME), HOME)
-            .map(|d| (d * POINT_SCALE).round().clamp(-16000., 16000.) as i16);
+        let relative = sub(point.unwrap_or(HOME), HOME);
+        let point = std::array::from_fn(|i| {
+            let limit = POINT_LIMIT[i] as f32;
+            (relative[i] * POINT_SCALE).round().clamp(-limit, limit) as i16
+        });
         let heading = dir(aim.unwrap_or(O)).map(|d| (d * 32767.).round() as i16);
         Self {
             mv,
@@ -212,14 +220,13 @@ impl Command {
         bytes[12..14].copy_from_slice(&self.buttons.to_le_bytes());
         bytes[14] = self.mv[0] as u8;
         bytes[15] = self.mv[1] as u8;
-        // Ground coordinates use 15 bits each. Use their remaining bits for
-        // the hunter's ammo choice and keep both direction components intact.
-        for i in 0..2 {
-            let at = 16 + i * 4;
-            let pos = (self.point[i] + 16000) as u16 | (((self.number >> i) & 1) as u16) << 15;
-            bytes[at..at + 2].copy_from_slice(&pos.to_le_bytes());
-            bytes[at + 2..at + 4].copy_from_slice(&self.heading[i].to_le_bytes());
-        }
+        // The high two bits carry the hunter's ammo choice.
+        let x = (i32::from(self.point[0]) + POINT_LIMIT[0]) as u32;
+        let y = (i32::from(self.point[1]) + POINT_LIMIT[1]) as u32;
+        let packed = (x + POINT_WIDTH * y) | (u32::from(self.number) << 30);
+        bytes[16..20].copy_from_slice(&packed.to_le_bytes());
+        bytes[20..22].copy_from_slice(&self.heading[0].to_le_bytes());
+        bytes[22..24].copy_from_slice(&self.heading[1].to_le_bytes());
         bytes
     }
     pub fn decode(data: Packet, frame: u32) -> Result<(Self, u32, u32), &'static str> {
@@ -243,16 +250,20 @@ impl Command {
         if c.buttons & RESERVED != 0 || c.mv.contains(&i8::MIN) {
             return Err("BAD CONTROL");
         }
-        for i in 0..2 {
-            let at = 16 + i * 4;
-            let pos = u16::from_le_bytes([data[at], data[at + 1]]);
-            c.point[i] = (pos & 32767) as i16 - 16000;
-            if c.point[i] > 16000 {
-                return Err("BAD AIM");
-            }
-            c.number |= ((pos >> 15) as u8) << i;
-            c.heading[i] = i16::from_le_bytes([data[at + 2], data[at + 3]]);
+        let packed = read(16);
+        let index = packed & ((1 << 30) - 1);
+        if index >= POINT_COUNT {
+            return Err("BAD AIM");
         }
+        c.number = (packed >> 30) as u8;
+        c.point = [
+            ((index % POINT_WIDTH) as i32 - POINT_LIMIT[0]) as i16,
+            ((index / POINT_WIDTH) as i32 - POINT_LIMIT[1]) as i16,
+        ];
+        c.heading = [
+            i16::from_le_bytes([data[20], data[21]]),
+            i16::from_le_bytes([data[22], data[23]]),
+        ];
         Ok((c, read(4), read(8)))
     }
 }

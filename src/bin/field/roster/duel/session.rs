@@ -281,12 +281,27 @@ impl Game {
             arena_bots: Default::default(),
             push_preview: preview && stage == "siege-push",
             observer: match stage {
-                "siege-map" if preview => Some((HOME, [6650., 3000.])),
-                "siege-camp" if preview => Some((siege::at(-siege::CROSS, -380.), [655., 382.])),
-                "siege-gate" if preview => Some((siege::at(-1881., -65.), [780., 455.])),
-                "siege-south" if preview => Some((siege::at(942., 550.), [1780., 1020.])),
-                "siege-forest" if preview => Some((siege::at(-942., -480.), [1795., 1020.])),
+                "siege-map" if preview => Some((HOME, add(mul(siege::HALF, 2.), [675., 750.]))),
+                "siege-middle" if preview => Some((HOME, [6870., 3200.])),
+                "siege-base" if preview => {
+                    Some((siege::at(-siege::SPAWN + 306., -42.), [1224., 695.]))
+                }
+                "siege-camp" if preview => {
+                    Some((siege::at(-siege::CROSS, -siege::CAMP_Y - 42.), [655., 382.]))
+                }
+                "siege-outer-camp" if preview => {
+                    let [x, y] = siege::OUTER_CAMP;
+                    Some((siege::at(-x, -y - 42.), [655., 382.]))
+                }
+                "siege-gate" if preview => Some((siege::at(-siege::OLD_GATE, -65.), [995., 565.])),
+                "siege-south" if preview => Some((siege::at(siege::CROSS, 975.), [2670., 1530.])),
+                "siege-forest" if preview => {
+                    Some((siege::at(-siege::CROSS, -870.), [2690., 1530.]))
+                }
                 "siege-wave" if preview => Some((siege::at(0., siege::ROAD - 33.), [520., 298.])),
+                "siege-reinforcements" if preview => {
+                    Some((siege::at(-215., siege::ROAD - 22.), [435., 250.]))
+                }
                 _ => None,
             },
             aim: Cursor::default(),
@@ -385,6 +400,13 @@ impl Game {
             game.enter(scene, assets, heroes[1 - side])
                 .map_err(str::to_string)?;
             game.tactical = stage == "siege-plan";
+            if stage == "siege-reinforcements" {
+                // Preview the real seven-unit formation on the southern road.
+                let map = game.battle.as_mut().unwrap().view.siege.as_mut().unwrap();
+                for tower in &mut map.posts[siege::PER_SIDE + 3..siege::PER_SIDE + siege::CORE] {
+                    tower.hp = 0.;
+                }
+            }
             if stage == "siege-fountain" {
                 let d = &mut game.battle.as_mut().unwrap().view;
                 let map = d.siege.as_ref().unwrap();
@@ -921,12 +943,23 @@ impl Game {
             }
             let hurl = roster.hero() == Boran && roster.boran.carried().is_some();
             let spring = roster.hero() == Boran && roster.height() > 0.;
+            // A buffered Shift can fire as the jump or grab ends. Only an
+            // actual recast needs the pointer for its own ground target.
+            let recast = (spring && k.hero.jump) || (hurl && (k.skills[1] || k.primary));
+            let rampage = roster.hero() == Boran && k.hero.dash && !recast;
+            // Use the raw pointer on the displayed frame, before a hover can
+            // snap to a hero or a lane target. Only world inputs go on the wire.
+            let (heading, point) = if let Some(p) = k.hero.dash_at.filter(|_| rampage) {
+                let ui = self.press_view();
+                let pos = m.view.players[m.local].position;
+                (combat::pointer_aim(&ui, p, pos), Some(combat::pointer_ground(&ui, p, pos)))
+            } else {
+                (self.aim.heading, self.aim.point)
+            };
             let mut next = Command::from_keys(
-                k, angle, self.aim.heading, self.aim.point, self.aim.lock && !hurl && !spring,
+                k, angle, heading, point, self.aim.lock && !hurl && !spring && !rampage,
             );
-            if self.aim.point.is_some()
-                && ((spring && k.hero.jump) || (hurl && (k.skills[1] || k.primary)))
-            {
+            if self.aim.point.is_some() && recast {
                 next.heading = FREE_POINT;
             }
             // E wins over Bell, Whipnado, a basic attack or a jump, even when
@@ -964,7 +997,10 @@ impl Game {
             let keep_spring = spring
                 && self.input.buttons & (VOTE | 1 << JUMP) == 1 << JUMP
                 && next.buttons & (VOTE | 1 << JUMP) == 0;
-            if keep_primary || keep_toss || keep_bell || keep_spring || keep_ghoul {
+            let keep_rampage = roster.hero() == Boran && !recast
+                && self.input.buttons & (VOTE | 1 << SHIFT) == 1 << SHIFT
+                && next.buttons & (VOTE | 1 << SHIFT) == 0;
+            if keep_primary || keep_toss || keep_bell || keep_spring || keep_ghoul || keep_rampage {
                 next.point = self.input.point;
                 next.heading = self.input.heading;
                 next.buttons = (next.buttons & !(AIM | LOCK)) | (self.input.buttons & (AIM | LOCK));
@@ -1332,6 +1368,16 @@ impl Play for Game {
                 }
             }
             if self.solo.hero == 0 && !self.solo.scripted {
+                if self.solo.roster.hero() == Boran && k.hero.dash {
+                    if let Some(p) = k.hero.dash_at {
+                        let mut ui = self.press_view();
+                        ui.view.center = app::whole(self.solo.focus());
+                        ui.zoom = self.solo.court_zoom;
+                        let pos = self.solo.position;
+                        self.solo.combat.aim = combat::pointer_aim(&ui, p, pos);
+                        self.solo.combat.skills.ground = Some(combat::pointer_ground(&ui, p, pos));
+                    }
+                }
                 if self.solo.roster.picking {
                     self.free_camera = Default::default();
                 }
@@ -3883,6 +3929,106 @@ mod menu_tests {
             assert_eq!(cmd.buttons & LOCK != 0, slot != E);
             assert_eq!(add(HOME, cmd.point.map(|d| d as f32 / POINT_SCALE)), target);
         }
+    }
+
+    #[test]
+    fn rampage_press_survives_camera_rotation_hover_and_an_extra_render_frame() {
+        fn run<const N: usize>(heroes: [Hero; N], siege: bool, angle: f32) {
+            let (mut g, _) = start_game();
+            let mut m = sync::Simulation::on_map(art(), heroes, 0, siege).unwrap();
+            if let Some(map) = &mut m.view.siege {
+                map.progress.fill(progression::Progress::complete());
+            }
+            let center = if siege { siege::at(0., -siege::ROAD) } else { HOME };
+            let start = add(center, [-300., 0.]);
+            m.view.stage(std::array::from_fn(|i| {
+                if i == 0 { start } else { add(center, [-450. + i as f32 * 75., 210.]) }
+            }));
+            m.view.phase = Phase::Live(LIMIT);
+            g.camera.angle = angle;
+            g.camera.center = add(start, [65., -95.]);
+            g.camera.tilt = 37.;
+            g.camera.zoom = 0.85;
+            // Stale hover and the walking direction both disagree with the press.
+            g.aim.heading = Some([-1., 0.]);
+            g.aim.point = Some(m.view.players[1].position);
+            g.aim.lock = true;
+            let mut keys = Keys::default();
+            keys.hero.dash = true;
+            keys.mv = [-1., 0.];
+            keys.hero.dash_at = Some(g.press_view().over(
+                add(start, [235., 0.]),
+                42. / susuki::scene::SLICE_THICK,
+            ));
+            g.gather(&m, &keys, angle);
+            g.aim.heading = Some([0., -1.]);
+            g.aim.point = Some(add(start, [0., -170.]));
+            g.gather(&m, &Keys::default(), angle);
+            let cmd = Command::decode(g.input.encode(3, 0, 0), 3).unwrap().0;
+            assert!(cmd.keys().hero.dash && cmd.buttons & LOCK == 0);
+            assert!(cmd.aim_from(start).unwrap()[0] > 0.999);
+            super::super::kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 65);
+            assert!(dist(m.view.players[0].position, add(start, [600., 0.])) < 6.);
+            assert_eq!(m.view.players[0].action_counts()[SHIFT], 1);
+        }
+        run([Boran, Scorch], false, 0.);
+        run([Boran, Scorch, Saya, Varek], false, 1.1);
+        run([Boran, Scorch, Saya, Varek, Elder, Colossus], true, 2.4);
+    }
+
+    #[test]
+    fn rampage_buffered_just_before_landing_keeps_the_shift_direction() {
+        let (mut g, _) = start_game();
+        let mut m = sync::Simulation::on_map(art(), [Boran, Scorch], 0, false).unwrap();
+        let start = add(HOME, [-300., 0.]);
+        m.view.stage([start, add(HOME, [-300., 225.])]);
+        m.view.phase = Phase::Live(LIMIT);
+        let mut jump = Keys::default();
+        jump.hero.jump = true;
+        let cmd = Command::free_point(&jump, HOME);
+        super::super::kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 45);
+        assert!(m.view.players[0].roster.height() > 0.);
+
+        g.camera.center = start;
+        g.aim.heading = Some([-1., 0.]);
+        g.aim.point = Some(add(start, [-100., 0.]));
+        let mut keys = Keys::default();
+        keys.hero.dash = true;
+        keys.hero.dash_at = Some(g.press_view().over(
+            add(start, [235., 0.]),
+            42. / susuki::scene::SLICE_THICK,
+        ));
+        g.gather(&m, &keys, 0.);
+        g.gather(&m, &Keys::default(), 0.);
+        let cmd = Command::decode(g.input.encode(46, 0, 0), 46).unwrap().0;
+        assert!(cmd.aim_from(start).unwrap()[0] > 0.999);
+        super::super::kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 80);
+        assert_eq!(m.view.players[0].action_counts()[SHIFT], 1);
+        assert!(dist(m.view.players[0].position, add(start, [600., 0.])) < 6.);
+    }
+
+    #[test]
+    fn practice_rampage_uses_shift_pointer_even_between_physics_steps() {
+        let (mut g, mut scene) = start_game();
+        g.solo.select(&mut scene, art(), Boran, true);
+        g.solo.roster.picking = false;
+        g.solo.free_center = Some(HOME);
+        g.solo.yaw = facing([-1., 0.]);
+        let start = g.solo.position;
+        let mut ui = g.press_view();
+        ui.view.center = app::whole(HOME);
+        ui.zoom = g.solo.court_zoom;
+        let mut keys = Keys::default();
+        keys.mv = [-1., 0.];
+        keys.hero.dash = true;
+        keys.hero.dash_at = Some(ui.over(add(start, [175., 0.]), 42. / susuki::scene::SLICE_THICK));
+        g.update(&mut scene, art(), &keys, 0., 0.);
+        g.solo.combat.aim = Some([0., 1.]);
+        for _ in 0..27 {
+            g.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
+        }
+        let delta = sub(g.solo.position, start);
+        assert!(delta[0] > 220. && delta[1].abs() < 3., "{delta:?}");
     }
 
     #[test]

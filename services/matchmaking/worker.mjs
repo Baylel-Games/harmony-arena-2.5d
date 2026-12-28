@@ -108,11 +108,28 @@ export class GamePool extends DurableObject {
 
   async command(gameId, id, body) {
     const game = games[gameId];
-    if (!game || body.protocol !== game.protocol) return fail("Please update the game.");
+    if (!game) return fail("Please update the game.");
+    // Previous clients may only service their own existing reservation.
+    // They cannot queue, change a profile, join a party or start a new round.
+    const current = body.protocol === game.protocol;
+    if (!current && (!game.untaggedProtocol || body.protocol !== game.untaggedProtocol ||
+        !body.match || !["poll","offer","play","finish","exit"].includes(body.op))) {
+      return fail("Please refresh the game.");
+    }
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + MINUTE);
     // No await inside the decision. Expiry, selecting both sides, reserving
     // seats and claiming completion all commit as a single transaction.
-    return this.ctx.storage.transactionSync(() => this.run(game, id, body, Date.now()));
+    return this.ctx.storage.transactionSync(() => {
+      // The pool persists across deployments. Clear old searches and party
+      // codes exactly once without touching reservations or earned levels.
+      const kv = this.ctx.storage.kv;
+      if (kv.get("queueProtocol") !== game.protocol) {
+        this.sql.exec(`UPDATE players SET mode=NULL,queued=NULL,party=NULL,joined=NULL
+          WHERE mode IS NOT NULL OR party IS NOT NULL`);
+        kv.put("queueProtocol", game.protocol);
+      }
+      return this.run(game, id, body, Date.now());
+    });
   }
 
   form(game, mode, now) {
@@ -131,7 +148,7 @@ export class GamePool extends DurableObject {
     const spec = game.modes[mode];
     const teams = chooseTeams(waiting, spec, now, game.unique);
     if (!teams) return;
-    const m = { id: crypto.randomUUID(), mode, slots: assign(teams, game, spec.size),
+    const m = { id: crypto.randomUUID(), protocol: game.protocol, mode, slots: assign(teams, game, spec.size),
       expires: now + 55 * SECOND, created: now };
     for (const slot of m.slots) {
       if (!slot.bot) this.sql.exec("UPDATE players SET match=?,mode=NULL,queued=NULL WHERE id=?", m.id, slot.id);
@@ -143,6 +160,9 @@ export class GamePool extends DurableObject {
     const op = b.op;
     this.expire(now);
     let p = this.player(id);
+    if (b.protocol !== game.protocol && (!p?.match || p.match !== b.match)) {
+      return fail("Please refresh the game.");
+    }
     if (!p && this.row("SELECT 1 FROM retired_guests WHERE id=?",id)) {
       return {error:"Guest progress was transferred. Reopen your profile.",retired:true};
     }
@@ -162,6 +182,13 @@ export class GamePool extends DurableObject {
     const lead = party[0].id === id;
     if (p.match) {
       const m = this.round(p.match);
+      const protocol = m.protocol ?? game.untaggedProtocol;
+      // A refreshed tab may leave an older reservation but must never
+      // receive credentials for a peer using a different protocol.
+      const incompatible = protocol !== b.protocol;
+      if (incompatible && (b.protocol !== game.protocol || !["cancel", "exit", "profile"].includes(op))) {
+        return fail("Please refresh the game.");
+      }
       const seat = m.slots.findIndex(s => s.id === id);
       const slot = m.slots[seat];
       const members = m.slots.filter(s => !s.bot);
@@ -203,6 +230,7 @@ export class GamePool extends DurableObject {
           players: m.slots.map(({name,level,hero,bot}) => ({name,level,hero,bot})),
           level: this.player(id).completed + 1, credit: m.credit,
         };
+        if (incompatible && !m.done) data.state = "playing";
         if (data.state === "connect") {
           data.lineup = {
             heroes: m.slots.map(s => s.hero), seat,
@@ -240,7 +268,7 @@ export class GamePool extends DurableObject {
     p = this.player(id);
     if (p.mode) {
       this.form(game, p.mode, now);
-      if (this.player(id).match) return this.run(game, id, { op:"poll" }, now);
+      if (this.player(id).match) return this.run(game, id, { op:"poll", protocol:game.protocol }, now);
     }
     const group = this.party(p);
     return {
