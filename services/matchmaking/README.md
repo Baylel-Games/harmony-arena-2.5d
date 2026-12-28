@@ -29,6 +29,8 @@ Open [AFOR](http://127.0.0.1:8080/) in two **separate browser profiles** with We
 - Full compatible matches start immediately. After the earliest selected player waits 20 seconds, two or more humans can start with bots in all open seats. Three in 2v2 and five in 3v3 each get one bot. The matcher keeps parties intact and balances human counts where possible. A lone party of friends can face a team of bots. Teammates must have distinct heroes, so incompatible players can remain queued.
 - Check **Players** in-game. F9 leaves early. Each participant starts at level 1 and gains one level per completed, unanimously confirmed match, win or lose. The hero level within Twin Gates resets independently.
 
+When AFOR moves to protocol 45, open games on protocol 44 can finish their existing matches and receive credit. Players who were waiting or in a party should refresh and regroup. New searches require protocol 45.
+
 ## Client contract
 
 Send JSON via `POST /v1/afor` with the game's Origin and `Content-Type: application/json`. Guests use `Authorization: Bearer <random UUID>`. For signed-in players use the [Baylel ID client](BAYLEL-ID.md#add-a-game) and credentialed requests. Bodies are limited to 1024 bytes. Include `protocol: "45"` and a string `op`. A conflict returns HTTP 409 with an `error` message. Only expose display names, hero picks and levels to other clients.

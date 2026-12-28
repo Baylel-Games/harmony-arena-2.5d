@@ -943,7 +943,10 @@ impl Game {
             }
             let hurl = roster.hero() == Boran && roster.boran.carried().is_some();
             let spring = roster.hero() == Boran && roster.height() > 0.;
-            let rampage = roster.hero() == Boran && k.hero.dash && !hurl && !spring;
+            // A buffered Shift can fire as the jump or grab ends. Only an
+            // actual recast needs the pointer for its own ground target.
+            let recast = (spring && k.hero.jump) || (hurl && (k.skills[1] || k.primary));
+            let rampage = roster.hero() == Boran && k.hero.dash && !recast;
             // Use the raw pointer on the displayed frame, before a hover can
             // snap to a hero or a lane target. Only world inputs go on the wire.
             let (heading, point) = if let Some(p) = k.hero.dash_at.filter(|_| rampage) {
@@ -956,9 +959,7 @@ impl Game {
             let mut next = Command::from_keys(
                 k, angle, heading, point, self.aim.lock && !hurl && !spring && !rampage,
             );
-            if self.aim.point.is_some()
-                && ((spring && k.hero.jump) || (hurl && (k.skills[1] || k.primary)))
-            {
+            if self.aim.point.is_some() && recast {
                 next.heading = FREE_POINT;
             }
             // E wins over Bell, Whipnado, a basic attack or a jump, even when
@@ -996,7 +997,7 @@ impl Game {
             let keep_spring = spring
                 && self.input.buttons & (VOTE | 1 << JUMP) == 1 << JUMP
                 && next.buttons & (VOTE | 1 << JUMP) == 0;
-            let keep_rampage = roster.hero() == Boran && !spring && !hurl
+            let keep_rampage = roster.hero() == Boran && !recast
                 && self.input.buttons & (VOTE | 1 << SHIFT) == 1 << SHIFT
                 && next.buttons & (VOTE | 1 << SHIFT) == 0;
             if keep_primary || keep_toss || keep_bell || keep_spring || keep_ghoul || keep_rampage {
@@ -3973,6 +3974,37 @@ mod menu_tests {
         run([Boran, Scorch], false, 0.);
         run([Boran, Scorch, Saya, Varek], false, 1.1);
         run([Boran, Scorch, Saya, Varek, Elder, Colossus], true, 2.4);
+    }
+
+    #[test]
+    fn rampage_buffered_just_before_landing_keeps_the_shift_direction() {
+        let (mut g, _) = start_game();
+        let mut m = sync::Simulation::on_map(art(), [Boran, Scorch], 0, false).unwrap();
+        let start = add(HOME, [-300., 0.]);
+        m.view.stage([start, add(HOME, [-300., 225.])]);
+        m.view.phase = Phase::Live(LIMIT);
+        let mut jump = Keys::default();
+        jump.hero.jump = true;
+        let cmd = Command::free_point(&jump, HOME);
+        super::super::kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 45);
+        assert!(m.view.players[0].roster.height() > 0.);
+
+        g.camera.center = start;
+        g.aim.heading = Some([-1., 0.]);
+        g.aim.point = Some(add(start, [-100., 0.]));
+        let mut keys = Keys::default();
+        keys.hero.dash = true;
+        keys.hero.dash_at = Some(g.press_view().over(
+            add(start, [235., 0.]),
+            42. / susuki::scene::SLICE_THICK,
+        ));
+        g.gather(&m, &keys, 0.);
+        g.gather(&m, &Keys::default(), 0.);
+        let cmd = Command::decode(g.input.encode(46, 0, 0), 46).unwrap().0;
+        assert!(cmd.aim_from(start).unwrap()[0] > 0.999);
+        super::super::kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 80);
+        assert_eq!(m.view.players[0].action_counts()[SHIFT], 1);
+        assert!(dist(m.view.players[0].position, add(start, [600., 0.])) < 6.);
     }
 
     #[test]
