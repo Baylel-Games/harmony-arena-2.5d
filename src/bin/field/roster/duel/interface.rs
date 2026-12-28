@@ -89,7 +89,7 @@ impl Game {
         let x = (w * 0.5).floor();
         if self.solo.roster.picking {
             let trailer = w >= 488.;
-            let n = 4. + trailer as u8 as f32 + self.twin as u8 as f32;
+            let n = 4. + trailer as u8 as f32 + if self.twin { 2. } else { 0. };
             let bw = ((w - 10.) / n).floor().min(143.) - 4.;
             let bh = if h < 315. { 15. } else { 21. };
             let y = h - bh - if h < 315. { 5. } else { 9. };
@@ -141,10 +141,16 @@ impl Game {
             }
             let mut host = first + dx * 2.;
             if self.twin {
-                if button(ui, input, host, y, [bw, bh], GOLDEN, "3V3 BOTS") {
-                    self.action = session::TEAM_BOTS;
+                for (action, label, compact) in [
+                    (session::BOTS_2V2, "2V2 BOTS", "2V2"),
+                    (session::BOTS_3V3, "3V3 BOTS", "3V3"),
+                ] {
+                    let text = if width(label, 1.) + 6. <= bw { label } else { compact };
+                    if button(ui, input, host, y, [bw, bh], GOLDEN, text) {
+                        self.action = action;
+                    }
+                    host += dx;
                 }
-                host += dx;
             }
             if button(
                 ui,

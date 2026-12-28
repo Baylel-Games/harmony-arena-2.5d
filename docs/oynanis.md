@@ -4,7 +4,7 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9**, **N**, **B** veya **L** ile doğrudan 1v1 başlatabilirsin.
+**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT**, **2V2 BOTS** veya **3V3 BOTS** düğmesine bas. **1–9**, **N**, **B** veya **L** ile doğrudan 1v1 başlatabilirsin.
 
 İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9**, **N**, **B** veya **L** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 

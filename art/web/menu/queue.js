@@ -10,7 +10,7 @@ const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gate
 const sizes = {arena: 1, gates2: 2, gates3: 3};
 const defaultName = "Fighter" + crypto.randomUUID().slice(0,4);
 
-export function matchmaking(start) {
+export function matchmaking(start, startSolo) {
   const dialog = document.getElementById("quick");
   const title = document.getElementById("queue-title");
   const modes = [...dialog.querySelectorAll("[data-queue]")];
@@ -26,9 +26,13 @@ export function matchmaking(start) {
   let account = {}, preview, signingIn, profileReady = false;
   function showIdentity() {
     const signed = !!account.handle;
-    $("identity").hidden = !account.available && !signed;
-    $("who").textContent = signed ? "@" + account.handle : "Guest · This browser";
-    $("signin").hidden = signed || !!state?.party;
+    const unavailable = local ? "Discord isn’t configured locally" : "Discord sign-in unavailable";
+    $("who").textContent = signed ? "@" + account.handle :
+      account.available === undefined ? "Checking sign-in…" :
+      !account.available ? "Guest · " + unavailable :
+      state?.party ? "Guest · Leave the party to sign in" : "Guest · This browser";
+    $("signin").hidden = signed || !!signingIn;
+    $("signin").disabled = !account.available || !!state?.party || $("action").disabled;
     $("signout").hidden = !signed || !!state?.party;
     $("review").hidden = !signed || !preview?.guest || !!state?.party;
   }
@@ -100,6 +104,8 @@ export function matchmaking(start) {
       b.setAttribute("aria-pressed", String(mode === b.dataset.queue));
       b.disabled = sizes[b.dataset.queue] < (state?.members?.length || 1) || state?.leader === false;
     }
+    $("solo").hidden = mode === "arena" || !!state?.party || !!state?.match || state?.state === "queued";
+    $("solo").textContent = "Play " + sizes[mode] + "v" + sizes[mode] + " solo vs bots";
     $("hint").textContent = mode === "arena" ? "Solo queue · Two human players" :
       "Friends stay together · With 2+ players, bots fill open seats after 20s.";
   }
@@ -130,8 +136,9 @@ export function matchmaking(start) {
     modeHint();
     if (queued) {
       const remaining = Math.max(0,20-s.waited);
-      status(s.waiting + " searching · " + s.waited + "s" +
-        (mode !== "arena" && remaining ? " · Bot fill in " + remaining + "s" : ""));
+      const fill = s.waiting < 2 ? " · Waiting for a second player" :
+        remaining ? " · Bot fill in " + remaining + "s" : "";
+      status(s.waiting + " searching · " + s.waited + "s" + (mode === "arena" ? "" : fill));
     } else status(s.leader === false ? "Party leader starts the search." : "");
   }
   function panel(s) {
@@ -229,7 +236,9 @@ export function matchmaking(start) {
   // after a newer action. The generation also invalidates a closed dialog.
   function pending(value) {
     $("close").disabled = value;
-    for (const key of ["action", "create", "join", "leave", "save", "signin", "signout", "review", "name", "hero"]) {
+    $("signin").disabled = value || !profileReady || !account.available || !!state?.party;
+    $("solo").disabled = value;
+    for (const key of ["action", "create", "join", "leave", "save", "signout", "review", "name", "hero"]) {
       $(key).disabled = value || !profileReady;
     }
   }
@@ -263,6 +272,9 @@ export function matchmaking(start) {
         const text = errorMessage(e);
         if (op === "poll" && ++errors < 3) { schedule(); return; }
         if (match) { stop(text); return; }
+        if (op === "profile" && account.available === undefined) {
+          $("who").textContent = "Sign-in service unavailable";
+        }
         status(text);
         if (op !== "poll") schedule();
       } finally {
@@ -286,6 +298,12 @@ export function matchmaking(start) {
     dialog.showModal();
     send("profile");
   }
+  $("solo").onclick = () => {
+    if (mode === "arena" || state?.party || state?.match || state?.state === "queued") return;
+    const hero = Number($("hero").value);
+    stop();
+    startSolo(hero, sizes[mode]);
+  };
   $("action").onclick = () => {
     if (state?.state === "queued") send("cancel");
     else if (state?.leader === false) send("save");

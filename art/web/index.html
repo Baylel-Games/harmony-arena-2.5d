@@ -8,8 +8,8 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=score44">
-<link rel="stylesheet" href="./menu/queue.css?v=score44">
+<link rel="stylesheet" href="./menu/menu.css?v=solo2">
+<link rel="stylesheet" href="./menu/queue.css?v=solo2">
 <link rel="stylesheet" href="./menu/scores.css?v=score44">
 </head>
 <body>
@@ -34,7 +34,7 @@
         <span class="landscape"><strong>Twin Gates</strong><span>2v2 <i class="sigil"></i> 3v3</span></span>
         <span class="path">Find match</span>
       </button>
-      <button data-path="solo" class="path">Vs bots</button>
+      <button data-path="solo" class="path">Solo vs bots</button>
     </div>
   </div>
   <button class="launch join" id="party-menu"><i class="sigil"></i>Party &amp; profile</button>
@@ -67,7 +67,11 @@
     <div class="guide" tabindex="0" role="region" aria-label="Attacks and abilities"></div>
   </div>
   <div class="faces" role="group" aria-label="Fighters"></div>
-  <button type="button" class="launch team" data-action="team" hidden>3v3 bots<i class="arr"></i></button>
+  <div class="bot-sizes" role="group" aria-label="Solo Twin Gates" hidden>
+    <button type="button" data-action="play" title="Play against one bot">1v1 bot<i class="arr"></i></button>
+    <button type="button" data-action="team2" title="One bot ally and two bot rivals">2v2 bots<i class="arr"></i></button>
+    <button type="button" class="team" data-action="team" title="Two bot allies and three bot rivals">3v3 bots<i class="arr"></i></button>
+  </div>
   <button type="button" class="launch return" data-go="modes"><i class="arr"></i>Modes</button>
   <button type="button" class="launch forward"><span>Practice</span><i class="arr"></i></button>
 </section>
@@ -109,9 +113,9 @@
   <header><span>AFOR &nbsp; / &nbsp; Online</span><button id="q-close" aria-label="Close matchmaking">×</button></header>
   <h2 id="queue-title">Find a match</h2>
   <div id="q-setup">
-    <div id="q-identity" hidden>
+    <div id="q-identity">
       <div><b>Baylel ID</b><span id="q-who"></span></div>
-      <button id="q-signin" hidden>Sign in with Discord</button>
+      <button id="q-signin" aria-describedby="q-who" disabled>Sign in with Discord</button>
       <button id="q-cancel-login" hidden>Cancel sign-in</button>
       <button id="q-review" hidden>Link guest progress</button>
       <button id="q-signout" hidden>Sign out</button>
@@ -138,6 +142,7 @@
   <p id="q-hint"></p>
   <p id="q-status" role="status"></p>
   <button id="q-action">Find match</button>
+  <button id="q-solo" hidden></button>
 </dialog>
 <dialog id="q-transfer" aria-labelledby="q-transfer-title">
   <h2 id="q-transfer-title">Link guest progress?</h2>
@@ -163,7 +168,7 @@
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=score44";
+  import { menu } from "./menu/menu.js?v=solo2";
   window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");

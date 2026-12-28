@@ -92,7 +92,8 @@ impl Game {
                 return true;
             }
             "trailer" => self.action = 4,
-            "team" if self.twin => self.action = TEAM_BOTS,
+            "team2" if self.twin => self.action = BOTS_2V2,
+            "team" if self.twin => self.action = BOTS_3V3,
             "play" => self.solo.roster.queued = Some(hero),
             "audio" => {
                 self.settings.update(&UiInput::default(), true);

@@ -59,6 +59,7 @@ tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
                tıklayarak veya yön tuşlarıyla seçimini sabitle.
   1V1 BOT      Seçtiğin kahramanla oynamak için bu düğmeye veya
                Enter’a bas. 1–9 veya N doğrudan 1’e 1 maç başlatır.
+  2V2 BOTS     Takımına bir bot katılır, iki bota karşı oynarsın.
   3V3 BOTS     Bu düğmeyle yanına iki bot alıp üç rakiple maça gir.
 
 TWIN GATES   /   İKİ KORİDOR

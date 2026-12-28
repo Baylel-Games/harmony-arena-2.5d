@@ -908,7 +908,7 @@ impl Field {
             opponent = rival;
             if tall {
                 let info = if *twin {
-                    "CLICK A HERO   /   CHOOSE 1V1 OR 3V3 BOTS"
+                    "CLICK A HERO   /   1V1   2V2   3V3 BOTS"
                 } else {
                     "Y CHANGE BOT   /   ONLINE 1V1 OR FFA"
                 };

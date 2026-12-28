@@ -1,6 +1,6 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
-import { matchmaking } from "./queue.js?v=score44";
+import { matchmaking } from "./queue.js?v=solo2";
 import { scoreboard } from "./scores.js?v=score44";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
@@ -50,7 +50,7 @@ let pending = null,
 function send(intent, lineup) {
   if (!active || leaving) return;
   pending = JSON.stringify({ intent, hero, twin, bot, lineup });
-  if (["play", "team", "quick", "audio", "trailer"].includes(intent)) {
+  if (["play", "team2", "team", "quick", "audio", "trailer"].includes(intent)) {
     leaving = true;
     options.close();
     if (intent !== "audio") screen = "modes";
@@ -166,8 +166,9 @@ function renderMode() {
   find("#mode").textContent = map + " / " + path;
   find("#bot").hidden = !(twin && solo);
   find("#bot").textContent = "Bot / " + heroes[bot].name;
-  find(".team").hidden = !(twin && solo);
-  find(".forward span").textContent = solo ? (twin ? "1v1 bot" : "Practice") : "Find match";
+  find(".bot-sizes").hidden = !(twin && solo);
+  find(".forward").hidden = twin && solo;
+  find(".forward span").textContent = solo ? "Practice" : "Find match";
   for (const choice of root.querySelectorAll("[data-path]")) {
     const selected = !!choice.closest(".siege") === twin && (choice.dataset.path === "solo") === solo;
     choice.classList.toggle("selected", selected);
@@ -186,6 +187,10 @@ const queue = matchmaking(lineup => {
   twin = lineup.heroes.length > 2;
   choose(lineup.heroes[lineup.seat], false);
   send("quick", lineup);
+}, (index, size) => {
+  selectPath(true, true);
+  choose(index, false);
+  send(size === 2 ? "team2" : "team");
 });
 function openParty() {
   options.close();

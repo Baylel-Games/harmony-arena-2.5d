@@ -67,6 +67,8 @@ Lobi kurmak ve katılmak için internet bağlantısı ve iroh ağına erişim ge
 
 ## Bota karşı ilk maç
 
+Tarayıcıda **Twin Gates → Solo vs bots** yolunu izle, kahramanını seç ve **2v2 bots** düğmesine bas. Bir bot takım arkadaşın ve iki bot rakibin olur. Maç hemen başlar. Aynı ekranda 1v1 ve 3v3 de oynayabilirsin. Masaüstünde Twin Gates sekmesinden **2V2 BOTS** düğmesini kullan. Bot maçları çevrim içi profil seviyesini artırmaz.
+
 **3v3** için **Tab** ile Twin Gates’e geç. Fareyi kahramanın üzerine getir. Karta tıklayarak veya yön tuşlarıyla seçimini sabitleyebilirsin. **Y** ile ilk rakibi belirle. **3V3 BOTS** düğmesi iki takım arkadaşı ve üç rakiple maçı başlatır. Doğrudan maça girmek için Scorch ile `AFOR.exe --scene siege-3v3`, Master Ghoul ile `AFOR.exe --scene siege-3v3-ghoul` kullan.
 
 1. **1v1** için Twin Gates’te **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartını seçip **1V1 BOT** düğmesine veya **Enter**’a bas. **1–9**, **N**, **B** veya **L** ile doğrudan 1v1 başlatabilirsin.

@@ -818,23 +818,44 @@ span.path {
   font-size: 1.7cqw;
   gap: 0.75cqw;
 }
-.hall .launch.team {
-  right: 2.7%;
-  bottom: 15%;
-  font-size: 1.7cqw;
-  min-height: 4cqw;
-  color: var(--sea);
+.bot-sizes {
+  position: absolute;
+  right: 3.75%;
+  bottom: 1.4cqw;
+  display: grid;
+  gap: .45cqw;
+  z-index: 5;
 }
-.hall:has(.team:not([hidden])) .forward {
-  bottom: 6%;
-  min-height: 4cqw;
+.bot-sizes button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.95cqw;
+  gap: 1.6cqw;
+  padding: 0 1.1cqw;
+  background: #10172de6;
+  border: 1px solid #49667e;
+  color: var(--sea);
+  font-size: 1.58cqw;
+}
+.bot-sizes button:is(:hover, :focus-visible) {
+  color: var(--gold);
+  border-color: currentColor;
+  background: #392741;
 }
 @container (max-width: 470px) {
-  .hall .launch.team {
-    bottom: 5%;
-    right: 36%;
-    font-size: 3cqw;
+  .bot-sizes {
+    right: 3%;
+    bottom: .7cqw;
+    grid-template-columns: repeat(3, auto);
+    gap: 1.2cqw;
   }
+  .bot-sizes button {
+    font-size: 2.45cqw;
+    padding: 0 1.5cqw;
+    min-height: 8.6cqw;
+  }
+  .bot-sizes .arr { display: none; }
 }
 .hall:has(#abilities-panel:not([hidden])):before {
   background: linear-gradient(#070a1cba, #070b21df 24%, #06091cdf 73%, #060715);

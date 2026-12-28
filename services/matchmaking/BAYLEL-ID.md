@@ -15,7 +15,7 @@ Signing in never automatically transfers guest progress. A player with a saved g
 
 The Worker runs with guest access when Discord credentials are absent. Tests use an outbound fixture in Miniflare and require no real Discord account. For an interactive provider test, configure a [Discord developer application](https://discord.com/developers/applications) for the [authorization code flow](https://docs.discord.com/developers/topics/oauth2).
 
-1. Register the exact redirect URI for the environment. The local URI is `http://127.0.0.1:8787/id/discord/callback`. The intended public URI is `https://match.baylel.games/id/discord/callback`. Use a separate development application for local testing.
+1. Register the exact redirect URI for the environment. The local URI is `http://127.0.0.1:8787/id/discord/callback`. The public URI is `https://match.baylel.games/id/discord/callback`. Use a separate development application for local testing.
 2. For local testing, put these settings in an untracked `.dev.vars` file next to `wrangler.jsonc`. Use the same hostname for the game and Worker.
 
 ```dotenv
@@ -25,7 +25,7 @@ DISCORD_REDIRECT_URI=http://127.0.0.1:8787/id/discord/callback
 ```
 
 3. Run [the local game and Worker](README.md#local-development) and open `http://127.0.0.1:8080/`. Allow the sign-in popup. Save a guest name, sign in, check the review and try both choices. Check recovery in a different browser profile. Confirm provider denial and sign-out leave guest play available.
-4. For a future launch, configure the Worker domain and the two client credentials as Worker secrets. The public redirect is already in `wrangler.jsonc`. Keep callback query parameters, cookies, bearer tokens and secrets out of logs. Verify the rate limit namespace is unused on the target account. Review privacy, data retention and account deletion before enabling public use.
+4. For production, set `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` as Worker secrets. The custom domain and public redirect are in `wrangler.jsonc`. Keep the local redirect in `.dev.vars` out of production. Keep callback query parameters, cookies, bearer tokens and secrets out of logs. Verify the rate limit namespace is unused on the target account. Review privacy, data retention and account deletion before enabling public use.
 
 ## Add a game
 

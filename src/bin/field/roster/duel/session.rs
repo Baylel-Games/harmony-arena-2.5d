@@ -9,7 +9,8 @@ mod weather;
 mod scores;
 use party::Party;
 
-pub(super) const TEAM_BOTS: u8 = 6;
+pub(super) const BOTS_3V3: u8 = 6;
+pub(super) const BOTS_2V2: u8 = 7;
 
 #[derive(Default)]
 pub(super) struct Cursor {
@@ -321,7 +322,7 @@ impl Game {
             game.solo.roster.cursor = Varek;
         }
         if let Some(hero) = team_hero {
-            game.enter_team_bots(scene, assets, hero)
+            game.enter_team_bots(scene, assets, hero, BOTS_3V3)
                 .map_err(str::to_string)?;
         } else if Self::bot_scene(stage) {
             let hero = Hero::from_scene(stage);
@@ -491,7 +492,7 @@ impl Game {
         self.arena_bots = Default::default();
         self.enter(scene, assets, opponent)
     }
-    fn team_lineup(hero: Hero, rival: Hero) -> [Hero; 6] {
+    fn team_lineup<const N: usize>(hero: Hero, rival: Hero) -> [Hero; N] {
         // Keep both explicit picks, even for a mirror matchup. Fill the
         // other seats from one pass through the roster without repeats.
         let mut pool = HEROES;
@@ -508,14 +509,24 @@ impl Game {
         scene: &mut Scene,
         assets: &Assets,
         hero: Hero,
+        action: u8,
     ) -> Result<(), &'static str> {
         let mut room = Room::new(hero, 0);
         room.siege = true;
         room.offline = true;
         self.twin = true;
         self.room = Some(room);
-        let heroes = Self::team_lineup(hero, self.bot_hero);
-        self.six = Some(self.enter_group(scene, assets, heroes, 0)?);
+        match action {
+            BOTS_2V2 => {
+                let heroes = Self::team_lineup(hero, self.bot_hero);
+                self.four = Some(self.enter_group(scene, assets, heroes, 0)?);
+            }
+            BOTS_3V3 => {
+                let heroes = Self::team_lineup(hero, self.bot_hero);
+                self.six = Some(self.enter_group(scene, assets, heroes, 0)?);
+            }
+            _ => unreachable!("invalid Twin Gates bot mode"),
+        }
         Ok(())
     }
     // Opponents for repeatable two-bot capture scenes only. Interactive
@@ -1262,13 +1273,17 @@ impl Play for Game {
             }
             return;
         }
-        if action == TEAM_BOTS && self.room.is_none() && self.solo.roster.picking && self.twin {
+        if matches!(action, BOTS_2V2 | BOTS_3V3)
+            && self.room.is_none()
+            && self.solo.roster.picking
+            && self.twin
+        {
             let hero = self.solo.roster.cursor;
             self.solo.roster.queued = None;
             if !HEROES.contains(&hero) {
                 return;
             }
-            if let Err(note) = self.enter_team_bots(scene, assets, hero) {
+            if let Err(note) = self.enter_team_bots(scene, assets, hero, action) {
                 self.failed(scene, note);
             }
             return;
@@ -1902,6 +1917,8 @@ impl Play for Game {
         }
         if self.six.is_some() {
             "TWIN GATES   /   3V3 BOTS   /   F9 EXIT".into()
+        } else if self.four.is_some() && self.room.as_ref().is_some_and(|r| r.offline) {
+            "TWIN GATES   /   2V2 BOTS   /   F9 EXIT".into()
         } else if self.twin && self.room.is_some() {
             "TWIN GATES   /   TWO LANES   /   F9 EXIT".into()
         } else if self.room.as_ref().is_some_and(|r| r.offline) {
@@ -2419,7 +2436,7 @@ mod menu_tests {
             assert!(g.room.is_none());
         }
         // The narrow and wide layouts keep the same routing.
-        for (size, pointer) in [([800., 450.], [257., 432.]), ([416., 234.], [157., 220.])] {
+        for (size, pointer) in [([800., 450.], [176., 432.]), ([416., 234.], [108., 220.])] {
             ui.clear(size);
             g.ui(
                 &mut ui,
@@ -2924,7 +2941,7 @@ mod menu_tests {
             game.twin = true;
             game.solo.roster.cursor = hero;
             game.bot_hero = rival;
-            game.action = TEAM_BOTS;
+            game.action = BOTS_3V3;
             game.update(&mut scene, art(), &Keys::default(), 0., 1. / 60.);
             let d = &game.six.as_ref().unwrap().view;
             assert!(d.siege.is_some());
@@ -3203,7 +3220,7 @@ mod menu_tests {
         g.update(&mut scene, art(), &travel, 0., 1. / 60.);
         assert!(g.twin && g.room.is_none() && g.battle.is_none() && g.solo.roster.picking);
         assert_eq!(scene.objects.len(), objects);
-        // A portrait binds both bot buttons. Only the chosen button starts play.
+        // A portrait binds all three bot buttons. Only the chosen button starts play.
         ui.clear([802., 452.]);
         g.ui(
             &mut ui,

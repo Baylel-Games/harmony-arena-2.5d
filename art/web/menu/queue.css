@@ -83,7 +83,16 @@
 #q-who { display: block; color: #b4cde7; font-size: 13px; }
 #quick #q-identity button { min-height: 34px; font-size: 14px; }
 #quick #q-signin { background: #4752c4; color: #fff; border-color: #7983ef; }
-#quick #q-signin:hover { background: #5865ed; }
+#quick #q-signin:hover:enabled { background: #5865ed; }
+#quick #q-signin:disabled { opacity: .8; background: #253252; border-color: #50628d; }
+#quick #q-solo {
+  width: 100%;
+  margin-top: 8px;
+  color: #99eee2;
+  border-color: #44897f;
+  font-weight: 600;
+}
+#quick #q-solo:hover:enabled { background: #104153; border-color: #70ebd5; }
 #quick #q-review { color: #99eee2; border-color: #44897f; }
 #q-transfer { width: min(94vw,420px); }
 #q-transfer h2 { font: 20px AFScreen,monospace; color: #ffcf78; text-transform: uppercase; margin: 0 0 20px; }

@@ -18,7 +18,7 @@ Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka ke
 
 ## İlk dakika
 
-Çevrimdışı 3v3 oynamak için Twin Gates sekmesinde fareyi kartın üzerine getir. Karta tıklayarak veya yön tuşlarıyla kahramanını sabitleyebilirsin. **Y** ile ilk rakibini seç. **3V3 BOTS** düğmesine basınca kalan dört yeri oyun doldurur.
+Çevrimdışı 2v2 veya 3v3 oynamak için Twin Gates sekmesinde fareyi kartın üzerine getir. Karta tıklayarak veya yön tuşlarıyla kahramanını sabitleyebilirsin. **Y** ile ilk rakibini seç. **2V2 BOTS** ile bir bot takım arkadaşın ve iki bot rakibin olur. **3V3 BOTS** ile takımına iki bot katılır, rakip takımda üç bot oynar.
 
 Masaüstünde ve tarayıcıda [Silver Storm](oynanis.md#silver-storm) kartını seçebilir veya çevrim içi lobide **B** tuşuna basabilirsin. Windows’ta doğrudan bir bot maçı açmak için 1v1’de `AFOR.exe --scene boran-gates`, 3v3’te `AFOR.exe --scene siege-3v3-boran` kullan.
 
