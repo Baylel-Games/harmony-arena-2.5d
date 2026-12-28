@@ -51,10 +51,12 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 }
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/36";
-pub(crate) const PREFIX: &str = "HA36-";
-pub(crate) const TWIN_PREFIX: &str = "TG37-";
+// Both platforms must agree on hero indices and simulation rules.
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/42";
+pub(crate) const PREFIX: &str = "HA42-";
+pub(crate) const TWIN_PREFIX: &str = "TG43-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
+pub(crate) const OLD_INVITE: &str = "OLD INVITE / UPDATE BOTH GAMES";
 // Leave four bits for hero IDs.
 const TWIN_FLAG: u8 = 1 << 4;
 const _: () = assert!(HERO_COUNT <= TWIN_FLAG);
@@ -214,25 +216,28 @@ async fn bind_game(
         .map_err(|_| WAIT)?;
     Ok(ep)
 }
+// Older builds use different simulation rules. Catch stale long invites
+// both in the join dialog and in the short-code directory's response.
+pub(crate) fn old_invite(text: &str) -> bool {
+    [
+        "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
+        "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
+        "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
+        "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
+        "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
+        "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
+        "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
+        "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
+        "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-",
+    ]
+    .iter()
+    .any(|old| text.starts_with(old))
+}
 impl Invite {
     fn parse(text: &str) -> Result<Self, &'static str> {
         let text = text.trim();
-        // Older builds use different simulation rules. Explain the
-        // mismatch before attempting to open a room with an old invite.
-        if [
-            "HA1-", "HA2-", "HA3-", "HA4-", "HA5-", "HA6-", "HA7-", "HA8-", "HA9-", "HA10-",
-            "HA11-", "HA12-", "HA13-", "HA14-", "HA15-", "HA16-", "TG1-", "TG2-", "TG3-", "TG4-",
-            "TG5-", "TG6-", "TG7-", "TG8-", "TG9-", "TG10-", "TG11-", "TG12-", "TG13-", "TG14-",
-            "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
-            "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
-            "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
-            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-", "HA35-", "TG36-",
-        ]
-        .iter()
-        .any(|old| text.starts_with(old))
-        {
-            return Err("OLD INVITE / UPDATE BOTH GAMES");
+        if old_invite(text) {
+            return Err(OLD_INVITE);
         }
         let siege = text.starts_with(TWIN_PREFIX);
         let b = text
@@ -455,8 +460,9 @@ mod tests {
             "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
             "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
             "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
-            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-", "HA35-", "TG36-",
+            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
+            "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
+            "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -467,17 +473,35 @@ mod tests {
     }
 
     #[test]
+    fn both_platforms_use_the_same_invites_and_hero_ids() {
+        assert_eq!(HERO_COUNT, 11);
+        assert_eq!(crate::roster::Hero::Boran as u8, 10);
+        let id = iroh::SecretKey::from_bytes(&[41; 32]).public();
+        let addr = EndpointAddr::new(id).with_relay_url(relays().remove(0));
+        let code = Invite::issue(&addr, [42; 16]).unwrap();
+        assert!(code.starts_with("HA42-"));
+        for (prefix, siege) in [("HA42-", false), ("TG43-", true)] {
+            let ticket = code.replacen("HA42-", prefix, 1);
+            assert_eq!(ticket.len(), 5 + INVITE_PAYLOAD_LEN);
+            let invite = Invite::parse(&ticket).unwrap();
+            assert_eq!(invite.siege, siege);
+            assert_eq!(invite.remote.id, id);
+            assert_eq!(invite.secret, [42; 16]);
+        }
+    }
+
+    #[test]
     fn untrusted_clipboard_is_never_an_address() {
         for value in [
             "",
-            "HA36-",
-            "TG37-",
-            "TG37-0123456789",
+            PREFIX,
+            TWIN_PREFIX,
+            &format!("{TWIN_PREFIX}0123456789"),
             "http://localhost/",
-            "HA36-0123456789",
+            &format!("{PREFIX}0123456789"),
             "T",
             &"!".repeat(5000),
-            &format!("HA36-{}", B64.encode([255u8; 49])),
+            &format!("{PREFIX}{}", B64.encode([255u8; 49])),
         ] {
             assert!(Invite::parse(value).is_err());
         }
@@ -516,8 +540,9 @@ mod tests {
             "TG15-", "HA17-", "TG16-", "HA18-", "TG17-", "HA19-", "TG18-", "TG19-", "TG20-",
             "HA20-", "TG21-", "HA21-", "TG22-", "HA22-", "TG23-", "HA23-", "TG24-", "HA24-",
             "TG25-", "HA25-", "TG26-", "HA26-", "TG27-", "HA27-", "TG28-", "HA28-", "TG29-",
-            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-", "TG34-",
-            "HA34-", "TG35-", "HA35-", "TG36-",
+            "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
+            "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
+            "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

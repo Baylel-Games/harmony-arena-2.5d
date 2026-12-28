@@ -7,6 +7,7 @@ pub(in crate::roster) use sapling::LaneOrder;
 pub(super) use sapling::CAST_RANGE;
 pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.) * 1.10;
 const FOREST_TIME: f32 = 15.;
+const FOREST_ROOT: f32 = 1.33;
 const SNARE_WINDUP: f32 = 0.26;
 // C owns the first two slots, then R's five blooms and giant, then Q's pair.
 const SITES: [V; 5] = [
@@ -288,6 +289,9 @@ struct Forest {
     trees: Vec<(V, f32)>,
 }
 impl Forest {
+    fn inside(center: V, t: &Dummy) -> bool {
+        !t.structure && !t.hidden && dist(t.p, center) <= FOREST_RADIUS
+    }
     fn new(a: &Arena, p: V) -> Self {
         let trees = (0..12)
             .filter_map(|i| {
@@ -387,7 +391,7 @@ impl Forest {
         for (i, s) in self.snares.iter_mut().enumerate() {
             dec(&mut s.reset);
             let t = a.foes[i];
-            let inside = !t.structure && !t.hidden && dist(t.p, self.p) <= FOREST_RADIUS;
+            let inside = Self::inside(self.p, &t);
             if inside {
                 a.foes[i].hinder(0.20, STEP * 2.);
             }
@@ -517,6 +521,17 @@ impl Garden {
         a.fx.debris("grove-leaf", pt(p, 2.), 7, WHITE, 105.);
     }
     pub(super) fn summon(&mut self, a: &mut Arena, p: V) {
+        // Sample the cast circle once at release, before moving the Treant to free ground.
+        for i in 0..a.foes.len() {
+            if !a.hero_target(i) {
+                continue;
+            }
+            let t = &mut a.foes[i];
+            if !t.snare_blocked && Forest::inside(p, t) {
+                t.net = t.net.max(FOREST_ROOT);
+                t.tag("ROOTED", FOREST_ROOT);
+            }
+        }
         self.forest = Some(Forest::new(a, p));
         self.pets[2..=TREANT].fill(None);
         let site = self.site(a, p, TREANT).unwrap_or(p);

@@ -47,9 +47,8 @@ cues! {
     ChainDraw 316 { [Cord,ClothSurge] 43 122 0; [Ratchet] 25 139 5; [DrawSteel] 18 115 19; }
     ChainReverse 334 { [ReverseCut,ClothSurge] 46 117 0; [Ratchet] 27 119 9; }
     ChainArc 415 { [SteelSweep,Arc] 44 108 0; [Cord] 44 125 15; [Ratchet] 22 103 58; }
-    SnareCast 358 { [Cord,SteelSweep] 61 113 0; [Ratchet] 39 134 9; [RopeSnap] 43 114 87; }
-    SnareCatch 430 { [Latch,Lock] 49 116 0; [Clunk] 47 125 6; [Cinch] 43 105 27; }
-    SnarePull 337 { [Tension] 46 135 0; [Ratchet] 39 135 49; [Glove,ClothSurge] 41 130 81; }
+    WhipUncoil 287 { [Cord,SteelSweep] 49 121 0; [Ratchet] 33 134 9; [ClothSurge] 31 130 40; }
+    WhipOrbit 403 { [WindBlade,Soar] 51 115 0; [Arc,SteelSweep] 41 125 36; [Ratchet] 25 128 66; }
     ChainVault 262 { [RopeSnap,Cord] 54 151 0; [SteelSweep] 35 159 3; [Latch] 30 157 69; }
     VaultRush 259 { [Soar,WindBlade] 54 135 0; [ClothSurge] 41 146 12; [ReverseCut] 27 168 60; }
     // Airborne Space. The short unspooling sound ends before contact.
@@ -336,7 +335,7 @@ fn hunter_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         return Some((&bells[usize::from(fx == BellLock)], 0.96));
     }
     let (i, level) = match fx {
-        ChainDraw | ChainReverse | ChainArc | SnareCast | BellDraw => (0, 0.48),
+        ChainDraw | ChainReverse | ChainArc | WhipUncoil | BellDraw => (0, 0.48),
         BellSweep => (3, 0.63),
         BellJudgment => (5, 0.72),
         ChainSnap => (1, 0.79),

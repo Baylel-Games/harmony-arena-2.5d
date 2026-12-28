@@ -108,6 +108,27 @@ impl Field {
         match self.roster.hero() {
             Saya => saya::demo(&mut k, n),
             Varek => varek::demo(&mut k, n),
+            Boran => {
+                // Place the second dummy beyond the fists but within one
+                // lightning jump of the primary target in this recording.
+                if n == 0 {
+                    self.roster.a.foes[0].p = add(HOME, [307., 68.]);
+                    self.roster.a.foes[1].p = add(HOME, [150., -23.]);
+                }
+                goal = self.roster.a.foes[1].p;
+                k.secondary = n == 16;
+                k.hero.attack_held = (119..193).contains(&n);
+                k.hero.jump = matches!(n, 231 | 257);
+                k.hero.giant = n == 338;
+                k.skills[1] = matches!(n, 425 | 470);
+                if (460..510).contains(&n) {
+                    slot = None;
+                    goal = self.roster.a.foes[0].p;
+                }
+                k.skills[2] = n == 532;
+                k.skills[0] = n == 672;
+                k.hero.dash = n == 780;
+            }
             Ghoul => master::demo(&mut k, n),
             Elder => {
                 // A single real-time take. Start by kiting, grow a wall
@@ -273,6 +294,7 @@ impl Field {
 pub(crate) const FLOW_TAKE: u32 = 500;
 pub(crate) const FLOW_HEROES: [Hero; HEROES.len()] = [
     Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+    Boran,
 ];
 
 impl Field {
@@ -398,6 +420,18 @@ impl Field {
             }
             Saya => saya::demo(&mut k, n),
             Varek => varek::demo(&mut k, n),
+            Boran => {
+                k.hero.giant = n == 7;
+                k.hero.attack_held = (94..166).contains(&n);
+                k.skills[2] = n == 185;
+                k.secondary = n == 245;
+                k.hero.jump = matches!(n, 362 | 382);
+                if n >= 362 {
+                    lock = None;
+                    goal = TARGETS[0];
+                }
+                k.skills[0] = n == 435;
+            }
             Ghoul => master::demo(&mut k, n),
             Elder => {
                 k.hero.giant = n == 4;

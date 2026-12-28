@@ -41,7 +41,7 @@ impl Field {
             }
             // The stake, cross and three bottles have their own socket-timed
             // windups. A generic launch burst would precede the actual throw.
-            if a.hero == Varek {
+            if matches!(a.hero, Varek | Boran) {
                 continue;
             }
             // Star Boy's trails and arcs are attached to the live cast.
@@ -105,7 +105,7 @@ fn choreography(hero: Hero, slot: usize) -> Pattern {
             Cut(3, 32., 85.), Halo(4, 37., 149.), Volley(2, 0.72), Fold(4, 36., 10.),
             Halo(6, 51., 244.), Fold(6, 74., 40.), Wake(3, 21., 40.), Scatter(3, 69., 38.),
         ],
-        Varek => unreachable!("Varek draws timed trails at his weapon sockets"),
+        Varek | Boran => unreachable!("authored trails follow the animation"),
         Scorch => [
             Volley(2, 0.36),
             Volley(3, 0.97),
@@ -204,6 +204,7 @@ impl Arena {
             Saya => "saya-feather",
             Varek => "iron-1",
             Ghoul => "gh-talon",
+            Boran => return,
         };
         let hand = if n.is_multiple_of(2) { -1. } else { 1. };
         let facing_dir = polar(self.yaw);
@@ -330,9 +331,21 @@ mod tests {
     fn short_lived_motifs_are_distinct_and_bounded() {
         let (mut scene, mut f) = start();
         let mut shapes = Vec::new();
-        // Varek uses dedicated contact effects, checked in varek::show.
-        for hero in HEROES.into_iter().filter(|&h| h != Varek) {
+        for hero in HEROES {
             f.select(&mut scene, art(), hero, true);
+            if matches!(hero, Varek | Boran) {
+                // Both rigs use hand-timed effects. None of their eight cast
+                // edges may produce a duplicate generic launch burst.
+                for slot in 0..8 {
+                    let before = f.cast_trace();
+                    f.roster.a.uses[slot] += 1;
+                    f.decorate_cast(before, f.position);
+                    f.combat.fire.pieces.clear();
+                    f.roster.a.fx.flush(&mut f.combat.fire);
+                    assert!(f.combat.fire.pieces.is_empty(), "{hero:?} slot {slot}");
+                }
+                continue;
+            }
             let mut signatures = Vec::new();
             for slot in 0..8 {
                 let pattern = choreography(hero, slot);

@@ -304,6 +304,8 @@ impl View {
             let src = &mut boards.boards[i];
             p.tilt = self.tilt;
             p.paint(src, assets);
+            let pool_len = src.objects.len();
+            p.draw_carried(src, assets);
             p.reveal_fighters(src, self.angle);
             p.reveal_grove(src, assets, self.angle, &subjects);
             p.tilt = TILT;
@@ -313,7 +315,7 @@ impl View {
                     viewer != i && (duel.siege.is_none() || (viewer ^ i) & 1 != 0)
                 });
             for (slot, obj) in src.objects.iter().enumerate() {
-                if hidden && slot <= p.hero + POOL {
+                if hidden && (slot <= p.hero + POOL || slot >= pool_len) {
                     continue;
                 }
                 if obj.opacity <= 0. {
@@ -328,6 +330,8 @@ impl View {
                 o.alt *= self.zoom;
                 scene.objects.push(o);
             }
+            // Temporary articulated head and weapon pieces are local to this view.
+            src.objects.truncate(pool_len);
             if vanished && !hidden {
                 if let Some(mut weapon) = p.ward.private_blade.clone() {
                     weapon.pos = mix(center, weapon.pos, self.zoom);

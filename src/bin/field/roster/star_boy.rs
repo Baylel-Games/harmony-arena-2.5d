@@ -8,22 +8,24 @@ mod sunlight;
 // the two legs and the full horizontal range for straight lock-on skills.
 const PATH_RANGE: f32 = tempo::air(4680.);
 const PATH_SPEED: f32 = tempo::air(13050.);
-const LOCK_RANGE: f32 = tempo::RANGED_REACH;
+const LOCK_RANGE: f32 = tempo::SKILL_REACH;
 // C and R share the opening beam. With a 15-unit target radius the
 // lateral tolerance is now 25 units. Follow-up strikes are unchanged.
 const ASSAULT_RADIUS: f32 = 10.;
 const CANNON_COMMIT: f32 = 0.125;
 const CANNON_WIDTH: f32 = 6.;
-const SHOT_RANGE: f32 = tempo::RANGED_REACH;
+const CANNON_RANGE: f32 = tempo::SKILL_REACH;
+const CANNON_DAMAGE: [f32; 5] = [25., 35., 47., 53., 60.];
+const CANNON_SHOVE_CM: f32 = 160.;
 const SHOT_SPEED: f32 = tempo::court(14500.);
 const FLICKER: f32 = tempo::court(900.);
 fn splash_radius(level: usize) -> f32 {
-    tempo::area(450.) * CHARGE[level] / CHARGE[0]
+    // Keep the blast and its warning independent of the direct-hit balance.
+    tempo::area(450.) * [35., 41., 47., 53., 60.][level] / 35.
 }
 const TRANSFER: f32 = 0.1;
 const TWIN: f32 = 7. / 30. / 0.9;
 const BARRAGE_COUNT: usize = 10;
-const CHARGE: [f32; 5] = [35., 41., 47., 53., 60.];
 const PATH_WINDUP: f32 = 0.18;
 const VOLLEY_RELEASE: f32 = 5. / 30.;
 const VOLLEY_TRANSFER: f32 = VOLLEY_RELEASE + 1. / 12.;
@@ -39,6 +41,7 @@ fn launch_time(index: usize) -> f32 {
 #[derive(Clone)]
 struct Pulse {
     origin: V,
+    range: f32,
     from: Point,
     to: Point,
     t: f32,
@@ -216,7 +219,7 @@ impl Light {
             s.t += STEP;
             let b = mix3(s.from, s.to, sat(old / s.duration));
             let p = mix3(s.from, s.to, sat(s.t / s.duration));
-            let (p, hit, blocked) = a.trace_toward(b, p, 3., None, Some(s.origin));
+            let (p, hit, blocked) = a.trace_toward(b, p, 3., None, Some((s.origin, s.range)));
             let hue = if s.pair { GOLD } else { SUN };
             // Only the traced tip emits world light. Its afterimage never
             // participates in another collision, even during rollback.
@@ -260,14 +263,20 @@ impl Light {
     }
     fn shoot(&mut self, a: &mut Arena, start: Point, pair: bool) {
         let start = Self::muzzle(a, start);
-        let to = if let Some(i) = a.first(a.p, a.aim, SHOT_RANGE, 6.) {
+        let range = if pair {
+            tempo::RANGED_REACH
+        } else {
+            tempo::SKILL_REACH
+        };
+        let to = if let Some(i) = a.first(a.p, a.aim, range, 6.) {
             a.foes[i].body(36.)
         } else {
-            pt(a.reach(a.p, a.aim, SHOT_RANGE, 2.), 34.)
+            pt(a.reach(a.p, a.aim, range, 2.), 34.)
         };
         let duration = dist(xy(to), xy(start)).hypot(to[2] - start[2]).max(12.) / SHOT_SPEED;
         self.shots.push(Pulse {
             origin: a.p,
+            range,
             from: start,
             to,
             t: 0.,
@@ -413,20 +422,20 @@ impl Light {
         };
         // Use the shot clock for taps, partial and full charges. Flicker
         // defers firing but must not reopen an already committed aim.
-        let range = dist(a.p, a.goal).clamp(20., SHOT_RANGE);
+        let range = dist(a.p, a.goal).clamp(20., CANNON_RANGE);
         if c.released.is_some()
             && c.fixed_point.is_none()
             && c.time + CANNON_COMMIT + 1e-5 >= release
         {
             c.fixed_point = Some(if a.target.is_some() {
-                limited(a.p, a.goal, SHOT_RANGE)
+                limited(a.p, a.goal, CANNON_RANGE)
             } else {
                 offset(a.p, a.aim, range)
             });
         }
         let committed = c.fixed_point.filter(|_| !c.fired);
         let (axis, range) = match committed {
-            Some(point) => (towards(a.p, point), dist(a.p, point).min(SHOT_RANGE)),
+            Some(point) => (towards(a.p, point), dist(a.p, point).min(CANNON_RANGE)),
             _ => (a.aim, range),
         };
         // Flicker pauses the firing pose, but the world-space warning must
@@ -462,7 +471,7 @@ impl Light {
             if let Some(p) = fixed {
                 self.aim_path = Some((foot, pt(p, 3.), c.level));
             } else if t > 0.22 && air {
-                let end = if let Some(i) = a.first(a.p, axis, SHOT_RANGE, CANNON_WIDTH) {
+                let end = if let Some(i) = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH) {
                     a.foes[i].body(38.)
                 } else {
                     let p = a.reach(a.p, axis, range, 1.);
@@ -475,19 +484,26 @@ impl Light {
             if let Some(p) = fixed.filter(|_| t + 1e-5 >= release) {
                 c.fired = true;
                 self.cannon_level = c.level;
-                let dmg = CHARGE[c.level];
+                let dmg = CANNON_DAMAGE[c.level];
                 // Check the live occupants of the fixed ray, not the hero
                 // who happened to be under the cursor at commitment.
-                let end = if let Some(i) = a.first(a.p, axis, SHOT_RANGE, CANNON_WIDTH) {
-                    a.strike(i, dmg, SUN, Strike::blow(axis, 3, 0., 1200.));
-                    a.push(i, axis, 120.);
+                let end = if let Some(i) = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH) {
+                    if c.level < 2 {
+                        // Only the second charge pip (1.2s) unlocks a launch.
+                        // Taps do not build or spend stagger points.
+                        a.strike(i, dmg, SUN, Strike::blow(axis, 0, CANNON_SHOVE_CM, 0.));
+                        a.push_post(i, axis, tempo::court(CANNON_SHOVE_CM));
+                    } else {
+                        a.strike(i, dmg, SUN, Strike::blow(axis, 3, 0., 1200.));
+                        a.push(i, axis, 120.);
+                    }
                     a.foes[i].body(38.)
                 } else {
                     let r = splash_radius(c.level);
                     for i in 0..a.foes.len() {
                         let q = a.foes[i].p;
                         if dist(q, p) < r + 15.
-                            && dist(a.p, q) <= SHOT_RANGE + 0.001
+                            && dist(a.p, q) <= CANNON_RANGE + 0.001
                             && a.clear(p, q)
                         {
                             a.strike(
@@ -955,7 +971,7 @@ impl Light {
                 let rate = if charging {
                     0.72
                 } else if firing {
-                    0.85
+                    0.75
                 } else {
                     1.
                 };
@@ -1008,7 +1024,7 @@ mod tests {
     use crate::tests::{art, start};
 
     #[test]
-    fn pulse_and_barrage_stop_at_the_same_boundary_even_with_a_far_lock() {
+    fn pulse_and_barrage_keep_their_own_boundaries_even_with_a_far_lock() {
         let (mut scene, mut f) = start();
         f.select(&mut scene, art(), StarBoy, true);
         let a = &mut f.roster.a;
@@ -1022,9 +1038,70 @@ mod tests {
         f.roster.light.shoot(a, hand, false);
         let shots = &f.roster.light.shots;
         assert_eq!(shots.len(), 2);
-        for shot in shots {
-            assert!((dist(a.p, xy(shot.to)) - 450.).abs() < 0.01);
+        for (shot, expected) in shots.iter().zip([450., 675.]) {
+            assert!((dist(a.p, xy(shot.to)) - expected).abs() < 0.01);
+            assert_eq!(shot.range, expected);
         }
+    }
+
+    #[test]
+    fn cannon_direct_hits_require_two_pips_to_launch() {
+        for (level, damage) in [25., 35., 47., 53., 60.].into_iter().enumerate() {
+            let (mut scene, mut f) = start();
+            f.select(&mut scene, art(), StarBoy, true);
+            let a = &mut f.roster.a;
+            a.walls = World::new(vec![]);
+            a.p = O;
+            a.aim = [1., 0.];
+            a.goal = [300., 0.];
+            a.foes[0].p = a.goal;
+            a.foes[1].hidden = true;
+            a.dueling = true;
+            f.roster.light.cannon = Some(Cannon::default());
+            for tick in 0..level * 72 + 40 {
+                a.buttons.guard = tick < level * 72;
+                f.roster.light.charge(a, false);
+            }
+            assert_eq!(f.roster.light.cannon_level, level);
+            assert_eq!(a.dealt.damage, damage);
+            let hit = a.dealt.strike;
+            if level < 2 {
+                assert_eq!((hit.points, hit.launch, hit.push), (0, 0., 160.));
+                assert_eq!(a.foes[0].flinch, 0.);
+            } else {
+                assert_eq!((hit.points, hit.launch, hit.push), (3, 1200., 0.));
+            }
+        }
+    }
+
+    #[test]
+    fn cannon_blast_keeps_the_same_footprint_at_each_charge_level() {
+        for (level, radius) in [72., 84.343, 96.686, 109.029, 123.429]
+            .into_iter()
+            .enumerate()
+        {
+            assert!((splash_radius(level) - radius).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn cannon_splash_cannot_reach_past_the_skill_boundary() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let a = &mut f.roster.a;
+        a.walls = World::new(vec![]);
+        a.p = O;
+        a.aim = [1., 0.];
+        a.goal = [800., 0.];
+        // Both targets are inside the blast but only the first is in range.
+        a.foes[0].p = [660., 50.];
+        a.foes[1].p = [675., -50.];
+        f.roster.light.cannon = Some(Cannon::default());
+        for _ in 0..37 {
+            f.roster.light.charge(a, false);
+        }
+        assert_eq!(a.foes[0].damage, 25. * 15. / 35.);
+        assert_eq!(a.foes[1].damage, 0.);
     }
 
     #[test]
@@ -1064,7 +1141,7 @@ mod tests {
             assert_eq!(f.roster.a.foes[0].damage, 0.);
             assert_eq!(
                 f.roster.a.foes[1].damage,
-                if held_ticks == 288 { 60. } else { 35. }
+                if held_ticks == 288 { 60. } else { 25. }
             );
         }
     }
@@ -1097,7 +1174,7 @@ mod tests {
         }
         assert_eq!(f.roster.a.uses[SHIFT], 1);
         assert_eq!(f.roster.a.uses[B], 1);
-        assert_eq!(f.roster.a.foes[1].damage, 35.);
+        assert_eq!(f.roster.a.foes[1].damage, 25.);
         assert!(!f.roster.a.fx.still.iter().any(|o| o.def == sight));
     }
 
@@ -1116,7 +1193,7 @@ mod tests {
         assert_eq!(f.roster.a.uses[SHIFT], 1);
         assert_eq!(f.roster.a.uses[B], 1);
         assert_eq!(f.roster.a.foes[0].damage, 0.);
-        assert_eq!(f.roster.a.foes[1].damage, 35.);
+        assert_eq!(f.roster.a.foes[1].damage, 25.);
     }
 
     #[test]
@@ -1183,7 +1260,7 @@ mod tests {
                 f.update(&mut scene, art(), &k, 0., STEP);
                 k.primary = false;
                 if step == 20 || step == 55 {
-                    let rate = if held || step == 20 { 0.85 } else { 1. };
+                    let rate = if held || step == 20 { 0.75 } else { 1. };
                     assert!((len(f.roster.a.vel) - RUN * rate).abs() < 0.01);
                 }
             }
@@ -1191,6 +1268,26 @@ mod tests {
             assert_eq!(f.roster.a.foes[1].hit_count, hits);
             assert_eq!(f.roster.a.foes[1].damage, 8. * hits as f32);
         }
+    }
+
+    #[test]
+    fn twin_pulse_slows_walking_once_across_both_hands_then_recovers() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let mut k = Keys {
+            sprint: true,
+            mv: [-1., 0.],
+            ..Default::default()
+        };
+        for tick in 0..90 {
+            k.hero.attack_held = (10..52).contains(&tick);
+            f.update(&mut scene, art(), &k, 0., STEP);
+            if (15..70).contains(&tick) {
+                assert!((len(f.roster.a.vel) - WALK * 0.75).abs() < 0.01);
+            }
+        }
+        assert_eq!(f.roster.light.pulses, 2);
+        assert!((len(f.roster.a.vel) - WALK).abs() < 0.01);
     }
 
     #[test]

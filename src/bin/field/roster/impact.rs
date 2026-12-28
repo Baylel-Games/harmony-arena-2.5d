@@ -79,6 +79,9 @@ impl Roster {
         });
         a.hp = 0.;
         a.shield = 0.;
+        if a.hero == Boran {
+            self.boran.interrupt();
+        }
         if a.hero == Saya {
             self.swallow = Default::default();
         }
@@ -109,21 +112,28 @@ impl Roster {
         let a = &self.a;
         let Some(k) = &a.knock else {
             if let Some(f) = a.response.flight {
-                *o = f.draw(a, tilt);
+                f.draw(a, o, tilt);
                 return None;
             }
             o.flash = o.flash.max(a.hurt * 2.7);
             return a.response.recoil.and_then(|r| r.draw(a, o, tilt));
         };
-        let key = DOWN[a.hero as usize];
         let t = if let Some(touch) = k.landing {
             let contact = (touch / 1.274).min(0.39);
             sat(contact + (k.age - touch) / 1.21)
         } else {
             (k.age / 1.274).min(0.39)
         };
-        *o = a.fx.pose(key, t, a.feet(), k.yaw, a.scale);
-        o.alt *= tilt.to_radians().cos();
+        if a.hero == Boran {
+            // His local trial has its own stacks, outside the roster's baked falls.
+            o.turn = k.yaw;
+            o.pitch = -1.42 * smooth(sat(t * 2.15));
+            o.roll = 0.0001 + 0.19 * (PI * t).sin();
+            o.alt = a.z * tilt.to_radians().cos();
+        } else {
+            *o = a.fx.pose(DOWN[a.hero as usize], t, a.feet(), k.yaw, a.scale);
+            o.alt *= tilt.to_radians().cos();
+        }
         o.flash = 0.84 * (1. - sat(k.age / 0.18));
         o.opacity = sat((RETURN - k.age) / 0.37);
         None
@@ -155,6 +165,7 @@ impl Field {
             a.z += STEP * (k.vertical - 0.5 * G * STEP);
             k.vertical -= G * STEP;
             if a.z <= 0. {
+                a.finish_vault();
                 a.z = 0.;
                 k.landing = Some(k.age);
                 let force = sat(k.vertical.abs() / 290.);
@@ -204,6 +215,10 @@ impl Response {
             self.slide = mul(self.slide, 1. - STEP * 13.);
         }
         displacement
+    }
+
+    pub(super) fn primal_throw(&self) -> bool {
+        self.group == Group::PrimalThrow
     }
 
     fn qualifies(&mut self, hit: Strike) -> bool {
@@ -302,13 +317,28 @@ impl Arena {
             self.response.slide = mul(d, tempo::court(hit.push) * 13.);
             self.response.slide_is_pull = hit.pull && self.dueling;
         }
-        let next = Recoil::from_hit(self.yaw, d, damage, hit.heavy || damage >= 14.);
+        let mut next = Recoil::from_hit(self.yaw, d, damage, hit.heavy || damage >= 14.);
+        // A heavy grounded blow puts the weight into the torso reaction
+        // without moving the feet or taking control away from the player.
+        if hit.heavy && hit.launch == 0. {
+            next.strength += 0.14;
+        }
         // Group nearly simultaneous contacts. A beam or poison tick should
         // never pin the fighter to the first frame of a flinch.
         if self.response.recoil.is_none_or(|r| {
             next.strength > r.strength || r.age > if damage <= 4. { 0.17 } else { 0.073 }
         }) {
             self.response.recoil = Some(next);
+        }
+    }
+
+    pub(super) fn hurl(&mut self, hit: Strike) {
+        if !self.tumbling() {
+            self.response.slide = O;
+            self.response.slide_is_pull = false;
+            self.response.recoil = None;
+            self.response.group = hit.group;
+            self.response.flight = Some(Flight::new(self, dir(hit.along), hit.launch));
         }
     }
 
@@ -375,8 +405,21 @@ impl Field {
             StarBoy => self.roster.light.interrupt(),
             Elder => self.roster.grove.interrupt(),
             Saya => self.roster.swallow.interrupt(),
-            Varek => self.roster.varek.interrupt(),
+            Varek => {
+                self.roster.varek.interrupt();
+                self.roster.a.immune = false;
+            }
             Ghoul => self.roster.master.interrupt(),
+            Boran => {
+                {
+                    if !self.roster.a.dueling {
+                        if let Some((i, _)) = self.roster.boran.carried() {
+                            self.roster.a.foes[i].z = 0.;
+                        }
+                    }
+                    self.roster.boran.interrupt();
+                }
+            }
         }
         let a = &mut self.roster.a;
         a.channeling = false;

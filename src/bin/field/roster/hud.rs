@@ -1,13 +1,32 @@
 //! Original portraits and input glyphs share the same atlas and GPU draw as text.
 use super::*;
 use susuki::ui::{width, Colour};
+mod storm_marks;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(super) fn storm_timer_sample(roster: &Roster) -> [f32; 3] {
+    let display = storm_marks::Timers::read(roster);
+    [display.storm, display.seconds(C, 4.), display.seconds(E, 4.)]
+}
 const INK: Colour = [9, 14, 25, 244];
 const MILK: Colour = [251, 240, 217, 255];
 const SAND: Colour = [248, 195, 112, 255];
 const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
+const THROW: Colour = [255, 91, 75, 255];
 const KEYS: [&str; 9] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE", "TAB"];
 const ICON: [usize; 9] = [0, 1, 2, 4, 5, 6, 7, 3, 8];
+
+impl Roster {
+    pub(super) fn shield_fraction(&self) -> f32 {
+        if self.hero() == Boran {
+            use crate::boran::cry::{BASE, PER_HERO};
+            let capacity = BASE + PER_HERO * self.boran.cry.count() as f32;
+            return sat(self.a.total_shield() / capacity);
+        }
+        self.a.shield_fraction()
+    }
+}
 
 // Input uses this exact layout, including the compact and nine-slot bars.
 #[derive(Clone, Copy)]
@@ -58,12 +77,12 @@ fn bell_status(frame: f32, count: usize) -> Option<String> {
     if count == 0 || !(varek::BELL_HIT..varek::BELL_STRIKE).contains(&frame) {
         return None;
     }
-    // Round up to the next tenth so the last live frames never read 0.0s.
-    let left = |until: f32| ((until - frame) / 6.).ceil() / 10.;
+    // Show the locked 0.35s window in 0.05s steps, always rounding up.
+    let left = |until: f32, step: f32| ((until - frame) / step).ceil() * step / 60.;
     Some(if frame < varek::BELL_LOCK {
-        format!("MARKS {count}   {:.1}S", left(varek::BELL_LOCK))
+        format!("MARKS {count}   {:.1}S", left(varek::BELL_LOCK, 6.))
     } else {
-        format!("JUDGMENT   {:.1}S", left(varek::BELL_STRIKE))
+        format!("JUDGMENT   {:.2}S", left(varek::BELL_STRIKE, 3.))
     })
 }
 
@@ -78,6 +97,18 @@ fn mid(ui: &mut Ui, x: f32, y: f32, size: f32, c: Colour, name: &str) {
         c,
         name,
     );
+}
+fn throw_prompt(ui: &mut Ui, x: f32, row: f32, left: f32) {
+    // Keep a visible tenth right up to release. The Q timer stays by the portrait.
+    let tenths = (left * 10. - 0.0001).ceil().clamp(1., 10.) as u32;
+    let text = format!("THROW   {}.{}S", tenths / 10, tenths % 10);
+    let start = x - 75.;
+    ui.rect(start, row - 25., 150., 21., [46, 10, 19, 255]);
+    ui.frame(start, row - 25., 150., 21., THROW);
+    ui.rect(start + 3., row - 22., 57., 12., THROW);
+    mid(ui, start + 31., row - 20., 1., INK, "LMB OR E");
+    mid(ui, x + 29., row - 20., 1., MILK, &text);
+    ui.rect(start + 3., row - 8., (144. * sat(left)).ceil(), 2., THROW);
 }
 fn diamond(ui: &mut Ui, x: f32, y: f32, r: i32, c: Colour) {
     for j in -r..=r {
@@ -111,6 +142,10 @@ impl Hero {
         })
     }
 
+    pub(in crate::roster) fn portrait(self, ui: &mut Ui, rect: [f32; 4]) {
+        ui.image(rect, [self as u8 as f32 * 144., 232., 40., 40.], [255; 4]);
+    }
+
     fn speciality(self) -> &'static str {
         match self {
             Kumbaba => "SAND",
@@ -123,6 +158,7 @@ impl Hero {
             Saya => "TALON",
             Varek => "HUNTER",
             Ghoul => "WRAITH",
+            Boran => "STORM",
         }
     }
     fn tip(self) -> &'static str {
@@ -136,7 +172,8 @@ impl Hero {
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
             Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
             Ghoul => "Pounce with Q, then aim E through the pack. RMB calls Frostbone.",
-            Varek => "RMB pulls foes in. Shift follows WASD or aim.",
+            Boran => "Leap into a group, then roar for a stronger shield.",
+            Varek => "RMB spins the whip. Tap again to stop.",
         }
     }
     fn moves(self) -> [&'static str; 8] {
@@ -221,13 +258,17 @@ impl Hero {
                 "Scissors",
                 "Spread Wings",
             ],
+            Boran => [
+                "Primal Fists", "Thunderclap", "Primal Leap", "War Cry",
+                "Primal Grab", "Wrath of the Storm", "Rampage", "Storm Vault",
+            ],
             Ghoul => [
                 "Rake", "Call / Recall", "Hunt", "Pounce",
                 "Grave Swarm", "Death Wail", "Shadow", "Double Jump",
             ],
             Varek => [
                 "Chain Lash",
-                "Chain Snare",
+                "Whipnado",
                 "Silver Stake",
                 "Divine Judgment",
                 "Holy Water",
@@ -241,6 +282,16 @@ impl Hero {
     // actionable follow-ups to descriptions that repeat the skill name.
     fn advice(self, slot: usize) -> &'static str {
         (match self {
+            Boran => [
+                "Punch, backhand, slam. Each hit makes foes flinch.",
+                "Shock a cone for 20. Slow by 40% for 2s.",
+                "Jump up to 702. Deal 22 and launch for 0.55s. 3.5s cooldown.",
+                "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
+                "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
+                "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
+                "Charge 600 with WASD or aim, 708 in Storm. Knock each foe aside for 18. 8s cooldown.",
+                "Jump, aim and press again to vault to the cursor. Same range as Thunderclap. 6s cooldown.",
+            ],
             Ghoul => [
                 "Hold to alternate claws. Deal 17 damage in a 150 degree arc.",
                 "Summon or recall a fast, ranged Frostbone (200 HP). Revives in 12s.",
@@ -252,20 +303,20 @@ impl Hero {
                 "Press Space again in the air for a second jump.",
             ],
             Kumbaba => [
-                "Nearest unit takes full damage. Cleave deals 40%. Air throws six blades.",
+                "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
                 "Hold to reflect shots back to their source.",
-                "Invulnerable. Pass troops and stop at the first hero.",
-                "Raise a line of sand pillars toward the cursor.",
-                "Vanish. Your double curves toward heroes ahead and ignores troops.",
+                "Invulnerable. Deal 24 across the whirl. Stop at the first hero.",
+                "Sand pillars deal 28 once per target. 8s cooldown.",
+                "Vanish. Your double ignores troops and hits the first hero for 20.",
                 "Lock onto the nearest hero. Five cuts deal 62.1 damage to heroes only.",
                 "Keeps Mirage stealth. Steer with WASD. Attack or jump to exit.",
                 "Jump again to rise. Hold a direction to surge.",
             ],
             Scorch => [
-                "Hold to chain three fireball attacks.",
+                "Hold for 3 shots. 16 each at 65% ground speed.",
                 "Aim at a target to bend both outer shots inward.",
                 "Launch a heavy fireball that bursts on contact.",
-                "Four strikes deal 9 damage each and refresh burn.",
+                "Four meteors deal 11 each and refresh burn.",
                 "Send a wave forward. Rock spikes erupt on impact.",
                 "Turn during the windup. The fist pierces targets.",
                 "Dash in the direction of movement or aim.",
@@ -296,7 +347,7 @@ impl Hero {
                 "Hold to draw. Fire into a wall for extra impact damage.",
                 "Send three hounds to hunt for 6.2 seconds.",
                 "Trap the first enemy caught in the net.",
-                "Lay seven traps. Plates and wires stun for 0.91s on contact.",
+                "Place 7 traps up to 278 away. Plates and wires stun for 0.91s.",
                 "Click five times in the air. Each volley seeks all targets.",
                 "Roll with WASD. Three charges and a short speed boost.",
                 "Press Space again in the air for a second jump.",
@@ -307,13 +358,13 @@ impl Hero {
                 "Plant two biting blooms. Both recharge together.",
                 "Two Treants, 65 HP each. Follow your aim within 550 or push.",
                 "Catch a hero. Press E again within 1.5s to burrow.",
-                "Summon a giant Treant and five blooms. Punish jumps inside.",
+                "Summon a giant Treant and five blooms. Root heroes inside for 1.33s.",
                 "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
                 "Jump again to spring up. Add WASD to rush forward.",
             ],
             StarBoy => [
                 "Hold to fire alternating pulses from both hands.",
-                "Hold to charge or hover. Aim locks 125 ms before firing.",
+                "Push for 25/35. Charge 1.2s to launch for 47/53/60.",
                 "The beam holds the target until your kick lands.",
                 "Aim at the ground to rebound, then hold RMB to hover.",
                 "Send ten photons. Flicker preserves the remaining shots.",
@@ -332,35 +383,61 @@ impl Hero {
                 "Press again in air. Hover for 0.4s, then glide or click to dive.",
             ],
             Varek => [
-                "Lashes 1 and 2 hit the first foe touched by any link. Lash 3 sweeps.",
-                "Reach 425. Stop the first foe's dash and pull them within 145.",
-                "Reach 396. Deal 34, push 50 forward, root for 0.6s and flip back 160.",
+                "Reach 335.65. Hit the first foe for 14 then 16. Sweep for 24.",
+                "Spin 3s at full speed. Six hits of 11 within 240. Take 25% less damage.",
+                "Invulnerable leap. Hit for 34, stun for 0.8s and gain 45 shield.",
                 "Call down a holy cross. Hits enemies within 105 of your aim.",
-                "Aim up to 338. Slow 40% for 3s or click in flight for a wave dealing 30.",
-                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.5s.",
-                "Dash 210 with WASD or aim, even in air. Two charges, 5s each.",
-                "Press Space in air. Bounce off a foe within 150 and cast E.",
+                "Range 486.72. 45 damage and 40% slow over 3s or click midair for 36.",
+                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.35s.",
+                "Dash 262.5 with WASD or aim, even in air. Two charges, 4.5s each.",
+                "Press Space again to rise. Vault resets 4s after landing. Normal jumps stay available.",
             ],
         })[slot]
     }
     fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
         let full = self.advice(slot);
+        if self == Boran && slot == C && width(full, 1.) + 22. >= w {
+            return "Leap 702. Launch for 0.55s. 3.5s cooldown.";
+        }
+        if self == Boran && slot == R && width(full, 1.) + 22. >= w {
+            return "35 burst. 12s of chain hits and 2x C/E recharge.";
+        }
+        if self == Boran && slot == JUMP && width(full, 1.) + 22. >= w {
+            return "Jump again toward cursor. Thunderclap range.";
+        }
+        if self == Boran && slot == Q && width(full, 1.) + 22. >= w {
+            return "7s shield now. 30 +15/enemy hero in RMB range.";
+        }
+        if self == Boran && slot == E && width(full, 1.) + 22. >= w {
+            return "Carry for 1s. Aim and press LMB or E to throw.";
+        }
+        if self == Boran && slot == SHIFT && width(full, 1.) + 22. >= w {
+            return "WASD or aim. Charge 600/708. Hit for 18.";
+        }
         if self != Varek || width(full, 1.) + 22. < w {
             return full;
         }
         // Both the picker and the match HUD can fit 49 characters at 320px.
         [
-            "Lashes 1-2 hit the first foe touched by any link.",
-            "Stop a dash. Pull from 425 to within 145.",
-            "Push 50 forward, root for 0.6s, flip back 160.",
+            "Hit one foe for 14 then 16. Sweep for 24.",
+            "Spin 3s for 6 x 11. Take 25% less damage.",
+            "Invulnerable leap. Stun 0.8s, gain 45 shield.",
             "Strike within 105 of your aim.",
-            "Slow 40% for 3s or click midair for 30 damage.",
+            "45 over 3s, 40% slow or shatter for 36.",
             "Mark foes within 480 for 20. Seals hit for 55.",
-            "Dash 210 with WASD or aim. Two charges.",
-            "Press again in air to bounce off a foe.",
+            "Dash 262.5 with WASD or aim. Two charges.",
+            "Jump again in air. Vault ready 4s after landing.",
         ][slot]
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
+        if self == Boran {
+            storm_marks::skill(ui, i, x, y, d, c);
+            return;
+        }
+        if self == Varek && i == B {
+            pixel_mark(ui, x, y, d, c, &WHIPNADO_MARK);
+            return;
+        }
         if self == Elder && i == Q {
             pixel_mark(ui, x, y, d, c, &TREANT_MARK);
             return;
@@ -386,9 +463,29 @@ impl Hero {
         )
     }
 }
-// The original atlas cells depict Elder's old spears and Colossus' bomb.
+// Replace old atlas cells for abilities with new silhouettes.
 // Apply the same learned and cooldown tints as the other skill icons.
 type SkillMark = [&'static [u8; 18]; 18];
+const WHIPNADO_MARK: SkillMark = [
+    b"..................",
+    b".....########.....",
+    b"...############...",
+    b"..###........###..",
+    b".##....####....##.",
+    b".##..########..##.",
+    b"..###........###..",
+    b"....##########....",
+    b"......######..###.",
+    b"...##........###..",
+    b"....##########....",
+    b"......######......",
+    b"............##....",
+    b"......#######.....",
+    b"........###.......",
+    b"......##..........",
+    b".....##...........",
+    b"..................",
+];
 const FIST_MARK: SkillMark = [
     b"..................",
     b"........##........",
@@ -460,11 +557,16 @@ impl Audition {
     // Each column leaves room for the longest release in that slot.
     // In particular Eclipse needs more space than a dodge or basic hit.
     const LENGTHS: [u32; 9] = [72, 90, 90, 102, 114, 168, 75, 84, 108];
+    fn span(hero: Hero, slot: usize) -> u32 {
+        match (hero, slot) {
+            (Boran, C | Q) => 120,
+            _ => Self::LENGTHS[slot],
+        }
+    }
     pub(super) fn check_frames() -> u32 {
         HEROES
             .iter()
-            .flat_map(|hero| hero.slots())
-            .map(|&i| Self::LENGTHS[i])
+            .flat_map(|&hero| hero.slots().iter().map(move |&i| Self::span(hero, i)))
             .sum()
     }
 
@@ -488,7 +590,7 @@ impl Audition {
         let mut t = frame.saturating_sub(1) % Self::check_frames();
         for hero in HEROES {
             for &slot in hero.slots() {
-                let span = Self::LENGTHS[slot];
+                let span = Self::span(hero, slot);
                 if t < span {
                     self.active = Some((hero, slot));
                     self.remaining = Self::SPAN * (1. - t as f32 / span as f32);
@@ -561,13 +663,24 @@ impl Field {
         // Use the full width in low windows. On a tall screen, put
         // the audition strip between the two rows. A pointer can reach
         // it from either row without passing over a different portrait.
-        let columns = if w < 515. && h >= 410. {
-            HEROES.len().div_ceil(2)
+        let heroes = if mode.as_ref().is_some_and(|m| *m.twin) {
+            &HEROES[..]
         } else {
-            HEROES.len()
+            arena_heroes()
         };
-        let rows = HEROES.len().div_ceil(columns);
-        let gap = if w < 610. { 4. } else { 7. };
+        let columns = if w < 515. && h >= 410. {
+            heroes.len().div_ceil(2)
+        } else {
+            heroes.len()
+        };
+        let rows = heroes.len().div_ceil(columns);
+        let gap = if w < 350. && columns > 10 {
+            3.
+        } else if w < 610. {
+            4.
+        } else {
+            7.
+        };
         let pad = if short { 12. } else { 24. };
         let row_gap = if rows == 2 { 60. } else { gap };
         let budget = if short {
@@ -587,7 +700,7 @@ impl Field {
         let top = (cy - block * 0.5 - if short { 0. } else { 9. }).round();
         let start = (cx - ((ww + gap) * columns as f32 - gap) * 0.5).round();
         let rect = |i: usize| {
-            let count = (HEROES.len() - (i / columns) * columns).min(columns);
+            let count = (heroes.len() - (i / columns) * columns).min(columns);
             let inset = ((columns - count) as f32 * (ww + gap) * 0.5).round();
             [
                 start + inset + (ww + gap) * (i % columns) as f32,
@@ -595,24 +708,24 @@ impl Field {
             ]
         };
         let r = &mut self.roster;
-        let i = r.cursor as usize;
+        let i = heroes.iter().position(|&hero| hero == r.cursor).unwrap_or(0);
         let next = if input.right {
-            (i + 1) % HEROES.len()
+            (i + 1) % heroes.len()
         } else if input.left {
-            (i + HEROES.len() - 1) % HEROES.len()
+            (i + heroes.len() - 1) % heroes.len()
         } else if rows == 2 && (input.down || input.up) {
             // Keep the column when moving between rows.
             if i < columns {
-                (i + columns).min(HEROES.len() - 1)
+                (i + columns).min(heroes.len() - 1)
             } else {
                 i - columns
             }
         } else {
             i
         };
-        r.cursor = HEROES[next];
+        r.cursor = heroes[next];
         let hovered = input.pointer.and_then(|[px, py]| {
-            HEROES.iter().enumerate().find_map(|(i, &hero)| {
+            heroes.iter().enumerate().find_map(|(i, &hero)| {
                 let [x, y] = rect(i);
                 ((x..x + ww).contains(&px) && (y - 5.0..y + hh).contains(&py))
                     .then_some(hero)
@@ -773,6 +886,10 @@ impl Field {
                     names[i],
                 );
             }
+            if *twin && !HEROES.contains(&r.cursor) {
+                r.cursor = HEROES[0];
+                r.queued = None;
+            }
             opponent = rival;
             if tall {
                 let info = if *twin {
@@ -790,7 +907,7 @@ impl Field {
                 caps(ui, cx, caption, 146_f32.min(cx * 0.8), "CHOOSE YOUR HERO")
             }
         }
-        for (i, hero) in HEROES.into_iter().enumerate() {
+        for (i, &hero) in heroes.iter().enumerate() {
             let sel = hero == r.cursor;
             let [x, mut y] = rect(i);
             let hue = hero.color();
@@ -829,7 +946,11 @@ impl Field {
                 diamond(ui, x + ww * 0.5, y, 2, INK);
             }
             // Zero stays reserved for practice.
-            let key = if hero == Ghoul { hero.shortcut().to_owned() } else { (i + 1).to_string() };
+            let key = if matches!(hero, Ghoul | Boran) {
+                hero.shortcut().to_owned()
+            } else {
+                (i + 1).to_string()
+            };
             let badge = (width(&key, 1.) + 6.).max(15.);
             let inset = ((ww - badge) * 0.5).floor().min(5.);
             ui.rect(x + inset, y + 5., badge, 14., if sel { SAND } else { INK });
@@ -850,12 +971,12 @@ impl Field {
             // Leave room for all cards even in a 320px-wide window.
             let name = if ww < width(hero.name(), 1.) + 4. {
                 [
-                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL",
+                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL", "STORM",
                 ][i]
             } else {
                 hero.name()
             };
-            let name_size = if ww >= 110. && !short { 2. } else { 1. };
+            let name_size = if ww >= 110. && width(name, 2.) + 4. <= ww && !short { 2. } else { 1. };
             mid(
                 ui,
                 x + ww * 0.5,
@@ -898,7 +1019,7 @@ impl Field {
             let count = selected.slots().len();
             // The narrower cards move this strip up. Keep a little touch
             // padding below each key, clear of the buttons at the bottom.
-            let hit_bottom = (y + d + 20.).min(button_top);
+            let hit_bottom = (y + d + 22.).min(button_top);
             for (column, &i) in selected.slots().iter().enumerate() {
                 let key = KEYS[i];
                 let x = cx + space * (column as f32 - (count - 1) as f32 * 0.5);
@@ -941,7 +1062,7 @@ impl Field {
                     x - d * 0.5,
                     y,
                     d,
-                    if hot {
+                    if hot || (selected == Boran && i == E) {
                         MILK
                     } else {
                         rgba(selected.color(), 255)
@@ -1086,6 +1207,11 @@ impl Field {
         }
         let mut status = if a.notice > 0. { a.last } else { "" };
         let mut meter = a.meter;
+        let boran = storm_marks::Timers::read(r);
+        if boran.can_vault {
+            meter = Meter::default();
+            status = "SPACE   VAULT";
+        }
         let airborne_hunter = hero == Varek && a.z > 0. && r.varek.air_ready() && !a.tumbling();
         let vault = airborne_hunter
             && !r.varek.mobility_blocked
@@ -1121,6 +1247,9 @@ impl Field {
                 .unwrap_or_else(|| r.varek.info(a)),
             Varek => r.varek.info(a),
             Ghoul => r.master.info(),
+            Boran if a.shield > 0. => format!("SHIELD    {:.1}S", r.boran.cry.remaining()),
+            Boran if boran.storm > 0. => "C/E  2X RECHARGE".into(),
+            Boran => "Q   WAR CRY".into(),
             Abaraku => r.voids.info(),
             Colossus if r.ice.winter_live() && !r.ice.can_skyfall(a) => {
                 format!("E  SHATTER  {:.1}S", r.ice.winter_remaining())
@@ -1148,13 +1277,9 @@ impl Field {
         };
         let y = if tight { 6. } else { 12. };
         let height = if tight { 36. } else { 46. };
-        let w0 = (width(&subline, 1.) + height + 14.).max(156.);
+        let w0 = (width(&subline, 1.).max(width(hero.name(), 1.) + 54.) + height + 14.).max(156.);
         ui.rect(y, y, w0, height, INK);
-        ui.image(
-            [y + 2., y + 2., height - 4., height - 4.],
-            [hero as u8 as f32 * 144., 232., 40., 40.],
-            [255; 4],
-        );
+        hero.portrait(ui, [y + 2., y + 2., height - 4., height - 4.]);
         ui.rect(y, y + height - 1., w0, 1., ink);
         let left = y + height + 5.;
         ui.text(left, y + 5., 1., ink, hero.name());
@@ -1182,7 +1307,7 @@ impl Field {
             ui.rect(
                 left,
                 y + 15.,
-                (w0 - height - 12.) * a.shield_fraction(),
+                (w0 - height - 12.) * r.shield_fraction(),
                 2.,
                 [232, 204, 255, 255],
             );
@@ -1288,7 +1413,7 @@ impl Field {
             (a.z + a.scale * if hero == Colossus { 110. } else { 99. }) / thick,
         );
         let bottom = ui.over(a.p, a.z / thick)[1];
-        let extent = (if hero == Colossus { 42. } else { 32. }) * a.scale * ui.zoom;
+        let extent = (if matches!(hero, Colossus | Boran) { 42. } else { 32. }) * a.scale * ui.zoom;
         let mut previous: Option<V> = None;
         for f in &a.foes {
             if a.dueling || f.combo <= 0. && f.tag_left <= 0. {
@@ -1361,6 +1486,11 @@ impl Field {
                 mid(ui, tx, ty + 10., 1., INK, f.tag);
             }
         }
+        let grab_left = if hero == Boran {
+            r.boran.grab.hold_left()
+        } else {
+            None
+        };
         let mut hovered = None;
         let mut advice = None;
         for (column, &i) in slots.iter().enumerate() {
@@ -1368,9 +1498,10 @@ impl Field {
             let xx = x0 + column as f32 * span;
             let cx = xx + span * 0.5;
             let shatter = hero == Colossus && i == E && r.ice.winter_live();
+            let throwing = matches!(i, L | E) && grab_left.is_some();
             let vine = hero == Elder && i == E && r.grove.recast(E);
             let wave = hero == Varek && r.varek.followup(a, i);
-            let pop = (hero == Saya && r.swallow.followup(a, i)) || shatter || wave;
+            let pop = (hero == Saya && r.swallow.followup(a, i)) || shatter || wave || throwing;
             let (remaining, duration) = if (hero == Elder && r.grove.recast(i)) || pop {
                 (0., 0.)
             } else {
@@ -1389,7 +1520,7 @@ impl Field {
                     advice = Some("Burst for 10-25 damage. Freeze at three Frost stacks.");
                     "Winter Shatter"
                 } else if wave {
-                    advice = Some("Click now for a flame wave that deals 30 damage.");
+                    advice = Some("Click now for a flame wave that deals 36 damage.");
                     "Holy Wave"
                 } else if pop && hero == Saya {
                     advice = Some(
@@ -1482,10 +1613,13 @@ impl Field {
                 }
                 continue;
             }
+            let transformed = i == R && boran.storm > 0.;
             let instant = duration <= 0.46 && remaining > 0.;
-            let cold = remaining > 0. && duration > 0.46;
+            let cold = !transformed && remaining > 0. && duration > 0.46;
+            let accelerated = cold && boran.storm > 0. && matches!(i, C | E);
             let on = hot
-                || (vault && i == JUMP)
+                || transformed
+                || ((vault || boran.can_vault) && i == JUMP)
                 || (airborne_water && i == E)
                 || vine
                 || pop
@@ -1493,7 +1627,11 @@ impl Field {
                 || i == L && self.combat.held
                 || i == B && self.input.hero.guard_held
                 || i == JUMP && self.input.hero.space_held;
-            let edge = if on {
+            let edge = if throwing {
+                THROW
+            } else if transformed || accelerated {
+                ink
+            } else if on {
                 SAND
             } else if cold {
                 EDGE
@@ -1507,7 +1645,11 @@ impl Field {
                 row + 1.,
                 span - 4.,
                 h0 - 16.,
-                rgba(color, if on { 91 } else { 32 }),
+                if throwing {
+                    [140, 27, 38, 255]
+                } else {
+                    rgba(color, if on { 91 } else { 32 })
+                },
             );
             hero.mark(
                 ui,
@@ -1515,15 +1657,25 @@ impl Field {
                 cx - d * 0.5,
                 row + 2.,
                 d,
-                if cold { [88, 91, 105, 182] } else { MILK },
+                if cold || transformed {
+                    [88, 91, 105, 182]
+                } else {
+                    MILK
+                },
             );
-            if cold {
-                let text = if remaining >= 1. {
+            if cold || transformed {
+                let remaining = boran.seconds(i, remaining);
+                let text = if transformed {
+                    format!("{:.1}S", (boran.storm * 10.).ceil() / 10.)
+                } else if remaining >= 1. {
                     format!("{:0.0}", remaining.ceil())
+                } else if accelerated {
+                    format!("{:.1}", (remaining * 10.).ceil() / 10.)
                 } else {
                     format!("{:0.1}", remaining)
                 };
-                mid(ui, cx, row + (h0 - 15.) * 0.5 - 3., 1., MILK, &text);
+                let tint = if accelerated { ink } else { MILK };
+                mid(ui, cx, row + (h0 - 15.) * 0.5 - 3., 1., tint, &text);
             }
             let pursuit = hero == Varek && i == SHIFT;
             let charges = if pursuit {
@@ -1551,7 +1703,9 @@ impl Field {
                     }
                 }
             } else {
-                let fill = if cold {
+                let fill = if transformed {
+                    boran.storm_fill
+                } else if cold {
                     sat(1. - remaining / duration)
                 } else {
                     1.
@@ -1563,7 +1717,11 @@ impl Field {
                 cx,
                 row + h0 - 10.,
                 1.,
-                if cold { PALE } else { MILK },
+                if cold && !(matches!(hero, Varek | Boran) && i == JUMP) {
+                    PALE
+                } else {
+                    MILK
+                },
                 if span < 34. && i == JUMP {
                     "SPC"
                 } else if span < 34. && i == SHIFT {
@@ -1643,6 +1801,10 @@ impl Field {
             ui.rect(x - ww * 0.5, y, ww, 17., INK);
             mid(ui, x, y + 5., 1., SAND, &name);
         }
+        if let Some(left) = grab_left {
+            throw_prompt(ui, x, row, left);
+            return;
+        }
         if !meter.title.is_empty() {
             status = meter.title
         }
@@ -1678,11 +1840,12 @@ impl Field {
         }
     }
     pub(crate) fn controls(&self) -> String {
+        let extra = if arena_heroes().contains(&Boran) { "/B" } else { "" };
         if self.roster.picking {
-            return "Select a hero    1-9 / N".into();
+            return format!("Select a hero    1-9 / N{extra}");
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6/7-9/N heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7-9/N{extra} heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }
@@ -1693,14 +1856,15 @@ fn varek_bell_hud_tracks_marks_and_ground_judgment() {
     assert_eq!(bell_status(29.5, 1), None);
     assert_eq!(bell_status(30., 0), None);
     assert_eq!(bell_status(30., 2).as_deref(), Some("MARKS 2   0.6S"));
-    assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.5S"));
-    assert_eq!(bell_status(95.5, 2).as_deref(), Some("JUDGMENT   0.1S"));
-    assert_eq!(bell_status(96., 2), None);
+    assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.35S"));
+    assert_eq!(bell_status(86.5, 2).as_deref(), Some("JUDGMENT   0.05S"));
+    assert_eq!(bell_status(87., 2), None);
 }
 
 #[test]
 fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
     assert_eq!(Varek.slots(), &[L, B, C, Q, E, R, SHIFT, JUMP]);
+    assert_eq!(Varek.moves()[B], "Whipnado");
     assert_eq!(Varek.moves()[R], "Doom Bell");
     assert_eq!(Varek.moves()[JUMP], "Vault");
     for size in [[320., 180.], [480., 270.], [800., 450.]] {
@@ -1717,20 +1881,92 @@ fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
         }
     }
     assert_eq!(pursuit_bars([0., 0.]), [1., 1.]);
-    assert_eq!(pursuit_bars([0., 2.5]), [1., 0.5]);
-    assert_eq!(pursuit_bars([7.5, 2.5]), [0.5, 0.]);
-    assert_eq!(pursuit_bars([5., 10.]), [0., 0.]);
+    assert_eq!(pursuit_bars([0., 2.25]), [1., 0.5]);
+    assert_eq!(pursuit_bars([6.75, 2.25]), [0.5, 0.]);
+    assert_eq!(pursuit_bars([4.5, 9.]), [0., 0.]);
 }
 
 #[test]
-fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
+fn primal_grab_has_a_selectable_icon_and_a_separate_throw_countdown() {
+    let mut ui = Ui::default();
+    assert_eq!(Boran.moves()[E], "Primal Grab");
+    for size in [[320., 180.], [800., 450.]] {
+        let bar = BarLayout::new(Boran, size);
+        let x = bar.x0 + bar.span * 4.5;
+        assert_eq!(bar.slot([x, bar.row + 4.]), Some(E));
+        let hint = Boran.advice_for_width(E, size[0]);
+        assert!(hint.contains("LMB or E") && width(hint, 1.) + 22. < size[0]);
+        ui.clear(size);
+        Boran.mark(&mut ui, E, x - 9., bar.row + 2., 18., MILK);
+        assert!(!ui.quads.is_empty());
+        assert!(ui.quads.iter().all(|q| q.colour == MILK));
+        for (left, fill) in [(1., 144.), (0.5, 72.), (STEP, 2.)] {
+            ui.clear(size);
+            throw_prompt(&mut ui, size[0] * 0.5, bar.row, left);
+            let timer = ui.quads.last().unwrap();
+            assert_eq!(timer.colour, THROW);
+            assert_eq!(timer.rect[2], fill);
+            assert!(ui.quads.iter().all(|q| q.rect[1] + q.rect[3] < bar.row));
+        }
+    }
+}
+
+#[test]
+fn boran_rampage_has_a_selectable_mark_and_compact_help() {
+    let mut ui = Ui::default();
+    assert_eq!(Boran.slots(), &[L, B, C, Q, E, R, SHIFT, JUMP]);
+    assert_eq!(Boran.moves()[SHIFT], "Rampage");
+    for size in [[320., 180.], [800., 450.]] {
+        let bar = BarLayout::new(Boran, size);
+        let x = bar.x0 + bar.span * 6.5;
+        assert_eq!(bar.slot([x, bar.row + 4.]), Some(SHIFT));
+        ui.clear(size);
+        Boran.mark(&mut ui, SHIFT, x - 9., bar.row + 2., 18., MILK);
+        assert!(!ui.quads.is_empty());
+        assert!(ui.quads.iter().all(|q| q.colour == MILK));
+        let hint = Boran.advice_for_width(SHIFT, size[0]);
+        assert!(hint.contains("WASD") && hint.contains("18"));
+        assert!(width(hint, 1.) + 22. < size[0]);
+        let shield = Boran.advice_for_width(Q, size[0]);
+        assert!(shield.contains("30 +15") && width(shield, 1.) + 22. < size[0]);
+    }
+}
+
+#[test]
+fn boran_vault_and_timed_storm_fit_the_compact_kit() {
+    let mut ui = Ui::default();
+    assert_eq!(Boran.moves()[JUMP], "Storm Vault");
+    for size in [[320., 180.], [480., 270.], [800., 450.]] {
+        let bar = BarLayout::new(Boran, size);
+        for i in [R, JUMP] {
+            let x = bar.x0 + bar.span * (i as f32 + 0.5);
+            assert_eq!(bar.slot([x, bar.row + 4.]), Some(i));
+            let hint = Boran.advice_for_width(i, size[0]);
+            assert!(width(hint, 1.) + 22. < size[0], "{hint}");
+            assert!(hint.contains(if i == R { "12s" } else { "Thunderclap" }));
+            ui.clear(size);
+            Boran.mark(&mut ui, i, x - 9., bar.row + 2., 18., MILK);
+            assert!(!ui.quads.is_empty());
+            assert!(ui.quads.iter().all(|q| q.colour == MILK));
+        }
+    }
+}
+
+#[test]
+fn arena_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
     let (_, mut f) = crate::tests::start();
     let mut ui = Ui::default();
-    assert_eq!(HEROES.len(), 10);
+    let heroes = arena_heroes();
+    assert_eq!(HEROES.len(), heroes.len());
+    {
+        assert_eq!(heroes.len(), 11);
+        assert_eq!(heroes[10], Boran);
+        assert_eq!(Boran.shortcut(), "B");
+    }
     assert_eq!(Ghoul.shortcut(), "N");
     assert_eq!(Varek.shortcut(), "9");
     assert_eq!(Saya.shortcut(), "8");
-    for size in [[320., 180.], [414., 736.], [800., 450.]] {
+    for size in [[320., 180.], [368., 206.], [414., 736.], [800., 450.], [1920., 1080.]] {
         ui.clear(size);
         f.picker(&mut ui, &UiInput::default());
         let portraits: Vec<_> = ui
@@ -1739,14 +1975,15 @@ fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
             .filter(|q| q.uv[2..] == [144., 168.])
             .map(|q| (q.rect, q.uv[0]))
             .collect();
-        assert_eq!(portraits.len(), HEROES.len());
+        assert_eq!(portraits.len(), heroes.len());
         if size == [414., 736.] {
+            let cols = heroes.len().div_ceil(2);
             // The highlighted portrait sits five pixels above its row.
             let highlighted = f.roster.cursor;
             let row_y =
-                |i: usize| portraits[i].0[1] + if HEROES[i] == highlighted { 5. } else { 0. };
-            assert!(row_y(0) < row_y(5));
-            for &hero in &HEROES[..5] {
+                |i: usize| portraits[i].0[1] + if heroes[i] == highlighted { 5. } else { 0. };
+            assert!(row_y(0) < row_y(cols));
+            for &hero in &heroes[..cols] {
                 f.roster.cursor = hero;
                 ui.clear(size);
                 f.picker(
@@ -1756,15 +1993,17 @@ fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
                         ..Default::default()
                     },
                 );
-                assert!(HEROES[5..].contains(&f.roster.cursor));
+                assert!(heroes[cols..].contains(&f.roster.cursor));
             }
-            for i in 0..5 {
-                assert_eq!(portraits[i + 5].0[0], portraits[i].0[0]);
-                assert_eq!(row_y(i), row_y(0));
-                assert_eq!(row_y(i + 5), row_y(5));
+            for i in 0..heroes.len() {
+                assert_eq!(row_y(i), row_y(if i < cols { 0 } else { cols }));
+            }
+            if heroes.len() % 2 == 1 {
+                let x = |i: usize| portraits[i].0[0];
+                assert!((x(cols) - (x(0) + x(1)) * 0.5).abs() <= 0.5);
             }
         }
-        for (&hero, ([x, y, w, h], offset)) in HEROES.iter().zip(portraits) {
+        for (&hero, ([x, y, w, h], offset)) in heroes.iter().zip(portraits) {
             assert_eq!(offset, hero as usize as f32 * 144.);
             assert!(x > 0. && y > 0. && x + w < size[0] && y + h < size[1]);
             ui.clear(size);
@@ -1779,4 +2018,35 @@ fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
             assert_eq!(f.roster.queued.take(), Some(hero));
         }
     }
+}
+
+#[test]
+fn silver_storm_wraps_in_arena_and_carries_over_to_twin_gates() {
+    let (_, mut f) = crate::tests::start();
+    let mut ui = Ui::default();
+    let mut focus = TwinPick::default();
+    let mut audio = Audition::default();
+    let mut show = |f: &mut Field, mut twin: bool, input: UiInput| {
+        ui.clear([800., 450.]);
+        f.pick_map(
+            &mut ui,
+            &input,
+            Some(MapPicker {
+                twin: &mut twin,
+                rival: Some(Scorch),
+                audio: &mut audio,
+                focus: &mut focus,
+            }),
+        );
+        ui.quads.iter().filter(|q| q.uv[2..] == [144., 168.]).count()
+    };
+    f.roster.cursor = Kumbaba;
+    let left = UiInput { left: true, ..Default::default() };
+    assert_eq!(show(&mut f, false, left), 11);
+    assert_eq!(f.roster.cursor, Boran);
+    let accept = UiInput { accept: true, ..Default::default() };
+    show(&mut f, false, accept);
+    assert_eq!(f.roster.queued.take(), Some(Boran));
+    assert_eq!(show(&mut f, true, accept), HEROES.len());
+    assert_eq!(f.roster.queued.take(), Some(Boran));
 }

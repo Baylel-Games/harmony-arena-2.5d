@@ -1374,6 +1374,7 @@ version = "0.7.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",
+ "bytemuck",
  "clipboard-win",
  "getrandom 0.4.4",
  "iroh",
@@ -1386,6 +1387,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-time",
+ "wgpu",
 ]
 
 [[package]]

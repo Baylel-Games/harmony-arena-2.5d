@@ -11,6 +11,9 @@ fn cast(hero: Hero, slot: usize, gap: f32, axis: V, siege: bool, lock: bool, fra
     if lock {
         cmd.buttons |= LOCK;
     }
+    if hero == Elder && slot == B {
+        cmd.buttons |= 1 << 9; // Hold after raising the wall to launch a branch.
+    }
     if hero == Scorch && slot == L {
         let from = d.players[0].position;
         let lunge = d.players[0].combat.opening_lunge();
@@ -59,22 +62,37 @@ fn ranged_skills_cannot_extend_the_cap_by_locking_or_grazing_a_target() {
         (Bekonto, B, 65),
         (Bekonto, Q, 79),
         (Scorch, R, 115),
-        (Elder, E, 116),
+        (Elder, B, 135),
+        (Elder, E, 150),
     ] {
-        for gap in [450., 451.] {
-            let hp = cast(hero, slot, gap, [1., 0.], false, true, frames);
-            assert_eq!(
-                hp > 0.,
-                gap <= 450.,
-                "{hero:?} slot {slot} gap {gap} damage {hp}"
-            );
+        for (siege, lock) in [(false, true), (true, false)] {
+            for gap in [675., 676.] {
+                let hp = cast(hero, slot, gap, [1., 0.], siege, lock, frames);
+                assert_eq!(
+                    hp > 0.,
+                    gap <= 675.,
+                    "{hero:?} slot {slot} gap {gap} siege {siege} damage {hp}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn steel_traps_arm_at_the_outer_wire_even_when_the_aim_point_exceeds_cast_range() {
+    // Along the aim line the outer wire ends at about 401.14 units:
+    // 277.875 to the centre, then 126.4 * cos(30 degrees) plus 13.8.
+    for (siege, lock) in [(false, true), (true, false)] {
+        for (gap, frames, damage) in [(400., 22, 0.), (400., 23, 29.), (402., 30, 0.)] {
+            let hit = cast(Bekonto, E, gap, [1., 0.], siege, lock, frames);
+            assert_eq!(hit, damage, "siege {siege}, gap {gap}, frame {frames}");
         }
     }
 }
 
 #[test]
 fn sky_volley_loses_a_target_who_leaves_the_original_shot_radius() {
-    let (mut d, mut boards) = game([Bekonto, Scorch], false, [[-205., 0.], [205., 0.]]);
+    let (mut d, mut boards) = game([Bekonto, Scorch], false, [[-317.5, 0.], [317.5, 0.]]);
     let target = d.players[1].position;
     play(&mut d, &mut boards, 0, at(R, target), 50);
     play(&mut d, &mut boards, 0, at(L, target), 1);
@@ -87,7 +105,7 @@ fn sky_volley_loses_a_target_who_leaves_the_original_shot_radius() {
         ..Default::default()
     };
     play(&mut d, &mut boards, 1, retreat, 40);
-    assert!(dist(d.players[0].position, d.players[1].position) > 450.);
+    assert!(dist(d.players[0].position, d.players[1].position) > 675.);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     let p = d.players[1].position;
     play(&mut d, &mut boards, 0, at(L, p), 1);

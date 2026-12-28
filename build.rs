@@ -44,23 +44,50 @@ fn bundle(output: &str, dirs: &[&str]) {
     .unwrap();
 }
 
+// Both clients append the Silver Storm portrait in the same slot.
+fn arena_sheet() {
+    const ROW: usize = 144 * 4;
+    const HEIGHT: usize = 272;
+    let read = |file: &str| {
+        println!("cargo:rerun-if-changed={file}");
+        fs::read(file).unwrap()
+    };
+    let shared = read("assets/crest/arena.rgba");
+    let boran = read("assets/crest/boran.rgba");
+    assert_eq!(boran.len(), HEIGHT * ROW);
+    let mut sheet = Vec::with_capacity(shared.len() + boran.len());
+    for (row, extra) in shared
+        .chunks_exact(shared.len() / HEIGHT)
+        .zip(boran.chunks_exact(ROW))
+    {
+        sheet.extend_from_slice(row);
+        sheet.extend_from_slice(extra);
+    }
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("arena.rgba"),
+        sheet,
+    )
+    .unwrap();
+}
+
 fn main() {
     bundle("scorch.pack", &["assets/scorch"]);
-    bundle(
-        "field.pack",
-        &[
-            "assets/meadow",
-            "assets/stride",
-            "assets/attacks",
-            "assets/skills",
-            "assets/kumbaba",
-            "assets/sand",
-            "assets/roster",
-            "assets/techniques",
-            "assets/siege",
-            "assets/grove",
-            "assets/varek",
-            "assets/ghoul",
-        ],
-    );
+    let field = [
+        "assets/meadow",
+        "assets/stride",
+        "assets/attacks",
+        "assets/skills",
+        "assets/kumbaba",
+        "assets/sand",
+        "assets/roster",
+        "assets/techniques",
+        "assets/siege",
+        "assets/grove",
+        "assets/varek",
+        "assets/ghoul",
+        "assets/boran",
+        "assets/boran_fists",
+    ];
+    arena_sheet();
+    bundle("field.pack", &field);
 }

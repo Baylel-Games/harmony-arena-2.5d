@@ -103,7 +103,7 @@ fn varek_training_plays_both_bell_hits_from_a_single_press() {
 #[test]
 fn varek_training_accepts_one_vault_per_jump() {
     let (mut scene, mut f) = practice(Varek);
-    assert_eq!(f.roster.a.hp, 215.);
+    assert_eq!(f.roster.a.hp, 240.);
     let mut jump = press(JUMP);
     jump.hero.space_held = true;
     repeat(&mut scene, &mut f, jump, 25);
@@ -116,6 +116,8 @@ fn varek_training_accepts_one_vault_per_jump() {
     repeat(&mut scene, &mut f, press(JUMP), 4);
     assert_eq!(f.roster.a.uses[JUMP], 2);
     idle(&mut scene, &mut f, 160);
+    assert!(f.roster.a.z > 0. && f.roster.a.jump_used);
+    idle(&mut scene, &mut f, 48);
     assert!(!f.roster.a.jump_used);
     assert_eq!(f.roster.a.z, 0.);
     f.combat.target = Some(1);
@@ -129,18 +131,21 @@ fn varek_training_accepts_one_vault_per_jump() {
 }
 
 #[test]
-fn varek_training_can_reel_a_dummy_then_spend_a_pursuit_charge() {
+fn varek_training_whipnado_spares_distant_dummy_and_can_dash_out() {
     let (mut scene, mut f) = practice(Varek);
     let p = f.roster.a.p;
     f.combat.target = Some(1);
     f.roster.a.foes[1].p = add(p, [320., 0.]);
     f.roster.a.foes[0].p = add(p, [0., 180.]);
     repeat(&mut scene, &mut f, press(B), 68);
-    assert_eq!(f.roster.a.foes[1].damage, 16.);
-    close(dist(f.roster.a.foes[1].p, p), 145.);
+    let first_hit = f.roster.a.foes[0].damage;
+    assert_eq!(first_hit, 11.);
+    assert_eq!(f.roster.a.foes[1].damage, 0.);
+    close(dist(f.roster.a.foes[1].p, p), 320.);
     let mut keys = press(SHIFT);
     keys.mv = [-1., 0.];
     repeat(&mut scene, &mut f, keys, 34);
+    assert_eq!(f.roster.a.foes[0].damage, first_hit);
     assert_eq!(f.roster.a.uses[SHIFT], 1);
     assert_eq!(f.roster.a.charges[SHIFT], Some(1));
     assert!(f.roster.a.p[0] < p[0] - 100.);
@@ -217,7 +222,7 @@ fn star_boy_volley_cancels_the_cannon_until_a_new_press() {
     close(f.roster.a.foes[1].damage, 35.);
     assert_eq!(f.roster.a.uses[B], 0);
     repeat(&mut s, &mut f, press(B), 100);
-    close(f.roster.a.foes[1].damage, 70.);
+    close(f.roster.a.foes[1].damage, 35. + 25.);
 }
 #[test]
 fn divine_punishment_lands_each_hit_once_and_returns_to_ground() {
@@ -317,7 +322,7 @@ fn inferno_fist_pierces_both_fighters_once() {
     repeat(&mut s, &mut f, press(R), 420);
     assert_eq!(f.combat.hits, [1, 1]);
     for t in &f.roster.a.foes {
-        close(t.damage, 80. + 3. * 2.);
+        close(t.damage, 80. + 3. * crate::fire::BURN_DAMAGE);
     }
 }
 
@@ -808,7 +813,11 @@ fn fatal_hits_keep_velocity_stop_inputs_and_reset_all_six() {
         assert_eq!(f.roster.a.uses[R], 0);
         let actor = &s.objects[f.hero];
         let clip = &art().defs[actor.def].id;
-        assert!(if h == Ghoul { clip == "gh-sink" } else { clip.ends_with("-knock") });
+        assert!(match h {
+            Ghoul => clip == "gh-sink",
+            Boran => clip.starts_with("boran-") && actor.pitch < -0.1 && actor.roll > 0.,
+            _ => clip.ends_with("-knock"),
+        }, "{h:?} {clip}");
         idle(&mut s, &mut f, 180);
         close(f.roster.height(), 0.);
         close(f.roster.a.hp, 0.);
@@ -925,27 +934,29 @@ fn colossus_follows_the_five_baked_steps_and_does_not_drift_on_recovery() {
     let mut k = press(L);
     k.hero.attack_held = true;
     let mut prev = 0;
-    for (frame, cm) in [
+    // Silver Storm shares a total 18 + 20 + 12 units of fist travel.
+    // The last 12 retain Colossus's three planted beats (90:100:130).
+    for (frame, expected) in [
         (4, 0.),
-        (15, 245.),
-        (27, 245.),
-        (33, 245.),
-        (45, 525.),
-        (60, 525.),
-        (70, 525.),
-        (79, 615.),
-        (92, 715.),
-        (109, 845.),
-        (136, 845.),
+        (15, 18.),
+        (27, 18.),
+        (33, 18.),
+        (45, 38.),
+        (60, 38.),
+        (70, 38.),
+        (79, 38. + 12. * 90. / 320.),
+        (92, 38. + 12. * 190. / 320.),
+        (109, 50.),
+        (136, 50.),
     ] {
         repeat(&mut s, &mut f, k, (frame - prev) * 2);
         k.primary = false;
-        close(f.position[1] - HOME[1], tempo::court(cm) * 1.15);
+        close(f.position[1] - HOME[1], expected);
         close(f.position[0], HOME[0]);
         prev = frame;
     }
     idle(&mut s, &mut f, 45);
-    close(f.position[1] - HOME[1], tempo::court(845.) * 1.15);
+    close(f.position[1] - HOME[1], 50.);
     assert_eq!(f.roster.a.uses[L], 3);
     assert_eq!(f.combat.hits, [0, 0]);
 }
@@ -988,7 +999,7 @@ fn colossus_buffered_click_links_once_even_if_released_before_follow_through() {
     repeat(&mut s, &mut f, press(L), 15);
     repeat(&mut s, &mut f, press(L), 183);
     assert_eq!(f.roster.a.uses[L], 2);
-    close(f.position[1] - HOME[1], tempo::court(525.) * 1.15);
+    close(f.position[1] - HOME[1], 38.);
 }
 #[test]
 fn colossus_does_not_assist_or_hit_through_a_solid_wall() {
@@ -1305,7 +1316,7 @@ fn a_perimeter_wire_can_be_dodged_before_arming_but_not_after_contact() {
         f.combat.aim = Some([1., 0.]);
         // The midpoint of the edge joining slots 1 and 2 is outside both jaws.
         let normal = polar(-PI / 6.);
-        let midpoint = offset(center, normal, tempo::area(632.) * (PI / 6.).cos());
+        let midpoint = offset(center, normal, 126.4 * (PI / 6.).cos());
         f.roster.a.foes[1].p = midpoint;
         repeat(&mut s, &mut f, press(E), 40);
         assert_eq!(f.combat.hits, [0, 0]);

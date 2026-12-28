@@ -421,11 +421,12 @@ impl<const N: usize> Contest<N> {
     }
     pub fn step(&mut self, boards: &mut Stages<N>, assets: &Assets, cmd: [Command; N]) {
         self.frame += 1;
+        let choices = &HEROES;
         if let Phase::Won(_) = self.phase {
             for (i, c) in cmd.iter().enumerate() {
                 if !self.votes[i] && c.buttons & (SWITCH | LEARN | INTERACT) == VOTE {
                     let n = (c.buttons & TAP_MASK) as usize;
-                    if let Some(&hero) = n.checked_sub(1).and_then(|j| HEROES.get(j)) {
+                    if let Some(&hero) = n.checked_sub(1).and_then(|j| choices.get(j)) {
                         // Race for the same pick? In seat order, keep the
                         // later voter's previous hero without losing the vote.
                         if !self.teammate_has(i, hero) {
@@ -473,7 +474,10 @@ impl<const N: usize> Contest<N> {
                         map.progress[i].learn_for(self.players[i].roster.hero(), slot);
                     }
                 }
-                if let Some(hero) = c.switch_to().filter(|_| !captured[i]) {
+                if let Some(hero) = c
+                    .switch_to()
+                    .filter(|h| !captured[i] && choices.contains(h))
+                {
                     self.switch_hero(i, hero);
                 }
             }
@@ -516,6 +520,9 @@ impl<const N: usize> Contest<N> {
                     keys.skills[0] = false;
                     f.roster.master.cancel_leap();
                 }
+                if f.roster.hero() == Boran {
+                    keys.hero.giant = false;
+                }
                 if f.roster.hero() == Colossus {
                     keys.secondary = false;
                 }
@@ -539,6 +546,7 @@ impl<const N: usize> Contest<N> {
                         || keys.hero.giant
                         || keys.hero.attack_held
                         || keys.hero.guard_held
+                        || (keys.hero.dash && f.roster.hero() == Boran)
                         || (keys.hero.harmony && f.roster.hero() == Kumbaba))
                 {
                     map.safe[i] = 0;
@@ -659,6 +667,7 @@ impl<const N: usize> Contest<N> {
                 f.roster.swallow.digest(&mut add);
             }
             if a.hero == Varek {
+                add(a.jump_used as u32);
                 f.roster.varek.digest(&mut add);
             } else if a.hero == Ghoul {
                 f.roster.master.digest(&mut add);
@@ -748,6 +757,12 @@ pub(crate) use session::Game;
 mod four_tests;
 #[cfg(test)]
 mod grab_tests;
+#[cfg(test)]
+mod primal_grab_tests;
+#[cfg(test)]
+mod rampage_tests;
+#[cfg(test)]
+mod brace_tests;
 #[cfg(test)]
 mod grove_tests;
 #[cfg(test)]

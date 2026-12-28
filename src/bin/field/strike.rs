@@ -13,6 +13,7 @@ pub enum Group {
     AirSwords,
     Feathers,
     Bicycle,
+    PrimalThrow,
 }
 
 /// Presentation only. A delayed hit must keep the material of the

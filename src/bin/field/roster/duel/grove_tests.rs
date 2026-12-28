@@ -268,11 +268,94 @@ fn passing_on_the_vine_releases_the_target_and_leaves_a_replayable_ground_mark()
     }
 }
 
+// All five blooms have spawned 0.8 s after release. Isolate the forest's
+// own root, slow and air snare from the blooms' bites and the Treant's slam.
+fn clear_forest_summons(d: &mut Contest<2>) {
+    for slot in 2..elder::SAPLING {
+        d.players[0].roster.grove.hurt_pet(slot, 1000.);
+    }
+}
+
+#[test]
+fn forest_roots_for_1330_ms_at_release_but_allows_attacks() {
+    let (mut d, mut b) = game([Elder, Abaraku], false, [[-144., 0.], [144., 0.]]);
+    let [caster, victim] = d.players.each_ref().map(|p| p.position);
+    // Keep the new Treant out of the return beam's path.
+    play(&mut d, &mut b, 0, at(R, add(HOME, [0., -220.])), 29);
+    d.substep(&mut b, true);
+    assert!(!d.control(1).held());
+    d.substep(&mut b, true); // 60th physics tick, exactly 0.50 seconds.
+    assert_eq!(d.control(1).net, 1.33);
+    assert_eq!(d.control(1).stun, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
+
+    let mut attack = at(L, caster);
+    attack.mv = [127, 0];
+    play(&mut d, &mut b, 1, attack, 1);
+    assert_eq!(d.players[1].roster.a.uses[L], 1);
+    assert!(d.players[0].roster.a.hp < Elder.hp());
+    let mut run = at(JUMP, caster);
+    run.mv = attack.mv;
+    play(&mut d, &mut b, 1, run, 47);
+    clear_forest_summons(&mut d);
+    play(&mut d, &mut b, 1, run.hold(), 31);
+    assert_eq!(d.players[1].roster.a.uses[JUMP], 0);
+    assert_eq!(d.players[1].position, victim);
+    // At 120 Hz, 1.33 s expires between physics ticks 159 and 160.
+    d.substep(&mut b, true);
+    assert!((d.control(1).net - (1.33 - 159. * STEP)).abs() < 0.00001);
+    d.substep(&mut b, true);
+    assert_eq!(d.control(1).net, 0.);
+    assert_eq!(d.control(1).slow, 0.2);
+    play(&mut d, &mut b, 1, run.hold(), 3);
+    assert!(d.players[1].position[0] > victim[0]);
+    assert_eq!(d.control(1).net, 0.);
+}
+
+#[test]
+fn sandwhirl_avoids_the_forest_root_without_a_delayed_reapplication() {
+    let (mut d, mut b) = game([Elder, Kumbaba], false, [[-246., 0.], O]);
+    play(&mut d, &mut b, 0, at(R, HOME), 29);
+    let caster = d.players[0].position;
+    play(&mut d, &mut b, 1, at(C, caster), 1);
+    assert!(d.players[1].ward.whirling());
+    assert_eq!(d.control(1).net, 0.);
+    play(&mut d, &mut b, 1, Command::default(), 60);
+    assert!(!d.players[1].ward.whirling());
+    assert!(d.control(1).slow > 0.);
+    assert_eq!(d.control(1).net, 0.);
+}
+
+#[test]
+fn forest_roots_all_three_enemy_heroes_but_neither_ally_in_twin_gates() {
+    let (mut d, mut b) = game(
+        [Elder, Scorch, Bekonto, Abaraku, Saya, Varek],
+        true,
+        [
+            [-270., 0.],
+            [120., 0.],
+            [-120., -70.],
+            [190., -70.],
+            [-120., 70.],
+            [240., 70.],
+        ],
+    );
+    play(&mut d, &mut b, 0, at(R, siege::at(0., -siege::ROAD)), 30);
+    for seat in 0..6 {
+        let cc = d.control(seat);
+        assert_eq!(cc.net, if seat % 2 == 1 { 1.33 } else { 0. }, "seat {seat}");
+        assert_eq!(cc.stun, 0.);
+    }
+}
+
 #[test]
 fn forest_only_grounds_a_jumping_hero_after_the_warning() {
     let (mut d, mut b) = game([Elder, StarBoy], false, [[-154., 0.], [131., 0.]]);
     let [me, them] = d.players.each_ref().map(|p| p.position);
-    play(&mut d, &mut b, 0, at(R, me), 80);
+    play(&mut d, &mut b, 0, at(R, me), 30 + 48);
+    clear_forest_summons(&mut d);
+    play(&mut d, &mut b, 0, Command::default(), 32);
+    assert_eq!(d.control(1).net, 0.);
     assert_eq!(d.players[1].roster.a.hp, StarBoy.hp());
     assert!(d.control(1).slow >= 0.19);
     play(&mut d, &mut b, 1, at(JUMP, them), 13);
@@ -713,15 +796,30 @@ fn recast_sapling_does_not_inherit_the_previous_treants_venom() {
 
 #[test]
 fn forest_boundary_includes_the_extra_ten_percent_without_extending_beyond_it() {
-    // All three players stand still. Check the slow before any bloom bites.
+    // Offsetting the center keeps the exact 369.6-unit edge representable.
     let (mut d, mut b) = game(
         [Elder, Saya, Scorch],
         false,
-        [[0., 0.], [369., 0.], [-370., 0.]],
+        [[-120., 0.], [-489.6, 0.], [250., 0.]],
     );
-    play(&mut d, &mut b, 0, at(R, HOME), 36);
+    let center = d.players[0].position;
+    assert_eq!(dist(center, d.players[1].position), 369.6);
+    play(&mut d, &mut b, 0, at(R, center), 30);
+    assert_eq!(d.control(1).net, 1.33);
+    assert_eq!(d.control(2).net, 0.);
+    play(&mut d, &mut b, 0, Command::default(), 6);
     assert_eq!(d.control(1).slow, 0.2);
     assert_eq!(d.control(2).slow, 0.);
+
+    // A late entrant still gets the persistent slow, never the opening root.
+    let enter = Command {
+        mv: [-127, 0],
+        ..Default::default()
+    };
+    play(&mut d, &mut b, 2, enter, 8);
+    assert!(dist(center, d.players[2].position) < 369.6);
+    assert_eq!(d.control(2).slow, 0.2);
+    assert_eq!(d.control(2).net, 0.);
 }
 
 #[test]

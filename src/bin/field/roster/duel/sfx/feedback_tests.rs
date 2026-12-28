@@ -96,8 +96,38 @@ fn varek_bell_tolls_once_per_phase_even_if_the_body_starts_another_move() {
 }
 
 #[test]
-fn varek_vault_sounds_the_rebound_only_on_the_confirmed_contact() {
-    for (range, rebound) in [(85., true), (200., false)] {
+fn varek_whipnado_sounds_each_turn_once_and_stops_on_cancel() {
+    for cancel in [None, Some(48)] {
+        let (mut d, mut b) = stage(Varek, 190.);
+        let mut bus = Bus::default();
+        let mut heard = Vec::new();
+        for t in 0..192 {
+            let cmd = Command {
+                buttons: if t == 1 || Some(t) == cancel {
+                    1 << B
+                } else {
+                    0
+                },
+                ..Default::default()
+            };
+            d.step(&mut b, art(), [cmd, Command::default()]);
+            for _ in 0..2 {
+                bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
+                    if matches!(cue, WhipUncoil | WhipOrbit) {
+                        heard.push(cue);
+                    }
+                });
+            }
+        }
+        let mut expected = vec![WhipUncoil];
+        expected.extend(vec![WhipOrbit; if cancel.is_some() { 2 } else { 6 }]);
+        assert_eq!(heard, expected);
+    }
+}
+
+#[test]
+fn varek_vault_sounds_the_ground_strike_once_at_any_target_distance() {
+    for range in [85., 200.] {
         let (mut d, mut b) = stage(Varek, range);
         let mut bus = Bus::default();
         let mut heard = Vec::new();
@@ -125,10 +155,7 @@ fn varek_vault_sounds_the_rebound_only_on_the_confirmed_contact() {
                 });
             }
         }
-        let mut expected = vec![DustLeap, VaultCast, VaultLash];
-        if rebound {
-            expected.push(VaultRise);
-        }
+        let expected = vec![DustLeap, VaultCast, VaultLash, VaultRise];
         assert_eq!(heard, expected, "range {range}");
     }
 }
@@ -504,7 +531,7 @@ fn roster_sound_reel() {
                 ..Default::default()
             };
             match hero {
-                StarBoy | Kumbaba | Colossus | Scorch | Elder | Saya | Varek | Ghoul => {
+                StarBoy | Kumbaba | Colossus | Scorch | Elder | Saya | Varek | Ghoul | Boran => {
                     let end = match hero {
                         StarBoy => 133,
                         Scorch => 94,

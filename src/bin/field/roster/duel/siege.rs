@@ -712,6 +712,9 @@ impl<const N: usize> Battlefield<N> {
                     let mut next = initial[i].clone();
                     next.roster.a.cd = last.roster.a.cd;
                     next.roster.a.total = last.roster.a.total;
+                    if next.roster.hero() == Boran {
+                        next.roster.boran.inherit_recharge(&next.roster.a.cd);
+                    }
                     next.ward.cooldown = last.ward.cooldown;
                     next.combat.skills.cooldown = last.combat.skills.cooldown;
                     players[i] = next;
@@ -789,7 +792,7 @@ impl<const N: usize> Battlefield<N> {
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
-                            Saya | Varek | Ghoul => 0.88 + near * 0.44,
+                            Saya | Varek | Ghoul | Boran => 0.88 + near * 0.44,
                             Scorch | Elder => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
@@ -917,10 +920,10 @@ impl<const N: usize> Battlefield<N> {
         let rate = match attacker {
             None => 1.,
             Some((Kumbaba, _)) if self.pushing[id] => 1.75,
-            Some((Saya | Varek | Ghoul, _)) if self.pushing[id] => 1.40,
+            Some((Saya | Varek | Ghoul | Boran, _)) if self.pushing[id] => 1.40,
             Some((Colossus, _)) if self.pushing[id] => 2.22,
             Some(_) if self.pushing[id] => 1.,
-            Some((Kumbaba | Colossus | Saya | Varek | Ghoul, _)) => {
+            Some((Kumbaba | Colossus | Saya | Varek | Ghoul | Boran, _)) => {
                 if p.core() {
                     1.15
                 } else {

@@ -15,6 +15,9 @@ use crate::files;
 use std::{io::Cursor, path::{Path, PathBuf}};
 
 pub const ATLAS_W: u32 = 8192;
+// Cap a single RGBA page at 192 MiB, independent of the number of
+// animation frames loaded by the current game mode.
+const ATLAS_PAGE_ROWS: u32 = 192 * 1024 * 1024 / (4 * ATLAS_W);
 pub const MAX_BLINKS: usize = 64;
 
 #[derive(Deserialize)]
@@ -243,6 +246,12 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// Slice coordinates address a continuous sheet. Large sheets are
+    /// uploaded in equal layers without splitting the logical addresses.
+    pub fn atlas_layers(&self) -> u32 {
+        self.atlas_h.div_ceil(ATLAS_PAGE_ROWS)
+    }
+
     pub fn def(&self, id: &str) -> Option<usize> {
         self.defs.iter().position(|d| d.id == id)
     }
@@ -707,9 +716,13 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Pat
     let (places, used) = pack(&sizes, ATLAS_W)?;
     let first_rgba = (atlas.len() as u32).div_ceil(ATLAS_W * 4);
     let atlas_h = (used + first_rgba).max(1);
+    // Indexed origins reserve the high two bits of the row for the bank.
     if atlas_h > 16384 {
-        return Err(format!("the slices need an atlas {ATLAS_W} x {atlas_h} px, more than any GPU takes: load fewer or smaller objects"));
+        return Err(format!("the slices need {atlas_h} rows, exceeding the 14-bit row limit"));
     }
+    // Layer-major upload requires equal heights. Only pad the very end,
+    // never between spans or across a slice that straddles the boundary.
+    let atlas_h = atlas_h.next_multiple_of(atlas_h.div_ceil(ATLAS_PAGE_ROWS));
     atlas.resize((atlas_h * ATLAS_W * 4) as usize, 0);
     for (bank, palette) in palettes.iter().enumerate() {
         for (&rgba, &code) in &palette.codes {

@@ -6,6 +6,7 @@ use crate::ghoul_kit as kit;
 use crate::ghoul_visuals::{fx, Burst, Imp, Kind, State, Visuals};
 use kit::{GUARD_HP, POUNCE, SWARM};
 
+pub(super) const DECAY_DAMAGE: f32 = 2.;
 const BOLT_RANGE: f32 = 360.;
 
 const SOUL: Tint = [90, 233, 239];

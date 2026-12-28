@@ -14,6 +14,7 @@ use Fx::*;
 
 fn action(hero: Hero, slot: usize) -> Fx {
     let bank = match hero {
+        Boran => unreachable!("Boran uses animation events for cast audio"),
         Ghoul => [
             RakeLeft,
             FrostboneCall,
@@ -27,7 +28,7 @@ fn action(hero: Hero, slot: usize) -> Fx {
         Varek => {
             return match slot {
                 L => ChainDraw,
-                B => SnareCast,
+                B => WhipUncoil,
                 SHIFT => ChainVault,
                 C => StakeDraw,
                 Q => HolySeal,
@@ -124,6 +125,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         Saya => [BootHit, VolleyHit],
         Varek => [ChainHit, FlailHit],
         Ghoul => [RakeHit, FrostboneHit],
+        Boran => [BootHit, Crush],
     })[sound.heavy() as usize]
 }
 
@@ -180,6 +182,10 @@ fn casts(
     mut play: impl FnMut(Fx, f32, f32),
 ) {
     let hero = player.roster.hero();
+    if hero == Boran {
+        *previous = current;
+        return;
+    }
     for (i, &n) in current.iter().enumerate() {
         if n <= previous[i] || (hero == Varek && i != JUMP && !hero.supports_slot(i)) {
             continue;
@@ -401,6 +407,7 @@ impl Details {
             self.marks[i] = n;
         };
         match r.hero() {
+            Boran => {}
             Ghoul => {
                 let rising = a.pose.is_some_and(|pose| pose.id == "gh-rise");
                 edge(0, u32::from(rising), ShadowOut, 0.35, 1., 12);
@@ -436,16 +443,11 @@ impl Details {
                 edge(3, active(Flip, 22.), StakeDrive, 0.59, 1., 12);
                 edge(4, active(Flip, 30.), HunterTurn, 0.38, 1., 12);
                 edge(5, active(Flip, 68.), HunterLand, 0.36, 1., 12);
-                let bound = c.is_some_and(|s| s.kind == Snare && s.hit);
-                edge(7, u32::from(bound), SnareCatch, 0.53, 1., 12);
-                edge(
-                    8,
-                    u32::from(bound) * active(Snare, 18.),
-                    SnarePull,
-                    0.38,
-                    1.,
-                    12,
-                );
+                // Start the sweep just ahead of contact, once per turn.
+                let turns = c
+                    .filter(|s| s.kind == Whipnado)
+                    .map_or(0, |s| (s.f / varek::WHIPNADO_PERIOD + 0.65) as u32);
+                edge(7, turns, WhipOrbit, 0.37, 1., 12);
                 edge(9, active(Pursuit, 6.), VaultRush, 0.43, 1., 8);
                 // A late packet can skip the downswing entirely. Never
                 // stack an out-of-date crack on top of the rebound.
@@ -593,6 +595,11 @@ impl Boots {
     fn landing(&mut self, f: &Field, now: u32, siege: bool) -> Option<(Fx, f32, f32)> {
         let a = &f.roster.a;
         let h = f.roster.hero();
+        // Rampage has its own hand contacts, including takeoff and braking.
+        if h == Boran && (f.roster.boran.charging() || f.roster.boran.jumping()) {
+            self.leg = None;
+            return None;
+        }
         if f.gait == Gait::Idle
             || a.z > 3.
             || a.hp <= 0.
@@ -624,6 +631,7 @@ impl Boots {
             Saya => (LeatherStep, 1.23, 0.071),
             Varek => (LeatherStep, 0.94, 0.105),
             Ghoul => (GhoulStep, 0.97, 0.112),
+            Boran => (EarthStep, 0.79, 0.16),
             StarBoy => (GleamStep, 1.14, 0.074),
             Abaraku => (VoidStep, 0.91, 0.064),
             Scorch => (EmberStep, 1.02, 0.093),
@@ -992,6 +1000,10 @@ impl Bus {
 
     pub(super) fn audition(&mut self, sound: &Sound, hero: Hero, slot: usize) {
         if !hero.supports_slot(slot) {
+            return;
+        }
+        if hero == Boran {
+            boran_kit::audition::play(sound, slot);
             return;
         }
         let cue = match (hero, slot) {
@@ -1486,7 +1498,7 @@ mod tests {
     #[test]
     fn all_roster_input_sequences_play_their_own_sound_with_cast_geometry() {
         let mut missed = Vec::new();
-        for hero in HEROES {
+        for hero in STOCK_HEROES {
             let (mut original, mut b) = Duel::new(art(), [hero, Colossus]).unwrap();
             original.stage([add(HOME, [-66., 0.]), add(HOME, [66., 0.])]);
             original.phase = Phase::Live(LIMIT);
@@ -1681,7 +1693,7 @@ mod tests {
     #[test]
     fn all_main_actions_have_different_patches() {
         let mut seen = vec![];
-        for h in HEROES {
+        for h in STOCK_HEROES {
             for slot in (0..8).filter(|&i| h.supports_slot(i)) {
                 let fx = action(h, slot);
                 assert!(!seen.contains(&fx), "{h:?} slot {slot}");
@@ -1690,7 +1702,7 @@ mod tests {
         }
         assert_eq!(
             seen.len(),
-            HEROES
+            STOCK_HEROES
                 .iter()
                 .map(|h| h.slots().iter().filter(|&&slot| slot < 8).count())
                 .sum::<usize>()

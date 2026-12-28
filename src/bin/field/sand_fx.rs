@@ -351,7 +351,7 @@ impl Ward {
                 e.hit |= 1 << i;
                 let (damage, strike) = match e.kind {
                     Ridge => (
-                        24.,
+                        28.,
                         Strike::blow(e.d, 2, 135., 1560.).sounding(crate::strike::HitSound::Sand),
                     ),
                     BladeShot { .. } => (6., Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
@@ -580,7 +580,7 @@ impl Ward {
                         true,
                     );
                     if let Some(i) = first {
-                        self.hit(c, i, 12., Strike::blow(d, 2, 85., 1140.));
+                        self.hit(c, i, 20., Strike::blow(d, 2, 85., 1140.));
                         done = true;
                     }
                     if done {

@@ -134,6 +134,14 @@ impl PlayerSwitch {
                 }
             }
         }
+        // Scorch stores inherited jump time but has no fixed duration for
+        // its fuel-driven jet. Restore the Vault bar on a switch back.
+        if hero == Varek && next.roster.a.cd[JUMP] > 0. && next.roster.a.total[JUMP] == 0. {
+            next.roster.a.total[JUMP] = varek::VAULT_CD.max(next.roster.a.cd[JUMP]);
+        }
+        if hero == Boran {
+            next.roster.boran.inherit_recharge(&next.roster.a.cd);
+        }
     }
 }
 
@@ -173,7 +181,9 @@ impl<const N: usize> Contest<N> {
         self.next_heroes[i] = hero;
         let mut next = self.initial[i].clone();
         let old = &mut self.players[i];
-        // A live swap ends airborne Phase before its normal landing.
+        // A live swap ends airborne skills. Pass the landing cooldown to
+        // the next kit just like any other recharge on the same key.
+        old.roster.a.finish_vault();
         if old.roster.hero() == Abaraku {
             let roster = &mut old.roster;
             roster.voids.finish_phase(&mut roster.a);

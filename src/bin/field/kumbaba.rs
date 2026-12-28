@@ -48,11 +48,12 @@ use Action::*;
 const ACTIVE: [Action; 9] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
 ];
-const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
+const CD: [f32; 9] = [14., 6., 8., 10., 25., 8., 4., 2.5, 12.];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;
 const CLEAVE: f32 = 0.40;
+const SLASH_INTERVAL: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 9] = [
     "SANDSTORM GUARD",
@@ -109,8 +110,9 @@ const WHIRL_START: f32 = 0.17 * WHIRL_DURATION;
 const WHIRL_END: f32 = 0.87 * WHIRL_DURATION;
 const WHIRL_SPEED: f32 = tempo::court(4020.);
 const WHIRL_RANGE: f32 = tempo::court(3250.);
-// The damage disk grows by 40% in area. Scale the sand by the same radius ratio.
-const WHIRL_RADIUS_SCALE: f32 = 1.183_216; // sqrt(1.40)
+// Widen the existing disk and its sand effects by 20% without extending travel.
+const WHIRL_RADIUS_SCALE: f32 = 1.183_216 * 1.20;
+const WHIRL_DAMAGE: f32 = 24.;
 const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
 const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
@@ -613,7 +615,8 @@ impl Ward {
                 Free | Rush => Some(0),
                 Whirl if free => Some(0),
                 Recover(i) if self.time < 0.24 => Some(i + 1),
-                Slash(i) if i < 2 && self.time >= 0.3999 => Some(i + 1),
+                // Chain through the longer third swing's recovery only on attack input.
+                Slash(i) if self.time + 0.0001 >= SLASH_INTERVAL => Some((i + 1) % 3),
                 _ => None,
             };
             if let Some(i) = next {
@@ -705,7 +708,7 @@ impl Ward {
             self.slash_charge = Some(std::mem::take(&mut self.momentum));
         }
         self.struck |= hits;
-        let full = [12., 12., 18.][step as usize] * (1. + 0.60 * charge);
+        let full = [12., 12., 18.][step as usize] * (1. + charge);
         let strike = if step == 2 {
             Strike::blow(self.axis, 1, 100., 1120.)
         } else {
@@ -747,13 +750,7 @@ impl Ward {
                 self.struck |= 1 << i;
                 let amount = match self.act {
                     Rush => 10.,
-                    Whirl => {
-                        if dot(delta, side(self.axis)).abs() > 9.2 {
-                            14.
-                        } else {
-                            24.
-                        }
-                    }
+                    Whirl => WHIRL_DAMAGE,
                     Cyclone => 16.,
                     _ => unreachable!(),
                 };
@@ -1100,12 +1097,7 @@ impl Ward {
                     if let Some((i, entry)) = self.whirl_contact(from, *p) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
-                        let power = if dot(delta, side(axis)).abs() > 9.2 {
-                            14.
-                        } else {
-                            24.
-                        };
-                        self.hit(c, i, power, Strike::blow(delta, 2, 112., 1140.));
+                        self.hit(c, i, WHIRL_DAMAGE, Strike::blow(delta, 2, 112., 1140.));
                         self.struck |= 1 << i;
                         // Go straight to recovery, retaining the protection of C.
                         self.time = WHIRL_END;

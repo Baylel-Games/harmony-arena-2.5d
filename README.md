@@ -2,17 +2,21 @@
 
 [Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
 
-Bu kılavuz yerel sürümü anlatır. Canlı web sürümünde kahramanlar ve tuşlar farklı olabilir.
+Bu kılavuz depodaki masaüstü ve tarayıcı sürümlerini anlatır. İki sürüm aynı on bir kahramanı ve kısayolları kullanır. Birlikte oynamak için aynı sürümden oluşturulmuş paketleri kullan. Canlı site henüz bu güncellemeyi içermeyebilir.
 
 Tarayıcıda oynamak için WebGPU destekli bir masaüstü tarayıcısı, klavye ve fare gerekir. Bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
-### Yerel sürümde kahraman seçimi
+### Kahraman seçimi
 
-Seçim ekranında **1–9** tuşları sırasıyla Kumbaba, Scorch, Abar’aku, Colossus, Bekonto, Star Boy, Elder, [Saya](docs/saya.md) ve [Varek](docs/oynanis.md#varek) karakterlerini seçer. Lobide ve maçta ilk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, [Master Ghoul](docs/ghoul.md) için **N** kullan.
+Seçim ekranında **1–9** tuşları sırasıyla Kumbaba, Scorch, Abar’aku, Colossus, Bekonto, Star Boy, Elder, [Saya](docs/saya.md) ve [Varek](docs/oynanis.md#varek) karakterlerini seçer. Lobide ve maçta ilk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, [Master Ghoul](docs/ghoul.md) için **N**, [Silver Storm](docs/oynanis.md#silver-storm) için **B** kullan.
 
 Seçim ekranı **Varek** ile açılır. Antrenman için `--scene varek`, Arena’da Colossus’a karşı oynamak için `--scene varek-bot`, Twin Gates için `--scene varek-gates` kullan.
+
+**Silver Storm** masaüstünde ve tarayıcıda Arena, Twin Gates ve antrenmanda oynanabilir. Çevrim içi lobide de **B** ile seçebilirsin.
+
+Windows’ta `AFOR-Boran.exe` ile Colossus’a karşı bir Arena maçı açabilirsin. `AFOR.exe` ile doğrudan antrenman için `--scene boran-arena`, Twin Gates’te 1v1 için `--scene boran-gates`, 3v3 için `--scene siege-3v3-boran` kullan. [Animasyonlar ve sahne komutları](art/boran/README.md)
 
 Saya’yı Colossus’a karşı denemek için `cargo run --release --locked --bin field -- --scene saya-bot` komutunu çalıştır. Twin Gates için `--scene saya-gates`, antrenman için `--scene saya` kullan.
 
@@ -55,7 +59,7 @@ Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Aynı kodla lobiy
 | Twin Gates 2v2 veya 3v3 | 4 veya 6 kişi | Dört kişi hazırken 2v2 başlatabilir veya altıncı oyuncuyu bekleyip 3v3 oynayabilirsiniz. Bir koridorda üç kuleyi yıkıp rakip core’u kır. Takım arkadaşlarına zarar veremezsin. |
 | 1v1 | Kurucu ve 1 arkadaş | Kurucu **SET 1V1**’i seçer. Haritanın aynı kazanma koşulları geçerlidir. Serbest arenaya **3-4 FFA**, Twin Gates grup moduna **2V2 / 3V3** ile dönülür. |
 
-Sonuç ekranında **F1–F6**, **7–9** veya **N** ile kahramanını seç. Herkes **Backspace** ile onaylayınca rövanş başlar. Kurucu maçta **F8** veya **Esc** menüsündeki **LOBBY** düğmesiyle grubu aynı lobiye döndürebilir. **F9** lobiden çıkar. Bir misafir ayrılırsa maç sona erer ve kalanlar lobiye döner. Boş yere aynı kodla tekrar girilebilir. Kurucu çıkınca lobi kapanır.
+Sonuç ekranında **F1–F6**, **7–9**, **N** veya **B** ile kahramanını seç. Herkes **Backspace** ile onaylayınca rövanş başlar. Kurucu maçta **F8** veya **Esc** menüsündeki **LOBBY** düğmesiyle grubu aynı lobiye döndürebilir. **F9** lobiden çıkar. Bir misafir ayrılırsa maç sona erer ve kalanlar lobiye döner. Boş yere aynı kodla tekrar girilebilir. Kurucu çıkınca lobi kapanır.
 
 Lobi kurmak ve katılmak için internet bağlantısı ve iroh ağına erişim gerekir. **DIRECT** kurucu ile doğrudan bağlantıyı, **RELAY** sunucu üzerinden aktarmayı gösterir. **MS** tahmini gidiş dönüş süresidir. Kurucu en yüksek gecikmeyi görür. Kurucu tek başına hareketsiz beklerse lobi 30 dakika sonra kapanır.
 
@@ -63,14 +67,14 @@ Lobi kurmak ve katılmak için internet bağlantısı ve iroh ağına erişim ge
 
 **3v3** için **Tab** ile Twin Gates’e geç. Fareyi kahramanın üzerine getir. Karta tıklayarak veya yön tuşlarıyla seçimini sabitleyebilirsin. **Y** ile ilk rakibi belirle. **3V3 BOTS** düğmesi iki takım arkadaşı ve üç rakiple maçı başlatır. Doğrudan maça girmek için Scorch ile `AFOR.exe --scene siege-3v3`, Master Ghoul ile `AFOR.exe --scene siege-3v3-ghoul` kullan.
 
-1. **1v1** için Twin Gates’te **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartını seçip **1V1 BOT** düğmesine veya **Enter**’a bas. **1–9** ya da **N** ile doğrudan 1v1 başlatabilirsin.
+1. **1v1** için Twin Gates’te **Y** veya **BOT** düğmesiyle rakibini belirle. Kendi kartını seçip **1V1 BOT** düğmesine veya **Enter**’a bas. **1–9**, **N** veya **B** ile doğrudan 1v1 başlatabilirsin.
 2. Sol tık ve normal zıplama hazır. İlk yeteneğini alttaki **+** işaretli simgelerden seç. **Ctrl** ile yetenek tuşuna birlikte de basabilirsin. XP her oyuncuya ayrı yazılır. 550 birim yakınında ölen rakip minyondan 8 XP, son vuruşu yaparsan toplam 12 XP alırsın. 7 seviyenin her biri bir puan verir. **R** yeteneği olan kahramanlarda bu tuşu 4. seviyeden itibaren açabilirsin.
 3. **WASD** ile koş, fareyle nişan al. Minyonlarının yanında ilerle. Bir koridorun üç kulesini sırayla yıktığında rakibin core’u savunmasız kalır. Core’u yok eden kazanır.
 4. Her dalgada bir minyonun taşıdığı yeşil küreyi alıp kendini ve yakınındaki takım arkadaşını iyileştir. Köprü başlarındaki dört kamptan birini temizlediğinde iki muhafız senin tarafında koridora katılır.
 5. Canın azalınca dış veya iç kulenin arkasındaki dost çeşmeye yaklaş ve **G**’ye bas. 10 saniyede azami canının %40’ını geri alırsın. Daha hızlı iyileşmek için doğduğun alana dön.
 6. **U** ile taktik haritayı aç. Küçük ve büyük haritada yalnızca takımının gördüğü rakipler ve minyonlar görünür. Kuleleri ve sıradaki hedefi takip et. Maç sürerken tekrar U’ya basarak oyuna dön. **F9** seçim ekranına döndürür.
 
-Twin Gates’te yeniden doğma süresi **12 saniyeden** başlar. Düştüğün ana kadar maçta geçen her tam dakika bu süreye 1 saniye ekler. Beklerken de çatışırken de **F1–F6**, **7–9** veya **N** ile kahramanını değiştirebilirsin. Aynı tuşlar Arena’da da çalışır. Kalan can oranı, konum ve yeteneklerin bekleme süreleri korunur.
+Twin Gates’te yeniden doğma süresi **12 saniyeden** başlar. Düştüğün ana kadar maçta geçen her tam dakika bu süreye 1 saniye ekler. Beklerken de çatışırken de **F1–F6**, **7–9**, **N** veya **B** ile kahramanını değiştirebilirsin. Aynı tuşlar Arena’da da çalışır. Kalan can oranı, konum ve yeteneklerin bekleme süreleri korunur.
 
 **Esc** ile ses menüsünü aç. Ana ses, müzik ve efektleri ayrı ayrı ayarlayabilir, **Test SFX** ile seçili kahramanın Q sesini dinleyebilirsin. Maç sırasında aynı menüdeki portreler kahraman değiştirir. Menü bot maçını ve antrenmanı duraklatır. İnternet maçı devam eder.
 
@@ -83,12 +87,21 @@ Twin Gates’te yeniden doğma süresi **12 saniyeden** başlar. Düştüğün a
 Seçim ekranında kartların altındaki **yetenek simgelerine tıkla**. Maç açılmadan o yeteneğin çıkış sesini dinlersin. Aynı simgeye tekrar tıklayarak varyasyonları karşılaştırabilirsin.
 
 - **Kumbaba** ve **Colossus** ile üçlü yakın dövüş kombosunu tamamla. Son darbede ses ve vuruş vurgusu değişir.
-- **Scorch** ile koşarken alev topu at. **Star Boy** ile Q’ya basıp sağ tıkı basılı tut. Yükselişi, havada beklemeyi ve atışı ayrı ayrı duyabilirsin.
-- **Bekonto** ile 1–3 tuşlarını kullanarak ok tipini değiştir. C ile köpekleri yolla, ardından Q ile ağ at. **Abar’aku** ile boşluk açıp sağ tıkla patlat.
+- **[Scorch](docs/oynanis.md#scorch)** ile hareket ederken sol tıkı basılı tut. Yerde ateş ederken normal hızının %65’iyle ilerler, her isabette 16 hasar verirsin. **Star Boy** ile Q’ya basıp sağ tıkı basılı tut. Yükselişi, havada beklemeyi ve atışı ayrı ayrı duyabilirsin.
+- **[Bekonto](docs/oynanis.md#bekonto)** ile 1–3 tuşlarını kullanarak ok tipini değiştir. C ile köpekleri yolla, ardından Q ile ağ at. **E** ile merkez kapanı en fazla 277,875 birim uzağa yerleştir. Diğer altı kapan merkezden 126,4 birim uzağa kurulur.
+- **Abar’aku** ile boşluk açıp sağ tıkla patlat.
 - **[Elder](docs/oynanis.md#elder)** için **7**’ye bas. **Q** ile iki küçük Treant çağır. Sağ tıkla duvar ör, sağ tuşu basılı tutup dalları tek tek fırlat. **E** ile sarmaşığı farenle yönlendir. Rakip kahramanı yakaladığında isabet noktasına gitmek için **1,5 saniye içinde E’ye tekrar bas**. Basmazsan bulunduğun yerde kalır, yürümeye ve saldırmaya devam edebilirsin. Iskalarsan tekrar **E** ile sarmaşığın ucuna gidebilirsin.
 - **[Saya](docs/saya.md)** için **8**’e bas. **Q** ile yükselip havada sol tıkla rakibin üstüne dal. Her sekmede başka bir hedef seç. Rakip duvara yakınsa **R** ile yakalayıp fareyi duvara çevir.
 - **[Master Ghoul](docs/ghoul.md)** için **N**’ye bas. Sağ tıkla Frostbone’u çağır, **C** ile avını işaretle. **Q** ile rakibe atlayıp onu yavaşlat, **E** ile imleç yönüne bir gulyabani sürüsü gönder. Yakına girip **R** ile rakipleri sersemlet. **Shift** ile gölgeye girip uzaklaşabilirsin.
-- **[Varek](docs/oynanis.md#varek)** için **9**’a bas. Sağ tıkla 425 birim içindeki ilk rakibi zincirle çek. Sol tıkı basılı tutarak üç kez kırbaçla. İlk iki savuruşta kırbacın ucu veya zincirin bir halkası önce kime değerse yalnız o rakip hasar alır. Üçüncü savuruş önündeki düşmanları süpürür. Kırbacın menzili 291,87 birim. Vururken normal hızının %45’iyle yürüyebilirsin. **C** ile 396 birim içindeki rakibe doğru atıl. İsabet edersen rakibi saldırı yönünde 50 birim itip sabitler ve geriye takla atarsın. **Q** ile hedefe kutsal haç indir. **Boşluk** ile zıpla. Havadayken tekrar basıp rakibe kırbaçla vurursan üzerinden yükselirsin. Yerde veya havada **E** ile üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla 338 birim uzağa düşer. Şişeler havaya çıktığında **yeniden sol tıkla** ve ileriye 30 hasar veren bir alev dalgası gönder. **R** ile Kıyamet Çanı’nı çal. İlk vuruş düşmanları işaretler. İkinci çanda işaretler yere sabitlenir. Yarım saniye sonra o noktalara kutsal ışık iner. **Shift** ile yerde veya havada atıl. İki hakkın var. Her 5 saniyede bir hak geri gelir.
+- **[Silver Storm](docs/oynanis.md#silver-storm)** için **B**’ye bas. **C** ile rakiplerin arasına atla, **Q** ile kalkan kazan. Havada ikinci kez **Boşluk** tuşuna basarak imlece doğru sıçra. **R** ile başlayan 12 saniyelik ulti formunda C ve E iki kat hızlı yenilenir. Form bitince 30 saniyelik bekleme süresi başlar.
+- **[Varek](docs/oynanis.md#varek)** için **9**’a bas. Sol tuşu basılı tutarak 335,65 birim menzilli kırbacı üç kez savur. İlk iki savuruş ilk değdiği rakibe sırasıyla 14 ve 16 hasar verir. Üçüncü savuruş önündeki düşmanların her birine 24 hasar verir. Vururken normal hızının %45’iyle yürüyebilirsin.
+  - **Sağ tık** ile Whipnado’yu başlat. 3 saniye boyunca tam hızda hareket eder ve **%25 daha az hasar** alırsın. Kırbacın 240 birim içindeki rakiplere vuruş başına 11, altı isabette **66 hasar** verir. Tekrar sağ tıklayarak ya da bir atılma hakkın varsa **Shift** ile dönüşü erken bitirebilirsin. Bekleme süresi 8 saniye.
+  - **C** ile 396 birim içindeki rakibe nişan alıp ileri atıl. Gümüş Kazık hedefe kilitlenmez. Rakibin merkezi nişan çizgisinin en fazla 75 birim sağında veya solunda olmalı. Kazık rakibi saldırı yönünde 50 birim iter ve **0,8 saniye sersemletir**. Yalnızca ileri atılırken dokunulmazsın. İsabetten sonraki geri taklada hasar alabilirsin. Bekleme süresi 6 saniye.
+    - Kazıkla yapı dışındaki bir hedefin canını azaltırsan **45 puanlık kalkan** kazanırsın. Yeni isabet kalkanı 45 puana yeniler, kalan puanlar birikmez.
+  - **Q** ile hedefe kutsal haç indir.
+  - Yerde veya havada **E** ile üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla 486,72 birim uzağa düşer. Yerdeki su 3 saniyede toplam 45 hasar verir ve rakibi %40 yavaşlatır. Şişeler havaya çıktığında **yeniden sol tıkla** ve ileriye 36 hasar veren bir alev dalgası gönder.
+  - **R** ile Kıyamet Çanı’nı çal. İlk vuruş düşmanları işaretler. İkinci çanda işaretler yere sabitlenir. 0,35 saniye sonra o noktalara kutsal ışık iner.
+  - **Boşluk** ile zıpla. Havada tekrar basınca Vault ile dikey sıçrarsın. Yere indiğinde Vault için **4 saniyelik** bekleme başlar. Bu sürede normal zıplayabilirsin. Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin. **Shift** ile yerde veya havada 262,5 birim atıl. İki hakkın var. Her 4,5 saniyede bir hak geri gelir.
 
 ![Bekonto’nun av köpekleri ve Abar’aku’nun etrafında kapanan ağ](preview/Harmony-Arena-Bekonto.png)
 

@@ -130,13 +130,14 @@ fn chained_air_actions_preserve_all_attachment_points() {
 fn active_roster_matches_the_picker_and_packed_rigs() {
     let order = [
         Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+        Boran,
     ];
     assert_eq!(HEROES, order);
     for (i, h) in order.into_iter().enumerate() {
         assert_eq!(h as usize, i);
         assert_eq!(
             h.shortcut(),
-            ["F1", "F2", "F3", "F4", "F5", "F6", "7", "8", "9", "N"][i]
+            ["F1", "F2", "F3", "F4", "F5", "F6", "7", "8", "9", "N", "B"][i]
         );
     }
     for old in ["nayra", "sirma"] {

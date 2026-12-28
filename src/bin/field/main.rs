@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod boran;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 mod combat;
@@ -47,8 +48,10 @@ const DIRS: &[&str] = &[
     "assets/grove",
     "assets/varek",
     "assets/ghoul",
+    "assets/boran",
+    "assets/boran_fists",
 ];
-const HELP: &str = "0 opens hero select in practice. Press 1-9 or N on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. H cycles heroes.
+const HELP: &str = "0 opens hero select in practice. Press 1-9, N or B on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm in Arena, Twin Gates and practice. H cycles heroes.
 In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT or 3V3 BOTS. U opens the tactical map in a match.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
@@ -58,17 +61,31 @@ The host can return the group to the lobby with F8 during a match.
 Esc opens audio settings, hero selection and exit. F1-F6 and 7-9/N also switch heroes during play. M toggles mute.
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
-Varek uses LMB for three lashes (291.87 reach, 45% movement speed). Each of the first two hits the first foe touched by any link during the swing. The third sweeps.
-RMB pulls the first enemy. C lunges within 396, pushes the target 50 units in the attack direction, pins them for 0.6s and flips Varek back 160 on hit. Q casts Divine Judgment.
-E throws three Holy Water flasks from the ground or air. Aim the middle flask at the cursor up to 338 units away. Click LMB again when LMB SHATTER appears to send a flame wave for 30 damage.
-Shift dashes on the ground or in the air. Use movement keys or aim. Two charges refill one at a time every 5 seconds. Press Space to jump, then again in the air to lash down and vault off an enemy. Vault resets on landing.
-R rings Doom Bell in a 480-unit semicircle for 20 damage. Marks follow enemies until the second toll, then strike the ground for 55 damage after 0.5 seconds. Overlapping marks hit once.
-Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
+Scorch (220 HP) fires 16-damage shots with LMB at 65% ground speed. Hits with RMB, C, Q, E and R burn targets for 3 damage every 0.45s for 3 ticks. Q drops four meteors for 11 damage each, starting 0.30s after release and spaced 0.25s apart.
+Varek (240 HP) uses LMB for three lashes (335.65 reach, 45% movement speed). The first two hit the first foe touched by any link for 14 and 16 damage. The third sweeps for 24.
+RMB starts Whipnado. Spin for 3s at full speed and take 25% less damage. Six hits deal 11 each within 240 units. Tap RMB again or dash to stop.
+C makes Varek invulnerable during the forward leap (396 reach, 75 units to either side, 6s cooldown). On hit he stuns for 0.8s, pushes the foe 50 units and flips back 160. He gains 45 shield if the stake takes HP from a hero or unit. Q casts Divine Judgment.
+E throws three Holy Water flasks from the ground or air. Aim the middle flask at the cursor up to 486.72 units away. Pools deal 45 damage over 3s and slow by 40%. Click LMB again when LMB SHATTER appears to send a flame wave for 36 damage instead.
+Shift dashes on the ground or in the air. Use movement keys or aim. Two charges refill one at a time every 4.5 seconds. Press Space to jump, then again to strike the ground below and vault straight up. Use any attack or skill in midair. Vault recharges for 4 seconds after landing. Normal jumps stay available.
+R rings Doom Bell in a 480-unit semicircle for 20 damage. Marks follow enemies until the second toll, then strike the ground for 55 damage after 0.35 seconds. Overlapping marks hit once.
+Bekonto uses 1/2/3 for venom, frost or blast. E places seven linked traps up to 277.875 units away, with 126.4 from the center to the outer plates. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
+--scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.
+--scene boran-bot starts a local Arena duel against Colossus. --scene boran-arena opens standard training with Silver Storm. --scene boran-gates starts Twin Gates.
+--bench --scene boran-grab shows Primal Grab against Colossus in a 4.5s Arena preview.
+--bench --scene boran-rampage shows Rampage, Primal Fists and the LMB throw in Arena.
+--bench --scene boran-brace shows Space, Storm Vault and the timed Wrath of the Storm.
+RMB casts Thunderclap. G toggles moving targets. --bench --scene boran-clap shows the shockwave in both forms.
+C casts Primal Leap at the cursor. K toggles the wide view. --bench --scene boran-leap shows takeoff and landing in both forms.
+Q casts War Cry. H tests the shield with a 20 damage hit. --bench --scene boran-cry shows zero, one and two nearby targets.
+R toggles Wrath of the Storm, Ctrl walks, Z/X rotate, V zooms. --bench --scene boran-combo shows both forms attacking.
+Y toggles practice targets. --bench --scene boran-blast shows the 35 damage, 360 radius awakening against two targets.
+--scene boran-storm starts transformed. --bench --scene boran-storm shows the full 20 second transformation sequence. --scene boran-forms shows both forms.
+--bench --scene boran-idle|boran-walk|boran-run isolates a gait. boran-compare shows Colossus, Silver Storm and Varek at the same scale.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames N --wav FILE records the skill sounds in roster order. Use a high frame limit to include every hero.
 --scene twin-gates selects the two-lane map. --bench --scene siege|siege-map|siege-plan|siege-wave|siege-rival|siege-HERO runs it with two bots.
 --scene siege-3v3 or siege-3v3-ghoul starts Twin Gates with five bots. Add --bench for six bots.
@@ -945,6 +962,22 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     }
     field.roster.picking =
         (!args.bench && args.scene.is_none()) || args.scene.as_deref() == Some("roster");
+    let lighting = [
+        if forest(args) {
+            include_str!("valley.wgsl")
+        } else {
+            concat!(include_str!("siege.wgsl"), include_str!("arena.wgsl"))
+        },
+        include_str!("field_light.wgsl"),
+        "const gh_courtyard = false;\n",
+        include_str!("ghoul/light.wgsl"),
+    ]
+    .concat();
+    let lighting = if assets.def("boran-idle").is_some() {
+        boran::Trial::shader(lighting)
+    } else {
+        lighting
+    };
     Ok(Setup {
         tilt: field.tilt,
         scale: if field.demo == "wide" {
@@ -957,47 +990,55 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
         play: Some(Box::new(roster::duel::Game::new(
             field, assets, args, &mut scene,
         )?)),
-        lighting: Some(
-            [
-                if forest(args) {
-                    include_str!("valley.wgsl")
-                } else {
-                    concat!(include_str!("siege.wgsl"), include_str!("arena.wgsl"))
-                },
-                include_str!("field_light.wgsl"),
-                "const gh_courtyard = false;\n",
-                include_str!("ghoul/light.wgsl"),
-            ]
-            .concat(),
-        ),
+        lighting: Some(lighting),
         ..Setup::new(scene)
     })
 }
 
 fn main() {
     susuki::ui::install_sheet(
-        roster::HEROES.len() as u32 * 144,
+        roster::arena_heroes().len() as u32 * 144,
         272,
-        include_bytes!("../../../assets/crest/arena.rgba"),
+        include_bytes!(concat!(env!("OUT_DIR"), "/arena.rgba")),
     );
     #[cfg(not(target_arch = "wasm32"))]
     {
+        let launch = app::parse_with(DIRS, std::env::args().skip(1), HELP);
+        // The extra aerial takes are generated locally for offline film capture.
+        if launch
+            .as_ref()
+            .is_ok_and(|args| args.bench && args.scene.as_deref() == Some("boran-teaser"))
+        {
+            return boran::teaser::capture(HELP);
+        }
         files::mount(PACK).unwrap();
-        // Resolve the practice scene before Susuki packs the texture atlas.
-        #[cfg(feature = "ghoul")]
-        if app::parse_with(DIRS, std::env::args().skip(1), HELP).is_ok_and(|args| {
-            matches!(
-                args.scene.as_deref(),
+        // Resolve standalone scenes before Susuki builds the texture atlas.
+        if let Ok(args) = launch {
+            let scene = args.scene.as_deref();
+            if matches!(scene, Some("boran-bot" | "boran-gates" | "boran-arena" | "boran-grab" | "boran-rampage" | "boran-brace"))
+                || (scene.is_none()
+                    && !args.bench
+                    && !args.script
+                    && boran::arena_launcher(std::env::args_os().next().as_deref()))
+            {
+                return app::main_with(DIRS, "AFOR   /   Silver Storm Arena", HELP, &|_| false, &make);
+            }
+            if let Some(dirs) = boran::dirs(scene, std::env::args_os().next().as_deref()) {
+                return app::main_with(dirs, "AFOR   /   Silver Storm", HELP, &|_| false, &boran::make);
+            }
+            #[cfg(feature = "ghoul")]
+            if matches!(
+                scene,
                 Some("ghoul-film" | "ghoul-motion" | "ghoul-creatures")
-            )
-        }) {
-            return app::main_with(
-                ghoul::DIRS,
-                "AFOR   /   Master Ghoul",
-                HELP,
-                &|_| false,
-                &ghoul::make,
-            );
+            ) {
+                return app::main_with(
+                    ghoul::DIRS,
+                    "AFOR   /   Master Ghoul",
+                    HELP,
+                    &|_| false,
+                    &ghoul::make,
+                );
+            }
         }
         app::main_with(DIRS, "AFOR   /   Susuki", HELP, &|_| false, &make);
     }

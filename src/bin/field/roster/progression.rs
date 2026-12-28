@@ -119,6 +119,7 @@ impl Progress {
             Saya => &[Q, C, SHIFT, R, B, E, JUMP],
             Varek => &[Q, E, B, R, SHIFT, C, JUMP],
             Ghoul => &[B, Q, E, R, SHIFT, C, JUMP],
+            Boran => &[C, Q, B, R, E, SHIFT, JUMP],
         };
         order
             .iter()

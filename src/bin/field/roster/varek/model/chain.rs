@@ -213,7 +213,7 @@ impl Chain {
         let span = match c.kind {
             Pursuit | Vault => 3.,
             Bell => 6.,
-            Snare => 7.,
+            Whipnado => 1.,
             Stake | Flip => 9.,
             Lash1 | Lash2 | Lash3 => (Hunter::lash_contact(c.kind) - c.f + DF).clamp(0.5, 8.),
             Toss | Cut => 10.,
@@ -230,7 +230,7 @@ impl Chain {
             // The tether tip already launches from the previous world
             // position. Only the interior links need a second blend.
             let mut fade = smooth(self.blend + (1. - weight(i)) * (1. - self.blend));
-            if matches!(c.kind, Snare | Pursuit | Vault) {
+            if matches!(c.kind, Pursuit | Vault) {
                 fade += (1. - fade) * weight(i).powi(3);
             }
             let mut p = mix3(self.entry[i], path[i], fade);
@@ -242,8 +242,8 @@ impl Chain {
         let rate = match c.kind {
             Lash1 | Lash2 | Lash3 => 0.163,
             Bell => 0.25,
-            Snare if c.hit && (14. ..34.).contains(&c.f) => 0.30,
-            Pursuit | Snare | Vault => 0.23,
+            Whipnado => 0.30,
+            Pursuit | Vault => 0.23,
             Stake | Flip if c.f >= 22. => 0.09,
             Toss | Cut if (22. ..70.).contains(&c.f) => 0.085,
             _ => 0.,
@@ -257,7 +257,6 @@ impl Chain {
 }
 
 fn tether_path(a: &Arena, c: &Cast, hand: Point) -> Rope {
-    let rush = c.kind == Pursuit;
     let vault = c.kind == Vault;
     let end = if vault {
         vault_tip(c, c.f)
@@ -266,22 +265,13 @@ fn tether_path(a: &Arena, c: &Cast, hand: Point) -> Rope {
     };
     let (launch, release, finish) = if vault {
         (8., 8., 23.)
-    } else if rush {
-        (6., 11.5, 26.)
-    } else if c.hit {
-        (14., 34., 54.)
     } else {
-        (14., 14., 34.)
+        (6., 11.5, 26.)
     };
     let out = smooth(c.f / launch);
     let back = smooth((c.f - release) / (finish - release));
     let cast = out * (1. - back);
     let bend = (PI * out).sin() + (PI * back).sin();
-    let tension = if rush || vault {
-        0.
-    } else {
-        (c.f * 0.73).sin() * smooth((c.f - 16.) / 4.)
-    };
     let d = distance(hand, end);
     std::array::from_fn(|i| {
         if i == 0 {
@@ -292,15 +282,9 @@ fn tether_path(a: &Arena, c: &Cast, hand: Point) -> Rope {
         }
         let u = weight(i);
         let bell = (PI * u).sin();
-        let swing = if rush {
-            24.
-        } else if vault {
-            32.
-        } else {
-            41.
-        };
+        let swing = if vault { 32. } else { 24. };
         let p = mix3(hand, end, u);
-        let sideways = bell * (bend * swing * (0.5 + u) + tension * 1.7);
+        let sideways = bell * bend * swing * (0.5 + u);
         let height = bell * (bend * 25. - cast * d.min(365.) * 0.025);
         pt(
             offset(xy(p), side(c.axis), -sideways),
@@ -331,7 +315,8 @@ impl Arena {
             .filter(|_| self.pose.is_some() && !self.tumbling())
             .and_then(|c| {
                 let (path, recover) = match c.kind {
-                    Snare | Pursuit | Vault => (tether_path(self, c, hand), 0.),
+                    Whipnado => (whipnado::path(self, c, hand), 0.),
+                    Pursuit | Vault => (tether_path(self, c, hand), 0.),
                     Toss | Cut if c.f < 22. || c.f >= 94. => return None,
                     Lash1 | Lash2 | Lash3 | Toss | Cut | Bell => {
                         let (key, t) = performance(c, c.f);

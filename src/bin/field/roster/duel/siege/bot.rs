@@ -2,6 +2,7 @@
 //! human. No direct damage, invulnerability, altered speed or free casts.
 use super::*;
 mod navigation;
+mod silver_storm;
 pub(super) use navigation::waypoint;
 
 // Ten visual samples per second. The newest sample is still being
@@ -86,17 +87,35 @@ enum Focus {
     Rival,
 }
 
+fn spinning(f: &Field) -> bool {
+    f.roster
+        .varek
+        .cast
+        .is_some_and(|c| c.kind == varek::Move::Whipnado)
+}
+
+fn varek_stop(f: &Field, can_spin: bool) -> f32 {
+    if spinning(f) {
+        varek::WHIPNADO_RADIUS * 0.60
+    } else if can_spin && f.roster.a.ready(B) {
+        varek::WHIPNADO_RADIUS * 0.85
+    } else {
+        varek::WHIP_REACH * 0.73
+    }
+}
+
 // Keep the second charge for a fight or for escaping a turret.
 fn spare_pursuit(f: &Field) -> bool {
-    f.roster.a.ready(SHIFT) && f.roster.varek.refills.iter().all(|&t| t <= 0.)
+    !spinning(f) && f.roster.a.ready(SHIFT) && f.roster.varek.refills.iter().all(|&t| t <= 0.)
 }
 
 fn attack_range(f: &Field) -> f32 {
     match f.roster.hero() {
         Kumbaba => f.ward.next_slash_radius(),
-        Colossus => 77. * colossus::MELEE_SCALE,
+        Colossus => brawler::REACH[0],
         Saya => 105.,
         Ghoul => 110.,
+        Boran => crate::boran::fists::REACH[0] * f.roster.a.scale,
         Varek => varek::WHIP_REACH,
         Scorch | Bekonto | StarBoy | Elder | Abaraku => tempo::RANGED_REACH,
     }
@@ -129,6 +148,9 @@ impl ArenaBot {
         let visible = !rival.ward.concealed() && !rival.ward.phasing();
         self.sight
             .observe(duel.frame, visible.then_some(rival.position));
+        if hero == Boran && f.roster.boran.grab.busy() {
+            return silver_storm::throw_order(duel, i);
+        }
         let p = f.position;
         if hero == Colossus {
             if let Some(axis) = f.roster.ice.fault_windup() {
@@ -148,7 +170,7 @@ impl ArenaBot {
         let d = dist(p, q);
         if hero == Bekonto && f.roster.hunter.airborne_volley() {
             let mut k = Keys {
-                primary: d <= tempo::RANGED_REACH && period.is_multiple_of(21),
+                primary: d <= tempo::SKILL_REACH && period.is_multiple_of(21),
                 ..Default::default()
             };
             k.hero.number = 3;
@@ -161,7 +183,7 @@ impl ArenaBot {
             // Close obliquely to the lash's sweet spot. Vary the approach
             // with the normal reaction phase so two hunters don't mirror
             // every cast and trade simultaneous finishing blows forever.
-            if d > range * 0.73 {
+            if d > varek_stop(f, true) {
                 let lateral = if d > 500. || d <= range {
                     0.
                 } else if period % 120 < 48 {
@@ -173,7 +195,7 @@ impl ArenaBot {
                 };
                 keys.mv = dir(add(axis, mul(side(axis), lateral)));
             }
-        } else if matches!(hero, Colossus | Kumbaba | Saya | Ghoul) {
+        } else if matches!(hero, Colossus | Kumbaba | Saya | Ghoul | Boran) {
             if d > range * 0.65 {
                 keys.mv = axis;
             }
@@ -213,8 +235,9 @@ impl ArenaBot {
         // The forest can open farther out than a basic attack.
         let engage = match hero {
             Elder => tempo::court(3200.),
-            StarBoy | Scorch => tempo::RANGED_REACH,
+            StarBoy | Scorch | Bekonto | Abaraku => tempo::SKILL_REACH,
             Varek => varek::WHIP_REACH + varek::PURSUIT_REACH,
+            Boran => crate::boran::primal::RANGE,
             _ => 520.,
         };
         if d > engage
@@ -372,9 +395,10 @@ impl<const N: usize> Battlefield<N> {
                 let ready = d <= f.ward.next_slash_radius() && a.clear(p, target);
                 (!ready, ready)
             }
-            Colossus => (d > 43., d < 69. * colossus::MELEE_SCALE),
+            Colossus => (d > 90., d <= attack_range(f)),
             Saya => (d > 70., d < 108.),
             Ghoul => (d > 76., d <= 110.),
+            Boran => (d > 90., d <= attack_range(f)),
             Varek => (d > 0.73 * attack_range(f), d <= attack_range(f)),
             _ => (d > 223., d < 391.),
         };
@@ -389,7 +413,7 @@ impl<const N: usize> Battlefield<N> {
         if nearby < 330. && self.time.is_multiple_of(43) {
             match a.hero {
                 Scorch | StarBoy => keys.skills[1] = true,
-                Kumbaba | Varek | Ghoul => keys.skills[0] = true,
+                Kumbaba | Varek | Ghoul | Boran => keys.skills[0] = true,
                 Elder if self.progress[i].has(Q) && a.ready(Q) => keys.skills[0] = true,
                 Colossus | Elder | Saya => keys.hero.giant = true,
                 Abaraku => keys.skills[2] = true,
@@ -476,6 +500,9 @@ impl<const N: usize> Battlefield<N> {
                 return Command::free_point(&Keys::default(), offset(f.position, axis, 300.));
             }
         }
+        if hero == Boran && f.roster.boran.grab.busy() {
+            return silver_storm::throw_order(duel, i);
+        }
         // Compare delayed samples only. Keep the captured target while
         // aiming a throw, even if a different opponent runs closer.
         let held = f.roster.swallow.held_target();
@@ -530,14 +557,14 @@ impl<const N: usize> Battlefield<N> {
         let rel = sub(p, HOME);
         let dist_to_post = dist(p, fort.p);
         let escorted = self.pushing[objective];
-        let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul);
+        let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul | Boran);
         let attack_range = attack_range(f);
         let ahead = rel[0] * side;
         let low = a.hp < 0.27 * hero.hp();
         // The volley already marks nearby soldiers. Aim it at a visible
         // tower as a player would, even after the last soldier falls.
         if hero == Bekonto && f.roster.hunter.airborne_volley() {
-            let visible = |q| dist(p, q) <= tempo::RANGED_REACH && a.clear(p, q);
+            let visible = |q| dist(p, q) <= tempo::SKILL_REACH && a.clear(p, q);
             let target = Some(fort.p)
                 .filter(|&q| visible(q))
                 .or_else(|| {
@@ -565,7 +592,7 @@ impl<const N: usize> Battlefield<N> {
                     ..Keys::default()
                 };
                 k.hero.dash = dist(p, bridge) > 358.
-                    && !matches!(hero, Colossus | Elder)
+                    && !matches!(hero, Colossus | Elder | Boran)
                     && (hero != Varek || (self.progress[i].has(SHIFT) && spare_pursuit(f)))
                     && self.time.is_multiple_of(63);
                 return Command::free_point(&k, bridge);
@@ -585,6 +612,7 @@ impl<const N: usize> Battlefield<N> {
         // Don't spend the last dash on a chase under a hostile tower.
         if (hero == Saya
             || (hero == Varek
+                && !spinning(f)
                 && f.roster.varek.refills.iter().any(|&t| t <= 0.)
                 && !f.roster.varek.followup(a, L)))
             && self.progress[i].has(SHIFT)
@@ -654,8 +682,8 @@ impl<const N: usize> Battlefield<N> {
         // Land damage in the brief window a wave gives us. Don't chase
         // a respawn through a vulnerable core or abandon a near-dead tower.
         let close_to_post = match hero {
-            Kumbaba | Saya | Varek | Ghoul => dist_to_post <= attack_range,
-            Colossus => dist_to_post < 81. * colossus::MELEE_SCALE,
+            Kumbaba | Saya | Varek | Ghoul | Boran => dist_to_post <= attack_range,
+            Colossus => dist_to_post <= attack_range,
             _ => false,
         };
         if (close_to_post || dist_to_post < if melee { 186. } else { 443. })
@@ -670,17 +698,30 @@ impl<const N: usize> Battlefield<N> {
             enemy = Some(fort.p);
             kind = Focus::Building;
         }
+        // A distant skill target can change aim without changing the route
+        // or the stopping distance chosen for basic attacks.
+        let engage = enemy.is_some();
+        if !melee && !engage {
+            if let Some(target) =
+                seen.filter(|&t| enemy_dist <= tempo::SKILL_REACH && a.clear(p, t))
+            {
+                kind = Focus::Rival;
+                enemy = Some(target);
+            } else if dist_to_post <= tempo::SKILL_REACH && a.clear(p, fort.p) {
+                kind = Focus::Building;
+                enemy = Some(fort.p);
+            }
+        }
         let q = enemy.unwrap_or(goal);
         let d = dist(q, p);
         let in_reach = d <= attack_range;
-        let engage = enemy.is_some();
         let mut keys = Keys::default();
         if engage {
             let stop = match hero {
                 Kumbaba => attack_range,
                 Colossus => 56.,
-                Saya | Ghoul => 74.,
-                Varek => 0.73 * attack_range,
+                Saya | Ghoul | Boran => 74.,
+                Varek => varek_stop(f, kind != Focus::Building && self.progress[i].has(B)),
                 _ if kind == Focus::Building => fort.reach() + 36.,
                 Scorch => 407.,
                 _ => 366.,
@@ -769,7 +810,7 @@ impl<const N: usize> Battlefield<N> {
             && dist(p, goal) > 238.
             && !waiting
             && period.is_multiple_of(168)
-            && hero != Elder
+            && !matches!(hero, Elder | Boran)
             && (hero != Varek || (self.progress[i].has(SHIFT) && spare_pursuit(f)))
             && (hero != Scorch || enemy_dist > 1120.)
             && (hero != Colossus || rel[1].abs() > BANK + 85.)
@@ -812,6 +853,9 @@ impl Fight {
         opponent: usize,
         mut keys: Keys,
     ) -> Command {
+        if duel.players[i].roster.hero() == Boran {
+            return silver_storm::fight(self, duel, i, keys);
+        }
         let Self {
             period,
             kind,
@@ -829,7 +873,8 @@ impl Fight {
         let hero = a.hero;
         let p = f.position;
         let d = dist(p, q);
-        let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul);
+        let in_skill_reach = d <= tempo::SKILL_REACH;
+        let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul | Boran);
         let low = a.hp < 0.27 * hero.hp();
         let map = duel.siege.as_deref();
         let has = |slot| map.is_none_or(|m| m.progress[i].has(slot));
@@ -838,6 +883,15 @@ impl Fight {
         let escorted = map.zip(objective).is_some_and(|(m, j)| m.pushing[j]);
         let dist_to_post = fort.map_or(f32::INFINITY, |tower| dist(p, tower.p));
         let safe = |at, margin| fort.is_none_or(|t| dist(at, t.p) > t.reach() + margin);
+        if hero == Varek && spinning(f) {
+            // Both a second RMB press and Pursuit cancel the spin. Let the
+            // normal navigation follow the target or retreat from a tower.
+            let movement = Keys {
+                mv: keys.mv,
+                ..Default::default()
+            };
+            return Command::free_point(&movement, point);
+        }
         if hero == Elder && f.roster.grove.can_spiral() {
             // Keep steering during takeoff. Aim a fresh click from the last
             // sighting; if retreating, keep the full leap instead of diving back.
@@ -912,6 +966,7 @@ impl Fight {
             if !waiting && !danger || !melee || hero == Varek {
                 let chance = |time: u32| time.is_multiple_of(39);
                 match hero {
+                    Boran => unreachable!("Silver Storm has a dedicated melee controller"),
                     Ghoul => {
                         if period.is_multiple_of(SAMPLE) && a.clear(p, q) {
                             use crate::ghoul_kit::{POUNCE_RANGE, SWARM_RANGE, WAIL_RADIUS};
@@ -966,7 +1021,8 @@ impl Fight {
                             let end = offset(p, axis, varek::STAKE_REACH);
                             let landing = offset(p, axis, varek::PURSUIT_REACH);
                             let rival = kind == Focus::Rival;
-                            let close = rival && d <= varek::VAULT_REACH;
+                            // Prefer a vertical escape when a rival closes to melee.
+                            let close = rival && d <= 150.;
                             let vault = close
                                 && !f.roster.varek.mobility_blocked
                                 && has(JUMP)
@@ -975,7 +1031,7 @@ impl Fight {
                                 && a.ready(JUMP)
                                 && !danger
                                 && !screened;
-                            let water = !danger && d <= 462. && has(E) && a.ready(E);
+                            let water = !danger && d <= varek::WATER_REACH && has(E) && a.ready(E);
                             let pursue = rival
                                 && !in_reach
                                 && !low
@@ -1018,22 +1074,32 @@ impl Fight {
                                 && a.ready(C)
                             {
                                 keys.hero.giant = true;
-                            } else if rival
-                                && !in_reach
-                                && !danger
-                                && d <= varek::SNARE_REACH
+                            } else if !danger
+                                && !waiting
+                                && !screened
+                                && d <= varek::WHIPNADO_RADIUS
                                 && has(B)
                                 && a.ready(B)
+                                && (rival
+                                    || (kind == Focus::Soldier
+                                        && troops().any(|u| {
+                                            u.team != i & 1
+                                                && u.alive()
+                                                && u.p != q
+                                                && dist(p, u.p) <= varek::WHIPNADO_RADIUS
+                                                && a.clear(p, u.p)
+                                        })))
                             {
-                                // Reel an exposed opponent into lash range from
-                                // outside the stake's reach, including across a tower line.
+                                // Spend the spin on a rival or a group of troops.
+                                keys.hero.attack_held = false;
+                                keys.primary = false;
                                 keys.skills[2] = true;
                             } else if !danger && d <= 420. && has(Q) && a.ready(Q) {
                                 keys.skills[0] = true;
                             } else if water {
                                 keys.primary = false;
                                 keys.hero.attack_held = false;
-                                // Occasionally jump off an opponent in melee. Never
+                                // Occasionally vault during melee. Never
                                 // interrupt an ongoing lash or wait for a jump to land.
                                 keys.hero.jump = vault
                                     && f.roster.varek.cast.is_none()
@@ -1136,7 +1202,8 @@ impl Fight {
                         keys.skills[1] = chance(period + 21);
                         keys.skills[2] = chance(period + 31);
                         keys.hero.giant = chance(period + 4);
-                        keys.secondary = kind != Focus::Soldier && in_reach && chance(period + 17);
+                        keys.secondary =
+                            kind != Focus::Soldier && in_skill_reach && chance(period + 17);
                         // Keep Flame Dash for escaping a rush. The decision
                         // uses the last sighting, with the usual reaction delay.
                         if kind == Focus::Rival
@@ -1228,6 +1295,9 @@ impl Fight {
                         }
                     }
                     Abaraku => {
+                        if f.roster.voids.eclipse_active() {
+                            keys.hero.attack_held = in_skill_reach;
+                        }
                         keys.skills[0] = kind == Focus::Rival && chance(period);
                         keys.skills[1] = chance(period + 13);
                         keys.secondary = kind == Focus::Rival && chance(period + 30);
@@ -1246,16 +1316,17 @@ impl Fight {
                             _ => 3,
                         };
                         keys.hero.giant = kind == Focus::Rival && chance(period);
-                        keys.skills[0] = in_reach && kind != Focus::Building && chance(period + 10);
+                        keys.skills[0] =
+                            in_skill_reach && kind != Focus::Building && chance(period + 10);
                         keys.skills[1] = kind == Focus::Rival && chance(period + 15);
                         // Break a wave or cover a push. Waiting for a hero
                         // alone wastes the volley after winning a duel.
-                        if in_reach && a.ready(R) && chance(period + 31) {
+                        if in_skill_reach && a.ready(R) && chance(period + 31) {
                             let wave = troops()
                                 .filter(|u| {
                                     u.team != i & 1
                                         && u.alive()
-                                        && dist(p, u.p) <= tempo::RANGED_REACH
+                                        && dist(p, u.p) <= tempo::SKILL_REACH
                                 })
                                 .take(3)
                                 .count()
@@ -1266,8 +1337,8 @@ impl Fight {
                                     && (escorted || fort.is_some_and(|tower| tower.core())));
                         }
                         keys.primary |= in_reach && period.is_multiple_of(28);
-                        keys.hero.guard_held = in_reach && period % 305 < 45;
-                        keys.skills[2] = in_reach && period % 305 == 1;
+                        keys.hero.guard_held = in_skill_reach && period % 305 < 45;
+                        keys.skills[2] = in_skill_reach && period % 305 == 1;
                     }
                     Elder => {
                         let rival = kind == Focus::Rival;
@@ -1298,13 +1369,13 @@ impl Fight {
                             keys.hero.giant = true;
                         } else if a.ready(E)
                             && rival
-                            && d < 420.
+                            && in_skill_reach
                             && !low
                             && dist_to_post > 658.
                             && chance(period + 22)
                         {
                             keys.skills[1] = true;
-                        } else if in_reach && f.roster.grove.branches() > 0 {
+                        } else if in_skill_reach && f.roster.grove.branches() > 0 {
                             keys.hero.guard_held = true;
                         } else if rival
                             && has(B)
@@ -1472,10 +1543,11 @@ fn varek_bot_rings_bell_in_range_then_pins_before_the_marks_lock() {
 }
 
 #[test]
-fn varek_bot_chains_to_425_or_dashes_with_a_charge_to_spare() {
-    let (mut d, _) = Duel::new(crate::tests::art(), [Varek, Scorch]).unwrap();
+fn varek_bot_spins_in_reach_and_preserves_a_pursuit_charge_outside_lash_range() {
+    let art = crate::tests::art();
+    let (mut d, mut boards) = Duel::new(art, [Varek, Scorch]).unwrap();
     d.phase = Phase::Live(LIMIT);
-    let p = add(HOME, [-210., 0.]);
+    let p = add(HOME, [-120., 0.]);
     let command = |d: &Duel, distance: f32| {
         let q = add(p, [distance, 0.]);
         Fight {
@@ -1492,19 +1564,37 @@ fn varek_bot_chains_to_425_or_dashes_with_a_charge_to_spare() {
         .command(d, 0, 1, Keys::default())
         .keys()
     };
-    d.stage([p, add(p, [425., 0.])]);
-    d.players[0].roster.a.cd[R] = 4.;
-    let chain = command(&d, 425.);
-    assert!(chain.skills[2] && !chain.hero.dash && !chain.hero.attack_held);
-    for slot in [C, Q, E] {
-        d.players[0].roster.a.cd[slot] = 2.;
+    d.stage([p, add(p, [240., 0.])]);
+    for slot in [C, Q, E, R] {
+        d.players[0].roster.a.cd[slot] = 4.;
     }
-    let whip = command(&d, 291.);
-    assert!(whip.hero.attack_held && !whip.skills[2] && !whip.hero.dash);
+    let spin = command(&d, 240.);
+    assert!(spin.skills[2] && !spin.primary && !spin.hero.attack_held && !spin.hero.dash);
+    for distance in [241., 335.] {
+        let whip = command(&d, distance);
+        assert!(whip.hero.attack_held && !whip.skills[2] && !whip.hero.dash);
+    }
     let chase = command(&d, 426.);
     assert!(chase.hero.dash && !chase.skills[2] && chase.mv[0] > 0.95);
     d.players[0].roster.varek.refills = [3., 0.];
     assert!(!command(&d, 426.).hero.dash);
+    d.players[0].roster.varek.refills = [0.; 2];
+
+    // Let the real controller steer the whole cast, including the last pulse.
+    let mut bot = ArenaBot::default();
+    let mut triggered = false;
+    for _ in 0..SAMPLE + 180 {
+        let cmd = bot.command(&d, 0);
+        let k = cmd.keys();
+        if triggered {
+            assert!(!k.skills[2] && !k.hero.dash && !k.primary && !k.hero.attack_held);
+        }
+        triggered |= k.skills[2];
+        d.step(&mut boards, art, [cmd, Command::default()]);
+    }
+    assert!(triggered && d.players[0].position[0] > p[0]);
+    assert_eq!(d.players[0].roster.a.uses[B], 1);
+    assert_eq!(Scorch.hp() - d.players[1].roster.a.hp, 66.);
 }
 
 #[test]
@@ -1514,10 +1604,10 @@ fn varek_bot_reaches_beyond_the_whip_but_keeps_the_stake_inside_396() {
     let p = add(HOME, [-198., 0.]);
     d.players[0].roster.a.cd[R] = 4.;
     for (distance, danger, stake) in [
-        (300., false, true),
+        (340., false, true),
         (396., false, true),
         (397., false, false),
-        (320., true, false),
+        (360., true, false),
     ] {
         let q = add(p, [distance, 0.]);
         d.stage([p, q]);
@@ -1564,7 +1654,7 @@ fn varek_bot_vaults_once_at_close_range_then_aims_holy_water() {
         .command(d, 0, 1, Keys::default())
         .keys()
     };
-    for slot in [C, Q, R] {
+    for slot in [B, C, Q, R] {
         d.players[0].roster.a.cd[slot] = 4.;
     }
     let ground = command(&d);
@@ -1576,6 +1666,10 @@ fn varek_bot_vaults_once_at_close_range_then_aims_holy_water() {
     let bounce = command(&d);
     assert!(!bounce.hero.jump && bounce.skills[1]);
     d.players[0].roster.a.jump_used = false;
+    d.players[0].roster.a.cd[JUMP] = varek::VAULT_CD;
+    let recharging = command(&d);
+    assert!(!recharging.hero.jump && recharging.skills[1]);
+    d.players[0].roster.a.cd[JUMP] = 0.;
     d.players[0].roster.a.basic_jump_only = true;
     let normal = command(&d);
     assert!(!normal.hero.jump && normal.skills[1]);
@@ -1589,7 +1683,11 @@ fn varek_bot_cuts_against_a_rival_and_leaves_a_pool_over_a_formation() {
         (Focus::Soldier, 104., false),
         (Focus::Soldier, 226., false),
         (Focus::Soldier, 338., false),
-        (Focus::Soldier, 442., true),
+        (Focus::Soldier, 442., false),
+        (Focus::Soldier, 475., false),
+        (Focus::Rival, 475., true),
+        (Focus::Rival, 486., false),
+        (Focus::Soldier, 486., false),
     ] {
         let (mut d, mut boards) = Duel::new(art, [Varek, Scorch]).unwrap();
         let p = add(HOME, [-range * 0.5, 0.]);
@@ -1602,7 +1700,7 @@ fn varek_bot_cuts_against_a_rival_and_leaves_a_pool_over_a_formation() {
         d.players[0].roster.varek.refills = [4., 0.];
         d.players[0].roster.a.cd[C] = 4.;
         d.players[0].roster.a.cd[Q] = 4.;
-        assert!((attack_range(&d.players[0]) - 291.87).abs() < 0.001);
+        assert!((attack_range(&d.players[0]) - 335.6505).abs() < 0.001);
         let mut cuts = 0;
         for period in 0..78 {
             let cmd = Fight {

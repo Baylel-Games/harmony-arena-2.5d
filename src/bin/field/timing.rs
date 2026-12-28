@@ -41,7 +41,7 @@ impl Field {
             self.position = match drill {
                 Run => [HOME[0] - 322., HOME[1] + 36.],
                 Inferno => [
-                    meadow::TARGETS[1][0] - tempo::RANGED_REACH,
+                    meadow::TARGETS[1][0] - tempo::inferno::RANGE,
                     meadow::TARGETS[1][1],
                 ],
                 // Keep both the crown and the full flight clear of the

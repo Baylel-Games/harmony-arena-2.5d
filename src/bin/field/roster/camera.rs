@@ -109,6 +109,7 @@ impl BattleView {
             Saya => (1., 1.),
             Varek => (1.03, 0.94),
             Ghoul => (1.09, 0.96),
+            Boran => (0.91, 1.36),
         };
         let Some(old) = self.last.replace(pt(p, z)) else {
             return;
@@ -259,7 +260,11 @@ impl Field {
         let scale = base * (1. - amount * (800. / w.max(1.)).clamp(0.15, 1.28));
         // The ground ends at the outer lip. Never lead an attack into the
         // empty background when the caster is pressed against that lip.
-        let mut lane = tempo::court(2400.);
+        let mut lane = if hero == Scorch {
+            tempo::inferno::RANGE
+        } else {
+            tempo::court(2400.)
+        };
         for i in 0..2 {
             if axis[i].abs() > 1e-4 {
                 let edge = HOME[i] + meadow::LIMIT * axis[i].signum();
@@ -270,8 +275,8 @@ impl Field {
         let (s, c) = self.angle.sin_cos();
         let (squash, rise) = self.tilt.to_radians().sin_cos();
         let forward = [dot(axis, [c, -s]), dot(axis, [s, c]) * squash];
-        // Frame the first 24 metres of the lane, regardless of which dummy
-        // the cursor is now over. A down-screen cast needs more lead to
+        // Frame the released lane regardless of which dummy the cursor
+        // is now over. A down-screen cast needs more lead to
         // keep the target on the far side of the impact above the key bar.
         let center = self.focus();
         let origin = sub(self.position, center);
