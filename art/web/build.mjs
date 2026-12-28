@@ -73,6 +73,7 @@ for (const file of ["index.html", "favicon.svg"]) {
   fs.copyFileSync(path.join(here, file), path.join(out, file));
 }
 fs.cpSync(path.join(here, "menu"), path.join(out, "menu"), { recursive: true });
+fs.copyFileSync(path.join(root, "services/matchmaking/client/baylel-id.js"), path.join(out, "menu/baylel-id.js"));
 for (const hero of ["saya", "varek", "ghoul", "boran", "liora"]) {
   fs.copyFileSync(path.join(here, "..", hero + "_ui.png"), path.join(out, "menu", hero + ".png"));
 }

@@ -1,30 +1,14 @@
 // The Worker handles party membership and seat reservation. Gameplay stays
 // on the engine's ordered iroh connections, including mixed human/bot teams.
+import { baylelID } from "./baylel-id.js?v=id1";
 const $ = id => document.getElementById("q-" + id);
 const local = ["127.0.0.1", "localhost"].includes(location.hostname);
-const endpoint = (local ? "http://127.0.0.1:8787" : "https://match.baylel.games") + "/v1/afor";
+const id = baylelID({game:"afor",protocol:"43",
+  origin:local ? "http://" + location.hostname + ":8787" : "https://match.baylel.games"});
+const {request} = id;
 const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gates 3v3"};
 const sizes = {arena: 1, gates2: 2, gates3: 3};
-function identity() {
-  const key = "afor.anonymous.v1";
-  try {
-    let token = localStorage.getItem(key);
-    if (!token) { token = crypto.randomUUID(); localStorage.setItem(key, token); }
-    return token;
-  } catch { return crypto.randomUUID(); }
-}
-const token = identity();
 const defaultName = "Fighter" + crypto.randomUUID().slice(0,4);
-async function request(op, args = {}, keepalive = false) {
-  const response = await fetch(endpoint, {
-    method: "POST", cache: "no-store", credentials: "omit", keepalive,
-    headers: {"Content-Type":"application/json", Authorization:"Bearer " + token},
-    body: JSON.stringify({protocol:"43", op, ...args}), signal: AbortSignal.timeout(8500),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Queue unavailable");
-  return result;
-}
 
 export function matchmaking(start) {
   const dialog = document.getElementById("quick");
@@ -39,6 +23,78 @@ export function matchmaking(start) {
       "Matchmaking is unavailable. Try again shortly." : e.message;
   }
   function status(text) { $("status").textContent = text; }
+  let account = {}, preview, signingIn, profileReady = false;
+  function showIdentity() {
+    const signed = !!account.handle;
+    $("identity").hidden = !account.available && !signed;
+    $("who").textContent = signed ? "@" + account.handle : "Guest · This browser";
+    $("signin").hidden = signed || !!state?.party;
+    $("signout").hidden = !signed || !!state?.party;
+    $("review").hidden = !signed || !preview?.guest || !!state?.party;
+  }
+  async function loadIdentity() {
+    account = await id.refresh();
+    preview = account.handle ? await id.previewLink() : null;
+    showIdentity();
+  }
+  function review() {
+    const {guest,account:current} = preview;
+    const finalLevel = guest.level + (current?.level || 1) - 1;
+    $("source").textContent = guest.name + " · Lv " + guest.level;
+    $("target").textContent = "@" + account.handle + (current ? " · " + current.name + " · Lv " + current.level : " · New profile");
+    $("result").textContent = (current
+      ? "Combine completed matches. " + current.name + " will be level " + finalLevel + "."
+      : "Keep " + guest.name + " at level " + finalLevel + " with the same fighter.") +
+      " This permanently moves this guest save to Baylel ID.";
+    $("transfer").showModal();
+  }
+  $("review").onclick = review;
+  $("later").onclick = () => $("transfer").close();
+  $("confirm").onclick = () => {
+    $("transfer").close();
+    changeAccount("link");
+  };
+  $("signin").onclick = () => changeAccount("login");
+  $("signout").onclick = () => changeAccount("logout");
+  $("cancel-login").onclick = () => signingIn?.abort();
+  async function changeAccount(action) {
+    if (state?.match || state?.party || state?.state === "queued" || $("action").disabled) return;
+    pending(true);
+    let linked = false;
+    try {
+      if (action === "login") {
+        signingIn = new AbortController();
+        $("cancel-login").hidden = false;
+        $("cancel-login").disabled = false;
+        $("signin").hidden = true;
+        status("Finish signing in with Discord in the other window.");
+        await id.signIn(signingIn.signal);
+      } else if (action === "logout") await id.signOut();
+      else linked = (await id.linkGuest(preview)).linked;
+      profileReady = false;
+      await loadIdentity();
+      const profile = await request("profile");
+      $("name").value = defaultName;
+      apply(profile,"profile");
+      if (profile.me) $("hero").value = profile.me.hero;
+      if (!profile.match && !profile.party && profile.state !== "queued") {
+        if (linked) status("Progress linked · Level " + profile.me.level);
+        else if (action === "login" && preview?.guest) review();
+        else status(action === "logout" ? "Signed out · Playing as guest" : "Signed in with Discord");
+      }
+    } catch (e) {
+      if (e.changed) {
+        preview = await id.previewLink().catch(() => null);
+        if (preview?.guest) review();
+      }
+      status(e.name === "AbortError" ? "Sign-in cancelled." : errorMessage(e));
+    } finally {
+      signingIn = null;
+      $("cancel-login").hidden = true;
+      showIdentity();
+      pending(false);
+    }
+  }
   function modeHint() {
     for (const b of modes) {
       b.setAttribute("aria-pressed", String(mode === b.dataset.queue));
@@ -57,6 +113,7 @@ export function matchmaking(start) {
     return line;
   }
   function show(s) {
+    showIdentity();
     const queued = s.state === "queued";
     title.textContent = queued ? "Searching · " + labels[s.mode] : "Find a match";
     $("setup").hidden = queued;
@@ -126,9 +183,11 @@ export function matchmaking(start) {
   function apply(s, op) {
     const old = state;
     state = s;
+    if (op === "profile") profileReady = true;
     if (!s.match) {
+      if (preview && s.me) preview.account = s.me;
       if (old?.match) { stop("Match closed. Find another match when ready."); return; }
-      if (s.state === "new") return;
+      if (s.state === "new") { show(s); return; }
       if (op === "profile" && s.me) {
         $("name").value = s.me.name;
         if (s.party || s.state === "queued") $("hero").value = s.me.hero;
@@ -156,7 +215,10 @@ export function matchmaking(start) {
   // Serialise poll/offer/cancel to avoid applying a stale queue response
   // after a newer action. The generation also invalidates a closed dialog.
   function pending(value) {
-    for (const id of ["action", "create", "join", "leave", "save", "close"]) $(id).disabled = value;
+    $("close").disabled = value;
+    for (const key of ["action", "create", "join", "leave", "save", "signin", "signout", "review", "name", "hero"]) {
+      $(key).disabled = value || !profileReady;
+    }
   }
   function send(op, data = {}) {
     const serial = epoch;
@@ -167,6 +229,7 @@ export function matchmaking(start) {
       const interactive = !["poll","play","offer","finish"].includes(op);
       if (interactive) pending(true);
       try {
+        if (op === "profile") await loadIdentity();
         if (["queue","join","create","save"].includes(op)) {
           const s = await request("save", {hero:Number($("hero").value),name:$("name").value.trim()});
           if (epoch !== serial) return;
@@ -197,6 +260,7 @@ export function matchmaking(start) {
   function open(heroes, hero, twin, party) {
     if (dialog.open || started) return;
     ++epoch;
+    account = {}; preview = null; profileReady = false;
     state = null; cancel = false; outcome = null; errors = 0;
     roster = heroes;
     mode = party || twin ? "gates2" : "arena";
@@ -223,6 +287,7 @@ export function matchmaking(start) {
   };
   $("leave").onclick = () => send("leave");
   const close = () => {
+    if (signingIn) { signingIn.abort(); return; }
     if ($("close").disabled) return;
     if (state?.state === "queued") { send("cancel"); return; }
     if (state?.party) { status("Leave the party first, or stay to play with friends."); return; }

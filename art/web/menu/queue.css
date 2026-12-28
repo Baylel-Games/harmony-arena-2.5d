@@ -1,4 +1,4 @@
-#quick, #q-panel, #q-toggle {
+#quick, #q-panel, #q-toggle, #q-transfer {
   background: linear-gradient(160deg, #1d2841, #0d1329 42%, #090e20);
   color: #fff1d2;
   border: 1px solid #b98f54;
@@ -6,13 +6,13 @@
   font: 15px/1.35 system-ui, sans-serif;
   color-scheme: dark;
 }
-#quick, #q-panel {
+#quick, #q-panel, #q-transfer {
   width: min(94vw, 550px);
   max-height: 94dvh;
   overflow: auto;
   padding: clamp(14px, 3vmin, 26px);
 }
-#quick::backdrop { background: #020512cb; }
+#quick::backdrop, #q-transfer::backdrop { background: #020512cb; }
 #quick header, #q-group, #q-members > div, #q-roster > div > div {
   display: flex;
   align-items: center;
@@ -26,7 +26,7 @@
   color: #ffcf78;
 }
 #quick h2, #q-panel h2 { font-size: clamp(18px, 4vmin, 28px); margin: 8px 0 18px; }
-#quick button, #quick input, #quick select, #q-return {
+#quick button, #quick input, #quick select, #q-return, #q-transfer button {
   background: #141f36;
   border: 1px solid #405277;
   border-radius: 3px;
@@ -76,4 +76,28 @@
 @media (max-width: 460px) {
   #quick button, #quick input, #quick select, #quick .q-modes button { padding: 4px; font-size: 13px; }
   .q-profile, .q-modes, #q-party { gap: 5px; }
+}
+#q-identity, #q-transfer footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#q-identity { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #31425e; }
+#q-identity > div { flex: 1; min-width: 90px; overflow-wrap: anywhere; }
+#q-identity b { color: #ffcf78; }
+#q-who { display: block; color: #b4cde7; font-size: 13px; }
+#quick #q-identity button { min-height: 34px; font-size: 14px; }
+#quick #q-signin { background: #4752c4; color: #fff; border-color: #7983ef; }
+#quick #q-signin:hover { background: #5865ed; }
+#quick #q-review { color: #99eee2; border-color: #44897f; }
+#q-transfer { width: min(94vw,420px); }
+#q-transfer h2 { font: 20px AFScreen,monospace; color: #ffcf78; text-transform: uppercase; margin: 0 0 20px; }
+#q-transfer > div { color: #b4cde7; font-size: 13px; margin: 12px 0; }
+#q-transfer strong { display: block; font-size: 16px; color: #fff1d2; overflow-wrap: anywhere; }
+#q-transfer p { line-height: 1.5; margin: 18px 0; }
+#q-transfer footer { justify-content: flex-end; }
+#q-transfer button:hover { border-color: #ffcf78; }
+#q-transfer #q-confirm { background: #ffcf78; color: #171828; font-weight: bold; }
+@media (max-height: 620px) {
+  #quick { padding: 12px 18px; }
+  #quick h2 { margin: 3px 0 8px; }
+  #quick #q-identity { margin-bottom: 6px; padding-bottom: 6px; }
+  #quick .q-profile, #quick .q-modes, #quick #q-party { margin-bottom: 8px; }
+  #quick #q-hint, #quick #q-status { margin: 6px 0; }
 }

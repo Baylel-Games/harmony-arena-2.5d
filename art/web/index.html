@@ -8,8 +8,8 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=quick43">
-<link rel="stylesheet" href="./menu/queue.css?v=quick43">
+<link rel="stylesheet" href="./menu/menu.css?v=id1">
+<link rel="stylesheet" href="./menu/queue.css?v=id1">
 </head>
 <body>
 <canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
@@ -108,6 +108,13 @@
   <header><span>AFOR &nbsp; / &nbsp; Online</span><button id="q-close" aria-label="Close matchmaking">×</button></header>
   <h2 id="queue-title">Find a match</h2>
   <div id="q-setup">
+    <div id="q-identity" hidden>
+      <div><b>Baylel ID</b><span id="q-who"></span></div>
+      <button id="q-signin" hidden>Sign in with Discord</button>
+      <button id="q-cancel-login" hidden>Cancel sign-in</button>
+      <button id="q-review" hidden>Link guest progress</button>
+      <button id="q-signout" hidden>Sign out</button>
+    </div>
     <div class="q-profile">
       <label>Player name<input id="q-name" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
       <label>Fighter<select id="q-hero"></select></label>
@@ -131,6 +138,16 @@
   <p id="q-status" role="status"></p>
   <button id="q-action">Find match</button>
 </dialog>
+<dialog id="q-transfer" aria-labelledby="q-transfer-title">
+  <h2 id="q-transfer-title">Link guest progress?</h2>
+  <div>Guest on this browser<strong id="q-source"></strong></div>
+  <div>Baylel ID via Discord<strong id="q-target"></strong></div>
+  <p id="q-result"></p>
+  <footer>
+    <button id="q-later" autofocus>Keep separate</button>
+    <button id="q-confirm">Link progress</button>
+  </footer>
+</dialog>
 <section id="q-overlay" hidden aria-label="Match roster">
   <button id="q-toggle" hidden>Players</button>
   <div id="q-panel">
@@ -142,7 +159,7 @@
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=quick43";
+  import { menu } from "./menu/menu.js?v=id1";
   window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");

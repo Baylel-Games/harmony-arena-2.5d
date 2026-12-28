@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { games, chooseTeams, assign } from "./rules.mjs";
+import { hash, identity } from "./identity.mjs";
+export { IdentityDirectory } from "./identity.mjs";
 
 const SECOND = 1000, MINUTE = 60 * SECOND;
 const ttl = 22 * SECOND;
@@ -15,6 +17,7 @@ export class GamePool extends DurableObject {
     this.sql = ctx.storage.sql;
     ctx.blockConcurrencyWhile(async () => {
       this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS retired_guests(id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS players(
           id TEXT PRIMARY KEY, name TEXT NOT NULL, hero INTEGER NOT NULL,
           completed INTEGER NOT NULL DEFAULT 0, party TEXT, joined INTEGER,
@@ -69,6 +72,40 @@ export class GamePool extends DurableObject {
     }
   }
 
+  // Both player rows live in this game's object. The client never supplies
+  // account keys or XP. The retired guest key cannot access either save.
+  transfer(gameId, protocol, account, guest, op, review) {
+    if (games[gameId]?.protocol !== protocol) return fail("Please update the game.");
+    return this.ctx.storage.transactionSync(() => {
+      const now = Date.now();
+      this.expire(now);
+      const source = this.player(guest);
+      const target = this.player(account);
+      const snapshot = {
+        guest:source ? publicPlayer(source) : null,
+        account:target ? publicPlayer(target) : null,
+      };
+      if (op === "previewLink") return snapshot;
+      if (!source) return fail("Guest progress has already moved or is unavailable.");
+      if ([source,target].some(p=>p && (p.mode || p.match || p.party))) {
+        return fail("Leave your party, queue or match before linking progress.");
+      }
+      // Compare both saves inside the same transaction as the transfer.
+      // Never use any client-provided totals to award progress.
+      if (JSON.stringify(review) !== JSON.stringify(snapshot)) {
+        return {error:"Progress changed. Review the current saves before linking.", changed:true};
+      }
+      if (target) {
+        this.sql.exec("UPDATE players SET completed=completed+?,seen=? WHERE id=?",source.completed,now,account);
+        this.sql.exec("DELETE FROM players WHERE id=?",guest);
+      } else {
+        this.sql.exec("UPDATE players SET id=?,seen=? WHERE id=?",account,now,guest);
+      }
+      this.sql.exec("INSERT INTO retired_guests VALUES(?)",guest);
+      return {linked:true, me:publicPlayer(this.player(account))};
+    });
+  }
+
   async command(gameId, id, body) {
     const game = games[gameId];
     if (!game || body.protocol !== game.protocol) return fail("Please update the game.");
@@ -106,6 +143,9 @@ export class GamePool extends DurableObject {
     const op = b.op;
     this.expire(now);
     let p = this.player(id);
+    if (!p && this.row("SELECT 1 FROM retired_guests WHERE id=?",id)) {
+      return {error:"Guest progress was transferred. Reopen your profile.",retired:true};
+    }
     if (!p && !["profile","save"].includes(op)) return fail("Open your player profile first.");
     if (op === "save") {
       if (typeof b.name !== "string" || !/^[\p{L}\p{N}][\p{L}\p{N}_ -]{1,15}$/u.test(b.name.trim()) ||
@@ -235,26 +275,44 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
     const local = ["127.0.0.1", "localhost"].includes(url.hostname);
+    const auth = identity(request,env,local);
+    if (auth.callback) return auth.complete();
+    const idRoute = url.pathname.startsWith("/id/");
     const game = /^\/v1\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
-    if (!game || !Object.hasOwn(games, game)) return new Response(null, {status:404});
-    const allowed = env.ORIGINS.split(",").includes(origin) ||
-      (local && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin));
-    if (!allowed) return new Response(null, {status:403});
+    if (!idRoute && (!game || !Object.hasOwn(games, game))) return new Response(null,{status:404});
+    const allowed = origin && (env.ORIGINS.split(",").includes(origin) ||
+      (local && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)));
+    if (!allowed) return new Response(null,{status:403});
     const headers = {
       "access-control-allow-origin":origin, "vary":"Origin", "cache-control":"no-store",
+      "access-control-allow-credentials":"true",
       "access-control-allow-methods":"POST, OPTIONS", "access-control-max-age":"600",
-      "access-control-allow-headers":"authorization, content-type",
+      "access-control-allow-headers":"authorization, content-type, x-baylel-session",
     };
-    if (request.method === "OPTIONS") return new Response(null, {status:204, headers});
+    if (request.method === "OPTIONS") return new Response(null,{status:204, headers});
     if (request.method !== "POST") return new Response(null,{status:405,headers});
-    const key = request.headers.get("Authorization")?.slice(7);
-    if (!request.headers.get("Authorization")?.startsWith("Bearer ") || !uuid.test(key)) return new Response(null,{status:401,headers});
+    if (idRoute) return auth.api(headers);
+
     const body = await parse(request);
-    if (!body || !verbs.has(body.op)) return new Response(null,{status:400,headers});
-    // Browser-generated anonymous credential. Only the digest enters storage.
-    const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(game + "/" + key));
-    const id = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2,"0")).join("");
-    const result = await env.MATCHES.getByName("game/" + game).command(game,id,body);
+    const transfer = ["previewLink","linkGuest"].includes(body?.op);
+    if (!body || !(transfer || verbs.has(body.op))) return new Response(null,{status:400,headers});
+    const key = request.headers.get("Authorization");
+    const guest = key?.startsWith("Bearer ") && uuid.test(key.slice(7))
+      ? await hash(game + "/" + key.slice(7)) : null;
+    // A session tag binds a tab to the identity it displayed. An expired
+    // session or a different login in another tab must never fall back to a
+    // guest save or accidentally merge into a different Discord account.
+    const tag = request.headers.get("X-Baylel-Session");
+    const session = tag && await auth.current();
+    if ((tag !== null && (!session || session.tag !== tag)) ||
+        (transfer && !(session && guest)) || (!session && !guest) || (session && key && !transfer)) {
+      return Response.json({error:"Session changed. Reopen your profile."},{headers,status:401});
+    }
+    const pool = env.MATCHES.getByName("game/" + game);
+    const id = session ? await hash("baylel-id/" + game + "/" + session.account) : guest;
+    const result = transfer
+      ? await pool.transfer(game,body.protocol,id,guest,body.op,body.review)
+      : await pool.command(game,id,body);
     return Response.json(result, {headers, status:result.error ? 409 : 200});
   },
 };

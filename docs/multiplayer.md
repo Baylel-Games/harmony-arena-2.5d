@@ -4,7 +4,7 @@
 
 ## Tarayıcıda eşleştirme
 
-1. **Party & profile** ile adını ve kahramanını seç. **Save** ile kaydet. Aynı tarayıcı profilini ve siteyi kullandığın sürece seviyen korunur. Site verilerini silersen oyuncu kimliğini kaybedersin.
+1. **Party & profile** ile adını ve kahramanını seç. **Save** ile kaydet. Misafir olarak hemen oynayabilirsin. Misafir kaydın bu tarayıcıya bağlıdır. Başka bir cihazdan devam etmek için **Sign in with Discord** ile Baylel ID’ye giriş yap. İki kaydı inceleyip **Link progress** ile misafir kaydını kalıcı olarak taşı veya **Keep separate** ile ayrı tut. Mevcut hesabında adın ve kahramanın korunur, tamamlanmış maç sayıları toplanır. Bağlamayı daha sonra **Link guest progress** ile de yapabilirsin. **Sign out** ile bu tarayıcıda tekrar misafir olarak oynarsın.
 2. Arkadaşlarınla aynı takımda oynamak için **Create party** ile grup kur. **Copy code** ile aldığın 10 karakterlik kodu paylaş. Arkadaşların kodu girip **Join** ile katılsın. Grup üyeleri farklı kahramanlar seçmeli. Grup özel oda açmaz.
 3. Tek başınaysan veya grup lideriysen **Find match** ile aramayı başlat. Arena’da iki gerçek oyuncu karşılaşır. Twin Gates’te 2’ye 2 için en fazla iki, 3’e 3 için en fazla üç kişi aynı grupta olabilir. Grup üyelerinden biri aramayı iptal ederse tüm grup kuyruktan çıkar.
 4. Uyumluluk koşullarını sağlayan tam kadro hazırsa maç hemen başlar. Twin Gates’te en az iki gerçek oyuncu varsa ilk oyuncunun 20 saniyelik bekleme süresinin ardından eksikleri botlar tamamlar. Örneğin 2’ye 2 için üç, 3’e 3 için beş oyuncu varsa bir bot eklenir. İki arkadaş tek grup olarak beklerse karşı takımın tamamı bot olabilir.

@@ -1,6 +1,6 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
-import { matchmaking } from "./queue.js?v=quick43";
+import { matchmaking } from "./queue.js?v=id1";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
 const find = (selector) => root.querySelector(selector);

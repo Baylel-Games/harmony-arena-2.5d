@@ -6,15 +6,24 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": {
-    "enabled": true,
-    "head_sampling_rate": 0.05,
-    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+    // Keep OAuth callback query parameters out of invocation logs and traces.
+    "enabled": false
   },
+  "ratelimits": [
+    { "name": "LOGIN_LIMIT", "namespace_id": "91702", "simple": { "limit": 12, "period": 60 } }
+  ],
   "vars": {
+    "DISCORD_REDIRECT_URI": "https://match.baylel.games/id/discord/callback",
     "ORIGINS": "https://baylel.games,https://www.baylel.games"
   },
   "durable_objects": {
-    "bindings": [{ "name": "MATCHES", "class_name": "GamePool" }]
+    "bindings": [
+      { "name": "MATCHES", "class_name": "GamePool" },
+      { "name": "IDENTITIES", "class_name": "IdentityDirectory" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GamePool"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GamePool"] },
+    { "tag": "v2", "new_sqlite_classes": ["IdentityDirectory"] }
+  ]
 }
