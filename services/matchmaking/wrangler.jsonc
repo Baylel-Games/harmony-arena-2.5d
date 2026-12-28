@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "baylel-matchmaking",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.05,
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "vars": {
+    "ORIGINS": "https://baylel.games,https://www.baylel.games"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "MATCHES", "class_name": "GamePool" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GamePool"] }]
+}

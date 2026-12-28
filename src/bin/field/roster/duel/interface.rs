@@ -84,6 +84,7 @@ pub(super) fn button(
 }
 impl Game {
     pub(super) fn entry_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        if cfg!(target_arch = "wasm32") { return; }
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         if self.solo.roster.picking {
@@ -193,6 +194,7 @@ impl Game {
         }
     }
     pub(super) fn room_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) { return; }
         if self.room.as_ref().is_some_and(|r| r.party.is_some()) {
             self.lobby_ui(ui, input);
             return;
@@ -624,13 +626,13 @@ impl Game {
             && matches!(d.phase, Phase::Ready(_) | Phase::Live(_))
         {
             ui.label(17., h - 20., 1., COOL, "ESC  MENU");
-            if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
+            if w > 730. && self.room.as_ref().is_some_and(|r| r.quick_humans.is_none() && r.hosting_match()) {
                 ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
             } else if w > 750. {
                 let keys = if w >= 850. {
-                    "F1-F6/7-9/N/B  HERO"
+                    "F1-F6/7-9/N/B/L  HERO"
                 } else {
-                    "F1-F6/7-9/N/B"
+                    "F1-F6/7-9/N/B/L"
                 };
                 ui.label(88., h - 20., 1., BONE, keys);
             }

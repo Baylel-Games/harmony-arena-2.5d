@@ -291,7 +291,7 @@ impl Game {
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         let y = (h * 0.5).floor();
-        let host = self.room.as_ref().is_some_and(|r| r.hosting_match());
+        let host = self.room.as_ref().is_some_and(|r| r.quick_humans.is_none() && r.hosting_match());
         let active = matches!(d.phase, Phase::Live(_) | Phase::Ready(_));
         if !self.preview && active {
             aim(

@@ -8,7 +8,8 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=roster12">
+<link rel="stylesheet" href="./menu/menu.css?v=quick43">
+<link rel="stylesheet" href="./menu/queue.css?v=quick43">
 </head>
 <body>
 <canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
@@ -22,20 +23,20 @@
   <div class="maps">
     <div class="map arena" role="group" aria-label="Arena">
       <button data-path="online">
-        <span class="landscape"><strong>Arena</strong><span>1v1 <i class="sigil"></i> Free for all</span></span>
-        <span class="path">Create lobby</span>
+        <span class="landscape"><strong>Arena</strong><span>1v1</span></span>
+        <span class="path">Find match</span>
       </button>
       <button data-path="solo" class="path">Practice</button>
     </div>
     <div class="map siege" role="group" aria-label="Twin Gates">
       <button data-path="online">
-        <span class="landscape"><strong>Twin Gates</strong><span>1v1 <i class="sigil"></i> 2v2 <i class="sigil"></i> 3v3</span></span>
-        <span class="path">Create lobby</span>
+        <span class="landscape"><strong>Twin Gates</strong><span>2v2 <i class="sigil"></i> 3v3</span></span>
+        <span class="path">Find match</span>
       </button>
       <button data-path="solo" class="path">Vs bots</button>
     </div>
   </div>
-  <button class="launch join" data-action="join"><i class="sigil"></i>Join with code <kbd>F8</kbd></button>
+  <button class="launch join" id="party-menu"><i class="sigil"></i>Party &amp; profile</button>
 </section>
 <section class="stage hall" aria-label="Fighter selection" data-key="hall" hidden>
   <div class="art"></div>
@@ -98,15 +99,50 @@
     <button id="close" aria-label="Close menu">×</button>
     <div class="between">AFOR</div>
     <button id="switch"><span>Modes</span><span id="map"></span></button>
-    <button data-action="host">Create lobby <kbd>F7</kbd></button>
-    <button data-action="join">Join code <kbd>F8</kbd></button>
+    <button id="party-options">Party &amp; profile</button>
     <button data-action="trailer">Trailer <kbd>F10</kbd></button>
     <button data-action="audio">Audio settings <i class="arr"></i></button>
   </dialog>
 </main>
+<dialog id="quick" aria-labelledby="queue-title">
+  <header><span>AFOR &nbsp; / &nbsp; Online</span><button id="q-close" aria-label="Close matchmaking">×</button></header>
+  <h2 id="queue-title">Find a match</h2>
+  <div id="q-setup">
+    <div class="q-profile">
+      <label>Player name<input id="q-name" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+      <label>Fighter<select id="q-hero"></select></label>
+      <strong id="q-level">Lv 1</strong>
+      <button id="q-save" aria-label="Save profile">Save</button>
+    </div>
+    <div class="q-modes" role="group" aria-label="Match type">
+      <button data-queue="arena">Arena <b>1v1</b></button>
+      <button data-queue="gates2">Twin Gates <b>2v2</b></button>
+      <button data-queue="gates3">Twin Gates <b>3v3</b></button>
+    </div>
+    <div id="q-party">
+      <button id="q-create">Create party</button><input id="q-code" maxlength="10" aria-label="Party code" placeholder="Party code" autocomplete="off" spellcheck="false"><button id="q-join">Join</button>
+    </div>
+  </div>
+  <div id="q-group" hidden>
+    <button id="q-copy" title="Copy party code"></button><button id="q-leave">Leave party</button>
+  </div>
+  <div id="q-members"></div>
+  <p id="q-hint"></p>
+  <p id="q-status" role="status"></p>
+  <button id="q-action">Find match</button>
+</dialog>
+<section id="q-overlay" hidden aria-label="Match roster">
+  <button id="q-toggle" hidden>Players</button>
+  <div id="q-panel">
+    <h2 id="q-title"></h2>
+    <div id="q-roster"></div>
+    <p id="q-message" role="status"></p>
+    <button id="q-return">Cancel</button>
+  </div>
+</section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=roster12";
+  import { menu } from "./menu/menu.js?v=quick43";
   window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");

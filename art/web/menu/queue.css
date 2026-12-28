@@ -1,0 +1,79 @@
+#quick, #q-panel, #q-toggle {
+  background: linear-gradient(160deg, #1d2841, #0d1329 42%, #090e20);
+  color: #fff1d2;
+  border: 1px solid #b98f54;
+  box-shadow: 0 0 0 4px #0a0d19, 0 12px 50px #010519a6;
+  font: 15px/1.35 system-ui, sans-serif;
+  color-scheme: dark;
+}
+#quick, #q-panel {
+  width: min(94vw, 550px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(14px, 3vmin, 26px);
+}
+#quick::backdrop { background: #020512cb; }
+#quick header, #q-group, #q-members > div, #q-roster > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#quick header, #quick h2, #q-panel h2, #q-action, #q-return {
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  font-family: AFScreen, monospace;
+  color: #ffcf78;
+}
+#quick h2, #q-panel h2 { font-size: clamp(18px, 4vmin, 28px); margin: 8px 0 18px; }
+#quick button, #quick input, #quick select, #q-return {
+  background: #141f36;
+  border: 1px solid #405277;
+  border-radius: 3px;
+  min-height: 40px;
+  padding: 6px 11px;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+#quick #q-close { font-size: 24px; padding: 0 10px; min-height: 32px; border: 0; background: none; }
+#quick button:hover, #q-panel button:hover { border-color: #ffcf78; }
+#quick button:disabled, #q-return:disabled { opacity: .52; cursor: default; }
+#quick :focus-visible, #q-overlay button:focus-visible { outline: 2px solid #96ffed; outline-offset: 3px; }
+.q-profile, .q-modes, #q-party, #q-roster { display: grid; align-items: center; gap: 9px; margin-bottom: 14px; }
+.q-profile { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto auto; color: #b4cde7; font-size: 13px; }
+#quick input, #quick select { width: 100%; background: #080e21; color: white; font-size: 15px; }
+.q-profile input, .q-profile select { display: block; margin-top: 5px; }
+#quick #q-save { align-self: end; }
+#q-level { color: #8af9e2; white-space: nowrap; align-self: end; line-height: 40px; }
+.q-modes { grid-template-columns: repeat(3, 1fr); }
+#quick .q-modes button { font-size: 14px; line-height: 1.6; }
+.q-modes b { display: block; font-size: 18px; }
+#quick button[aria-pressed=true] { border-color: #70ebd5; background: #104153; color: #abfff1; }
+#q-party { grid-template-columns: auto 1fr auto; }
+#q-code { text-transform: uppercase; }
+#q-hint, #q-status, #q-message { margin: 11px 0; color: #b4cde7; font-size: 14px; }
+#q-status, #q-message { color: #97f9e4; }
+#q-members > div, #q-roster > div > div { padding: 8px 0; border-bottom: 1px solid #31425e; }
+#q-members span, #q-roster span { color: #b4cde7; font-size: 12px; }
+#quick #q-action, #q-panel #q-return {
+  width: 100%;
+  background: #ffcf78;
+  color: #171828;
+  padding: 12px;
+  font: 17px AFScreen, monospace;
+  margin-top: 5px;
+}
+#q-overlay { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+#q-panel, #q-toggle { position: absolute; pointer-events: auto; }
+#q-toggle { left: 50%; top: 14%; transform: translateX(-50%); padding: 4px 11px; font-size: 12px; }
+#q-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+#q-overlay:has(#q-toggle[hidden]) { background: #030715c9; pointer-events: auto; }
+#q-roster { grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+#q-roster > div > div { display: grid; overflow-wrap: anywhere; }
+#q-roster h3 { margin: 0; color: #99eee2; }
+#q-roster > div + div h3 { color: #ffb59c; }
+@media (max-width: 460px) {
+  #quick button, #quick input, #quick select, #quick .q-modes button { padding: 4px; font-size: 13px; }
+  .q-profile, .q-modes, #q-party { gap: 5px; }
+}

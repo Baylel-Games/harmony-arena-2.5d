@@ -2,9 +2,9 @@
 
 [Tarayıcıda oyna](https://baylel.games/afor) · [Kontroller ve davetler](https://baylel.games/games/afor/)
 
-Bu kılavuz depodaki masaüstü ve tarayıcı sürümlerini anlatır. İki sürüm aynı on iki kahramanı ve kısayolları kullanır. Birlikte oynamak için aynı sürümden oluşturulmuş paketleri kullan. Canlı site henüz bu güncellemeyi içermeyebilir.
+Bu kılavuz depodaki masaüstü ve tarayıcı sürümlerini anlatır. Her iki sürümde de aynı on iki kahraman var. Çevrim içi oyun için herkes aynı platformu ve sürümü kullanmalı. Canlı site henüz bu güncellemeyi içermeyebilir.
 
-Tarayıcıda oynamak için WebGPU destekli bir masaüstü tarayıcısı, klavye ve fare gerekir. Bağlantı iroh aktarıcısından geçer. F7 ile lobi aç, iki kişi için **SET 1V1** seç ve F7’ye tekrar basarak davet bağlantısını kopyala. Daveti yalnızca arkadaşlarınla paylaş. Arkadaşın bağlantıyı açabilir veya F8 ile lobi kodunu girebilir. Misafir Enter ile hazır olur, ardından kurucu Enter ile başlatır.
+Tarayıcıda oynamak için WebGPU destekli bir masaüstü tarayıcısı, klavye ve fare gerekir. **Find match** ile Arena’da 1’e 1 veya Twin Gates’te 2’ye 2 ve 3’e 3 maç ara. **Party & profile** ile adını kaydet, grup oluştur veya arkadaşının grup koduyla katıl. Grup aynı takımda oynar. Twin Gates’te en az iki kişi varsa 20 saniye sonra boş yerleri botlar doldurur. [Eşleştirme ve oyuncu seviyesi](docs/multiplayer.md)
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
@@ -14,7 +14,7 @@ Seçim ekranında **1–9** tuşları sırasıyla Kumbaba, Scorch, Abar’aku, C
 
 Seçim ekranı **Varek** ile açılır. Antrenman için `--scene varek`, Arena’da Colossus’a karşı oynamak için `--scene varek-bot`, Twin Gates için `--scene varek-gates` kullan.
 
-**Silver Storm** masaüstünde ve tarayıcıda Arena, Twin Gates ve antrenmanda oynanabilir. Çevrim içi lobide de **B** ile seçebilirsin.
+**Silver Storm** masaüstünde ve tarayıcıda Arena, Twin Gates ve antrenmanda oynanabilir. Masaüstü lobisinde de **B** ile seçebilirsin.
 
 Windows’ta `AFOR-Boran.exe` ile Colossus’a karşı bir Arena maçı açabilirsin. `AFOR.exe` ile doğrudan antrenman için `--scene boran-arena`, Twin Gates’te 1v1 için `--scene boran-gates`, 3v3 için `--scene siege-3v3-boran` kullan. [Animasyonlar ve sahne komutları](art/boran/README.md)
 
@@ -32,17 +32,17 @@ python art/web/notices.py
 node art/web/serve.mjs
 ```
 
-`http://127.0.0.1:8787/` adresini aç. Yayın için `out/web` içeriğini HTTPS üzerinde aynı klasör yapısıyla sun. Tüm parçalar ve `pkg/snippets` gereklidir.
+`http://127.0.0.1:8080/` adresini aç. Çevrim içi oyun için [eşleştirme servisini](services/matchmaking/README.md) ayrı bir terminalde 8787 numaralı bağlantı noktasında çalıştır. Yayın için `out/web` içeriğini HTTPS üzerinde aynı klasör yapısıyla sun. Tüm parçalar ve `pkg/snippets` gereklidir.
 
 ## Oyun
 
-Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Aynı kodla lobiye girip **Arena’da üç veya dört kişi herkes herkese**, iki koridorlu **Twin Gates’te 2’ye 2 veya 3’e 3** oynayabilirsiniz. İki haritada da çevrim içi 1’e 1 seçeneği var. Kahramanları antrenmanda ve iki haritada da bota karşı deneyebilirsin.
+Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Masaüstü sürümünde aynı kodla lobiye girip **Arena’da üç veya dört kişi herkes herkese**, iki koridorlu **Twin Gates’te 2’ye 2 veya 3’e 3** oynayabilirsiniz. İki haritada da çevrim içi 1’e 1 seçeneği var. Kahramanları antrenmanda ve iki haritada da bota karşı deneyebilirsin.
 
 [Hızlı başlangıç](art/windows/BASLA.txt) · [Kahramanlar ve kontroller](docs/oynanis.md) · [Twin Gates](docs/twin-gates.md) · [Çevrim içi oyun](docs/multiplayer.md)
 
 ![Twin Gates’in iki koridoru, üç köprüsü ve iki üssü](preview/Harmony-Arena-Twin-Gates.png)
 
-## Arkadaşlarınla oyna
+## Masaüstünde arkadaşlarınla oyna
 
 Çevrim içi maç için herkes aynı yerel sürümü kullanmalı. Kurucu oyunu açtıktan sonra yeni bir lobi oluşturup kodu paylaşmalı. Önceki sürümlerin davetleri geçersizdir.
 

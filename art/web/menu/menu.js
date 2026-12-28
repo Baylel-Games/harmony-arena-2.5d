@@ -1,5 +1,6 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
+import { matchmaking } from "./queue.js?v=quick43";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
 const find = (selector) => root.querySelector(selector);
@@ -44,10 +45,10 @@ let pending = null,
 
 // A fast sweep across the roster should only wake the most recent statue.
 // A request to enter the game is final until Rust hands control back.
-function send(intent) {
+function send(intent, lineup) {
   if (!active || leaving) return;
-  pending = JSON.stringify({ intent, hero, twin, bot });
-  if (["play", "team", "host", "join", "audio", "trailer"].includes(intent)) {
+  pending = JSON.stringify({ intent, hero, twin, bot, lineup });
+  if (["play", "team", "quick", "audio", "trailer"].includes(intent)) {
     leaving = true;
     options.close();
     if (intent !== "audio") screen = "modes";
@@ -164,7 +165,7 @@ function renderMode() {
   find("#bot").hidden = !(twin && solo);
   find("#bot").textContent = "Bot / " + heroes[bot].name;
   find(".team").hidden = !(twin && solo);
-  find(".forward span").textContent = solo ? (twin ? "1v1 bot" : "Practice") : "Create lobby";
+  find(".forward span").textContent = solo ? (twin ? "1v1 bot" : "Practice") : "Find match";
   for (const choice of root.querySelectorAll("[data-path]")) {
     const selected = !!choice.closest(".siege") === twin && (choice.dataset.path === "solo") === solo;
     choice.classList.toggle("selected", selected);
@@ -177,8 +178,21 @@ function selectPath(siege, local) {
   renderMode();
 }
 
+const queue = matchmaking(lineup => {
+  options.close();
+  solo = false;
+  twin = lineup.heroes.length > 2;
+  choose(lineup.heroes[lineup.seat], false);
+  send("quick", lineup);
+});
+function openParty() {
+  options.close();
+  queue.open(heroes, hero, twin, true);
+}
+find("#party-menu").onclick = find("#party-options").onclick = openParty;
 function launch() {
-  send(solo ? "play" : "host");
+  if (solo) send("play");
+  else queue.open(heroes, hero, twin, false);
 }
 
 function changeBot() {
@@ -247,9 +261,9 @@ root.addEventListener("click", (event) => {
   if (event.detail && active && !options.open) root.focus({ preventScroll: true });
 });
 
-const shortcuts = { F7: "host", F8: "join", F10: "trailer", KeyM: "mute" };
+const shortcuts = { F10: "trailer", KeyM: "mute" };
 document.addEventListener("keydown", (e) => {
-  if (!active || leaving || e.metaKey || e.altKey || e.ctrlKey || e.defaultPrevented) return;
+  if (queue.busy() || !active || leaving || e.metaKey || e.altKey || e.ctrlKey || e.defaultPrevented) return;
   const code = e.code;
   const arrow = code === "ArrowLeft" || code === "ArrowRight";
   if (e.repeat && !arrow) {
@@ -327,6 +341,8 @@ for (const section of root.querySelectorAll(".stage")) {
 // Called by session/web_menu.rs. Never synthesize key or mouse events, and
 // never let a hidden canvas receive a character pick as a combat action.
 export const menu = {
+  quick: queue.event,
+  quickCancel: queue.takeCancel,
   warmup() {
     // Fetch the remaining scene and poses alongside the much larger WASM
     // download, so a new selection doesn't briefly show an empty plinth.
@@ -373,7 +389,7 @@ export const menu = {
     find("#load").hidden = true;
     find(".start .launch").hidden = false;
     if (!active) {
-      if (hero == null) screen = "modes"; // Direct invite
+      if (hero == null) screen = "modes";
       if (screen === "modes") showAbilities(false, false);
       canvas.focus({ preventScroll: true });
       return;
@@ -383,6 +399,7 @@ export const menu = {
     choose(selection, false);
     renderMode();
     renderStage();
+    queue.returned();
   },
   take() {
     const cmd = pending;

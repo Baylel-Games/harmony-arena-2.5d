@@ -2,9 +2,19 @@
 
 [Kurulum](../README.md) · [Kaynak kodu](../src/bin/field/roster/duel) · [Darbe testleri](../src/bin/field/roster/duel/impact_tests.rs)
 
-## Kodu paylaş ve katıl
+## Tarayıcıda eşleştirme
 
-Masaüstü ve tarayıcı oyuncuları aynı oyun sürümünü kullanarak Arena ve Twin Gates’te birlikte oynayabilir. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’e basıp 12 karakterlik kodu yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Eski bir davet kodunuz varsa kurucu yeni bir lobi açıp kodunu paylaşmalı.
+1. **Party & profile** ile adını ve kahramanını seç. **Save** ile kaydet. Aynı tarayıcı profilini ve siteyi kullandığın sürece seviyen korunur. Site verilerini silersen oyuncu kimliğini kaybedersin.
+2. Arkadaşlarınla aynı takımda oynamak için **Create party** ile grup kur. **Copy code** ile aldığın 10 karakterlik kodu paylaş. Arkadaşların kodu girip **Join** ile katılsın. Grup üyeleri farklı kahramanlar seçmeli. Grup özel oda açmaz.
+3. Tek başınaysan veya grup lideriysen **Find match** ile aramayı başlat. Arena’da iki gerçek oyuncu karşılaşır. Twin Gates’te 2’ye 2 için en fazla iki, 3’e 3 için en fazla üç kişi aynı grupta olabilir. Grup üyelerinden biri aramayı iptal ederse tüm grup kuyruktan çıkar.
+4. Uyumluluk koşullarını sağlayan tam kadro hazırsa maç hemen başlar. Twin Gates’te en az iki gerçek oyuncu varsa ilk oyuncunun 20 saniyelik bekleme süresinin ardından eksikleri botlar tamamlar. Örneğin 2’ye 2 için üç, 3’e 3 için beş oyuncu varsa bir bot eklenir. İki arkadaş tek grup olarak beklerse karşı takımın tamamı bot olabilir.
+5. Maç sırasında **Players** ile takımları gör, **F9** ile ayrıl. Oyuncu seviyesi 1’den başlar. Tüm gerçek oyuncular aynı maç sonucunu doğruladığında herkes bir seviye kazanır. Erken ayrılma veya sonuçların uyuşmaması hâlinde seviye verilmez. Twin Gates’te kahraman seviyesi her maçta yeniden başlar.
+
+[Eşleştirme servisi](../services/matchmaking/README.md) grupları ve takımları yönetir. Oyun verisi iroh üzerinden iletilir. Aşağıdaki lobi ve davet adımları masaüstü sürümü içindir.
+
+## Masaüstünde kodu paylaş ve katıl
+
+Masaüstü oyuncuları aynı oyun sürümünü kullanarak Arena ve Twin Gates’te birlikte oynayabilir. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’e basıp 12 karakterlik kodu yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Eski bir davet kodunuz varsa kurucu yeni bir lobi açıp kodunu paylaşmalı.
 
 | Lobide | İşlem |
 |---|---|
@@ -52,7 +62,7 @@ Tahmin sınırı 1’e 1 için 20, üç, dört ve altı kişilik maçlarda 32 ko
 
 [Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/43`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
 
-[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/43`. Her iki platformda da uzun davetlerin başında Arena için `HA43-`, Twin Gates için `TG44-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
+[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/43`. Masaüstünde uzun davetlerin başında Arena için `HA43-`, Twin Gates için `TG44-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 

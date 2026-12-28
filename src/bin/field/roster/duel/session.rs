@@ -58,6 +58,11 @@ pub(super) struct Room {
     pub error: Option<&'static str>,
     pub link: Option<Link>,
     pub party: Option<Party>,
+    pub quick_humans: Option<u8>,
+    #[cfg(target_arch = "wasm32")]
+    pub quick_started: bool,
+    #[cfg(target_arch = "wasm32")]
+    pub quick_done: bool,
     pub route: Option<Route>,
     pub issued: Option<web_time::Instant>,
 }
@@ -80,6 +85,11 @@ impl Room {
             error: None,
             link: None,
             party: None,
+            quick_humans: None,
+            #[cfg(target_arch = "wasm32")]
+            quick_started: false,
+            #[cfg(target_arch = "wasm32")]
+            quick_done: false,
             route: None,
             issued: None,
         }
@@ -441,7 +451,7 @@ impl Game {
             picker,
             room: self.room.is_some(),
             online: self.room.as_ref().is_some_and(|r| !r.offline),
-            hosting: self.room.as_ref().is_some_and(Room::hosting_match),
+            hosting: self.room.as_ref().is_some_and(|r| r.quick_humans.is_none() && r.hosting_match()),
         }
     }
 
@@ -543,6 +553,11 @@ impl Game {
         Ok(())
     }
     fn leave(&mut self, scene: &mut Scene) {
+        #[cfg(target_arch = "wasm32")]
+        if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) {
+            web_menu::quick("left", "");
+            self.settings.close();
+        }
         // Keep the latest choice when reselecting a bot after a hero swap.
         if self.room.as_ref().is_some_and(|r| r.offline) {
             if let Some((hero, _)) = self.local_match() {
@@ -831,6 +846,10 @@ impl Game {
             self.tactical = false;
         }
         let vote = std::mem::take(&mut self.vote_click);
+        if matches!(m.view.phase, Phase::Won(_)) && self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) {
+            self.input = Command::default();
+            return;
+        }
         if matches!(m.view.phase, Phase::Won(_)) {
             let current = m.view.players[m.local].roster.hero();
             if self.input.switch_to().is_some() {
@@ -1211,7 +1230,9 @@ impl Play for Game {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            self.browser_input(scene);
+            if self.quick_input(scene) { return; }
+            // Browser public matches enter only via a queue assignment.
+            keys.hero.online = if keys.hero.online == 3 { 3 } else { 0 };
             if self.web_picker() {
                 keys = Keys::default();
                 if self.menu_input() {
@@ -1221,6 +1242,11 @@ impl Play for Game {
         }
         let k = &keys;
         let action = std::mem::take(&mut self.action).max(k.hero.online);
+        #[cfg(target_arch = "wasm32")]
+        let action = if matches!(action, 1 | 2 | 5) { 0 } else { action };
+        let action = if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) && action != 3 {
+            0
+        } else { action };
         if (k.hero.trailer || action == 4) && self.room.is_none() && self.solo.hero == 0 {
             if let Ok(reel) = reel::Reel::new(assets, self.size) {
                 self.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
@@ -1321,8 +1347,16 @@ impl Play for Game {
             return;
         }
         if let Err(s) = self.play_frame(scene, assets, k, angle, dt) {
+            #[cfg(target_arch = "wasm32")]
+            if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) {
+                web_menu::quick("error", s);
+                self.leave(scene);
+                return;
+            }
             self.failed(scene, s);
         }
+        #[cfg(target_arch = "wasm32")]
+        self.quick_progress();
     }
     fn auto(&mut self, scene: &mut Scene, assets: &Assets, angle: f32, dt: f32) {
         if let Some(r) = &mut self.reel {

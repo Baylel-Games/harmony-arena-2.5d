@@ -1,11 +1,11 @@
-// Serves out/web at http://localhost:8787 (or the port given): node art/web/serve.mjs [port]
+// Serves out/web at http://localhost:8080 (or the port given): node art/web/serve.mjs [port]
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "out", "web");
-const port = Number(process.argv[2] || process.env.PORT || 8787);
+const port = Number(process.argv[2] || process.env.PORT || 8080);
 const types = {
   ".html": "text/html",
   ".css": "text/css",
