@@ -27,8 +27,8 @@ fn pillar(f: &mut Field, at: V) {
 }
 
 #[test]
-fn varek_all_three_lashes_gain_reach_without_extra_power_or_tracking_after_contact() {
-    for (range, damage) in [(291.87, 56.), (335.6505, 56.), (336., 0.)] {
+fn varek_all_three_lashes_keep_their_reach_and_stop_tracking_after_contact() {
+    for (range, damage) in [(291.87, 54.), (335.6505, 54.), (336., 0.)] {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-range, 0.], O]);
         play(&mut d, &mut b, 0, whip(false, O), 80);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
@@ -41,7 +41,7 @@ fn varek_all_three_lashes_gain_reach_without_extra_power_or_tracking_after_conta
     play(&mut d, &mut b, 0, Command::default(), 5);
     let c = d.players[0].roster.varek.cast.unwrap();
     near(dist(c.goal, start), 180.);
-    assert_eq!(d.players[1].roster.a.hp, Saya.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Saya.hp() - 14.);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn varek_whipnado_deals_six_pulses_without_capturing_and_replays_identically() {
         for range in [240., 241.] {
             let (mut d, mut b) = game([Varek, Scorch], siege, [[-range, 0.], O]);
             let [start, victim] = d.players.each_ref().map(|f| f.position);
-            let per_turn = if range <= 240. { 6.6125 } else { 0. };
+            let per_turn = if range <= 240. { 11. } else { 0. };
             play(&mut d, &mut b, 0, at(B, victim), 14);
             assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
             let mut replay = d.clone();
@@ -92,21 +92,21 @@ fn varek_whipnado_hits_enemies_on_both_sides_and_lane_troops_but_not_allies() {
     u.p = add(start, [0., -160.]);
     u.hp = 80.;
     play(&mut d, &mut b, 0, at(B, target), 15);
-    assert!((Scorch.hp() - d.players[1].roster.a.hp - 6.6125).abs() < 0.0001);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 11.);
     assert_eq!(d.players[2].roster.a.hp, Saya.hp());
-    assert!((Elder.hp() - d.players[3].roster.a.hp - 6.6125).abs() < 0.0001);
+    assert_eq!(d.players[3].roster.a.hp, Elder.hp() - 11.);
     assert!(d.siege.as_ref().unwrap().units[id].hp < 80.);
 }
 
 #[test]
-fn varek_whipnado_moves_at_ninety_percent_and_can_end_early() {
+fn varek_whipnado_moves_at_full_speed_and_can_end_early() {
     let (mut d, mut b) = game([Varek, Scorch], false, [[-190., 0.], O]);
     let start = d.players[0].position;
     let mut keys = Keys::default();
     keys.skills[2] = true;
     keys.mv = [0., 1.];
     play(&mut d, &mut b, 0, Command::free_point(&keys, HOME), 10);
-    near(dist(d.players[0].position, start), 252. * 0.9 / 6.);
+    near(dist(d.players[0].position, start), 252. / 6.);
     for cancel in [B, SHIFT, Q] {
         let mut state = d.clone();
         if cancel == Q {
@@ -121,8 +121,44 @@ fn varek_whipnado_moves_at_ninety_percent_and_can_end_early() {
         }
         assert_eq!(actor.a.uses[B], 1);
         assert!(actor.a.cd[B] > 7.);
+        assert_eq!(actor.a.reduction, 1.);
         play(&mut state, &mut b, 0, Command::default(), 40);
         assert_eq!(state.players[1].roster.a.hp, Scorch.hp());
+    }
+}
+
+#[test]
+fn varek_whipnado_reduces_damage_before_absorption_only_while_spinning() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Abaraku], siege, [[-260., 0.], O]);
+        let target = d.players[1].position;
+        let hit = Strike::touch([-1., 0.]);
+        assert_eq!(d.players[0].roster.a.hp, 240.);
+        play(&mut d, &mut b, 0, at(B, target), 10);
+        // Two independent contacts in one frame must each deal 75% damage.
+        d.players[1].roster.a.dealt.add(20., hit);
+        d.substep(&mut b, true);
+        assert_eq!(d.players[0].roster.a.hp, 225.);
+        d.players[0].roster.a.shield = 45.;
+        d.players[1].roster.a.dealt.add(20., hit);
+        d.substep(&mut b, true);
+        assert_eq!(d.players[0].roster.a.shield, 30.);
+        assert_eq!(d.players[0].roster.a.hp, 225.);
+
+        for cancel in [Some(B), Some(SHIFT), None] {
+            let mut state = d.clone();
+            if let Some(slot) = cancel {
+                play(&mut state, &mut b, 0, at(slot, target), 1);
+            } else {
+                play(&mut state, &mut b, 0, Command::default(), 180 - 11);
+                assert!(state.players[0].roster.varek.cast.is_none());
+            }
+            state.players[1].roster.a.dealt.add(40., hit);
+            state.substep(&mut b, true);
+            let actor = &state.players[0].roster.a;
+            assert_eq!(actor.shield, 0.);
+            assert_eq!(actor.hp, 215., "cancel={cancel:?} siege={siege}");
+        }
     }
 }
 
@@ -143,7 +179,7 @@ fn varek_whipnado_respects_parry_and_checks_cover_each_turn() {
         if blocked {
             d.players[0].roster.a.walls = d.players[1].roster.a.walls.clone();
             play(&mut d, &mut b, 0, Command::default(), 30);
-            assert!((Saya.hp() - d.players[1].roster.a.hp - 6.6125).abs() < 0.0001);
+            assert_eq!(d.players[1].roster.a.hp, Saya.hp() - 11.);
         }
     }
 }
@@ -154,7 +190,7 @@ fn varek_pursuit_can_bridge_lash_two_to_three_with_one_or_two_dashes() {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-120., 0.], O]);
         let start = d.players[0].position;
         play(&mut d, &mut b, 0, whip(false, O), 50);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 32.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 30.);
         play(&mut d, &mut b, 0, whip(true, [0., 1.]), 1);
         play(&mut d, &mut b, 0, whip(count == 2, [0., -1.]), 1);
         play(&mut d, &mut b, 0, whip(false, O), count * 17 - 2);
@@ -166,7 +202,7 @@ fn varek_pursuit_can_bridge_lash_two_to_three_with_one_or_two_dashes() {
         assert_eq!(d.players[0].roster.a.uses[L], 2);
         play(&mut d, &mut b, 0, whip(false, O), 22);
         assert_eq!(d.players[0].roster.a.uses[L], 3);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
     }
 }
 
@@ -187,7 +223,7 @@ fn varek_second_pursuit_and_a_tapped_cleave_do_not_overwrite_each_other() {
     assert_eq!(d.players[0].roster.a.uses[L], 2);
     play(&mut d, &mut b, 0, at(L, HOME).hold(), 22);
     assert_eq!(d.players[0].roster.a.uses[L], 3);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
 }
 
 #[test]
@@ -197,7 +233,7 @@ fn varek_pursuit_resumes_a_tapped_lash_exactly_once_and_can_be_rooted_midair() {
     play(&mut d, &mut b, 0, at(SHIFT, HOME), 19);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     play(&mut d, &mut b, 0, Command::default(), 1);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
     play(&mut d, &mut b, 0, Command::default(), 30);
     assert_eq!(d.players[0].roster.a.uses[L], 1);
     play(&mut d, &mut b, 0, at(JUMP, HOME), 5);
@@ -258,7 +294,7 @@ fn varek_pursuit_crosses_the_target_and_can_cleave_back_without_shoving() {
             Command::free_point(&k, victim)
         };
         play(&mut d, &mut b, 0, strike(false, O), 50);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 32.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 30.);
         play(&mut d, &mut b, 0, strike(true, [1., 0.]), 1);
         play(&mut d, &mut b, 0, strike(false, O), 16);
         near(d.players[0].position[0], start[0] + 262.5);
@@ -267,6 +303,6 @@ fn varek_pursuit_crosses_the_target_and_can_cleave_back_without_shoving() {
         assert!(!d.players[0].roster.a.crossing);
         play(&mut d, &mut b, 0, strike(false, O), 22);
         assert_eq!(d.players[0].roster.a.uses[L], 3);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
     }
 }

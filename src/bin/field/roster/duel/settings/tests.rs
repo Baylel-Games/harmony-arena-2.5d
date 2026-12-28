@@ -59,6 +59,32 @@ fn teammate_portraits_do_not_close_the_menu_or_queue_a_switch() {
 }
 
 #[test]
+fn silver_storm_is_switchable_in_local_and_online_matches() {
+    for size in [[320., 180.], [414., 736.], [448., 352.], [800., 450.], [1920., 1080.]] {
+        for online in [false, true] {
+            let mut settings = Settings { open: true, ..Default::default() };
+            let ctx = Context { online, ..PLAYING };
+            let mut ui = Ui::default();
+            ui.clear(size);
+            settings.panel(&mut ui, &UiInput::default(), ctx);
+            let faces: Vec<_> = ui.quads.iter().filter(|q| q.uv[2..] == [40., 40.]).collect();
+            assert_eq!(faces.len(), HEROES.len());
+            for pair in faces.windows(2) {
+                assert!(pair[0].rect[0] + pair[0].rect[2] < pair[1].rect[0]);
+            }
+            let last = faces[Boran as usize];
+            let [x, y, w, h] = last.rect;
+            assert_eq!(last.uv[0], Boran as usize as f32 * 144.);
+            assert!(x > 0. && y > 0. && x + w < size[0] && y + h < size[1]);
+            ui.clear(size);
+            settings.panel(&mut ui, &click(x + w * 0.5, y + h * 0.5), ctx);
+            assert_eq!(settings.pending_hero, Some(Boran));
+            assert!(!settings.open);
+        }
+    }
+}
+
+#[test]
 fn the_entire_audio_panel_and_all_hero_choices_fit_even_small_windows() {
     for size in [
         [320., 180.],

@@ -12,7 +12,7 @@ use wire::Wire;
 
 pub(crate) const MAX_PLAYERS: usize = 6;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/40";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/42";
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";

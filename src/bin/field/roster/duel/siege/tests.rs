@@ -1,6 +1,8 @@
 use super::*;
 use crate::tests::art;
 mod wells;
+#[cfg(not(target_arch = "wasm32"))]
+mod boran_gates;
 fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
     let (mut d, b) = Duel::new(art(), heroes).unwrap();
     d.set_siege();
@@ -913,7 +915,7 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
         let (solo, core, wave) = match hero {
             Kumbaba => (0.86, 1.15, 1.75),
             Colossus => (0.86, 1.15, 2.22),
-            Saya | Varek | Ghoul => (0.86, 1.15, 1.40),
+            Saya | Varek | Ghoul | Boran => (0.86, 1.15, 1.40),
             Scorch | Abaraku | Bekonto | StarBoy | Elder => (0.34, 0.72, 1.),
         };
         for supported in [false, true] {
@@ -943,9 +945,9 @@ fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
         let (initial, mut boards) = match_with([Varek; 2]);
         let target = at(0., -ROAD);
         for (range, expected) in [
-            (110., 15. * 1.32),
-            (173., 15. * 1.10),
-            (335., 15. * 0.88),
+            (110., 14. * 1.32),
+            (173., 14. * 1.10),
+            (335., 14. * 0.88),
             (336., 0.),
         ] {
             let mut d = initial.clone();
@@ -1003,7 +1005,7 @@ fn varek_bot_saves_whipnado_for_a_wave_and_hits_both_sides_of_the_lane() {
     }
     assert_eq!(d.players[0].roster.a.uses[B], 1);
     for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 2] {
-        assert!((MAX_SWORD_HP - soldier.hp - 2. * 6.6125 * 1.32).abs() < 0.0001);
+        assert!((MAX_SWORD_HP - soldier.hp - 2. * 11. * 1.32).abs() < 0.0001);
     }
 }
 
@@ -1876,7 +1878,8 @@ fn kumbaba_bot_closes_on_distant_soldiers_and_attacks_from_the_new_range() {
     for (hero, gap, attack) in [
         (Kumbaba, 113., false),
         (Kumbaba, 112.5, true),
-        (Colossus, 150., false),
+        (Colossus, 150., true),
+        (Colossus, 152., false),
     ] {
         let (mut d, mut boards) = full_kits([hero, Scorch]);
         let p = at(-80., -ROAD);
@@ -1890,9 +1893,10 @@ fn kumbaba_bot_closes_on_distant_soldiers_and_attacks_from_the_new_range() {
         };
         let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
         assert_eq!(cmd.keys().hero.attack_held, attack);
-        assert_eq!(cmd.mv[0] > 0, !attack);
+        // A mobile Colossus can keep advancing during the first swing.
+        assert_eq!(cmd.mv[0] > 0, hero == Colossus || !attack);
         if attack {
-            for _ in 0..12 {
+            for _ in 0..16 {
                 let bot = d.siege.as_ref().unwrap().bot(&d, 0);
                 d.step(&mut boards, art(), [bot, Command::default()]);
             }
@@ -2480,3 +2484,6 @@ fn permafrost_reaches_past_front_minions_and_draws_in_both_lane_and_neutral_targ
         );
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+mod gates_qa;

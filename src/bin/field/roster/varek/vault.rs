@@ -33,7 +33,6 @@ impl Hunter {
         });
         self.paused = None;
         self.buffered = 0.;
-        a.jump_used = true;
         a.casts.clear();
         a.uses[JUMP] += 1;
         a.say("VAULT");
@@ -46,8 +45,8 @@ impl Hunter {
         }
         if c.f == STRIKE {
             // At unchanged gravity, rise is proportional to launch speed squared.
-            // A late press may touch down during the wind-up. The boost
-            // still spends the double jump until the next landing.
+            // Arm the landing cooldown at lift-off. A late press can touch
+            // down during the wind-up before the actual rebound.
             a.jump_used = true;
             c.hit = true;
             a.vz = 340. * 2.5_f32.sqrt();

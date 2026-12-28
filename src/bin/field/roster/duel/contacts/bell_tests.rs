@@ -66,7 +66,7 @@ fn varek_bell_keeps_its_pressed_direction_when_buffered_behind_a_lash() {
     assert!(c.axis[0] < -0.99);
     play(&mut d, &mut b, 0, at(R, HOME).hold(), 29);
     assert!(bell(&d.players[0]).marks.is_empty());
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
 }
 
 #[test]
@@ -187,7 +187,7 @@ fn varek_bell_strikes_on_time_during_whipnado() {
     play(&mut d, &mut b, 0, at(R, HOME), 40);
     play(&mut d, &mut b, 0, at(B, HOME), 46);
     // Two spin hits have landed since the first toll, at frames 55 and 85.
-    let before_judgment = Scorch.hp() - 20. - 2. * 6.6125;
+    let before_judgment = Scorch.hp() - 20. - 2. * 11.;
     assert!((d.players[1].roster.a.hp - before_judgment).abs() < 0.0001);
     play(&mut d, &mut b, 0, Command::default(), 1);
     assert!((d.players[1].roster.a.hp - (before_judgment - 55.)).abs() < 0.0001);

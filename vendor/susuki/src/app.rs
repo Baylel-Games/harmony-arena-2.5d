@@ -1711,7 +1711,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::Tab => { demo.hero_keys.harmony = true; return; }
                         // The arena owns its HUD and weather. Lobby text is handled above.
                         KeyCode::KeyF => { demo.ui_in.toggle_follow = true; return; }
-                        KeyCode::KeyB => return,
+                        KeyCode::KeyB => { demo.hero_keys.choose = 11; return; }
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }

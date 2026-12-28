@@ -118,11 +118,122 @@ fn varek_vault_commits_even_on_a_late_press_and_cannot_chain_a_third_jump() {
 }
 
 #[test]
+fn varek_vault_cooldown_starts_on_touchdown_even_after_a_late_rebound() {
+    for siege in [false, true] {
+        for delay in [20, 46] {
+            let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], O]);
+            let target = d.players[1].position;
+            play(&mut d, &mut b, 0, at(JUMP, target), delay);
+            assert!(d.players[0].roster.a.z > 0.);
+            play(&mut d, &mut b, 0, at(JUMP, target), 1);
+            let pending = d.players[0].roster.a.cd[JUMP];
+            assert_eq!(pending, 0.);
+            play(&mut d, &mut b, 0, Command::default(), 6);
+            // A late vault touches the floor during wind-up, before frame 8.
+            let a = &d.players[0].roster.a;
+            assert_eq!(a.z == 0., delay == 46);
+            assert_eq!(a.cd[JUMP], pending);
+            play(&mut d, &mut b, 0, Command::default(), 1);
+            assert!(d.players[0].roster.a.vz > 500.);
+
+            // Stop on the exact landing substep, before the next 120 Hz tick
+            // can deduct time from the newly started cooldown.
+            for _ in 0..240 {
+                let a = &d.players[0].roster.a;
+                if a.z == 0. {
+                    break;
+                }
+                assert!(a.jump_used);
+                assert_eq!(a.cd[JUMP], pending, "siege={siege}, delay={delay}");
+                d.substep(&mut b, true);
+            }
+            let a = &d.players[0].roster.a;
+            assert_eq!(a.z, 0.);
+            assert!(!a.jump_used);
+            assert_eq!(a.uses[JUMP], 2);
+            assert_eq!((a.cd[JUMP], a.total[JUMP]), (4., 4.));
+
+            // A ground press still works. A second press must neither boost
+            // the hunter nor restart the timer when this ordinary jump ends.
+            play(&mut d, &mut b, 0, at(JUMP, target), 20);
+            let a = &d.players[0].roster.a;
+            assert!(a.z > 0. && a.cd[JUMP] > 0.);
+            assert_eq!(a.uses[JUMP], 3);
+            play(&mut d, &mut b, 0, at(JUMP, target), 40);
+            let a = &d.players[0].roster.a;
+            assert_eq!(a.uses[JUMP], 3);
+            assert_eq!(a.z, 0.);
+            assert!((a.cd[JUMP] - 3.).abs() < 0.001);
+
+            // Take off while cooling down and regain Vault in midair.
+            play(&mut d, &mut b, 0, Command::default(), 160);
+            play(&mut d, &mut b, 0, at(JUMP, target), 19);
+            let a = &d.players[0].roster.a;
+            assert!(a.z > 0. && (a.cd[JUMP] - 1. / 60.).abs() < 0.001);
+            play(&mut d, &mut b, 0, Command::default(), 1);
+            assert_eq!(d.players[0].roster.a.cd[JUMP], 0.);
+            play(&mut d, &mut b, 0, at(JUMP, target), 8);
+            let a = &d.players[0].roster.a;
+            assert!(a.jump_used && a.vz > 500.);
+            assert_eq!(a.uses[JUMP], 5);
+        }
+    }
+}
+
+#[test]
+fn swapping_out_of_a_vault_keeps_the_landing_cooldown() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], O]);
+        let target = d.players[1].position;
+        play(&mut d, &mut b, 0, at(JUMP, target), 20);
+        play(&mut d, &mut b, 0, at(JUMP, target), 15);
+        assert!(d.players[0].roster.a.jump_used);
+        d.switch_hero(0, Boran);
+        assert_eq!(d.players[0].recharge(JUMP), (4., 4.));
+        play(&mut d, &mut b, 0, Command::default(), 30);
+        d.switch_hero(0, Scorch);
+        d.switch_hero(0, Varek);
+        assert!((d.players[0].recharge(JUMP).0 - 3.5).abs() < 0.001);
+        assert_eq!(d.players[0].recharge(JUMP).1, 4.);
+        play(&mut d, &mut b, 0, at(JUMP, target), 15);
+        play(&mut d, &mut b, 0, at(JUMP, target), 10);
+        assert_eq!(d.players[0].roster.a.uses[JUMP], 1);
+    }
+}
+
+#[test]
+fn varek_stake_dive_starts_vault_cooldown_once_and_flip_does_not_refresh_it() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], O]);
+        let target = d.players[1].position;
+        play(&mut d, &mut b, 0, at(JUMP, target), 20);
+        play(&mut d, &mut b, 0, at(JUMP, target), 23);
+        let pending = d.players[0].roster.a.cd[JUMP];
+        play(&mut d, &mut b, 0, at(C, target), 21);
+        let a = &d.players[0].roster.a;
+        assert!(a.z > 0. && a.vz < 0.);
+        assert_eq!(a.cd[JUMP], pending);
+        play(&mut d, &mut b, 0, Command::default(), 1);
+        let a = &d.players[0].roster.a;
+        assert_eq!(a.z, 0.);
+        assert_eq!(a.shield, 45.);
+        assert_eq!((a.cd[JUMP], a.total[JUMP]), (4., 4.));
+        play(&mut d, &mut b, 0, Command::default(), 27);
+        assert!(d.players[0].roster.a.z > 70.);
+        play(&mut d, &mut b, 0, Command::default(), 19);
+        let a = &d.players[0].roster.a;
+        assert_eq!(a.z, 0.);
+        assert!((a.cd[JUMP] - (4. - 46. / 60.)).abs() < 0.001);
+        assert_eq!(a.uses[JUMP], 2);
+    }
+}
+
+#[test]
 fn varek_can_attack_spin_cast_judgment_stake_and_ring_the_bell_in_flight() {
     for siege in [false, true] {
         for (slot, frames, damage) in [
-            (L, 25, 15.),
-            (B, 15, 6.6125),
+            (L, 25, 14.),
+            (B, 15, 11.),
             (Q, 29, 40.),
             (C, 22, 34.),
             (R, 30, 20.),
@@ -143,7 +254,7 @@ fn varek_can_attack_spin_cast_judgment_stake_and_ring_the_bell_in_flight() {
             );
             if slot == C {
                 assert_eq!(a.z, 0.);
-                assert_eq!(a.shield, 30.);
+                assert_eq!(a.shield, 45.);
                 play(&mut d, &mut b, 0, Command::default(), 46);
                 assert_eq!(d.players[0].roster.a.z, 0.);
             } else {
@@ -167,7 +278,7 @@ fn varek_can_finish_a_held_three_hit_combo_before_touchdown() {
         let actor = &d.players[0].roster;
         assert!(actor.a.z > 0.);
         assert_eq!(actor.a.uses[L], 3);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
     }
 }
 

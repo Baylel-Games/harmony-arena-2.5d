@@ -12,7 +12,7 @@ fn attack(point: V) -> Command {
 #[test]
 fn varek_link_bends_hit_on_both_sides_even_with_the_tip_far_past_the_body() {
     for siege in [false, true] {
-        for (off, first, second) in [(-54., 15., 0.), (46., 0., 17.)] {
+        for (off, first, second) in [(-54., 14., 0.), (46., 0., 16.)] {
             let (mut d, mut b) = game([Varek, Scorch], siege, [[-142., 0.], [0., off]]);
             let aim = add(d.players[0].position, [290., 0.]);
             let cmd = attack(aim);
@@ -45,7 +45,12 @@ fn varek_link_contacts_are_single_target_and_the_finisher_still_cleaves() {
         [[-144., 0.], [0., -54.], [0., 45.]],
     );
     let cmd = attack(HOME);
-    for (n, one, two) in [(25, 15., 0.), (25, 15., 17.), (29, 15., 17.), (1, 39., 41.)] {
+    for (n, one, two) in [
+        (25, 14., 0.),
+        (25, 14., 16.),
+        (29, 14., 16.),
+        (1, 38., 40.),
+    ] {
         play(&mut d, &mut b, 0, cmd, n);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - one);
         assert_eq!(d.players[2].roster.a.hp, Saya.hp() - two);
@@ -59,7 +64,7 @@ fn varek_link_contacts_are_single_target_and_the_finisher_still_cleaves() {
     );
     play(&mut d, &mut b, 0, cmd, 30);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
-    assert_eq!(d.players[2].roster.a.hp, Saya.hp() - 15.);
+    assert_eq!(d.players[2].roster.a.hp, Saya.hp() - 14.);
 }
 
 #[test]
@@ -73,7 +78,7 @@ fn varek_late_moving_link_can_connect_once_but_does_not_fill_a_cone() {
     play(&mut d, &mut b, 0, cmd, 25);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     play(&mut d, &mut b, 0, cmd, 32);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
     assert_eq!(d.players[2].roster.a.hp, Saya.hp());
 }
 

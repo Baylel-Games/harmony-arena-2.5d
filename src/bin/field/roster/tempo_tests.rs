@@ -128,10 +128,13 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
             mv: [0., 1.],
             ..Default::default()
         };
-        repeat(&mut scene, &mut f, k, 18);
+        // The quadrupedal run enters through a 14-frame drop to all fours.
+        // Sample a full second once the planted hands reach cruising speed.
+        repeat(&mut scene, &mut f, k, if hero == Boran { 40 } else { 18 });
         let start = f.position;
         repeat(&mut scene, &mut f, k, 120);
         let expected = match hero {
+            Boran => brawler::RUN_SPEED,
             Colossus => 216.,
             Kumbaba | Saya | Varek => 252.,
             _ => 240.,

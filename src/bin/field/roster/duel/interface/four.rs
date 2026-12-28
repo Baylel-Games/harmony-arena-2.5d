@@ -37,6 +37,11 @@ fn aim<const N: usize>(
     let target = me.combat.target.filter(|&slot| feet[slot] != ABSENT);
     cursor.heading = me.combat.aim;
     cursor.point = me.combat.skills.ground;
+    if free_storm_cursor(&me.roster) {
+        cursor.lock = false;
+        me.combat.target = None;
+        return;
+    }
     cursor.lock = target.is_some();
     if let Some(slot) = target {
         cursor.point = Some(feet[slot]);
@@ -91,11 +96,7 @@ fn arena_hud<const N: usize>(
         ui.rect(lx, row, 2., bh, c);
         let mut start = lx + 6.;
         if !tight {
-            ui.image(
-                [start - 2., row + 1., bh - 2., bh - 2.],
-                [hero as u8 as f32 * 144., 232., 40., 40.],
-                [255; 4],
-            );
+            hero.portrait(ui, [start - 2., row + 1., bh - 2., bh - 2.]);
             start += bh;
         }
         let status = if !alive {
@@ -106,7 +107,9 @@ fn arena_hud<const N: usize>(
             format!("{}  /  2", d.score[i])
         };
         let name = format!("P{} {}", ids[i] + 1, hero.name());
-        ui.label(start, row + if tiny { 1. } else { 3. }, 1., c, &name);
+        let space = lx + bw - width(&status, 1.) - start - 8.;
+        let scale = (space / width(&name, 1.)).min(1.);
+        ui.label(start, row + if tiny { 1. } else { 3. }, scale, c, &name);
         ui.label(
             lx + bw - width(&status, 1.) - 4.,
             row + if tiny { 1. } else { 3. },
@@ -126,7 +129,7 @@ fn arena_hud<const N: usize>(
             [59, 72, 93, 255],
         );
         if a.total_shield() > 0. {
-            ui.rect(start, y - 1., span * a.shield_fraction(), 1., BONE);
+            ui.rect(start, y - 1., span * p.roster.shield_fraction(), 1., BONE);
         }
         row += bh + 1.;
     }
@@ -250,7 +253,7 @@ fn arena_hud<const N: usize>(
             ui.rect(
                 px - span * 0.5,
                 y - 3.,
-                span * a.shield_fraction(),
+                span * f.roster.shield_fraction(),
                 1.,
                 BONE,
             );

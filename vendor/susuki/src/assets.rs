@@ -15,6 +15,9 @@ use crate::files;
 use std::{io::Cursor, path::{Path, PathBuf}};
 
 pub const ATLAS_W: u32 = 8192;
+// Cap a single RGBA page at 192 MiB, independent of the number of
+// animation frames loaded by the current game mode.
+const ATLAS_PAGE_ROWS: u32 = 192 * 1024 * 1024 / (4 * ATLAS_W);
 pub const MAX_BLINKS: usize = 64;
 
 #[derive(Deserialize)]
@@ -243,6 +246,12 @@ pub struct Assets {
 }
 
 impl Assets {
+    /// Slice coordinates address a continuous sheet. Large sheets are
+    /// uploaded in equal layers without splitting the logical addresses.
+    pub fn atlas_layers(&self) -> u32 {
+        self.atlas_h.div_ceil(ATLAS_PAGE_ROWS)
+    }
+
     pub fn def(&self, id: &str) -> Option<usize> {
         self.defs.iter().position(|d| d.id == id)
     }
@@ -345,6 +354,11 @@ struct Cut {
 /// pixels, in the order `slices_of` walks them) and its paints
 /// no `blink_base` (`blinks` has each paint's lamps).
 struct Loaded {
+    // On the web keep one byte per indexed pixel from the moment an
+    // animation is decoded. A single RGBA buffer for all rigs exceeds the
+    // wasm32 Vec limit, even though the final atlas fits comfortably.
+    #[cfg(target_arch = "wasm32")]
+    indices: Vec<u8>,
     bank: Option<usize>,
     def: ObjectDef,
     cuts: Vec<Cut>,
@@ -413,7 +427,7 @@ fn cut_sheet(cuts: &mut Vec<Cut>, out: &mut Vec<u8>, dir: &Path, name: &str, w: 
 
 /// Reads one pack's `objects.json` and its sheets. `pack` is the folder's place in the list being loaded; the pixels
 /// of the trimmed slices are added to `px`.
-fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>) -> Result<(ManifestJson, Vec<Loaded>), String> {
+fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>, _palettes: &mut [Palette; 16]) -> Result<(ManifestJson, Vec<Loaded>), String> {
     let text = files::read_text(&dir.join("objects.json"))
         .map_err(|e| format!("{e}. The assets folder is rebuilt with tools/export.js and tools/make-sprites.js: see the README."))?;
     let mut manifest: ManifestJson = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", dir.join("objects.json").display()))?;
@@ -452,7 +466,21 @@ fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>) -> Result<(ManifestJson,
         for o in objects {all.push(read_object(dir, pack, o, px)?)}
     }
     #[cfg(target_arch = "wasm32")]
-    for o in objects {all.push(read_object(dir, pack, o, px)?)}
+    {
+        let mut raw = Vec::new();
+        for o in objects {
+            if !o.indexed {
+                all.push(read_object(dir, pack, o, px)?);
+                continue;
+            }
+            raw.clear();
+            let mut item = read_object(dir, pack, o, &mut raw)?;
+            let palette = _palettes.get_mut(item.bank.unwrap()).ok_or("indexed objects need a palette bank from 0 to 15")?;
+            item.indices.resize(raw.len() / 4, 0);
+            palette.encode(&raw, &mut item.indices, &mut [None; 1024])?;
+            all.push(item);
+        }
+    }
     Ok((manifest, all))
 }
 
@@ -517,7 +545,11 @@ fn read_object(dir: &Path, pack: usize, o: ObjectJson, px: &mut Vec<u8>) -> Resu
         radius: radius + 2.0,
         top,
     };
-    Ok(Loaded { def, cuts, blinks, bank: o.indexed.then_some(o.palette_bank.unwrap_or(pack)) })
+    Ok(Loaded {
+        #[cfg(target_arch = "wasm32")]
+        indices: Vec::new(),
+        def, cuts, blinks, bank: o.indexed.then_some(o.palette_bank.unwrap_or(pack))
+    })
 }
 
 /// Puts the objects of a later pack (`more`, read from `dir`, which may `replace` the ids named) after those of the
@@ -615,13 +647,12 @@ fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>)
 }
 
 /// Packs the slices of every object into the atlas, numbers the blinking lamps and loads the flat sprites.
-fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet) -> Result<Assets, String> {
+fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet, mut palettes: [Palette; 16]) -> Result<Assets, String> {
     // Objects marked indexed share the first row as a lossless RGBA palette.
     // The alpha byte includes the existing lamp and blink codes. Four adjacent
     // pixel indices fit in one RGBA texel. Keep the logical slice size unchanged.
     // Each bank owns 256 texels. The four bank bits occupy x[14:13] and
     // y[15:14]. A pack may assign an extra bank for a second colour set.
-    let mut palettes: [Palette; 16] = Default::default();
     let mut encoded = Vec::new();
     let mut pending = Vec::new();
     let mut rows = Vec::new();
@@ -632,11 +663,15 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
     let mut indexed_len = 0u32;
     let mut sizes = Vec::new();
     for loaded in &all {
+        #[cfg(not(target_arch = "wasm32"))]
         let mut cache = [None; 1024];
         for cut in &loaded.cuts {
             if let Some(bank) = loaded.bank {
                 let palette = palettes.get_mut(bank).ok_or("indexed objects need a palette bank from 0 to 15")?;
+                #[cfg(not(target_arch = "wasm32"))]
                 let data = &px[cut.from..][..(cut.w * cut.h * 4) as usize];
+                #[cfg(target_arch = "wasm32")]
+                let data = &loaded.indices[cut.from / 4..][..(cut.w * cut.h) as usize];
                 let key = (bank, cut.w, cut.h, data);
                 if let Some(&index) = shared.get(&key) {
                     refs_to_cut.push(index);
@@ -644,7 +679,10 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
                 }
                 pending.clear();
                 pending.resize((cut.w * cut.h).next_multiple_of(4) as usize, 0);
+                #[cfg(not(target_arch = "wasm32"))]
                 palette.encode(data, &mut pending, &mut cache)?;
+                #[cfg(target_arch = "wasm32")]
+                pending[..data.len()].copy_from_slice(data);
                 let compact = palette.codes.get(&[0; 4]).is_some_and(|&clear|
                     trim_index_rows(&pending, cut.w as usize, cut.h as usize, clear, &mut rows)
                 );
@@ -667,16 +705,23 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
         }
     }
     drop(shared);
+    #[cfg(target_arch = "wasm32")]
+    for item in &mut all {
+        item.indices = Vec::new();
+    }
     let palette_rows = u32::from(!encoded.is_empty());
     let (places, used) = pack(&sizes, ATLAS_W)?;
     // Indexed spans and row tables are linear and may straddle atlas rows.
     // The skyline allocator only has to pack conventional RGBA rectangles.
     let first_rgba = palette_rows + indexed_len.div_ceil(ATLAS_W);
     let atlas_h = (used + first_rgba).max(1);
-    // a slice says where it is in 16 bits
+    // Indexed origins reserve the high two bits of the row for the bank.
     if atlas_h > 16384 {
-        return Err(format!("the slices need an atlas {ATLAS_W} x {atlas_h} px, more than any GPU takes: load fewer or smaller objects"));
+        return Err(format!("the slices need {atlas_h} rows, exceeding the 14-bit row limit"));
     }
+    // Layer-major upload requires equal heights. Only pad the very end,
+    // never between spans or across a slice that straddles the boundary.
+    let atlas_h = atlas_h.next_multiple_of(atlas_h.div_ceil(ATLAS_PAGE_ROWS));
     let mut atlas = vec![0u8; (atlas_h * ATLAS_W * 4) as usize];
     for (bank, palette) in palettes.iter().enumerate() {
         for (&rgba, &code) in &palette.codes {
@@ -693,7 +738,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
     let mut slice_count = 0;
     let mut defs = Vec::with_capacity(all.len());
     let mut place = refs_to_cut.into_iter();
-    for Loaded { mut def, cuts, blinks: lamps, bank } in all.drain(..) {
+    for Loaded { mut def, cuts, blinks: lamps, bank, .. } in all.drain(..) {
         for (paint, lamps) in def.paints.iter_mut().zip(lamps) {
             paint.blink_base = blinks.len() as u32;
             blinks.extend(lamps);
@@ -753,13 +798,14 @@ pub fn load(dir: &Path, sprites: Option<&Path>) -> Result<Assets, String> {
 pub fn load_packs(dirs: &[&Path], sprites: Option<&Path>) -> Result<Assets, String> {
     let mut all: Vec<Loaded> = Vec::new();
     let mut px = Vec::new();
+    let mut palettes = Default::default();
     let mut shared: Option<(Vec<RefView>, [u8; 3])> = None;
     for (n, dir) in dirs.iter().enumerate() {
         // the same folder twice (a game's `--assets` naming a pack it loads anyway) would only clash with itself
         if dirs[..n].contains(dir) {
             return Err(format!("the assets folder {} is named twice: each pack is loaded once", dir.display()));
         }
-        let (manifest, more) = read_pack(dir, n, &mut px)?;
+        let (manifest, more) = read_pack(dir, n, &mut px, &mut palettes)?;
         if let Some((refs, _)) = &shared {
             if *refs != manifest.refs {
                 return Err(format!("{} and {} have reference pictures from different views: export both with the same tools/export.js", dirs[0].display(), dir.display()));
@@ -776,7 +822,7 @@ pub fn load_packs(dirs: &[&Path], sprites: Option<&Path>) -> Result<Assets, Stri
             sprites::load_packs(&folders.iter().map(|d| d.as_path()).collect::<Vec<_>>())?
         }
     };
-    finish(all, px, dirs, refs, background, sprites)
+    finish(all, px, dirs, refs, background, sprites, palettes)
 }
 
 #[cfg(test)]
@@ -997,7 +1043,11 @@ mod tests {
             radius: 1.0,
             top: 1,
         };
-        Loaded { def, bank: None, cuts: Vec::new(), blinks: vec![vec![Blink { off: [0; 3], period: 1.0, on: 0.5, phase: 0.0 }; lamps]] }
+        Loaded {
+            #[cfg(target_arch = "wasm32")]
+            indices: Vec::new(),
+            def, bank: None, cuts: Vec::new(), blinks: vec![vec![Blink { off: [0; 3], period: 1.0, on: 0.5, phase: 0.0 }; lamps]]
+        }
     }
 
     fn two(first: &[(&str, usize)], second: &[(&str, usize)], replace: &[&str]) -> Result<Assets, String> {
@@ -1005,7 +1055,7 @@ mod tests {
         let mut all: Vec<Loaded> = first.iter().map(|(id, lamps)| fake(id, 0, *lamps)).collect();
         let replace: Vec<String> = replace.iter().map(|s| s.to_string()).collect();
         add_pack(&mut all, second.iter().map(|(id, lamps)| fake(id, 1, *lamps)).collect(), &replace, 1, &dirs)?;
-        finish(all, Vec::new(), &dirs, Vec::new(), [0; 3], SpriteSet::empty())
+        finish(all, Vec::new(), &dirs, Vec::new(), [0; 3], SpriteSet::empty(), Default::default())
     }
 
     #[test]
@@ -1066,7 +1116,7 @@ mod tests {
             }
             let start = std::time::Instant::now();
             let mut px = Vec::new();
-            let (_, all) = read_pack(dir, 0, &mut px).unwrap();
+            let (_, all) = read_pack(dir, 0, &mut px, &mut Default::default()).unwrap();
             let read = start.elapsed().as_secs_f32() * 1e3;
             let sizes: Vec<[u32; 2]> = all.iter().flat_map(|l| l.cuts.iter().map(|c| [c.w, c.h])).collect();
             let area: u64 = sizes.iter().map(|s| (s[0] * s[1]) as u64).sum();

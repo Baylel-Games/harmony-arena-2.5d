@@ -4,19 +4,19 @@
 
 ## Haritanı seç
 
-**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9** veya **N** ile doğrudan 1v1 başlatabilirsin.
+**Tab** ile Arena ve [Twin Gates](twin-gates.md) arasında geçiş yap. Üstteki sekmeler de tıklanabilir. **Y** veya **BOT** düğmesi ilk rakibi değiştirir. Kartın üstündeki BOT işareti karşına çıkacak kahramanı gösterir. Arena’da **0** ile antrenmanı seçebilirsin. Arena’da karta tıklamak oyunu başlatır. Twin Gates’te kartına tıklayarak seçimini sabitle, sonra **1V1 BOT** veya **3V3 BOTS** düğmesine bas. **1–9**, **N** veya **B** ile doğrudan 1v1 başlatabilirsin.
 
-İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9** veya **N** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
+İnternet maçı için **F7** ile lobi aç veya **F8** ile kod girişini aç. **Ctrl+V** ile yapıştırıp **Enter**’a bas. Lobide **F1–F6**, **7–9**, **N** veya **B** ile seçim yap. Misafirler **Enter** ile hazır olur, kurucu **Enter** ile başlatır.
 
 **Arena FFA** üç veya dört kişiyle oynanır. Üç kişi hazırsa kurucu **Enter** ile başlatabilir veya dördüncü oyuncuyu bekleyebilir. Çift halka senin kahramanını gösterir. Elenirsen raundun sonuna kadar izlersin. **Twin Gates** dört kişiyle 2v2, altı kişiyle 3v3 oynanır. Kurucu EAST tarafındaki kartlara tıklayarak takım arkadaşlarını değiştirebilir. Takım arkadaşları farklı kahramanlar seçer. İki oyuncuysanız **SET 1V1** düğmesini kullanın.
 
-Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6**, **7–9** veya **N** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
+Maçta **U** taktik haritayı açar. Süre ve hareket devam eder. Maç bittiğinde **F1–F6**, **7–9**, **N** veya **B** ile rövanş seçimini yapıp **Backspace** ile onayla. **F9** seçim ekranına döndürür.
 
 ## Maçta kahraman değiştir
 
-Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi, Saya için **8**’i, Varek için **9**’u, Master Ghoul için **N**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
+Hazırlıkta, maç sürerken veya yeniden doğmayı beklerken ilk altı kahraman için **F1–F6**’yı, Elder için **7**’yi, Saya için **8**’i, Varek için **9**’u, Master Ghoul için **N**’yi, Silver Storm için **B**’yi kullan. **Esc** menüsündeki portreye tıklayarak da seçim yapabilirsin. Kısayol sırası aşağıdaki kahraman tablosuyla aynı. Değişiklik tüm oyuncularda görünür.
 
-Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 100/200 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te son seçtiğin kahramanla üssünde doğarsın. Bekleme süren 12 saniyeden başlar ve düştüğün ana kadar maçta geçen her tam dakika için 1 saniye artar.
+Konumun, kalan can oranın ve aynı tuştaki yeteneğin bekleme süresi korunur. Örneğin 110/220 canı kalan Scorch’tan Colossus’a geçersen 150/300 canın olur. Önceki kahramanın aktif yetenekleri ve kalkanı sona erer. Ağa yakalandığında veya savrulduğunda kahraman değiştirerek kurtulamazsın. Twin Gates’te son seçtiğin kahramanla üssünde doğarsın. Bekleme süren 12 saniyeden başlar ve düştüğün ana kadar maçta geçen her tam dakika için 1 saniye artar.
 
 ## Maç bildirimleri ve minyonlar
 
@@ -40,20 +40,21 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 
 ## Hızlı deneme
 
-Seçim ekranında **1–9** veya **N** tuşlarını kullan. Aşağıdaki tuşlarla lobide, antrenmanda veya maçta kahraman değiştirebilirsin.
+Seçim ekranında **1–9**, **N** veya **B** tuşlarını kullan. Silver Storm’u Arena, Twin Gates ve antrenmanda kartına tıklayarak ya da **B** ile seçebilirsin. Maç sırasında **Esc** menüsünden de seçim yapabilirsin.
 
 | Tuş | Kahraman | Can | İlk deneme |
 |---|---|---:|---|
 | F1 | Kumbaba | 250 | Koşarak Momentum doldur. Hedefe yaklaş, sol tıkla üçlü kombo yap. Havada sol tıkla altı bıçak gönder. |
-| F2 | Scorch | 200 | E ile lav dalgası gönder. Ardından R’ye bas ve yumruk elden çıkana kadar yönünü ayarla. |
+| F2 | Scorch | 220 | E ile lav dalgası gönder. Ardından R’ye bas ve yumruk elden çıkana kadar yönünü ayarla. |
 | F3 | Abar’aku | 200 | E ile gölge bırak. Hedefin yanındaki boş zemine sol tıkla, C ile hedefi çek. Boşluğun üzerine gelip sağ tıkla patlat. |
 | F4 | Colossus | 300 | Boşluk tuşunu basılı tut. İniş noktasını görüp bırak. Zirveye yakınken hedefe nişan alıp sol tıkla dal. |
 | F5 | Bekonto | 220 | 2 ile buz oku seç, sol tıkla dört isabet al. C ile köpekleri gönder. R ile yüksel, havada beş salvo için beş ayrı sol tık yap. |
 | F6 | Star Boy | 200 | Yakınındaki zemine doğru Q kullan. Hareket sırasında sağ tıkı basılı tut. Havada hedefe nişan al, dört kademeyi doldurup bırak. |
 | 7 | Elder | 225 | Q ile iki küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
 | 8 | [Saya](saya.md) | 210 | Q ile yüksel. Havada sol tıkla farklı rakiplerin üzerinden sek. R ile birini duvara vur. |
-| 9 | [Varek](#varek) | 215 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sersemletip Hüküm alanında tut. |
+| 9 | [Varek](#varek) | 240 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sersemletip Hüküm alanında tut. |
 | N | [Master Ghoul](ghoul.md) | 235 | Sağ tıkla Frostbone’u çağır. C ile işaretlediğin rakibe ilk pençe darben 5 ek hasar verir. |
+| B | [Silver Storm](../art/boran/README.md) | 300 | Shift ile rakiplerin arasına dal. Q ile anında 30 kalkan ve yakındaki her rakip kahraman için 15 ek kalkan kazan. E ile yakaladığın rakibi sol tık veya E ile fırlat. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -63,7 +64,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6, 7–9, N, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N ile seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7–9, N, B, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
@@ -103,11 +104,11 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 ### Scorch
 
-- **Sol tık** Fireball kombosunu başlatır. Atış sırasında WASD ile normal hızının %45’iyle hareket edebilirsin. Ateş topları %30 daha hızlı ilerler. İsabet yarıçapı 7 birimden 10 birime çıktı.
+- **Sol tık** Fireball kombosunu başlatır. Her ateş topu 16 hasar verir. Yerde ateş ederken WASD ile normal hızının %65’iyle hareket edebilirsin. Ateş topları %30 daha hızlı ilerler. İsabet yarıçapı 10 birimdir.
 - **Sağ tık** Triple Volley ile üç ateş topu gönderir. İki dış atış hedefe doğru kıvrılır. Üçü de %25 daha hızlı ilerler. Her birinin isabet yarıçapı %30 artarak 9,1 birime çıktı.
 - **C** Giant Fireball ile büyük bir ateş topu fırlatır. Uçuş hızı %35 arttı.
-- **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Yanık her 0,45 saniyede 2 hasar verir. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
-- **Q** Bombardment seçilen alana her biri 9 hasar veren dört meteor indirir. Her meteorun etki yarıçapı %20 artarak 81 birime çıktı. Dördü de isabet ederse yanık hariç 36 hasar verir. Bekleme süresi 4,5 saniyedir.
+- **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Hedef her 0,45 saniyede 3, tek isabette toplam **9 yanık hasarı** alır. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
+- **Q** Bombardment seçilen alana dört meteor indirir. İlk meteor fırlatıldıktan 0,30 saniye sonra düşer. Diğerleri 0,25 saniye arayla gelir. Her meteor 81 birim yarıçap içinde 11 hasar verir. Dördü de isabet ederse yanık hariç **44 hasar** verirsin. Bekleme süresi 4,5 saniyedir.
 - **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga 675 birime kadar ilerler.
 - **R** Inferno Fist hedefleri delip geçer. Sipere çarptığında durur ve gedik açar. **Shift** Flame Dash ile atıl. **Boşluk** ile zıpla, ikinci basışta tuşu tutarak Rocket Flight’ı çalıştır. Yakıtı sol üstten izle.
 
@@ -119,7 +120,7 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 ### Colossus
 
-- **Sol tık** ileri adımlı üç saldırıyı zincirler. Yumrukların menzili ve vuruş yarıçapı %40, her darbedeki ileri adım %15 arttı. Üçüncü saldırı üç ayrı temas içerir. **Sağ tık** omuz hücumudur. İkisi de U ile kurulan siperi kırabilir.
+- **Sol tık** ile üç saldırıyı zincirle. İlk yumruk 151,2 birimlik 145° yayı, ikinci yumruk 158,4 birimlik 155° yayı tarar. Son saldırı 48 birim önünde, 136,8 birim yarıçaplı bir alana üç kez vurur. Yumrukların buz şok dalgası isabet alanını gösterir. Vururken Silver Storm ile aynı hızda ilerlersin. **WASD** ile saniyede **99 birim**, **Ctrl** basılıyken **30,6 birim** hareket edebilirsin. **Sağ tık** omuz hücumudur. Her iki saldırıyla da U ile kurulan siperi kırabilirsin.
 - **C · Permafrost Fist** ile en fazla 420 birim uzaktaki zemini işaretle. 0,45 saniye sonra 85 birim yarıçaplı alandan bir buz yumruğu çıkar. 26 temel hasar verir ve rakipleri en fazla 140 birim sana doğru çeker. Yakındaki rakipler yumruk menzilinde durur. Ön sıradaki minyonlar hedef seçimini engellemez. Rakip işaretten çıkarak veya yeterince yükseğe zıplayarak kaçabilir. Bekleme süresi 8 saniye.
 - **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Diğerleri yerinde kalır. Bekleme süresi 8,25 saniye.
 - **E · Heart of Winter** 4 saniyeliğine 45 canlık kalkan verir. 210 birim içindeki rakipler %20 yavaşlar. Kendi koşu hızın değişmez. Yumrukların isabet ettikçe her hedefte ayrı ayrı en fazla üç Frost yükü birikir. Kombonun üç temaslı son yumruğu hedef başına tek yük verir.
@@ -156,8 +157,9 @@ Zehir, yapılara işlemez. Diğer hedeflere yarım saniyede bir, toplam altı ke
 
 C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakınına geldiğinde isabet eder. İki yetenek de siperlerle engellenebilir. Işın hedefi yakaladığı andan son vuruşa kadar hasar almazsın ve rakip seni savurarak komboyu bozamaz. Işını kaçırırsan bu koruma başlamaz.
 
-- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 450 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %85’iyle hareket edersin.
-- **Sağ tık** Star Cannon’ı 0,6 saniyede bir kademe doldurur. Dört kademe 2,4 saniyede hazır olur. Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
+- **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 450 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %75’iyle hareket edersin.
+- **Sağ tık · Star Cannon** her 0,6 saniyede bir kademe dolar. Doğrudan isabette şarjsız atış 25 hasar verir. Sonraki dört kademe sırasıyla 35, 47, 53 ve 60 hasar verir. İlk 1,2 saniyede bırakırsan hedefi yerde 36 birim itersin. İkinci kademeden itibaren doğrudan isabet rakibi havaya savurur. Tam şarj 2,4 saniye sürer.
+  Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
@@ -198,13 +200,13 @@ Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan so
 
 **9** ile Varek’i seç.
 
-- **Sol tık · Zincirli Kırbaç** için sol tuşu basılı tut. İlk iki savuruşta kırbacın ucu veya zincirin bir halkası önce kime değerse yalnız o rakip hasar alır. Üçüncü savuruş önündeki düşmanları süpürür. Kırbacın menzili **335,65 birim**. Vururken normal hızının %45’iyle hareket edebilirsin.
-- **Sağ tık · Whipnado** ile kırbacını 3 saniye boyunca çevrende döndür. İlk vuruş 0,25 saniye sonra gelir ve her 0,5 saniyede bir tekrarlanır. Her vuruş 240 birim içindeki rakiplere **6,6125 hasar** verir. Altı vuruşun tamamı isabet ederse hedef başına toplam **39,675 hasar**, yani saniyede ortalama **13,225 hasar** verirsin.
-  - Dönüş sırasında hareket hızın %10 azalır. Erken bitirmek için tekrar sağ tıkla veya bir atılma hakkın varsa **Shift** ile atıl. Bekleme süresi 8 saniye.
-- **C · Gümüş Kazık** ile 396 birim içindeki rakibe nişan al. En fazla 334 birim ileri atılıp kazığı saplarsın. Kazık hedefe kilitlenmez. Hem atılış sırasında hem de son vuruşta rakibin merkezi nişan çizgisinden en fazla 55 birim uzakta olmalı.
+- **Sol tık · Zincirli Kırbaç** için sol tuşu basılı tut. İlk iki savuruşta kırbacın ucu veya zincirin bir halkası önce kime değerse yalnız o rakip hasar alır. İlk savuruş 14, ikincisi 16 hasar verir. Üçüncü savuruş önündeki düşmanların her birine 24 hasar verir. Kırbacın menzili **335,65 birim**. Vururken normal hızının %45’iyle hareket edebilirsin.
+- **Sağ tık · Whipnado** ile kırbacını 3 saniye boyunca çevrende döndür. İlk vuruş 0,25 saniye sonra gelir ve her 0,5 saniyede bir tekrarlanır. 240 birim içindeki rakiplere vuruş başına 11, altı isabette toplam **66 hasar** verirsin.
+  - Dönüş sırasında tam hızda hareket eder ve **%25 daha az hasar** alırsın. Erken bitirmek için tekrar sağ tıkla veya bir atılma hakkın varsa **Shift** ile atıl. Bekleme süresi 8 saniye.
+- **C · Gümüş Kazık** ile 396 birim içindeki rakibe nişan al. En fazla 334 birim ileri atılıp kazığı saplarsın. Kazık hedefe kilitlenmez. Hem atılış sırasında hem de son vuruşta rakibin merkezi nişan çizgisinden en fazla 75 birim uzakta olmalı. Bekleme süresi 6 saniye.
   - **Yalnızca ileri atılırken dokunulmazsın.** İsabet edersen 34 hasar verir, rakibi saldırı yönünde 50 birim iter ve **0,8 saniye sersemletirsin**. Ardından 160 birim geriye takla atarsın. Bu sırada hasar alabilirsin. Iskalarsan takla atmazsın.
   - Sersemletme isabet anında başlar ve geri taklan boyunca sürer. Vuruş, rakibin hazırladığı kaçışı ve sıraya aldığı yetenekleri keser. Rakip önceden dokunulmaz hale geldiyse kazıktan kaçabilir.
-  - Kazıkla yapı dışındaki bir hedefin canını azaltırsan **30 puanlık kalkan** kazanırsın. Kalkan hasar aldıkça tükenir. Yeni isabet kalkanı 30 puana yeniler, kalan puanlar birikmez. Rakip kazığı savuşturursa veya kalkanı tüm hasarı emerse kalkan kazanamazsın.
+  - Kazıkla yapı dışındaki bir hedefin canını azaltırsan **45 puanlık kalkan** kazanırsın. Kalkan hasar aldıkça tükenir. Yeni isabet kalkanı 45 puana yeniler, kalan puanlar birikmez. Rakip kazığı savuşturursa veya kalkanı tüm hasarı emerse kalkan kazanamazsın.
 - **Q · İlahi Hüküm** ile nişan aldığın noktaya kutsal haç indir. Haç 105 birim yarıçap içinde hasar verir. Merkeze yakın rakipler daha fazla hasar alır.
 - **E · Kutsal Su** ile yerde veya havada üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla **486,72 birim** uzağa düşer. Diğer iki şişe bu noktanın sağına ve soluna düşer. Oluşan alan 3 saniye boyunca içindeki düşmanları %40 yavaşlatır. İlk temasta 9, ardından saniyede üç kez 4,5 hasar verir. Alanda baştan sona kalan hedef sekiz ek vuruşla birlikte toplam 45 hasar alır. Şişelerin etkileri üst üste birikmez.
 - **E → sol tık** ile şişeleri havada kırabilirsin. Şişeler havaya çıktığında **LMB SHATTER** yazısını görür görmez yeniden sol tıkla. Bu fırsat 0,3 saniye sürer. Sol tuşu basılı tutuyorsan önce bırak. Şişeler kırıldığında ileriye 36 hasar veren bir alev dalgası gider ve yerde alan oluşmaz.
@@ -212,7 +214,20 @@ Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan so
 - **R → C** için ilk çandan hemen sonra kazığı sapla. İşaret ikinci çanda rakibin o anki konumuna sabitlenir. Kazık rakibi 0,8 saniye sersemleterek Hüküm alanından kaçmasını zorlaştırır.
 - **R → sağ tık** ile yakındaki birkaç rakibe birden vurabilirsin. İlk çanın ardından Whipnado’yu başlat. İşaretler yere sabitlenirken düşmanları kırbacının 240 birimlik menzilinde tut. Dönüş sürerken Hüküm de işaretli noktalara iner.
 - **Shift · Hunter’s Pursuit** ile yerde veya havada 262,5 birim atıl. **WASD** ile yön verirsen o yönde, hareket tuşuna basmıyorsan nişan aldığın yöne gidersin. Atılmak kırbaç serisini bozmaz. İki hakkın var. Haklar sırayla dolar ve her biri **4,5 saniyede** yenilenir. Shift simgesindeki sayaç kalan haklarını, altındaki iki çubuk dolum durumunu gösterir.
-- **Boşluk · Vault** için önce zıpla. Havada tekrar **Boşluk** tuşuna basınca kırbacını ayaklarının altındaki zemine vurup dikey sıçrarsın. Bu hareket hedef gerektirmez ve hasar vermez. Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin. **C** ile yere doğru dalarsın. Yere inene kadar Vault’u bir daha kullanamazsın.
+- **Boşluk · Vault** için önce zıpla. Havada tekrar **Boşluk** tuşuna basınca kırbacını ayaklarının altındaki zemine vurup dikey sıçrarsın. Bu hareket hedef gerektirmez ve hasar vermez. Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin. **C** ile yere doğru dalarsın. Vault’tan sonra yere indiğinde **4 saniyelik** bekleme başlar. Bu sürede normal zıplayabilirsin.
+
+### Silver Storm
+
+Masaüstünde ve tarayıcıda **B** ile Silver Storm’u seç. Arena ve antrenmanda tüm yeteneklerin açık. Twin Gates’te normal sıçramayı baştan kullanabilir, ikinci sıçrayışı **Ctrl+Boşluk** ile açabilirsin.
+
+- **Sol tık · Primal Fists** için sol tuşu basılı tut. Sağ yumruğun 151,2 birime, sol ters vuruşun 158,4 birime ulaşır. Üçüncü vuruşta iki elinle yere vurursun. Darbenin merkezi 48 birim önündedir, etki alanının yarıçapı 136,8 birimdir. Her isabet rakibin gövdesini darbe yönünde sarsar. Rakip hareket etmeye ve yetenek kullanmaya devam edebilir. Vururken normal hızının %45’iyle ilerleyebilirsin.
+- **Sağ tık · Thunderclap** ile önündeki 120° koni boyunca 360 birim ilerleyen bir şok dalgası gönder. İsabet alan rakipler 20 hasar alır ve 2 saniyeliğine %40 yavaşlar.
+- **C · Primal Leap** ile imleç yönünde en fazla 702 birim sıçra. İndiğin noktanın 165 birim çevresindeki her rakibe 22 hasar verir ve rakipleri 0,55 saniye havaya kaldırırsın. Bekleme süresi **3,5 saniye**.
+- **Q · War Cry** ile anında **30 kalkan** kazanırsın. Tuşa bastığın anda çevrendeki 360 birim içinde bulunan her canlı rakip kahraman için 15 ek kalkan alırsın. Ulti formunda bu yarıçap 424,8 birime çıkar. Kalkan 7 saniye sürer. Bekleme süresi 9 saniye.
+- **E · Primal Grab** ile rakibi yakalayıp normal hızında taşı. **1 saniye** içinde imleçle nişan alıp sol tıkla veya yeniden E’ye bas. Sol tuş zaten basılıysa önce bırak. Fırlattığın rakip 22 hasar alır. Başka bir rakibe çarparsa ikisi de 16 ek hasar alır.
+- **Shift · Rampage** ile dört ayak üzerinde normal formda **600**, ulti formunda **708 birim** koş. WASD ile yön vermezsen imlece doğru gidersin. Omzunla çarptığın her rakibe bir kez 18 hasar verir ve onu yana doğru 144 birim savurursun. Duvara çarparsan durursun. Omuzların isabet alanı %75 genişledi. Normal formda koşu çizgisinin iki yanında 80,5 birime kadar ulaşır. Bekleme süresi **8 saniye**.
+- **Boşluk · Storm Vault** ile WASD yönünde sıçra. Havadayken imleci inmek istediğin yere götür ve **Boşluk** tuşuna tekrar bas. İkinci sıçrayışın hedefi o anda sabitlenir. Menzil sağ tıkla aynıdır. Normal formda **360**, ulti formunda **424,8 birime** kadar sıçrayabilirsin. İnişte hasar azaltma etkisi kazanmazsın. İkinci sıçrayış **6 saniyede** yenilenirken normal sıçramayı kullanabilirsin.
+- **R · Wrath of the Storm** ile dönüşürken hasar alırsın, fakat rakipler dönüşümünü kontrol etkileriyle kesemez. Patlama normal formdaki Q ile aynı **360 birim** yarıçap içinde 35 hasar verir. Dönüşüm tamamlanınca **12 saniyeliğine** güçlenirsin. Normal saldırıyla bir kahramana doğrudan vurduğunda yıldırım, hedefin 200 birim yakınındaki başka bir rakip kahramana 6 hasar verir. **C ve E iki kat hızlı yenilenir.** Bu hızlanma bekleme süresi devam eden yetenekleri de kapsar. R simgesi önce formun kalan süresini gösterir. Form bittiğinde **30 saniyelik bekleme süresi** başlar.
 
 ### Yakalanınca ne olur?
 

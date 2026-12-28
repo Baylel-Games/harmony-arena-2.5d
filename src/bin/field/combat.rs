@@ -330,7 +330,7 @@ impl Combat {
                         Fireball::Volley => {
                             (13., Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot))
                         }
-                        Fireball::Basic => (13., Strike::blow(d, 1, 34., 0.)),
+                        Fireball::Basic => (16., Strike::blow(d, 1, 34., 0.)),
                     };
                     self.fire.contacts[i].add(damage, strike.from([prev[0], prev[1]]));
                     self.fire.ignite(i, shot.kind != Fireball::Basic);
@@ -414,7 +414,7 @@ impl Combat {
         let offset = if action.mobile {
             let from = *pos;
             *pos = world
-                .move_circle(from, movement.map(|x| x * STEP * 0.45), RADIUS, HEIGHT)
+                .move_circle(from, movement.map(|x| x * STEP * 0.65), RADIUS, HEIGHT)
                 .pos;
             self.feet.step(from, *pos, *yaw);
             self.feet.offset(action, track.frame(action.time), *yaw)

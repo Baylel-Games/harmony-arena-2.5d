@@ -17,7 +17,7 @@ fn varek_stake_push_is_one_eased_50_unit_shove_along_the_cast_not_the_victim() {
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 34.);
         assert_eq!(d.control(1).net, 0.);
         near(d.control(1).stun, 0.8);
-        near(d.players[0].roster.a.total_shield(), 30.);
+        near(d.players[0].roster.a.total_shield(), 45.);
         let mut replay = d.clone();
         for state in [&mut d, &mut replay] {
             for (ticks, travel) in [(2, 21.875), (2, 37.5), (4, 50.), (19, 50.)] {
@@ -61,7 +61,7 @@ fn varek_stake_evades_from_the_first_forward_substep_through_impact_only() {
         let a = &d.players[0].roster.a;
         assert!(a.immune, "substep {step}");
         near(a.hp, Varek.hp());
-        near(a.total_shield(), if step == 44 { 30. } else { 0. });
+        near(a.total_shield(), if step == 44 { 45. } else { 0. });
     }
     // From frame 22.5 onward hits spend shield, including at the apex.
     for step in 45..=98 {
@@ -71,7 +71,7 @@ fn varek_stake_evades_from_the_first_forward_substep_through_impact_only() {
         d.substep(&mut b, true);
         let a = &d.players[0].roster.a;
         assert!(!a.immune, "substep {step}");
-        near(a.total_shield(), if step == 98 { 16. } else { 23. });
+        near(a.total_shield(), if step == 98 { 31. } else { 38. });
         near(a.hp, Varek.hp());
     }
     near(d.players[0].roster.a.z, 74.);
@@ -296,7 +296,7 @@ fn varek_stake_partial_absorption_refreshes_the_shield_without_stacking() {
     play(&mut d, &mut b, 0, Command::default(), 1);
     near(d.players[1].roster.a.hp, Scorch.hp() - 1.);
     near(d.control(1).stun, 0.8);
-    near(d.players[0].roster.a.total_shield(), 30.);
+    near(d.players[0].roster.a.total_shield(), 45.);
 }
 
 #[test]
@@ -406,7 +406,7 @@ fn varek_stake_push_reaches_a_lane_unit_but_never_moves_a_tower() {
     let lane_slot = caster.varek.cast.unwrap().target.unwrap();
     near(caster.a.foes[lane_slot].stun, 0.8);
     assert_eq!(caster.a.foes[lane_slot].net, 0.);
-    near(caster.a.total_shield(), 30.);
+    near(caster.a.total_shield(), 45.);
     play(&mut d, &mut b, 0, Command::default(), 8);
     let end = d.siege.as_ref().unwrap().units[id];
     near(end.p[0] - hit.p[0], 50.);
@@ -452,7 +452,7 @@ fn varek_stake_push_moves_the_live_sparring_target_and_leaves_static_practice_in
         near(t.stun, 0.65);
         assert_eq!(t.tag, "STUNNED");
         near(t.tag_left, t.stun);
-        near(f.roster.a.total_shield(), 30.);
+        near(f.roster.a.total_shield(), 45.);
         near(t.p[0] - target[0], if live { 50. } else { 0. });
         near(t.p[1], target[1]);
     }

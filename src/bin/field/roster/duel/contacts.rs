@@ -353,6 +353,7 @@ impl Field {
                 .map_or(0, |slot| 1 << slot),
             StarBoy => self.roster.light.held_target().map_or(0, |slot| 1 << slot),
             Kumbaba => self.ward.flurry_holds(),
+            Boran => self.roster.boran.carried().map_or(0, |(slot, _)| 1 << slot),
             Elder => self.roster.grove.held_target().map_or(0, |slot| 1 << slot),
             _ => 0,
         }
@@ -361,6 +362,9 @@ impl Field {
 
 pub(super) fn control(players: &[&Field], victim: usize, siege: bool) -> Dummy {
     let mut cc = Dummy::default();
+    if players[victim].roster.a.resists_control() {
+        return cc;
+    }
     for (i, p) in players.iter().enumerate() {
         if let Some(slot) = enemy_slot(i, victim, siege) {
             let t = p.roster.a.foes[slot];
@@ -381,6 +385,11 @@ impl<const N: usize> Contest<N> {
     pub(super) fn snapshot(&self) -> [Body; N] {
         std::array::from_fn(|i| {
             let f = &self.players[i];
+            let passing = match f.roster.hero() {
+                Saya | Varek | Ghoul => f.roster.a.crossing,
+                Boran => f.roster.boran.rushing(),
+                _ => false,
+            };
             Body {
                 p: f.position,
                 z: f.roster.height(),
@@ -391,8 +400,7 @@ impl<const N: usize> Contest<N> {
                 alive: (N == 2 && self.siege.is_none())
                     || (f.roster.a.hp > 0. && self.siege.as_ref().is_none_or(|m| !m.down(i))),
                 hero: Some(f.roster.hero()),
-                pass_through: (matches!(f.roster.hero(), Saya | Varek | Ghoul) && f.roster.a.crossing)
-                    || f.roster.a.kick_flight().is_some(),
+                pass_through: passing || f.roster.a.kick_flight().is_some(),
             }
         })
     }
@@ -459,7 +467,7 @@ impl<const N: usize> Contest<N> {
     // The target follows the normal ballistic solver. A wall or another
     // enemy can spend the single bonus, including cover that appeared
     // after release. Both contacts still pass through normal defenses.
-    fn resolve_bicycle(
+    fn resolve_thrown_contacts(
         &mut self,
         old: &[Body; N],
         slots: &[[Option<usize>; N]; N],
@@ -473,12 +481,18 @@ impl<const N: usize> Contest<N> {
             if !old[j].alive || !old[i].alive {
                 continue;
             }
+            let hit_height = 102.;
+            let hit_height = if victim.response.primal_throw() {
+                boran_kit::grab::HIT_HEIGHT
+            } else {
+                hit_height
+            };
             let other = (0..N)
                 .filter(|&k| {
                     k != j
                         && slots[i][k].is_some()
                         && old[k].alive
-                        && (old[k].z - victim.z).abs() <= 102.
+                        && (old[k].z - victim.z).abs() <= hit_height
                         && near_segment(old[j].p, victim.p, old[k].p) <= 34.
                         && victim.clear(victim.p, old[k].p)
                 })
@@ -495,6 +509,20 @@ impl<const N: usize> Contest<N> {
             }
             let victim = &mut self.players[j].roster.a;
             victim.finish_kick();
+            if victim.response.primal_throw() {
+                let at = victim.chest();
+                boran_kit::grab_fx::impact(victim, at);
+                self.players[i].roster.boran.grab.impact();
+                if let Some(other) = other {
+                    use boran_kit::grab::COLLISION;
+                    out[i][j].add(COLLISION, Strike::touch(d).from(old[j].p).sounding(HitSound::Heavy));
+                    out[i][other].add(
+                        COLLISION,
+                        Strike::blow(d, 1, 145., 0.).from(old[j].p).sounding(HitSound::Heavy),
+                    );
+                }
+                continue;
+            }
             victim.fx.flash(victim.chest(), 28., SUN);
             out[i][j].add(
                 24.,
@@ -508,6 +536,47 @@ impl<const N: usize> Contest<N> {
                         .sounding(HitSound::Heavy),
                 );
             }
+        }
+    }
+
+    // Apply grabs after guard, knock-up and stun decisions. No actor is
+    // moved speculatively, and losing the carrier always frees the victim.
+    fn sync_carries(&mut self, slots: &[[Option<usize>; N]; N]) {
+        let mut grips = [None; N];
+        for (i, row) in slots.iter().enumerate() {
+            let caster = &self.players[i].roster;
+            if caster.hero() != Boran {
+                continue;
+            }
+            let Some((slot, mut grip)) = caster.boran.carried() else { continue };
+            let Some(j) = row.iter().position(|&s| s == Some(slot)) else {
+                self.players[i].roster.boran.grab.reject();
+                continue;
+            };
+            let victim = &self.players[j].roster.a;
+            if caster.a.hp <= 0. || victim.hp <= 0. || victim.tumbling() || victim.knock.is_some() {
+                self.players[i].roster.boran.grab.reject();
+                continue;
+            }
+            let p = caster.a.p;
+            // Pulls and slows can correct this tick's predicted stride.
+            let reach = sub(xy(grip.hand), caster.boran.body.pos);
+            let hand = caster.a.walls.move_circle(p, reach, RADIUS, HEIGHT).pos;
+            grip.hand = pt(hand, grip.hand[2]);
+            grips[j] = Some(grip);
+        }
+        for (f, grip) in self.players.iter_mut().zip(grips) {
+            let a = &mut f.roster.a;
+            if let Some(g) = grip {
+                a.p = xy(g.hand);
+                f.position = a.p;
+                a.z = (g.hand[2] - trapped::grips_height(a.hero, a.scale)).max(0.);
+                a.vz = 0.;
+                a.vel = O;
+            } else if a.carried.is_some() && !a.tumbling() && a.knock.is_none() {
+                a.land_now();
+            }
+            a.carried = grip;
         }
     }
 
@@ -575,7 +644,7 @@ impl<const N: usize> Contest<N> {
             a.collateral = collateral;
         }
         if live {
-            self.resolve_bicycle(&old, &slots, &mut outgoing);
+            self.resolve_thrown_contacts(&old, &slots, &mut outgoing);
         }
         let openings: [_; N] =
             std::array::from_fn(|i| self.players[i].combo_holds() & !previous[i]);
@@ -591,6 +660,7 @@ impl<const N: usize> Contest<N> {
         // A new Star Boy lock is provisional. Check all openers against the
         // same snapshot before discarding hits from a third player.
         let mut rejected = [0 as crate::HitMask; N];
+        let mut resisted_lock = [false; N];
         for (i, f) in self.players.iter().enumerate() {
             if openings[i] == 0 || f.roster.hero() != StarBoy {
                 continue;
@@ -601,6 +671,9 @@ impl<const N: usize> Contest<N> {
                     continue;
                 }
                 let target = &self.players[j];
+                // Awakening prevents the lock from granting Star Boy immunity
+                // this tick. Resolve any independent damage before dropping the hold.
+                resisted_lock[i] |= target.roster.a.resists_control();
                 let (wall, guard) = target.blocks_from(f.roster.a.p);
                 if !live
                     || !old[i].alive
@@ -616,7 +689,7 @@ impl<const N: usize> Contest<N> {
             }
         }
         for (i, f) in self.players.iter_mut().enumerate() {
-            if rejected[i] != 0 {
+            if rejected[i] != 0 || resisted_lock[i] {
                 f.roster.a.immune = false;
             }
         }
@@ -682,6 +755,15 @@ impl<const N: usize> Contest<N> {
                 };
                 let moved = sub(a.foes[slot].p, old[j].p);
                 let catching = openings[i] & (1 << slot) != 0;
+                if catching && a.hero == Boran {
+                    // A body can have only one carrier. Two simultaneous
+                    // grabs of the same target cancel each other.
+                    if self.players[j].roster.tumbling() || (0..N).any(|k| {
+                        k != i && slots[k][j].is_some_and(|s| self.players[k].combo_holds() & (1 << s) != 0)
+                    }) {
+                        rejected[i] |= 1 << slot;
+                    }
+                }
                 let blocked = active
                     && ((catching && a.branch_cover(old[i].p, old[j].p))
                         || (screened[i][j] && (incoming == 0. || contact.strike.sound.periodic()))
@@ -759,6 +841,9 @@ impl<const N: usize> Contest<N> {
                 }
                 interrupt[j] |= catching;
                 record(i, j, incoming, contact.strike);
+                if incoming > 0. && self.players[i].roster.hero() == Boran {
+                    self.players[i].roster.boran.confirm_fist(slot);
+                }
                 // Overlapping pulls use the stronger displacement, never
                 // two full steps in one tick or the last caster in the loop.
                 if len(moved) > len(pull[j]) {
@@ -795,12 +880,51 @@ impl<const N: usize> Contest<N> {
                 self.players[i].roster.varek.reject_stake(slot);
             }
         }
+        // A transforming Boran still takes the opening hit. Resolve its
+        // damage and attacker rewards normally, then discard new control
+        // before any capture, interrupt or displacement can take effect.
+        for j in 0..N {
+            if !self.players[j].roster.a.resists_control() {
+                continue;
+            }
+            interrupt[j] = false;
+            pull[j] = O;
+            for (i, row) in slots.iter().enumerate() {
+                let Some(slot) = row[j] else { continue };
+                let f = &mut self.players[i];
+                if openings[i] & (1 << slot) != 0 {
+                    rejected[i] |= 1 << slot;
+                    if f.roster.hero() == StarBoy {
+                        f.roster.a.immune = false;
+                    }
+                }
+                // Keep damage-over-time, marks and damage. Age conditions
+                // already present on press without extending their timers.
+                let mut before = status[i][j];
+                before.tick();
+                let target = &mut f.roster.a.foes[slot];
+                target.stun = before.stun;
+                target.net = before.net;
+                target.freeze = before.freeze;
+                target.slow = before.slow;
+                target.chill = before.chill;
+                target.pull_down = false;
+                if matches!(target.tag, "STUN" | "STUNNED" | "FROZEN" | "NETTED" | "ROOTED" | "GROUNDED") {
+                    target.tag = before.tag;
+                    target.tag_left = before.tag_left;
+                }
+                if f.roster.hero() == Kumbaba {
+                    f.ward.stunned[slot] = before.stun;
+                }
+            }
+        }
         // Resolve all attempts together. An evasion already active on
         // contact can avoid the ray, but a pending roll cannot start later.
         for (i, f) in self.players.iter_mut().enumerate() {
             if rejected[i] != 0 {
                 match f.roster.hero() {
                     Saya => f.roster.swallow.missed_grab(&mut f.roster.a),
+                    Boran => f.roster.boran.grab.reject(),
                     Elder => f.roster.grove.missed(),
                     StarBoy => {
                         f.roster.light.miss_assault();
@@ -814,6 +938,9 @@ impl<const N: usize> Contest<N> {
                     }
                     _ => unreachable!(),
                 }
+            }
+            if f.roster.hero() == Boran && openings[i] != 0 && rejected[i] == 0 {
+                f.roster.boran.grab.confirmed();
             }
             if grounded[i] && !f.roster.a.armored && f.roster.a.z > 0. {
                 f.interrupt_launch();
@@ -859,7 +986,7 @@ impl<const N: usize> Contest<N> {
                 pull[i] = drag;
             }
             // A capture suppresses other forces, including a queued slide.
-            if !pinned && pull[i] != O && !a.tumbling() {
+            if !pinned && pull[i] != O && !a.tumbling() && !a.resists_control() {
                 f.position = a.walls.move_circle(f.position, pull[i], RADIUS, HEIGHT).pos;
             }
             a.p = f.position;
@@ -903,9 +1030,14 @@ impl<const N: usize> Contest<N> {
                 } else {
                     a.react(amount - absorb, hit.strike, sub(a.p, now[j]));
                 }
+                if a.carried.is_some() && hit.strike.group == crate::strike::Group::PrimalThrow {
+                    // A shield pays for the hit. It cannot undo a grab
+                    // that already passed the target's defenses.
+                    a.hurl(hit.strike);
+                }
                 a.fx.burst(a.chest(), 9, if absorb > 0. { LILAC } else { PINK }, 104.);
                 if !flying && a.tumbling() && a.hp > 0. {
-                    if hit.strike.group == crate::strike::Group::Bicycle {
+                    if matches!(hit.strike.group, crate::strike::Group::Bicycle | crate::strike::Group::PrimalThrow) {
                         a.response.kick_owner = Some(j);
                     }
                     f.interrupt_launch();
@@ -916,6 +1048,17 @@ impl<const N: usize> Contest<N> {
             // take hold, just as a blocked grab never starts a capture.
             let net_held =
                 slow.net > 0. && (!absorbed[i] || status.iter().any(|row| row[i].net > 0.));
+            if f.roster.hero() == Boran && !f.roster.tumbling() && f.roster.a.hp > 0.
+                && (slow.stun > 0. || slow.freeze > 0.
+                    || (net_held && (f.roster.boran.leap.busy() || f.roster.boran.charging()
+                        || f.roster.boran.jumping())))
+            {
+                let leaping = f.roster.boran.leap.busy() || f.roster.boran.jumping();
+                f.interrupt_launch();
+                if leaping && f.roster.a.z > 0. {
+                    f.roster.a.land_now();
+                }
+            }
             if f.roster.hero() == Varek && slow.held() {
                 f.roster.varek.controlled(&mut f.roster.a, slow, net_held);
             }
@@ -928,6 +1071,7 @@ impl<const N: usize> Contest<N> {
                 f.interrupt_launch();
             }
         }
+        self.sync_carries(&slots);
         // Pose offsets are presentation only. Nets, armour and visibility
         // belong to a specific victim even when two heroes share a kit.
         for (j, &blocked) in absorbed.iter().enumerate() {
@@ -983,3 +1127,6 @@ impl<const N: usize> Contest<N> {
         }
     }
 }
+
+#[cfg(test)]
+mod silver_contacts;

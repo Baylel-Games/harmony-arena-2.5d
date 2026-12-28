@@ -387,11 +387,7 @@ impl<const N: usize> Battlefield<N> {
                 let photo = if small { 0. } else { 21. };
                 let left = if i & 1 == 0 { edge } else { edge - 15. };
                 if !small {
-                    ui.image(
-                        [left, base - 4., 15., 15.],
-                        [hero as u8 as f32 * 144., 232., 40., 40.],
-                        [255; 4],
-                    );
+                    hero.portrait(ui, [left, base - 4., 15., 15.]);
                 }
                 let lx = if i & 1 == 0 {
                     edge + photo
@@ -406,11 +402,7 @@ impl<const N: usize> Battlefield<N> {
                 let photo = if small { 0. } else { 36. };
                 let left = if i == 0 { edge } else { edge - photo };
                 if !small {
-                    ui.image(
-                        [left, top + 5., photo, photo],
-                        [hero as u8 as f32 * 144., 232., 40., 40.],
-                        [255; 4],
-                    );
+                    hero.portrait(ui, [left, top + 5., photo, photo]);
                     ui.frame(left, top + 5., photo, photo, c);
                 }
                 let hidden = !sight.heroes[i];
@@ -833,11 +825,7 @@ impl<const N: usize> Battlefield<N> {
                 let x = q[0] - r;
                 let y = q[1] - r;
                 ui.rect(x - 2., y - 2., 2. * r + 4., 2. * r + 4., DARK);
-                ui.image(
-                    [x, y, r * 2., r * 2.],
-                    [f.roster.hero() as u8 as f32 * 144., 232., 40., 40.],
-                    [255; 4],
-                );
+                f.roster.hero().portrait(ui, [x, y, r * 2., r * 2.]);
                 ui.frame(x - 1., y - 1., 2. * r + 2., 2. * r + 2., c);
                 if i == local {
                     diamond(ui, [q[0], y - 5.], 2, PAPER);
@@ -1142,7 +1130,7 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(
                     p[0] - w / 2.,
                     p[1] - 2.,
-                    w * a.shield_fraction(),
+                    w * f.roster.shield_fraction(),
                     2.,
                     [197, 162, 251, 255],
                 );

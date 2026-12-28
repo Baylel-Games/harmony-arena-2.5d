@@ -26,7 +26,7 @@ fn varek_releases_recover_and_the_next_click_can_rejoin_the_chain() {
     assert_eq!(d.players[0].roster.a.current().id, "varek-lead3");
     play(&mut d,&mut b,0,Command::default(),24);
     assert_eq!(d.players[0].roster.a.uses[L],3);
-    assert_eq!(d.players[1].roster.a.hp,Scorch.hp()-56.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
 }
 
 #[test]
@@ -55,11 +55,11 @@ fn varek_held_whip_keeps_the_three_contacts_on_one_clock() {
     let held = Command::free_point(&keys, HOME);
     for (frames, damage, collateral) in [
         (24, 0., 0.),
-        (1, 15., 0.),
-        (24, 15., 0.),
-        (1, 32., 0.),
-        (29, 32., 0.),
-        (1, 56., 24.),
+        (1, 14., 0.),
+        (24, 14., 0.),
+        (1, 30., 0.),
+        (29, 30., 0.),
+        (1, 54., 24.),
     ] {
         play(&mut d, &mut b, 0, held, frames);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
@@ -76,7 +76,7 @@ fn varek_held_whip_keeps_the_three_contacts_on_one_clock() {
     assert_eq!(d.players[0].roster.a.uses[Q], 1);
     assert!(!d.players[0].roster.a.ready(L));
     assert_eq!(d.players[0].roster.a.uses[L], 3);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn varek_aims_until_the_last_eight_frames_and_walks_between_lashes() {
     play(&mut d, &mut b, 0, off_axis, 5);
     play(&mut d, &mut b, 0, on_axis, 12);
     play(&mut d, &mut b, 0, off_axis, 9);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
     keys.mv = [1., 0.];
     let walking = Command::free_point(&keys, HOME);
     play(&mut d, &mut b, 0, walking, 6);
@@ -103,11 +103,11 @@ fn varek_aims_until_the_last_eight_frames_and_walks_between_lashes() {
         0.,
     );
     play(&mut d, &mut b, 0, off_axis, 9);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 32.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 30.);
     play(&mut d, &mut b, 0, walking, 7);
     assert!(d.players[0].position[0] > moved[0] + 5.);
     play(&mut d, &mut b, 0, on_axis, 22);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 54.);
 }
 
 #[test]
@@ -148,9 +148,9 @@ fn varek_whip_moves_at_forty_five_percent_including_all_three_recoveries() {
         }
         let damage = match frame {
             1..=24 => 0.,
-            25..=49 => 15.,
-            50..=79 => 32.,
-            _ => 56.,
+            25..=49 => 14.,
+            50..=79 => 30.,
+            _ => 54.,
         };
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
     }
@@ -176,7 +176,7 @@ fn varek_strafes_through_a_released_lash_but_cannot_walk_through_cover() {
     assert_eq!(f.roster.a.uses[L], 1);
     assert!((55. ..84.).contains(&dist(start, f.position)));
     assert!(f.roster.a.free(f.position, RADIUS));
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn varek_buffered_water_remembers_the_ground_pressed_during_lash_recovery() {
     play(&mut d, &mut b, 0, at(E, HOME).hold(), 6);
     let actor = &d.players[0].roster;
     assert_eq!(actor.a.uses[E], 1);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 15.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
     near(dist(actor.varek.water.unwrap().centres[1], cursor), 0.);
 }
 
@@ -404,10 +404,10 @@ fn varek_stake_contact_stun_shield_and_flip_in_arena_and_gates() {
         play(&mut d, &mut b, 0, Command::default(), 1);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 34.);
         near(d.control(1).stun, 0.8);
-        assert_eq!(d.players[0].roster.a.shield, 30.);
+        assert_eq!(d.players[0].roster.a.shield, 45.);
         near(d.players[0].position[0], start[0] + 334.);
         near(dist(d.players[0].position, enemy), 62.);
-        assert_eq!(d.players[0].roster.a.total[C], 7.);
+        assert_eq!(d.players[0].roster.a.total[C], 6.);
         play(&mut d, &mut b, 0, Command::default(), 27);
         near(d.players[0].roster.a.z, 74.);
         near(d.players[0].position[0], start[0] + 334. - 80.);
@@ -450,10 +450,11 @@ fn varek_stake_stops_short_of_near_targets_and_keeps_the_cast_heading() {
         (45., 0., 0., 34.),
         (120., 0., 58., 34.),
         (240., 41., 178., 34.),
-        (240., 55., 178., 34.),
-        (240., 56., 334., 0.),
-        (392., -55., 330., 34.),
-        (393., -55., 334., 0.),
+        (240., 75., 178., 34.),
+        (240., 76., 334., 0.),
+        // The wider corridor still ends at a radial distance of 396.
+        (388., -75., 326., 34.),
+        (389., -75., 334., 0.),
     ] {
         let (mut d, mut b) = game([Varek, Scorch], false, [[-range, 0.], [0., lateral]]);
         let start = d.players[0].position;

@@ -513,7 +513,7 @@ impl Combat {
                                     ],
                                     goal: c.goal,
                                     time: -(n as f32) * 0.25,
-                                    delay: 0.45,
+                                    delay: 0.30,
                                 });
                             }
                         } else {
@@ -640,7 +640,7 @@ impl Skills {
                         hit(
                             i,
                             fire,
-                            9.,
+                            11.,
                             Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
                                 .from(m.goal)
                                 .once(Group::Firestorm)
@@ -830,6 +830,26 @@ impl Skills {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bombardment_lands_after_release_in_quarter_second_intervals() {
+        let (_, f) = crate::tests::start();
+        let mut c = f.combat;
+        let empty = World::new(vec![]);
+        let (mut pos, mut yaw) = (HOME, 0.);
+        c.request(Shower, pos, &mut yaw, [1., 0.]);
+        let release = c.skills.clips[Shower as usize].release;
+        let mut landed = 0;
+        for tick in 1..=240 {
+            c.tick(&mut pos, &mut yaw, &empty, &empty, [0.; 2]);
+            if c.skills.landed > landed {
+                let expected = release + 0.30 + landed as f32 * 0.25;
+                assert!((tick as f32 * STEP - expected).abs() <= STEP + 0.0001);
+                landed += 1;
+            }
+        }
+        assert_eq!(landed, 4);
+    }
 
     #[test]
     fn scorch_fronts_stop_at_the_feet_limit_and_local_blasts_keep_their_size() {

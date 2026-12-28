@@ -26,16 +26,17 @@ pub(super) const BELL_STRIKE: f32 = BELL_LOCK + 21.;
 pub(super) const WHIPNADO_RADIUS: f32 = 240.;
 pub(super) const WHIPNADO_PERIOD: f32 = 30.;
 const WHIPNADO_FRAMES: f32 = 180.;
-const WHIPNADO_DAMAGE: f32 = 5.75 * 1.15;
+const WHIPNADO_DAMAGE: f32 = 11.;
 pub(super) const PURSUIT_REACH: f32 = 262.5;
 pub(super) const PURSUIT_REFILL: f32 = 4.5;
 pub(super) const VAULT_RECOVER: f32 = 11.;
+pub(super) const VAULT_CD: f32 = 4.;
 pub(super) const STAKE_REACH: f32 = 396.;
 const STAKE_PUSH: f32 = 50.;
 const STAKE_STUN: f32 = 0.8;
-pub(super) const STAKE_SHIELD: f32 = 30.;
+pub(super) const STAKE_SHIELD: f32 = 45.;
 const STAKE_GAP: f32 = 62.;
-const STAKE_WIDTH: f32 = 55.;
+const STAKE_WIDTH: f32 = 75.;
 const SEAL_RADIUS: f32 = 105.;
 const SEAL_CORE: f32 = 48.;
 
@@ -383,7 +384,7 @@ impl Hunter {
             return;
         }
         if a.z > 0.
-            && a.buttons.tap[JUMP]
+            && a.want(JUMP)
             && !a.jump_used
             && !a.basic_jump_only
             && !self.mobility_blocked
@@ -405,7 +406,7 @@ impl Hunter {
         if a.want(C) && !self.mobility_blocked {
             c.kind = Stake;
             c.goal = Self::stake_goal(a, c.axis);
-            a.start(C, 7., "SILVER STAKE");
+            a.start(C, 6., "SILVER STAKE");
         } else if a.want(Q) {
             c.kind = Judgment;
             c.goal = limited(a.p, a.goal, 420.);
@@ -505,8 +506,8 @@ impl Hunter {
                 let (end, power, next) = match c.kind {
                     // The input gates are 32 and 58. These cancellable tails
                     // let the chain fall back naturally if LMB was released.
-                    Lash1 => (32. + 22., 15., 1),
-                    Lash2 => (58. + 26., 17., 2),
+                    Lash1 => (32. + 22., 14., 1),
+                    Lash2 => (58. + 26., 16., 2),
                     _ => (126., 24., 0),
                 };
                 let contact = Self::lash_contact(c.kind);
@@ -540,7 +541,8 @@ impl Hunter {
             }
             Toss | Cut => 120.,
             Whipnado => {
-                a.vel = mul(a.mv, 0.9 * a.speed);
+                a.reduction *= 0.75;
+                a.vel = mul(a.mv, a.speed);
                 a.move_by(mul(a.vel, STEP));
                 // One hit halfway through each revolution, including the first.
                 if c.f % WHIPNADO_PERIOD == WHIPNADO_PERIOD / 2. {

@@ -143,7 +143,7 @@ fn varek_visual_contacts_track_near_and_extended_ranges() {
                 assert!(a.foes[1].flash > 0.);
             }
         }
-        assert_eq!(f.roster.a.foes[1].damage, 56.);
+        assert_eq!(f.roster.a.foes[1].damage, 54.);
     }
 }
 #[test]

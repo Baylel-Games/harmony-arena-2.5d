@@ -20,9 +20,11 @@ Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka ke
 
 Çevrimdışı 3v3 oynamak için Twin Gates sekmesinde fareyi kartın üzerine getir. Karta tıklayarak veya yön tuşlarıyla kahramanını sabitleyebilirsin. **Y** ile ilk rakibini seç. **3V3 BOTS** düğmesine basınca kalan dört yeri oyun doldurur.
 
+Masaüstünde ve tarayıcıda [Silver Storm](oynanis.md#silver-storm) kartını seçebilir veya çevrim içi lobide **B** tuşuna basabilirsin. Windows’ta doğrudan bir bot maçı açmak için 1v1’de `AFOR.exe --scene boran-gates`, 3v3’te `AFOR.exe --scene siege-3v3-boran` kullan.
+
 ![Twin Gates’te kahraman seçimi ve 3V3 BOTS düğmesi](../preview/AFOR-Twin-Gates-Picker.png)
 
-1. Çevrimdışı 1v1 için **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına, ardından **1V1 BOT** düğmesine tıkla. **1–9** veya **N** de doğrudan 1v1 başlatır. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
+1. Çevrimdışı 1v1 için **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına, ardından **1V1 BOT** düğmesine tıkla. **1–9**, **N** veya **B** de doğrudan 1v1 başlatır. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
 2. Geri sayımda açmak istediğin ilk yeteneğe tıkla. Üzerinde **+** olan simgelerden birini seçebilirsin.
 3. **WASD** ile kuzey veya güney yoluna çık. İlk dalga önden başlar. İlk minyonlar maç saatinin yaklaşık yedinci saniyesinde ortada karşılaşır.
 4. Rakibin minyonlarını temizle, kendi birliğinle kuleye yaklaş. Önce rakip kahramana vurursan kule odağını sana çevirebilir. Kırmızı menzil çemberini ve hedef uyarısını takip et.
@@ -43,10 +45,11 @@ Rakip görüşten çıkınca işareti küçük haritadan ve **U** haritasından 
 Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. Her yeni seviye bir puan daha verir. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca. Kumbaba’nın Tab yeteneği R ile birlikte gelir.
 
 - Simgedeki **+** işaretine tıkla ya da **Ctrl** ile yetenek tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu, **Ctrl+Boşluk** ile özel zıplamayı açarsın.
+- [Silver Storm](oynanis.md#silver-storm) ile **Ctrl+Boşluk** ikinci sıçrayışı açar. İlk sıçrayış ücretsizdir. **Ctrl+R** ile 4. seviyeden itibaren Wrath of the Storm’u açabilirsin. Q yalnızca rakip kahramanları sayar. E ile minyonların arasındaki rakip kahramanı yakalayıp başka bir kahramana fırlatabilirsin.
 - [Varek](oynanis.md#varek) için **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** açılabilir.
-  - **Ctrl+sağ tık** ile Whipnado’yu aç. Kırbacın 3 saniye boyunca 240 birim içindeki rakiplere altı kez vurur. Vuruş başına 6,6125, altı isabette toplam 39,675 temel hasar verirsin.
-  - **Ctrl+C** ile Gümüş Kazık’ı aç. İleri atılırken dokunulmazsın. İsabet edersen rakibi 0,8 saniye sersemletip geriye takla atarsın. Takla sırasında hasar alabilirsin. Yapı dışındaki bir hedefin canını azaltan her kazık, kalkanını 30 puana yeniler. Kalkan hasar aldıkça tükenir ve birikmez.
-  - **Ctrl+Shift** ile iki atılma hakkı kazanırsın. Her 4,5 saniyede bir hak dolar. **Ctrl+Boşluk** ile havada kırbaç vurup rakibin üzerinden yükselmeyi öğrenirsin. İlk zıplama ücretsizdir.
+  - **Ctrl+sağ tık** ile Whipnado’yu aç. 3 saniye boyunca tam hızda hareket eder ve %25 daha az hasar alırsın. 240 birim içindeki rakiplere vuruş başına 11, altı isabette toplam 66 temel hasar verirsin.
+  - **Ctrl+C** ile Gümüş Kazık’ı aç. İleri atılırken dokunulmazsın. İsabet edersen rakibi 0,8 saniye sersemletip geriye takla atarsın. Takla sırasında hasar alabilirsin. Yapı dışındaki bir hedefin canını azaltan her kazık, kalkanını 45 puana yeniler. Kalkan hasar aldıkça tükenir ve birikmez. Bekleme süresi 6 saniye.
+  - **Ctrl+Shift** ile iki atılma hakkı kazanırsın. Her 4,5 saniyede bir hak dolar. **Ctrl+Boşluk** ile çift zıplamayı (Vault) açarsın. Vault kullandıktan sonra yere indiğinde 4 saniyelik bekleme başlar. İlk zıplama ücretsizdir ve bu sürede de kullanılabilir.
   - **4. seviyeden** itibaren **Ctrl+R** ile Kıyamet Çanı’nı açabilirsin. Çan rakip kahramanları ve minyonları işaretler. Yapılara hasar vermez.
 - [Bekonto](oynanis.md#bekonto) ile **Ctrl+E** tuşlarına basarak kapanları aç. Köprü girişini tutmak için merkez kapanı en fazla 277,875 birim uzağa yerleştir. Dış kapanlar merkezden 126,4 birim uzağa kurulur. Ok tipini değiştirmek için puan harcamazsın.
 - Puan biriktirebilirsin. 7. seviyeye kadar toplam yedi puan kazanırsın.
@@ -95,7 +98,7 @@ Her koridorda dış kulenin ve üsse en yakın kulenin arkasında birer çeşme 
 Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil küre taşır. Minyonu kimin öldürdüğünden bağımsız olarak küre yere düşer. Almak için üzerinden geç.
 
 - İlk **3 saniye** yalnızca minyonun rakip takımı alabilir. Sonraki **4 saniye** iki takım da alabilir. Yedinci saniyede küre kaybolur.
-- Küre, toplayan kahramana ve toplandığı anda **290 birim** yakınındaki canlı takım arkadaşına **5 saniyede azami canlarının %9,6’sını** geri verir. Örneğin 200 canlı Scorch 19,2, 300 canlı Colossus 28,8 can kazanır.
+- Küre, toplayan kahramana ve toplandığı anda **290 birim** yakınındaki canlı takım arkadaşına **5 saniyede azami canlarının %9,6’sını** geri verir. Örneğin 220 canlı Scorch 21,12, 300 canlı Colossus 28,8 can kazanır.
 - İkinci küre süreyi tazeler. İyileşme hızı sabit kalır.
 
 ![Ortada karşılaşan iki grubun yere düşen iyileştirme küreleri](../preview/Harmony-Arena-Globe.png)
@@ -116,8 +119,8 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 - **GUARDED** yazan yapı açıktır. Bir dost minyon veya ele geçirilmiş kamp birliği yapının merkezine 355 birimden daha yakın olduğunda dalga desteği başlar. Son birlik ölünce ya da menzilden çıkınca destek 2 saniye daha sürer.
 - İlk iç kule düştüğünde iki taraf da core’un açıldığını görür ve duyar. Rakip core’una saldırdığında ayrı bir uyarı alırsın.
 - Yeniden doğma süresi **12 saniyeden** başlar. Maçta geçen her tam dakika için 1 saniye eklenir. Örneğin 0:59’da düşersen 12 saniye, 1:00’da düşersen 13 saniye, 5:00’te düşersen 17 saniye beklersin. Geri sayım başladıktan sonra süre uzamaz. Rövanşta süre yeniden 12 saniyeden başlar. Bekleme süreleri bu sırada işler. Üsten çıkarken 1,4 saniye korunursun. Saldırmak bu korumayı erken bitirir.
-- Maç sırasında veya yeniden doğmayı beklerken **F1–F6**, **7–9** veya **N** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
-- Sonuç ekranında **F1–F6**, **7–9** veya **N** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
+- Maç sırasında veya yeniden doğmayı beklerken **F1–F6**, **7–9**, **N** veya **B** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
+- Sonuç ekranında **F1–F6**, **7–9**, **N** veya **B** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
 
 ### Yapı hasarı çarpanları
 
@@ -125,7 +128,7 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 |---|---:|---:|---:|
 | Kumbaba | ×0,86 | ×1,15 | ×1,75 |
 | Colossus | ×0,86 | ×1,15 | ×2,22 |
-| Saya, Varek ve Master Ghoul | ×0,86 | ×1,15 | ×1,40 |
+| Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
 | Diğer beş kahraman | ×0,34 | ×0,72 | ×1,00 |
 
 Kumbaba’nın koridor minyonlarına verdiği hasar 110 birime kadar ×1,45’tir. Mesafe arttıkça bu çarpan kademeli olarak düşer ve 236 birimden itibaren ×1,16 olur. Kahraman düelloları bu çarpanlardan etkilenmez.
@@ -149,6 +152,8 @@ Bot kendi puanlarıyla yetenek açar. Kule savunması için koridor değiştirir
 Elder botu Q ile aynı anda iki küçük Treant çağırır. Minyonlara, orman yaratıklarına ve rakip kahramanlara karşı etçil bitkiler diker. Boş bir kuleye saldırırken elindeki dalları ve normal atışları kullanır. Dal duvarını rakip kahraman için saklar. Kule menzilinden uzakta, birbirine yakın minyonların üstüne Shift ile sıçrayıp dalış yapabilir.
 
 Bot rakibe nişan alırken yaklaşık 100–200 ms önce gördüğü konumları kullanır. Son iki gözleminden hareket yönünü tahmin eder. Aynı yönde koşarsan önüne ateş edebilir. Atıştan hemen önce yön değiştirerek Bekonto’nun normal oklarından kaçabilirsin. Colossus botu 2. seviyede şarjlı sıçramayı, 3. seviyede Heart of Winter’ı açar. Sıçradığında Skyfall’ın iniş noktası, C’de ise buz yumruğunun çıkacağı yer sabitlenir. Uyarıdan sonra yön değiştirerek kaçabilirsin. Colossus botunun R uyarısını gördüğünde buz hattından yana doğru çıkabilirsin. Çatlağın yönü ilk uyarıda sabitlenir. Colossus’u kendin oynarken hazırlık sırasında yön vermeye devam edebilirsin.
+
+Silver Storm botu sırasıyla C, Q, sağ tık, R, E, Shift ve Storm Vault’u açar. Ultiyi patlamanın 360 birimlik yarıçapına giren rakip kahramanlara saklar. E ile rakip yakaladığında yakındaki ikinci bir rakip kahramana doğru fırlatmayı dener. Shift’e basmadan önce koşu yolunun düşman kulelerinin menzilinden geçip geçmediğini kontrol eder.
 
 Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley okları ve av köpekleri gibi hedef izlemek üzere tasarlanmış yetenekler her iki tarafta da kendi kurallarını kullanır. Bekonto botu, toplu minyonlara karşı Sky Volley açabilir ve havadayken menzilindeki kuleye de nişan alabilir.
 
@@ -247,9 +252,9 @@ Aynı kahramanın iki tarafta oynadığı maçları dışarıda bıraktığımı
 </details>
 
 <details>
-<summary>Dokuz kahramanla bot maçlarını ve rövanşları çalıştırma</summary>
+<summary>On bir kahramanla bot maçlarını ve rövanşları çalıştırma</summary>
 
-`lane_report` bir seferde on kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok. İki botlu tam denemede kazanan çıkmazsa test hata verir. Süreyi artırıp o eşleşmeyi tekrar çalıştır. Kısa bir bölümü incelemek için `LANE_TRACE` ile tek kahraman seçebilirsin.
+`lane_report` on bir kahramanı seçilen rakibe karşı sınar. `LANE_LIMIT` raporun saniye cinsinden üst sınırıdır. Oyun içinde süre sınırı yok. İki botlu tam denemede kazanan çıkmazsa test hata verir. Süreyi artırıp o eşleşmeyi tekrar çalıştır. Kısa bir bölümü incelemek için `LANE_TRACE` ile tek kahraman seçebilirsin. Silver Storm’un sahne adı `boran-gates` olur.
 
 ~~~powershell
 $env:DUAL_BOTS = '1'
@@ -257,7 +262,7 @@ $env:LANE_TRACE = $null
 $env:LANE_RIVALS = $null
 $env:LANE_LIMIT = '5400'
 try {
-    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek')) {
+    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek','ghoul','boran-gates')) {
         $env:LANE_HERO = $rival
         $env:LANE_REMATCH = $null
         cargo test --release --locked --bin field lane_report -- --ignored --nocapture

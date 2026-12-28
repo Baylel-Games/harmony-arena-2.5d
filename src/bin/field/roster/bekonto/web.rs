@@ -194,7 +194,7 @@ impl Net {
                 if let Some(f) = captive {
                     let s = f.scale.max(1.);
                     let (radius, height) = match f.form {
-                        Some(Colossus) => (28., 72.),
+                        Some(Colossus | Boran) => (28., 72.),
                         Some(Ghoul) => (27., 45.),
                         Some(Kumbaba) => (18., 51.),
                         Some(Bekonto) => (18., 54.),

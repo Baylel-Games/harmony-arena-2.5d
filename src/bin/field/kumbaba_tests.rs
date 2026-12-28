@@ -575,7 +575,7 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
     }
     assert!(f.ward.vanish > 2.);
     assert!(s.objects[f.hero].opacity < 0.5);
-    let order: [(Hero, &str); crate::roster::HEROES.len()] = [
+    let order = [
         (Hero::Scorch, "scorch-idle"),
         (Hero::Abaraku, "shadow-idle"),
         (Hero::Colossus, "ice-idle"),
@@ -585,8 +585,11 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
         (Hero::Saya, "saya-idle"),
         (Hero::Varek, "varek-idle"),
         (Hero::Ghoul, "gh-idle"),
+        #[cfg(not(target_arch = "wasm32"))]
+        (Hero::Boran, "boran-idle"),
         (Hero::Kumbaba, "kum-idle"),
     ];
+    assert_eq!(order.len(), crate::roster::arena_heroes().len());
     for (expected, idle) in order {
         let mut k = Keys::default();
         k.hero.change = true;

@@ -12,7 +12,7 @@ const CAPACITY: usize = 512;
 const BURN_INTERVAL: u8 = 54;
 const BURN_STEPS: u8 = BURN_INTERVAL * 3;
 const BURN: f32 = BURN_STEPS as f32 * STEP;
-pub(super) const BURN_DAMAGE: f32 = 2.;
+pub(super) const BURN_DAMAGE: f32 = 3.;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Burn {
