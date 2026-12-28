@@ -8,11 +8,24 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=solo2">
-<link rel="stylesheet" href="./menu/queue.css?v=solo2">
+<link rel="stylesheet" href="./menu/menu.css?v=lobby1">
+<link rel="stylesheet" href="./menu/queue.css?v=lobby1">
 <link rel="stylesheet" href="./menu/scores.css?v=score44">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-flag" viewBox="0 0 16 16"><path d="M2 1h2v1h6v1h4v7H9V9H4v6H2zM4 4v3h6v1h2V5H9V4z" fill-rule="evenodd"/></symbol>
+  <symbol id="i-join" viewBox="0 0 16 16"><path d="M9 1h6v14H9v-2h4V3H9zM5 3h2v2h2v2h2v2H9v2H7v2H5v-2h2V9H1V7h6V5H5z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 16 16"><path d="M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 10h8v1h2v4H2v-4h2z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16"><path d="M11 1h2v1h1v1h1v2h-2v1h-1V5h-1V4h-1V3H9V2h2zM8 4h1v1h1v1h1v1h1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H2v-4h1V9h1V8h1V7h1V6h1V5h1z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 16 16"><path d="M2 2h4v1h1v1h2V3h1V2h4v1h1v1h1v5h-2v2h-2v2h-2v2H6v-2H4v-2H2V9H0V4h1V3h1z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 1h10v11h-3v3H1V4h4zM3 6v7h7V6zm4-3v1h5v6h1V3z"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 16 16"><path d="M7 1h2v2h1v2h1v1h1V5h1V4h2v7H1V4h2v1h1v1h1V5h1V3h1zM1 12h14v2H1z"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 16 16"><path id="i-blade" d="M0 0h3v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1V8h2v2h-1v1h-1v1h2v1h1v1h1v2h-2v-1h-1v-1h-1v-2h-1v1h-1v1H8v-2h1v-1H8v-1H7V9H6V8H5V7H4V6H3V5H2V4H1V3H0z"/><use href="#i-blade" transform="translate(16 0) scale(-1 1)"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M7 0h2v4h5v2h2v6h-2v2H2v-2H0V6h2V4h5zM4 7v3h2V7zm6 0v3h2V7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M13 2h3v3h-2v2h-2v2h-2v2H8v2H6v1H4v-2H2v-2H0V7h3v2h2v1h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1z"/></symbol>
+  <symbol id="i-discord" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M1 5h1V3h2V2h2v2h4V2h2v1h2v2h1v3h1v4h-2v1h-3v-2H5v2H2v-1H0V8h1zM4 7v2h2V7zm6 0v2h2V7z"/></symbol>
+</svg>
 <canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
 <main id="menu" tabindex="-1" aria-label="AFOR">
 
@@ -37,7 +50,11 @@
       <button data-path="solo" class="path">Solo vs bots</button>
     </div>
   </div>
-  <button class="launch join" id="party-menu"><i class="sigil"></i>Party &amp; profile</button>
+  <nav class="party-bar" aria-label="Play with friends">
+    <button id="party-create"><svg aria-hidden="true" class="pixel"><use href="#i-flag"></use></svg>Create party</button>
+    <button id="party-join"><svg aria-hidden="true" class="pixel"><use href="#i-join"></use></svg>Join party</button>
+    <button id="party-menu"><svg aria-hidden="true" class="pixel"><use href="#i-user"></use></svg>Profile</button>
+  </nav>
 </section>
 <section class="stage hall" aria-label="Fighter selection" data-key="hall" hidden>
   <div class="art"></div>
@@ -84,7 +101,7 @@
   </div>
   <div id="load">
     <div id="what" role="status">Checking WebGPU</div>
-    <div id="bar" role="progressbar" aria-label="Game download"><div id="fill"></div></div>
+    <div id="bar" role="progressbar" aria-label="Game startup" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
     <button hidden id="retry">Try again</button>
   </div>
   <button type="button" class="launch" hidden data-go="modes"><i class="sigil"></i>Start Game<i class="sigil"></i></button>
@@ -110,39 +127,75 @@
   </dialog>
 </main>
 <dialog id="quick" aria-labelledby="queue-title">
-  <header><span>AFOR &nbsp; / &nbsp; Online</span><button id="q-close" aria-label="Close matchmaking">×</button></header>
-  <h2 id="queue-title">Find a match</h2>
-  <div id="q-setup">
-    <div id="q-identity">
-      <div><b>Baylel ID</b><span id="q-who"></span></div>
-      <button id="q-signin" aria-describedby="q-who" disabled>Sign in with Discord</button>
-      <button id="q-cancel-login" hidden>Cancel sign-in</button>
-      <button id="q-review" hidden>Link guest progress</button>
-      <button id="q-signout" hidden>Sign out</button>
-    </div>
-    <div class="q-profile">
-      <label>Player name<input id="q-name" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
-      <label>Fighter<select id="q-hero"></select></label>
-      <strong id="q-level">Lv 1</strong>
-      <button id="q-save" aria-label="Save profile">Save</button>
-    </div>
-    <div class="q-modes" role="group" aria-label="Match type">
-      <button data-queue="arena">Arena <b>1v1</b></button>
-      <button data-queue="gates2">Twin Gates <b>2v2</b></button>
-      <button data-queue="gates3">Twin Gates <b>3v3</b></button>
-    </div>
-    <div id="q-party">
-      <button id="q-create">Create party</button><input id="q-code" maxlength="10" aria-label="Party code" placeholder="Party code" autocomplete="off" spellcheck="false"><button id="q-join">Join</button>
-    </div>
+  <header class="q-top">
+    <button id="q-close"><i class="arr"></i><span id="q-back">Back</span></button>
+    <h2 id="queue-title">Battle lobby</h2>
+    <img src="./menu/afor.svg" alt="AFOR">
+  </header>
+  <div class="q-layout">
+    <section class="q-left" aria-label="Fighter and profile">
+      <div class="q-caption"><h3>Your fighter</h3><button id="q-save" hidden><svg aria-hidden="true" class="pixel"><use href="#i-check"></use></svg>Save changes</button></div>
+      <div class="q-banner">
+        <div id="q-face" class="q-avatar"></div>
+        <div class="q-details">
+          <strong id="q-fighter"></strong>
+          <div><span id="q-type"></span><svg aria-hidden="true" class="pixel"><use href="#i-heart"></use></svg><span id="q-hp"></span></div>
+        </div>
+      </div>
+      <div id="q-hero" role="group" aria-label="Choose your fighter"></div>
+      <div id="q-identity">
+        <div class="q-player">
+          <button id="q-edit" aria-label="Edit player name"><strong id="q-player"></strong><svg aria-hidden="true" class="pixel"><use href="#i-edit"></use></svg></button>
+          <div id="q-editor" hidden>
+            <input id="q-name" aria-label="Player name" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false">
+            <button id="q-apply" aria-label="Save name"><svg aria-hidden="true" class="pixel"><use href="#i-check"></use></svg></button>
+            <button id="q-discard" aria-label="Cancel name change">×</button>
+          </div>
+          <span id="q-level"></span>
+        </div>
+        <div class="q-account">
+          <div><b>Baylel ID</b><span id="q-who"></span></div>
+          <button id="q-signin" aria-describedby="q-who" disabled><svg aria-hidden="true" class="pixel"><use href="#i-discord"></use></svg>Sign in with Discord</button>
+          <button id="q-cancel-login" hidden>Cancel sign-in</button>
+          <button id="q-review" hidden>Link guest progress</button>
+          <button id="q-signout" hidden>Sign out</button>
+        </div>
+      </div>
+    </section>
+    <section class="q-right" aria-label="Play online">
+      <div class="q-caption"><h3>Match type</h3></div>
+      <div class="q-modes" role="group" aria-label="Match type">
+        <button data-queue="arena"><b>1v1</b>Arena</button>
+        <button data-queue="gates2"><b>2v2</b>Twin Gates</button>
+        <button data-queue="gates3"><b>3v3</b>Twin Gates</button>
+      </div>
+      <div class="q-team">
+        <div class="q-caption">
+          <h3><span id="q-team-title">Your party</span> <span id="q-count"></span></h3>
+          <button id="q-copy" hidden aria-label="Copy party code"><span id="q-party-code"></span><svg aria-hidden="true" class="pixel"><use href="#i-copy"></use></svg></button>
+          <button id="q-leave" hidden>Leave party</button>
+        </div>
+        <div id="q-party">
+          <button id="q-create"><svg aria-hidden="true" class="pixel"><use href="#i-flag"></use></svg>Create party</button>
+          <button id="q-enter" aria-expanded="false" aria-controls="q-invite"><svg aria-hidden="true" class="pixel"><use href="#i-join"></use></svg>Join party</button>
+        </div>
+        <div id="q-invite" hidden>
+          <input id="q-code" maxlength="10" aria-label="Party code" placeholder="Enter party code" autocomplete="off" spellcheck="false">
+          <button id="q-join">Join</button>
+          <button id="q-dismiss" aria-label="Cancel joining">×</button>
+        </div>
+        <div id="q-members"></div>
+      </div>
+      <div class="q-bottom">
+        <p id="q-hint"></p>
+        <p id="q-status" role="status"></p>
+        <div class="q-actions">
+          <button id="q-action"><svg aria-hidden="true" class="pixel"><use href="#i-swords"></use></svg><span id="q-action-label">Find match</span></button>
+          <button id="q-solo" hidden><svg aria-hidden="true" class="pixel"><use href="#i-bot"></use></svg><span id="q-solo-label"></span></button>
+        </div>
+      </div>
+    </section>
   </div>
-  <div id="q-group" hidden>
-    <button id="q-copy" title="Copy party code"></button><button id="q-leave">Leave party</button>
-  </div>
-  <div id="q-members"></div>
-  <p id="q-hint"></p>
-  <p id="q-status" role="status"></p>
-  <button id="q-action">Find match</button>
-  <button id="q-solo" hidden></button>
 </dialog>
 <dialog id="q-transfer" aria-labelledby="q-transfer-title">
   <h2 id="q-transfer-title">Link guest progress?</h2>
@@ -168,8 +221,14 @@
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=protocol45";
-  window.aforMenu = menu;
+  import { menu } from "./menu/menu.js?v=lobby1-p45";
+  window.aforMenu = {
+    ...menu,
+    present(...args) {
+      if (!load.hidden) progress("Ready", 100);
+      menu.present(...args);
+    },
+  };
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");
   // Right drag aims charged abilities. Keep the native menu off the court.
@@ -221,47 +280,125 @@
     return adapter ? "" : "This browser has WebGPU but offers no graphics card for it. Check that hardware acceleration is on in the browser's settings, then restart the browser.";
   }
 
-  // The parts are listed by the build. Each is fetched with one shared progress bar.
-  async function download(parts, total, offset, combined) {
-    const bytes = new Uint8Array(total);
-    let at = 0, previous = -1;
-    for (const part of parts) {
-      const response = await fetch(part);
-      if (!response.ok) throw new Error("could not download the game (" + response.status + ")");
-      const reader = response.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        bytes.set(value, at);
-        at += value.length;
-        const percent = Math.floor((at + offset) / combined * 100);
-        if (percent !== previous) {
-          previous = percent;
-          bar.setAttribute("aria-valuenow", percent);
-          document.getElementById("fill").style.width = percent + "%";
-          what.textContent = "Loading game · " + percent + "%";
+  // Report actual work. The last few percent belong to WebGPU and the first
+  // frame, even when every response comes out of the browser cache.
+  const fill = document.getElementById("fill");
+  let previous = "";
+  function progress(label, value) {
+    if (bar.hidden) return;
+    const percent = Math.floor(value);
+    const text = label + " · " + percent + "%";
+    if (text === previous) return;
+    previous = text;
+    bar.setAttribute("aria-valuenow", percent);
+    bar.setAttribute("aria-valuetext", text);
+    fill.style.width = percent + "%";
+    what.textContent = text;
+  }
+
+  async function part(name, signal) {
+    const response = await fetch("./pkg/" + name, { signal });
+    if (!response.ok || !response.body) throw new Error("Game download failed (" + response.status + ")");
+    return response.body;
+  }
+
+  async function loadGame(list, signal) {
+    const { art, size, parts } = list ?? {};
+    const validSize = (n, mib) => Number.isSafeInteger(n) && n > 0 && n <= mib * 1024 * 1024;
+    if (art?.format !== 1 || !validSize(size, 512) || !validSize(art.size, 1024) ||
+        !Array.isArray(parts) || !parts.length || !Array.isArray(art.parts) || !Array.isArray(art.lengths) ||
+        art.parts.length !== art.lengths.length || art.parts.length < 2 || art.lengths.some(n => !validSize(n, 20))) {
+      throw new Error("Outdated game files. Reload to get the latest version.");
+    }
+    if (!window.DecompressionStream) throw new Error("Update your browser to load the game textures.");
+    const total = size + art.size;
+    const unpacked = art.lengths.reduce((a, b) => a + b, 0);
+    let received = 0, prepared = 0;
+    function report(label) {
+      progress(label, 75 * received / total + 21 * prepared / unpacked);
+    }
+
+    async function engine() {
+      const bytes = new Uint8Array(size);
+      for (const name of parts) {
+        const reader = (await part(name, signal)).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (received + value.length > size) throw new Error("Invalid game download size.");
+          bytes.set(value, received);
+          received += value.length;
+          report("Loading game");
         }
       }
+      if (received !== size) throw new Error("Game download incomplete.");
+      report("Preparing engine");
+      const { default: init, ArenaLoader } = await import("./pkg/field.js?v=" + parts[0]);
+      await init({ module_or_path: bytes });
+      return ArenaLoader;
     }
-    if (at !== total) throw new Error("the download is incomplete");
-    return bytes;
+
+    let loader;
+    async function unpack(body, i, ArenaLoader) {
+      const index = i === 0 ? new Uint8Array(art.lengths[i]) : null;
+      const counted = body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          received += chunk.length;
+          if (received > total) throw new Error("Invalid texture download size.");
+          report("Loading textures");
+          controller.enqueue(chunk);
+        },
+      }));
+      const reader = counted.pipeThrough(new DecompressionStream("gzip")).getReader();
+      let at = 0;
+      for (;;) {
+        const { done, value } = await reader.read().catch(() => {
+          throw new Error("Could not read the texture data. Try downloading the game again.");
+        });
+        if (done) break;
+        if (at + value.length > art.lengths[i]) throw new Error("Invalid texture size.");
+        if (index) index.set(value, at);
+        else loader.append(value);
+        at += value.length;
+        prepared += value.length;
+        report("Loading textures");
+      }
+      if (at !== art.lengths[i]) throw new Error("Incomplete game textures.");
+      if (index) loader = new ArenaLoader(index);
+    }
+
+    // Only one part in flight ahead of the decoder. Never hold a second
+    // uncompressed atlas or a copy of the complete download in JavaScript.
+    const [ArenaLoader, first] = await Promise.all([engine(), part(art.parts[0], signal)]);
+    let body = first;
+    try {
+      for (let i = 0; i < art.parts.length; i++) {
+        const next = art.parts[i + 1];
+        // A failed prefetch must not free the loader during an active append.
+        const pending = next && part(next, signal).catch(error => ({ error }));
+        await unpack(body, i, ArenaLoader);
+        body = await pending;
+        if (body?.error) throw body.error;
+      }
+      if (received !== total) throw new Error("Game download incomplete.");
+      return loader;
+    } catch (e) {
+      loader?.free();
+      throw e;
+    }
   }
 
   const problem = await gpuProblem();
   if (problem) {
     fail(problem);
   } else {
+    const controller = new AbortController();
     try {
-      what.textContent = "Loading game";
+      progress("Loading game", 0);
       const response = await fetch("./pkg/parts.json", { cache: "no-cache" });
       if (!response.ok) throw new Error("Could not load the game manifest.");
       const list = await response.json();
       menu.warmup();
-      const total = list.size + list.art.size;
-      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size, 0, total);
-      const pack = await download(list.art.parts.map((p) => "./pkg/" + p), list.art.size, list.size, total);
-      what.textContent = "Starting";
-      const { default: init, start_arena } = await import("./pkg/field.js?v=" + list.parts[0]);
       // A Rust panic in a task reaches the page only as an error event.
       const onError = (e) => {
         const text = String(e.reason ?? e.error ?? e.message ?? "");
@@ -270,15 +407,17 @@
       addEventListener("error", onError);
       addEventListener("unhandledrejection", onError);
       canvas.addEventListener("pointerdown", () => canvas.focus({preventScroll:true}));
+      const loader = await loadGame(list, controller.signal);
+      progress("Preparing graphics", 97);
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       try {
-        await init({ module_or_path: bytes });
-        start_arena(pack);
+        loader.start();
       } catch (e) {
-        // the window library leaves its start by throwing on purpose; anything else is a real error
+        // The window library may transfer control to its event loop by throwing.
         if (!String(e).includes("Using exceptions for control flow")) throw e;
       }
-      // The menu becomes interactive on the first game frame, after GPU setup.
     } catch (e) {
+      controller.abort();
       fail(String(e.message || e));
     }
   }

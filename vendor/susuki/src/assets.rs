@@ -31,7 +31,7 @@ struct ManifestJson {
 }
 
 /// One view the JavaScript renderer was asked to draw, for comparing.
-#[derive(Deserialize, Clone, Copy, PartialEq)]
+#[derive(serde::Serialize, Deserialize, Clone, Copy, PartialEq)]
 pub struct RefView {
     pub turn: f32,
     pub t: f32,
@@ -80,7 +80,7 @@ enum SolidJson {
 }
 
 /// The part of an object nothing can walk through, measured from its pivot, as tools/export.js writes it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(serde::Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Solid {
     /// A round trunk or base of this radius in px.
     Round(f32),
@@ -121,7 +121,7 @@ struct BlinkJson {
 }
 
 /// Where one trimmed slice sits in the atlas. `w == 0` means the slice has no pixels.
-#[derive(Clone, Copy, Default)]
+#[derive(serde::Serialize, Deserialize, Clone, Copy, Default)]
 pub struct Slice {
     pub x: u16,
     pub y: u16,
@@ -133,11 +133,13 @@ pub struct Slice {
 }
 
 /// The slices of one sheet, bottom first.
+#[derive(serde::Serialize, Deserialize)]
 pub struct Sheet {
     pub slices: Vec<Slice>,
 }
 
 #[allow(dead_code)]
+#[derive(serde::Serialize, Deserialize)]
 pub struct Part {
     pub w: u32,
     pub h: u32,
@@ -151,6 +153,7 @@ pub struct Part {
     pub lift: Option<Vec<f32>>,
 }
 
+#[derive(serde::Serialize, Deserialize)]
 pub struct Paint {
     /// Body sheets, one per animation frame.
     pub frames: Vec<Sheet>,
@@ -160,6 +163,7 @@ pub struct Paint {
     pub blink_base: u32,
 }
 
+#[derive(serde::Serialize, Deserialize)]
 pub struct ObjectDef {
     pub id: String,
     /// The object this is a size of: its own id unless the exporter redrew it from another (`maple@2` is of `maple`).
@@ -223,7 +227,7 @@ impl ObjectDef {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(serde::Serialize, Deserialize, Clone, Copy)]
 pub struct Blink {
     pub off: [u8; 3],
     pub period: f32,
@@ -231,6 +235,7 @@ pub struct Blink {
     pub phase: f32,
 }
 
+#[derive(serde::Serialize, Deserialize)]
 pub struct Assets {
     pub defs: Vec<ObjectDef>,
     pub refs: Vec<RefView>,

@@ -11,6 +11,49 @@ fn stage(hero: Hero, range: f32) -> (Duel, Boards) {
 }
 
 #[test]
+fn distant_storm_attacks_are_consumed_in_the_far_lane() {
+    use super::super::kit_tests::game;
+    use susuki::sound::Sound;
+    let (mut d, _) = game([StarBoy, Boran], true, [O, [800., 0.]]);
+    let listener = Listener::Hero(0, None);
+    let sound = Sound::default();
+    let mut bus = Bus::default();
+    d.players[1].roster.boran.combo.audio.swing(0, false);
+    assert_eq!(listener.seat(&d, 1, [1., 0.]).0, 0.);
+    bus.duel(&mut d, listener, 0., &sound);
+
+    struct NoReplay;
+    impl StormSink for NoReplay {
+        fn play(&self, _: &Clip, _: f32, _: f32, _: f32) {
+            panic!("a distant cue was left pending");
+        }
+    }
+    d.players[1].roster.boran.sound(&NoReplay);
+}
+
+#[test]
+fn wind_sphere_reflection_has_one_parry_even_when_the_label_persists() {
+    use super::super::kit_tests::{at, game};
+    let (mut d, mut b) = game([WindDancer, StarBoy], false, [O, [178., 0.]]);
+    let mut bus = Bus::default();
+    let mut cmds = [at(Q, d.players[1].position), at(L, d.players[0].position)];
+    let mut parries = 0;
+    for _ in 0..80 {
+        d.step(&mut b, art(), cmds);
+        cmds = cmds.map(Command::hold);
+        for _ in 0..2 {
+            bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
+                if cue == Parried {
+                    parries += 1;
+                }
+            });
+        }
+    }
+    assert_eq!(d.players[0].roster.wind.guard.count, 1);
+    assert_eq!(parries, 1);
+}
+
+#[test]
 fn ghoul_casts_keep_their_own_cues_across_repeated_frames() {
     let (mut d, mut b) = stage(Ghoul, 170.);
     let mut bus = Bus::default();

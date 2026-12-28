@@ -1380,6 +1380,7 @@ dependencies = [
  "iroh",
  "js-sys",
  "n0-future",
+ "postcard",
  "serde",
  "serde_json",
  "susuki",

@@ -1,6 +1,6 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
-import { matchmaking } from "./queue.js?v=protocol45";
+import { matchmaking } from "./queue.js?v=lobby1-p45";
 import { scoreboard } from "./scores.js?v=score44";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
@@ -19,8 +19,8 @@ const statues = [
   [83.7, 18.4, 44.4, "#ffe691"],
   [94.5, 24.2, 49.5, "#98ea9f"],
 ];
-// These fighters have a portrait and skill atlas in the game instead of a
-// statue in the original hall painting. The top 144 x 168 is the portrait.
+// Later fighters have separate UI atlases. Their idle poses use the same
+// numbered WebP files as the rest of the roster.
 const atlases = [
   ["saya", "#ff8e72"],
   ["varek", "#ffb56e"],
@@ -31,7 +31,8 @@ const atlases = [
 const letterKeys = ["N", "B", "L"];
 const glyphs = [0, 1, 2, 4, 5, 6, 7, 3];
 const atlas = (i) => atlases[i - statues.length];
-const scores = scoreboard(canvas, i => atlas(i)?.url);
+const portraitURL = i => atlas(i)?.url;
+const scores = scoreboard(canvas, portraitURL);
 const keys = ["LMB", "RMB", "C", "Q", "E", "R", "Shift", "Space"];
 const fighters = find("#fighters-panel");
 const abilities = find("#abilities-panel");
@@ -45,7 +46,7 @@ let active = false,
 let pending = null,
   leaving = false;
 
-// A fast sweep across the roster should only wake the most recent statue.
+// A fast sweep across the roster should only preview the most recent pick.
 // A request to enter the game is final until Rust hands control back.
 function send(intent, lineup) {
   if (!active || leaving) return;
@@ -73,9 +74,7 @@ function idleURL(index) {
 
 function setIdle() {
   if (hero == null) return;
-  const art = atlas(hero);
-  find(".stone").classList.toggle("illustrated", !!art);
-  root.style.setProperty("--idle", 'url("' + (art?.url ?? idleURL(hero)) + '")');
+  find(".actor").style.backgroundImage = 'url("' + idleURL(hero) + '")';
 }
 reduced.addEventListener("change", setIdle);
 
@@ -97,13 +96,14 @@ function awaken() {
 // it is opened. Move names, bindings and advice follow the game's HUD order.
 function renderGuide() {
   const fighter = heroes[hero];
+  const art = atlas(hero);
+  if (art) guide.style.setProperty("--skills", 'url("' + art.url + '")');
   find(".guide-hero").textContent = fighter.name;
   const template = find("#ability").content;
   guide.replaceChildren(
     ...fighter.moves.map((name, i) => {
       const entry = template.cloneNode(true);
       const image = entry.querySelector("img");
-      const art = atlas(hero);
       if (art) {
         const tile = glyphs[i];
         const icon = document.createElement("div");
@@ -141,12 +141,7 @@ function showAbilities(open, notify = true) {
 function choose(index, notify = true) {
   hero = (index + heroes.length) % heroes.length;
   const fighter = heroes[hero];
-  const [x, head, feet, color] = statues[hero] ?? [50, 16, 39, atlas(hero).color];
-  const stone = find(".stone");
-  stone.style.setProperty("--x", x + "%");
-  stone.style.setProperty("--head", head + "%");
-  stone.style.setProperty("--feet", feet + "%");
-  root.style.setProperty("--tone", color);
+  root.style.setProperty("--tone", atlas(hero)?.color ?? statues[hero][3]);
   setIdle();
   find(".hero").textContent = fighter.name;
   find(".element").textContent = fighter.type;
@@ -191,15 +186,17 @@ const queue = matchmaking(lineup => {
   selectPath(true, true);
   choose(index, false);
   send(size === 2 ? "team2" : "team");
-});
-function openParty() {
+}, portraitURL);
+function openParty(entry) {
   options.close();
-  queue.open(heroes, hero, twin, true);
+  queue.open(heroes, hero, twin, entry);
 }
-find("#party-menu").onclick = find("#party-options").onclick = openParty;
+find("#party-menu").onclick = find("#party-options").onclick = () => openParty("profile");
+find("#party-create").onclick = () => openParty("create");
+find("#party-join").onclick = () => openParty("join");
 function launch() {
   if (solo) send("play");
-  else queue.open(heroes, hero, twin, false);
+  else queue.open(heroes, hero, twin);
 }
 
 function changeBot() {
@@ -360,7 +357,8 @@ export const menu = {
     const scenes = ["hall", "faces", "court"].map(
       (name) => new URL("./" + name + ".webp", import.meta.url),
     );
-    for (const url of [...scenes, ...statues.map((_, i) => idleURL(i)), ...atlases.map(a => a.url)]) {
+    const poses = Array.from({length:statues.length + atlases.length}, (_, i) => idleURL(i));
+    for (const url of [...scenes, ...poses, ...atlases.map(a => a.url)]) {
       const image = new Image();
       image.fetchPriority = "low";
       image.src = url;

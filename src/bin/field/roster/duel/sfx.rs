@@ -161,6 +161,59 @@ pub(super) enum Listener<'a, const N: usize = 2> {
     Camera(V),
 }
 
+impl<const N: usize> Listener<'_, N> {
+    fn seat(self, d: &Contest<N>, i: usize, axis: V) -> (f32, f32) {
+        let at = d.players[i].position;
+        if d.siege.is_some() {
+            let ear = match self {
+                Self::Hero(id, _) => d.players[id].position,
+                Self::Camera(ear) => ear,
+            };
+            spatial(at, ear, axis)
+        } else if N > 2 {
+            let (_, pan) = spatial(at, HOME, axis);
+            let local = matches!(self, Self::Hero(id, _) if id == i);
+            (if local { 1. } else { 0.8 }, pan)
+        } else {
+            let delta = sub(at, d.players[1 - i].position);
+            (1., (dot(delta, axis) / 620.).clamp(-0.55, 0.55))
+        }
+    }
+}
+
+// Silver Storm's synthesized effects include their own close-range impacts.
+// Match their short-term level to the other fighters and leave room for the
+// confirmed hit, which is mixed separately at the defender's position.
+struct StormMix<'a> {
+    sound: &'a Sound,
+    level: f32,
+    pan: f32,
+}
+
+impl StormSink for StormMix<'_> {
+    fn play(&self, clip: &Clip, gain: f32, pan: f32, rate: f32) {
+        // Balance stereo pairs without folding both channels into one ear.
+        let gain = gain * 0.32 * self.level;
+        if pan.abs() == 1. {
+            let balance = 1. + (pan * self.pan).min(0.);
+            self.sound.play(clip, gain * balance, pan, rate);
+        } else {
+            self.sound.play(clip, gain, self.pan + pan, rate);
+        }
+    }
+}
+
+fn storm_cues(player: &mut Field, sound: &Sound, level: f32, pan: f32) {
+    // Consume distant and interrupted cues too, so they can't pile up and
+    // fire together when the hero comes back into range.
+    let level = if player.roster.knocked_out() {
+        0.
+    } else {
+        level
+    };
+    player.roster.boran.sound(&StormMix { sound, level, pan });
+}
+
 #[derive(Default)]
 pub(super) struct Bus {
     mixer: Mixer,
@@ -844,11 +897,18 @@ impl Bus {
     }
     pub fn duel<const N: usize>(
         &mut self,
-        duel: &Contest<N>,
+        duel: &mut Contest<N>,
         listener: Listener<'_, N>,
         angle: f32,
         sound: &Sound,
     ) {
+        let (s, c) = angle.sin_cos();
+        for i in 0..N {
+            if duel.players[i].roster.hero() == Boran {
+                let (level, pan) = listener.seat(duel, i, [c, -s]);
+                storm_cues(&mut duel.players[i], sound, level, pan);
+            }
+        }
         let mut events = Vec::new();
         self.read(duel, listener, angle, |fx, level, pan, rate| {
             events.push((fx, level, pan, rate))
@@ -884,18 +944,9 @@ impl Bus {
             play(Open, 0.4, 0., 1.);
         }
         let (s, c) = angle.sin_cos();
-        let delta = sub(d.players[0].position, d.players[1].position);
-        let x = ((delta[0] * c - delta[1] * s) / 620.).clamp(-0.55, 0.55);
         let axis = [c, -s];
         for (i, p) in d.players.iter().enumerate() {
-            let (level, pan) = if d.siege.is_some() {
-                spatial(p.position, ear, axis)
-            } else if N > 2 {
-                let (_, pan) = spatial(p.position, HOME, axis);
-                (if owner == Some(i) { 1. } else { 0.8 }, pan)
-            } else {
-                (1., if i == 0 { x } else { -x })
-            };
+            let (level, pan) = listener.seat(d, i, axis);
             let mut emit = |fx, gain: f32, rate| {
                 if level * gain > 0.004 {
                     play(fx, level * gain, pan, rate)
@@ -956,7 +1007,9 @@ impl Bus {
             }
             let hit = d.labels[i];
             let gap = hit.at.saturating_sub(self.last_hit[i]);
-            if hit.at > self.last_hit[i].max(self.last_periodic[i])
+            // Wind Sphere already plays a parry on its reflection counter.
+            if hit.hint != "DEFLECT"
+                && hit.at > self.last_hit[i].max(self.last_periodic[i])
                 && (self.last_hit[i] == 0 || gap >= 8)
             {
                 let repeated = self.last_hit[i] != 0 && gap <= 12;
@@ -1029,8 +1082,11 @@ impl Bus {
         self.mixer.play(sound, cue, 0.59, 0., 1.);
     }
 
-    pub fn practice(&mut self, player: &Field, sound: &Sound) {
+    pub fn practice(&mut self, player: &mut Field, sound: &Sound) {
         let hero = player.roster.hero();
+        if hero == Boran {
+            storm_cues(player, sound, 1., 0.);
+        }
         let now = (player.roster.a.time * 60.).round() as u32;
         if self.hero != Some(hero) || now < self.frame {
             *self = Self {

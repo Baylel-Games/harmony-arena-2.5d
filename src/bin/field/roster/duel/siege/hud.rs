@@ -466,25 +466,29 @@ impl<const N: usize> Battlefield<N> {
             };
             ui.label(lx, bottom + if small { 5. } else { 9. }, 1., c, &line);
         }
+        // Keep both camp names clear of the longest Core label on narrow maps.
+        let compact = small || w < 600.;
+        let hint = if compact { "U CLOSE" } else { "U  CLOSE MAP" };
+        let baseline = bottom + if small { 5. } else { 9. };
         if w > 548. {
-            let at = bottom + 12.;
-            let legend = "B BRUISER   S SIEGE";
-            ui.label(mid - 54. - width(legend, 1.), at - 3., 1., YELLOW, legend);
+            let at = baseline + 3.;
+            let gap = if compact { 30. } else { 54. };
+            let legend = "B BRUISER  S SIEGE";
+            ui.label(mid - gap - width(legend, 1.), baseline, 1., YELLOW, legend);
             let cd = self.fountain_cd[local].div_ceil(60);
             let (tone, text) = if cd > 0 {
                 (TEXT, format!("FOUNTAIN {cd}S"))
             } else {
                 (TEAL, "G  FOUNTAIN".to_owned())
             };
-            fountains::cross(ui, [mid + 54., at], 3., tone);
-            ui.label(mid + 63., at - 3., 1., tone, &text);
+            fountains::cross(ui, [mid + gap, at], 3., tone);
+            ui.label(mid + gap + 9., baseline, 1., tone, &text);
             if w > 652. {
                 ui.disc(mid + 146., at, 3.4, [113, 240, 143, 255]);
                 ui.label(mid + 154., at - 3., 1., [124, 247, 168, 255], "GLOBE");
             }
         }
-        let hint = if small { "U  CLOSE" } else { "U  CLOSE MAP" };
-        align(ui, mid, bottom + if small { 5. } else { 9. }, PAPER, hint);
+        align(ui, mid, baseline, PAPER, hint);
         self.map_frame(ui, players, local, [x, y, w, h], true, &sight);
     }
 

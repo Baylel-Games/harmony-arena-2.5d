@@ -1,6 +1,6 @@
 # Baylel ID
 
-Players can join immediately as guests. **Party & profile → Sign in with Discord** signs them into a shared Baylel ID. Each game keeps its own progress, fighter and display name. Other players see only the game's profile. The Discord handle is visible to the account holder in the profile panel.
+Players can join immediately as guests. **Choose mode → Profile → Sign in with Discord** signs them into a shared Baylel ID. Each game keeps its own progress, fighter and display name. Other players see only the game's profile. The Discord handle is visible to the account holder in the profile panel.
 
 ## Linking saves
 

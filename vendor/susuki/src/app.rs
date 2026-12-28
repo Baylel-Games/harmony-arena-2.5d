@@ -1973,10 +1973,23 @@ pub fn web_static(dirs: &[&str], title: &str, pack: &'static [u8], make: Make<'s
 
 #[cfg(target_arch = "wasm32")]
 fn web_mounted(dirs: &[&str], title: &str, mounted: Result<(), String>, make: Make<'static>) {
+    web_start(dirs, title, make, |args| {
+        mounted?;
+        load(args, sprite_dir(args).as_deref())
+    });
+}
+
+/// Start with the same atlas and object data produced by load_packs on the build host.
+#[cfg(target_arch = "wasm32")]
+pub fn web_prepared(dirs: &[&str], title: &str, assets: Assets, make: Make<'static>) {
+    web_start(dirs, title, make, |_| Ok(assets));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_start(dirs: &[&str], title: &str, make: Make<'static>, prepare: impl FnOnce(&Args) -> Result<Assets, String>) {
     let dirs: Vec<String> = dirs.iter().map(|d| d.to_string()).collect();
     console_error_panic_hook::set_once();
     let start = || -> Result<(), String> {
-        mounted?;
         let query = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
         let mut list = Vec::new();
         for pair in query.trim_start_matches('?').split('&').filter(|p| !p.is_empty()) {
@@ -1987,7 +2000,7 @@ fn web_mounted(dirs: &[&str], title: &str, mounted: Result<(), String>, make: Ma
             }
         }
         let args = parse_with(&dirs.iter().map(|d| d.as_str()).collect::<Vec<_>>(), list.into_iter(), "")?;
-        let assets = load(&args, sprite_dir(&args).as_deref())?;
+        let assets = prepare(&args)?;
         let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
         let app = App { title: title.to_string(), args, assets, make, demo: None, error: None, waiting: Default::default() };
         use winit::platform::web::EventLoopExtWebSys;

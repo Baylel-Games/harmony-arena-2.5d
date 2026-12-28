@@ -4,8 +4,8 @@
 
 ## Tarayıcıda eşleştirme
 
-1. **Party & profile** ile adını ve kahramanını seç. **Save** ile kaydet. Misafir olarak hemen oynayabilirsin. Misafir kaydın bu tarayıcıya bağlıdır. Başka bir cihazdan devam etmek için **Sign in with Discord** ile Baylel ID’ye giriş yap. İki kaydı inceleyip **Link progress** ile misafir kaydını kalıcı olarak taşı veya **Keep separate** ile ayrı tut. Mevcut hesabında adın ve kahramanın korunur, tamamlanmış maç sayıları toplanır. Bağlamayı daha sonra **Link guest progress** ile de yapabilirsin. **Sign out** ile bu tarayıcıda tekrar misafir olarak oynarsın.
-2. Arkadaşlarınla aynı takımda oynamak için **Create party** ile grup kur. **Copy code** ile aldığın 10 karakterlik kodu paylaş. Arkadaşların kodu girip **Join** ile katılsın. Grup üyeleri farklı kahramanlar seçmeli. Grup özel oda açmaz.
+1. **Choose mode** ekranında **Profile** seçeneğini aç. Kalem simgesine tıklayıp adını yaz ve Enter’a bas. Kahramanını değiştirmek için portresine tıkla ve **Save changes** ile kaydet. Misafir olarak hemen oynayabilirsin. Misafir kaydın bu tarayıcıya bağlıdır. Başka bir cihazdan devam etmek için **Sign in with Discord** ile Baylel ID’ye giriş yap. İki kaydı inceleyip **Link progress** ile misafir kaydını kalıcı olarak taşı veya **Keep separate** ile ayrı tut. Mevcut hesabında adın ve kahramanın korunur, tamamlanmış maç sayıları toplanır. Bağlamayı daha sonra **Link guest progress** ile de yapabilirsin. **Sign out** ile bu tarayıcıda tekrar misafir olarak oynarsın.
+2. Arkadaşlarınla aynı takımda oynamak için **Create party** ile grup kur. Grup koduna tıklayıp 10 karakterlik kodu kopyala ve paylaş. Arkadaşların **Choose mode** ekranında **Join party** seçeneğini açıp kodu girsin ve **Join** ile katılsın. Grup üyeleri farklı kahramanlar seçmeli. Grup özel oda açmaz.
 3. Tek başınaysan veya grup lideriysen **Find match** ile aramayı başlat. Arena’da iki gerçek oyuncu karşılaşır. Twin Gates’te 2’ye 2 için en fazla iki, 3’e 3 için en fazla üç kişi aynı grupta olabilir. Grup üyelerinden biri aramayı iptal ederse tüm grup kuyruktan çıkar.
 4. Uyumluluk koşullarını sağlayan tam kadro hazırsa maç hemen başlar. Twin Gates’te en az iki gerçek oyuncu varsa ilk oyuncunun 20 saniyelik bekleme süresinin ardından eksikleri botlar tamamlar. Örneğin 2’ye 2 için üç, 3’e 3 için beş oyuncu varsa bir bot eklenir. İki arkadaş tek grup olarak beklerse karşı takımın tamamı bot olabilir.
 5. Maç sırasında **Players** ile takımları gör, **F9** ile ayrıl. Oyuncu seviyesi 1’den başlar. Tüm gerçek oyuncular aynı maç sonucunu doğruladığında herkes bir seviye kazanır. Erken ayrılma veya sonuçların uyuşmaması hâlinde seviye verilmez. Twin Gates’te kahraman seviyesi her maçta yeniden başlar.
@@ -18,7 +18,7 @@ Masaüstü oyuncuları aynı oyun sürümünü kullanarak Arena ve Twin Gates’
 
 | Lobide | İşlem |
 |---|---|
-| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N**, Silver Storm için **B** kullan. **YOU** kendi kartını işaretler. |
+| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N**, Silver Storm için **B**, Liora için **L** kullan. **YOU** kendi kartını işaretler. |
 | Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **2V2 / 3V3** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
@@ -66,7 +66,7 @@ Tahmin sınırı 1’e 1 için 20, üç, dört ve altı kişilik maçlarda 32 ko
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 
-Maçta **F1–F6**, **7–9**, **N**, **B** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, seviye bonusu, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Twin Gates’te yeniden doğma süresi, düştüğün anda 12 saniyeye geçen her tam dakika için 1 saniye eklenerek belirlenir. Beklerken kahraman değiştirmek veya maç saatinin yeni bir dakikaya geçmesi sayacı etkilemez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
+Maçta **F1–F6**, **7–9**, **N**, **B**, **L** veya **Esc** menüsünde portre seçimi tek karelik bir komut üretir. [Kahraman değişimi](../src/bin/field/roster/duel/switch.rs) yerel tahmin ve tekrar hesaplama sırasında aynı oyun saatini kullanır. Konum, can oranı, seviye bonusu, rakibin uyguladığı kontroller ve yetenek süreleri saklanır. Twin Gates’te yeniden doğma süresi, düştüğün anda 12 saniyeye geçen her tam dakika için 1 saniye eklenerek belirlenir. Beklerken kahraman değiştirmek veya maç saatinin yeni bir dakikaya geçmesi sayacı etkilemez. Ses seviyeleri yereldir. Menü açıkken çevrim içi istemci hareket ve saldırı göndermeden maç adımlarını iletmeye devam eder.
 
 Her misafir saniyede 60 komut üretir. Taşıma ek yükü hariç misafir başına gönderim yaklaşık 1.920 bayt/sn’dir. Dört kişilik maçta 5.760 bayt/sn, altı kişilik maçta 9.600 bayt/sn alınır. Aşağıdaki tablo 24 baytlık komut içeriğini gösterir.
 
@@ -80,7 +80,7 @@ Her misafir saniyede 60 komut üretir. Taşıma ek yükü hariç misafir başın
 | 16–19 | Alt 30 bit çeyrek birim duyarlıkta zemin noktasını, üst 2 bit Bekonto’nun mühimmat seçimini taşır. Yatayda ±5.600, dikeyde ±2.800 birimlik aralık haritanın tamamını kapsar. |
 | 20–23 | Nişan yönünün iki işaretli 16 bitlik bileşeni |
 
-Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. En düşük dört bit 1–11 aralığındaki kahraman numarasını taşır. Elder’ın seçim numarası 7, Saya’nınki 8, Varek’inki 9, Master Ghoul’unki 10, Silver Storm’unki 11’dir. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Çeşmeden içme komutunda 14. ve 5. bitler açıktır. Rövanş oylamasında 14. bit açık, 5–7. bitler kapalıdır. Bu komutlar tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
+Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. En düşük dört bit 1–12 aralığındaki kahraman numarasını taşır. Elder’ın seçim numarası 7, Saya’nınki 8, Varek’inki 9, Master Ghoul’unki 10, Silver Storm’unki 11, Liora’nınki 12’dir. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Çeşmeden içme komutunda 14. ve 5. bitler açıktır. Rövanş oylamasında 14. bit açık, 5–7. bitler kapalıdır. Bu komutlar tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
 

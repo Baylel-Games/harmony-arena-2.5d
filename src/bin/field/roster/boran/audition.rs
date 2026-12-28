@@ -131,8 +131,9 @@ fn render(slot: usize) -> [Clip; 2] {
 pub(in crate::roster) fn play(sound: &Sound, slot: usize) {
     static BANK: [OnceLock<[Clip; 2]>; 8] = [const { OnceLock::new() }; 8];
     let pair = BANK[slot].get_or_init(|| render(slot));
-    sound.play(&pair[0], 0.59, -1., 1.);
-    sound.play(&pair[1], 0.59, 1., 1.);
+    // The pair is already peak-normalized. Match the in-game gesture level.
+    sound.play(&pair[0], 0.30, -1., 1.);
+    sound.play(&pair[1], 0.30, 1., 1.);
 }
 
 #[test]

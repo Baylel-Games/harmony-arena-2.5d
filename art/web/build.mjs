@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,43 +25,55 @@ if (process.platform === "win32" && fs.existsSync(llvm)) {
   env[key] = llvm + path.delimiter + (env[key] || "");
 }
 env.CARGO_BUILD_JOBS ||= "1";
+const target = path.resolve(root, env.CARGO_TARGET_DIR || "target");
+const prepared = path.join(target, "afor-prepared");
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
+// Compile only the host asset tool here. The standalone game embeds the full
+// source pack and is not needed for web releases.
+run("cargo", ["run", "--release", "--locked", "--bin", "bake-atlas", "--", prepared]);
 // Strip machine-specific paths from panic locations in the published binary.
 const flags = env.CARGO_ENCODED_RUSTFLAGS?.split("\x1f") || env.RUSTFLAGS?.split(/\s+/).filter(Boolean) || [];
 flags.push("--remap-path-prefix=" + os.homedir() + "=home", "--remap-path-prefix=" + root + "=arena");
 env.CARGO_ENCODED_RUSTFLAGS = flags.join("\x1f");
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
-
-const build = execFileSync("cargo", [
-  "build", "--release", "--locked", "--target", "wasm32-unknown-unknown",
-  "--bin", "field", "--message-format=json-render-diagnostics",
-], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
-const artifact = build.trim().split("\n").map(line => JSON.parse(line))
-  .find(item => item.reason === "build-script-executed" && item.out_dir &&
-    fs.existsSync(path.join(item.out_dir, "field.pack")));
-if (!artifact) throw new Error("Missing browser asset pack");
+run("cargo", ["build", "--release", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "field"]);
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(pkg, { recursive: true });
-const target = process.env.CARGO_TARGET_DIR || path.join(root, "target");
 run("wasm-bindgen", ["--target", "web", "--no-typescript", "--out-dir", pkg, path.join(target, "wasm32-unknown-unknown", "release", "field.wasm")]);
 
 const wasm = path.join(pkg, "field_bg.wasm");
 const bytes = fs.readFileSync(wasm);
 if (bytes.includes(Buffer.from(os.homedir() + path.sep))) throw new Error("Unmapped home directory in build");
 fs.rmSync(wasm);
+function writePart(chunk, kind, i) {
+  if (chunk.length > PART) throw new Error("Browser part exceeds host budget");
+  const hash = createHash("sha256").update(chunk).digest("hex").slice(0, 16);
+  const name = `${kind}.${i}.${hash}.bin`;
+  fs.writeFileSync(path.join(pkg, name), chunk);
+  return name;
+}
 function split(bytes, kind) {
   const names = [];
   for (let at = 0; at < bytes.length; at += PART) {
     const chunk = bytes.subarray(at, at + PART);
-    const hash = createHash("sha256").update(chunk).digest("hex").slice(0, 16);
-    const name = `${kind}.${names.length}.${hash}.bin`;
-    fs.writeFileSync(path.join(pkg, name), chunk);
-    names.push(name);
+    names.push(writePart(chunk, kind, names.length));
   }
   return names;
 }
 const parts = split(bytes, "field");
-const pack = fs.readFileSync(path.join(artifact.out_dir, "field.pack"));
-const art = { size: pack.length, parts: split(pack, "art") };
+// Each gzip stream stands alone. The client can unpack a chunk while it
+// downloads the next one, without keeping the whole texture in JS memory.
+const art = { format: 1, size: 0, parts: [], lengths: [] };
+function compress(raw) {
+  if (!raw.length || raw.length > PART) throw new Error("Unpacked texture part exceeds browser budget");
+  const data = gzipSync(raw, { level: 6 });
+  art.parts.push(writePart(data, "art", art.parts.length));
+  art.lengths.push(raw.length);
+  art.size += data.length;
+}
+compress(fs.readFileSync(path.join(prepared, "index.bin")));
+for await (const pixels of fs.createReadStream(path.join(prepared, "pixels.bin"), {
+  highWaterMark: 16 * 1024 * 1024,
+})) compress(pixels);
 // wasm-bindgen reuses inline0.js when exports change. A returning player
 // must fetch the snippets that match the entry module, even on a same-version release.
 const loader = path.join(pkg, "field.js");

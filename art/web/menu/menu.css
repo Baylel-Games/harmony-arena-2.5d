@@ -446,24 +446,46 @@ span.path {
   right: 6%;
   transform: rotate(180deg);
 }
-.join {
+.pixel {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+.party-bar {
   position: absolute;
   bottom: 8%;
   left: 50%;
   transform: translate(-50%, 50%);
+  display: flex;
   white-space: nowrap;
-  color: var(--paper);
+  font-size: 1.76cqw;
 }
-.join .sigil {
+.party-bar button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6em;
+  padding: .6em 1.32em;
+  min-height: min(44px, 7cqw);
+}
+.party-bar .pixel { color: var(--gold); }
+.party-bar #party-join .pixel { color: var(--sea); }
+.party-bar #party-menu .pixel { color: var(--blue); }
+.party-bar button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 1.2em;
+  width: max(1px, .1cqw);
+  background: #4a506c;
+}
+.party-bar button:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, transparent, #303959, transparent);
   color: var(--gold);
-  font-size: 0.74em;
-}
-.join kbd {
-  font: inherit;
-  font-size: 0.76em;
-  padding: 0.15em 0.39em;
-  border: 1px solid #8693b3;
-  color: var(--blue);
 }
 .modes .launch:hover {
   color: var(--gold);
@@ -496,7 +518,8 @@ span.path {
   .path {
     font-size: 2.95cqw;
   }
-  .join {
+  .party-bar {
+    font-size: 2.45cqw;
     bottom: 10%;
   }
 }
@@ -505,7 +528,7 @@ span.path {
 .hall {
   --offset: -4.2cqw;
   --glow: 0.94;
-  --size: 14.1%;
+  --size: 24cqw;
 }
 .hall .art {
   background-image: url("hall.webp");
@@ -537,15 +560,18 @@ span.path {
   letter-spacing: 0.13em;
 }
 .stone {
+  /* All 12 actors share the same ground point above the fighter name. */
   position: absolute;
-  inset: var(--offset) 0 auto;
-  height: 100cqw;
+  inset: 0;
+  --feet: calc(100% - 23.2cqw);
+  --head: calc(var(--feet) - 19cqw);
+  --x: 50%;
   pointer-events: none;
 }
 .aura {
   position: absolute;
-  width: 17%;
-  height: 37%;
+  width: 26cqw;
+  height: 26cqw;
   top: var(--head);
   left: var(--x);
   transform: translate(-50%, -9%);
@@ -560,9 +586,9 @@ span.path {
 .column {
   position: absolute;
   left: var(--x);
-  width: 13%;
+  width: 20cqw;
   bottom: calc(100% - var(--feet));
-  height: 42%;
+  height: 32cqw;
   background: linear-gradient(90deg, transparent, var(--tone) 44%, var(--tone) 56%, transparent);
   transform: translateX(-50%);
   clip-path: polygon(33% 0, 67% 0, 100% 100%, 0 100%);
@@ -574,8 +600,8 @@ span.path {
   position: absolute;
   left: var(--x);
   top: var(--feet);
-  width: 13.5%;
-  height: 2.8%;
+  width: 20.5cqw;
+  height: 3.2cqw;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: radial-gradient(ellipse closest-side, #fff8cc 0%, var(--tone) 33%, transparent 100%);
@@ -611,7 +637,7 @@ span.path {
   transform: translate(-50%, -85%);
   width: var(--size);
   aspect-ratio: 1;
-  background: var(--idle) center/contain no-repeat;
+  background: center/contain no-repeat;
   image-rendering: pixelated;
   filter: drop-shadow(0 0.26cqw 0.06cqw #0a071a96) drop-shadow(0 0 0.38cqw var(--tone));
 }
@@ -699,19 +725,6 @@ span.path {
   background-position: center top;
   background-size: 100% auto;
 }
-.stone.illustrated .actor {
-  width: 17cqw;
-  aspect-ratio: 144/168;
-  transform: translate(-50%, -100%);
-  background-size: 100% auto;
-  background-position: center top;
-  border: 0.25cqw solid var(--tone);
-  box-shadow: 0 0 0 0.42cqw #110c20, 0 0 3cqw #000;
-  image-rendering: auto;
-}
-.stone.illustrated .star {
-  display: none;
-}
 .glyph {
   display: grid;
   place-items: center;
@@ -723,7 +736,7 @@ span.path {
   content: "";
   width: min(5.1cqw, 9vh);
   aspect-ratio: 1;
-  background: var(--idle) var(--tile-x) var(--tile-y)/450% 850% no-repeat;
+  background: var(--skills) var(--tile-x) var(--tile-y)/450% 850% no-repeat;
   filter: drop-shadow(0 0 0.35cqw #101020);
   image-rendering: pixelated;
 }
@@ -1028,6 +1041,8 @@ span.path {
   }
 }
 @container (max-width:470px) {
+  .hall { --size: 29cqw; }
+  .stone { --feet: calc(66% - 12cqw); --head: calc(var(--feet) - 22cqw); }
   .identity {
     bottom: 34%;
   }
@@ -1317,6 +1332,7 @@ button:focus-visible {
   .hall .forward {
     right: 2%;
   }
+  .hall .stone { --feet: calc(76% - 11.5cqw); }
   .hall .identity {
     bottom: 24%;
   }

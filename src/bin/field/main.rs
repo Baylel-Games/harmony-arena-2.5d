@@ -2,6 +2,9 @@
 mod boran;
 #[cfg(target_arch = "wasm32")]
 mod browser;
+#[cfg(target_arch = "wasm32")]
+#[path = "../../web_atlas.rs"]
+mod web_atlas;
 mod combat;
 mod fire;
 #[cfg(all(feature = "ghoul", not(target_arch = "wasm32")))]
@@ -26,11 +29,12 @@ mod tests;
 use meadow::{HOME, V};
 use std::f32::consts::{PI, TAU};
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use susuki::files;
 use susuki::{
     app::{self, Args, Frame, Keys, Play, Setup},
     assets::Assets,
     collide::World,
-    files,
     scene::{facing, screen_to_world, Motion, Object, Pusher, Rng, Scene},
 };
 
@@ -43,23 +47,7 @@ fn test_pack() -> &'static [u8] {
     PACK.get_or_init(|| std::fs::read(concat!(env!("OUT_DIR"), "/field.pack")).unwrap())
 }
 
-const DIRS: &[&str] = &[
-    "assets/meadow",
-    "assets/stride",
-    "assets/attacks",
-    "assets/skills",
-    "assets/kumbaba",
-    "assets/sand",
-    "assets/roster",
-    "assets/techniques",
-    "assets/siege",
-    "assets/grove",
-    "assets/varek",
-    "assets/ghoul",
-    "assets/boran",
-    "assets/boran_fists",
-    "assets/wind",
-];
+include!("../../field_dirs.rs");
 const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Liora in Arena, Twin Gates and practice. H cycles heroes.
 In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene liora opens Liora practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT, 2V2 BOTS or 3V3 BOTS. Hold Tab for kills and deaths. U opens the tactical map in a match.
@@ -1065,18 +1053,4 @@ fn main() {
         }
         app::main_with(DIRS, "AFOR   /   Susuki", HELP, &|_| false, &make);
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn start_arena(pack: Vec<u8>) -> Result<(), wasm_bindgen::JsValue> {
-    // Pack the art alongside the WASM so LLVM never materializes the
-    // animation sheets as hundreds of megabytes of instruction data.
-    static ART: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    if ART.set(pack).is_err() {
-        return Err("The game has already started".into());
-    }
-    let _ = (HELP, files::mount);
-    app::web_static(DIRS, "AFOR — Ancient Fighters of The Realm", ART.get().unwrap(), &make);
-    Ok(())
 }

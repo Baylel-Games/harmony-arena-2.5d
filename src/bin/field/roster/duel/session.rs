@@ -1080,23 +1080,25 @@ fn sparring_star(duel: &Duel) -> Command {
 impl sfx::Bus {
     fn match_sound<const N: usize>(
         &mut self,
-        m: &sync::Simulation<N>,
+        m: &mut sync::Simulation<N>,
         online: bool,
         observer: Option<(V, V)>,
         angle: f32,
         sound: &mut susuki::sound::Sound,
     ) {
+        // Drain pose cues from the simulation that actually advances. Online,
+        // reconciliation replaces the predicted view with a fresh clone.
+        let (duel, predicted) = if online {
+            (&mut m.confirmed, Some(&m.view))
+        } else {
+            (&mut m.view, None)
+        };
         let listener = if let Some((at, _)) = observer {
             sfx::Listener::Camera(at)
         } else {
-            sfx::Listener::Hero(m.local, online.then_some(&m.view))
+            sfx::Listener::Hero(m.local, predicted)
         };
-        self.duel(
-            if online { &m.confirmed } else { &m.view },
-            listener,
-            angle,
-            sound,
-        );
+        self.duel(duel, listener, angle, sound);
     }
 }
 impl Game {
@@ -1159,40 +1161,22 @@ impl Play for Game {
         if self.settings.open && !self.options().online {
             return;
         }
-        if self.boran_trial.is_some() {
-            let seats: &mut [Box<Field>] = if let Some(m) = &mut self.six {
-                &mut m.view.players
-            } else if let Some(m) = &mut self.four {
-                &mut m.view.players
-            } else if let Some(m) = &mut self.three {
-                &mut m.view.players
-            } else if let Some(m) = &mut self.battle {
-                &mut m.view.players
-            } else {
-                std::slice::from_mut(&mut self.solo)
-            };
-            for f in seats {
-                if f.roster.hero() == Boran && !f.roster.knocked_out() {
-                    f.roster.boran.sound(sound);
-                }
-            }
-        }
         let online = !self.preview && !self.room.as_ref().is_some_and(|r| r.offline);
-        if let Some(m) = &self.six {
+        if let Some(m) = &mut self.six {
             self.audio
                 .match_sound(m, online, self.observer, angle, sound);
-        } else if let Some(m) = &self.four {
+        } else if let Some(m) = &mut self.four {
             self.audio
                 .match_sound(m, online, self.observer, angle, sound);
-        } else if let Some(m) = &self.three {
+        } else if let Some(m) = &mut self.three {
             self.audio
                 .match_sound(m, online, self.observer, angle, sound);
-        } else if let Some(m) = &self.battle {
+        } else if let Some(m) = &mut self.battle {
             self.audio
                 .match_sound(m, online, self.observer, angle, sound);
         } else if self.room.is_none() {
             if !self.solo.roster.picking {
-                self.audio.practice(&self.solo, sound);
+                self.audio.practice(&mut self.solo, sound);
             } else if let Some((hero, slot)) = preview {
                 self.audio.audition(sound, hero, slot);
             }
@@ -2343,6 +2327,73 @@ mod menu_tests {
     use super::*;
     use crate::tests::{art, start};
     use susuki::cinematic::End;
+
+    // Mix into memory without opening the audio device. Every command gets
+    // both a predicted render and a reconciliation on the online path.
+    #[test]
+    fn silver_storm_plays_each_gesture_once_through_reconciliation() {
+        use super::super::kit_tests::{at, game};
+        use susuki::sound::{Sound, RATE};
+
+        let (mut g, scene) = start_game();
+        g.music = false;
+        let path = std::env::temp_dir().join(format!("afor-{}-storm.wav", std::process::id()));
+        let mut render = |slot, online: bool, local: usize| {
+            let (d, b) = game([Boran, StarBoy], false, [[-85., 0.], O]);
+            let attack = at(slot, d.players[1].position);
+            g.battle = Some(Box::new(Match::from_contest(d, b, local)));
+            g.audio = Default::default();
+            g.preview = !online;
+            let mut sound = Sound::default();
+            sound.record();
+            for frame in 0..210 {
+                let mut cmds = [Command::default(); 2];
+                if frame == 15 {
+                    cmds[0] = attack;
+                }
+                let m = g.battle.as_mut().unwrap();
+                if online {
+                    let packet = cmds[1 - local].encode(frame, frame, m.confirmed.signature());
+                    m.submit(cmds[local]).unwrap();
+                    m.reconcile(art()).unwrap();
+                    g.sound(&scene, &mut sound, 0.);
+                    let m = g.battle.as_mut().unwrap();
+                    m.ingest(packet).unwrap();
+                    m.reconcile(art()).unwrap();
+                } else {
+                    m.view.step(&mut m.boards, art(), cmds);
+                }
+                g.sound(&scene, &mut sound, 0.);
+                sound.tick(1. / 60.);
+                sound.advance(1. / 60.);
+            }
+            sound.save(&path).unwrap();
+            let wav = std::fs::read(&path).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            wav[44..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&pair| i16::from_le_bytes(pair))
+                .collect::<Vec<_>>()
+        };
+
+        for slot in [L, B, Q, R, C, SHIFT, JUMP, E] {
+            for local in [0, 1] {
+                let reference = render(slot, false, local);
+                let second = RATE as usize * 2;
+                let peak = reference[second / 4..]
+                    .iter()
+                    .map(|x| x.unsigned_abs())
+                    .max()
+                    .unwrap();
+                assert!((1_000..20_000).contains(&peak), "slot {slot} peak {peak}");
+                assert!(reference[second * 3..].iter().all(|&x| x == 0));
+                let network = render(slot, true, local);
+                assert!(network == reference, "slot {slot}, listener {local}");
+            }
+        }
+    }
 
     fn start_game() -> (Game, Scene) {
         let args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
