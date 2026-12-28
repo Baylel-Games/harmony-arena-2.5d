@@ -130,16 +130,18 @@ Seçim ekranında süreli iki yeteneğin kısa önizlemesi çalar. Maçta sesler
 
 ### Twin Gates çekimleri
 
-Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/siege.wgsl) ve [siege](../src/bin/field/roster/duel/siege) içinde. `node art/siege.mjs` ile kule, core, çeşme, koridor minyonları, iki kamp yaratığı, iyileştirme küresi, ağaç ve kıyı çizimlerini yenileyebilirsin. Katmanlar `assets/siege` altında hazırdır. [Denge testinin yönergeleri](twin-gates.md#denge-kontrolü) isteğe bağlıdır.
+Harita kaynakları [siege.mjs](../art/siege.mjs), [siege.wgsl](../src/bin/field/siege.wgsl) ve [siege](../src/bin/field/roster/duel/siege) içinde. `node art/siege.mjs` ile kule, core, çeşme, koridor minyonları, kamp muhafızları, mancınık, iyileştirme küresi, ağaç ve kıyı çizimlerini yenileyebilirsin. Katmanlar `assets/siege` altında hazırdır. [Denge testinin yönergeleri](twin-gates.md#denge-kontrolü) isteğe bağlıdır.
 
 ~~~powershell
 .\Harmony-Arena.exe --scene twin-gates
-.\Harmony-Arena.exe --bench --scene siege-map --turn 0 --tilt 58 --size 1366x768 --frames 640 --shot out/field.png
-.\Harmony-Arena.exe --bench --scene siege-plan --turn 0 --tilt 40 --size 800x450 --ui keys --frames 684 --shot out/plan.png
+.\AFOR.exe --bench --scene siege-map --turn 0 --tilt 58 --size 1920x946 --frames 540 --shot out/field.png
+.\AFOR.exe --bench --scene siege-middle --turn 0 --tilt 58 --size 1600x746 --frames 540 --shot out/middle.png
+.\AFOR.exe --bench --scene siege-plan --turn 0 --tilt 40 --size 960x540 --ui keys --frames 684 --shot out/plan.png
+.\AFOR.exe --bench --scene siege-reinforcements --turn 0 --tilt 52 --size 1080x608 --frames 581 --shot out/mega.png
 .\Harmony-Arena.exe --bench --scene siege-bekonto --turn 0 --tilt 40 --size 960x540 --ui keys --frames 1400 --shot out/fight.png --wav out/fight.wav
 ~~~
 
-`siege-fountain` dış kulenin arkasındaki çeşmeyi ve 90. karede G ile başlayan iyileşmeyi, `siege-camp` kampı, `siege-gate` eski taş kapıyı, `siege-forest` kuzey ormanını, `siege-south` güney yolunu, `siege-skills` açılıştaki yetenek seçimini gösterir. `twins` ve `twins-plan` dört kişilik oyun ve taktik harita görünümleridir.
+`siege-fountain` dış kulenin arkasındaki çeşmeyi ve 90. karede G ile başlayan iyileşmeyi, `siege-camp` Bruiser kampını, `siege-outer-camp` mancınık kampını, `siege-base` core savunmasını, `siege-gate` eski taş kapıyı, `siege-forest` kuzey ormanını, `siege-south` güney yolunu, `siege-skills` açılıştaki yetenek seçimini gösterir. `twins` ve `twins-plan` dört kişilik oyun ve taktik harita görünümleridir.
 
 `siege` iki botu karşılaştırır. `siege-kumbaba`, `siege-scorch`, `siege-abaraku`, `siege-colossus`, `siege-bekonto` ve `siege-starboy` izlenen kahramanı seçer. `siege-rival` diğer istemcinin görünümünü, `siege-wave` güney koridorundaki birlikleri gösterir. `siege-push` rakip kahraman müdahale etmeden gerçekleşen kuşatmayı ve bitişi sınar.
 

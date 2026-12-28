@@ -11,7 +11,7 @@ pub(super) struct Heart {
 
 impl Heart {
     pub(super) fn start(a: &mut Arena) -> Self {
-        a.shield = WINTER_SHIELD;
+        a.shield = a.level_bonus.apply(WINTER_SHIELD);
         for t in &mut a.foes {
             t.clear_frost();
         }

@@ -56,7 +56,7 @@ pub(super) fn fight<const N: usize>(
     let rival = kind == Focus::Rival;
     let checked = period.is_multiple_of(SAMPLE);
     let exposed = danger || waiting || screened;
-    let healthy = a.hp > Boran.hp() * 0.27;
+    let healthy = a.hp > a.max_hp() * 0.27;
     let clear = a.clear(p, q);
     // Check the whole committed path. The shoulder charge always finishes
     // its full stride, so even a safe target can lead into a hostile tower.
@@ -178,8 +178,12 @@ mod tests {
         let (arena, _) = game([Boran, Scorch], false, [O, [395., 0.]]);
         assert!(decide(&arena, Focus::Rival).keys().hero.dash);
         let (mut d, mut stages) = game([Boran, Scorch], true, [O, [395., 0.]]);
+        // The target is safe to approach, but the complete charge ends
+        // under the outer tower. Keep this true as the road gets longer.
+        let tower = d.siege.as_ref().unwrap().posts[post_id(1, 0, 0)];
+        let p = add(tower.p, [-765., 0.]);
+        d.stage([p, add(p, [395., 0.])]);
         assert!(!decide(&d, Focus::Rival).keys().hero.dash);
-        let p = d.players[0].position;
         d.stage([p, add(p, [231., 0.])]);
         d.siege.as_mut().unwrap().progress[0].learned = 1 << JUMP;
         let jump = decide(&d, Focus::Rival);

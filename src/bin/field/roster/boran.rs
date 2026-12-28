@@ -285,7 +285,7 @@ impl Kit {
             return;
         }
         if a.want(SHIFT) {
-            self.rampage.request(a.steer());
+            self.rampage.request(a.dash_direction);
         } else if a.buttons.tap[JUMP] {
             self.brace.request(a);
         } else if a.want(E) {
@@ -334,13 +334,16 @@ impl Kit {
             a.cd[R] = STORM_COOLDOWN;
             a.total[R] = STORM_COOLDOWN;
         }
-        // Consume damage from the previous step before accepting a new Q.
-        // A shield granted on this input must survive the very first step.
-        self.cry.absorb(self.cry.shield() - a.shield);
+        // Sync damage and level changes before a new Q. Scale only the
+        // fresh grant, never the remaining shield on subsequent steps.
+        self.cry.set_shield(a.shield);
         let prior = [self.clap.cooldown, self.leap.cooldown, self.cry.cooldown()];
         let down = a.tumbling() || a.knock.is_some();
         if !down {
             self.request(a);
+        }
+        if self.cry.cooldown() > prior[2] {
+            self.cry.set_shield(a.level_bonus.apply(self.cry.shield()));
         }
         let walk = a.speed < 100.;
         let input = fists::Input {
@@ -526,7 +529,7 @@ mod tests {
         let mut keys = Keys::default();
         keys.hero.attack_held = true;
         for half in 1..=164 {
-            f.roster.a.buttons.merge(&keys, true, 0.);
+            f.roster.a.buttons.merge(&keys, true, O);
             f.roster.step(&mut f.combat, &keys, 0.);
             if matches!(half, 18 | 64 | 124) {
                 for t in &f.roster.a.foes[..2] {

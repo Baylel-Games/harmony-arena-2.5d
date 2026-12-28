@@ -689,12 +689,13 @@ impl WorldAudio {
         for e in map.events.iter().filter(|e| e.frame > self.through) {
             let (near, mut pan) = spatial(e.p, ear, axis);
             let (group, gap, cue, gain, rate) = match e.kind {
-                E::Capture => (9, 18, Deploy, near * 0.39, 1.21),
+                E::Capture(_) => (9, 18, Deploy, near * 0.39, 1.21),
                 E::Globe => (7, 18, Return, near * 0.31, 1.57),
                 E::Drink => (7, 12, FountainSip, near * 0.43, 1.18),
                 E::Dry => (12, 12, Quartz, near * 0.43, 0.86),
                 E::Sword => (0, 15, Creep, near * 0.14, 0.96),
                 E::Arrow => (0, 15, CreepArrow, near * 0.12, 1.1),
+                E::Boulder => (2, 11, SiegeHit, near * 0.28, 0.83),
                 E::Targeted => {
                     if Some(e.team) != listener {
                         continue;

@@ -31,7 +31,7 @@ Open [AFOR](http://127.0.0.1:8080/) in two **separate browser profiles** with We
 
 ## Client contract
 
-Send JSON via `POST /v1/afor` with the game's Origin and `Content-Type: application/json`. Guests use `Authorization: Bearer <random UUID>`. For signed-in players use the [Baylel ID client](BAYLEL-ID.md#add-a-game) and credentialed requests. Bodies are limited to 1024 bytes. Include `protocol: "44"` and a string `op`. A conflict returns HTTP 409 with an `error` message. Only expose display names, hero picks and levels to other clients.
+Send JSON via `POST /v1/afor` with the game's Origin and `Content-Type: application/json`. Guests use `Authorization: Bearer <random UUID>`. For signed-in players use the [Baylel ID client](BAYLEL-ID.md#add-a-game) and credentialed requests. Bodies are limited to 1024 bytes. Include `protocol: "45"` and a string `op`. A conflict returns HTTP 409 with an `error` message. Only expose display names, hero picks and levels to other clients.
 
 1. Read `profile`. Call `save` with `name` and numeric `hero`. A new profile must be saved before queuing. For guests the browser keeps an anonymous credential in local storage. The object stores only a game-specific digest. Clearing site data loses access to unlinked guest saves. Names are display labels, not unique accounts.
 2. Optionally `create` a party or `join` with its `code`. Use `leave` to leave the group. The leader calls `queue` with `mode` set to `arena`, `gates2` or `gates3`. Use `cancel` to stop searching. Poll via `poll` every 1.6 seconds in a group or during search and connection. Queue and party presence expire after 22 seconds without a heartbeat.

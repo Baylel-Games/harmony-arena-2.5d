@@ -11,19 +11,21 @@ pub(super) mod bot;
 mod fountains;
 use fountains::*;
 mod geography;
-use geography::{
-    groves, islands, lane_at, lane_progress, terrain, CAMP_Y, CORNER, END, HEART, ROWS,
+use geography::{groves, islands, lane_at, lane_progress, terrain, CORNER, END, HEART, ROWS};
+pub(super) use geography::{
+    lane_y, shore_distance, BANK, BRIDGE, CAMP_Y, CROSS, FORK, HALF, OLD_GATE, OUTER_CAMP, ROAD,
+    SPAWN,
 };
-pub(super) use geography::{lane_y, shore_distance, BANK, BRIDGE, CROSS, FORK, HALF, ROAD, SPAWN};
 mod globes;
 mod hud;
 mod jungle;
-use jungle::{camp_center, NEUTRAL};
+use jungle::{camp_center, camp_side, CampKind, NEUTRAL};
 mod lanes;
 mod render;
 
-pub(super) const PER_SIDE: usize = 7;
+pub(super) const PER_SIDE: usize = 9;
 pub(super) const CORE: usize = 6;
+const BASTION: usize = CORE + 1;
 pub(super) const POST_NAMES: [&str; PER_SIDE] = [
     "N TOWER 1",
     "N TOWER 2",
@@ -32,10 +34,15 @@ pub(super) const POST_NAMES: [&str; PER_SIDE] = [
     "S TOWER 2",
     "S TOWER 3",
     "CORE",
+    "N BASTION",
+    "S BASTION",
 ];
-const CAMPS: usize = 4;
+const CAMPS: usize = 8;
 const WILD: usize = CAMPS * 2;
-const LINE_UNITS: usize = 24;
+const PACK: usize = 4;
+const MAX_PACK: usize = PACK + 3;
+// Three full marches per lane, plus room for stragglers from earlier fights.
+const LINE_UNITS: usize = 2 * (3 * MAX_PACK + 4);
 pub(super) const TROOPS: usize = LINE_UNITS + WILD;
 // Keep slot zero for the first hero and all map slots independent of team size.
 const EXTRA_HERO_SLOT: usize = WELL_SLOT + WELLS;
@@ -53,7 +60,7 @@ fn respawn_ticks(match_ticks: u32) -> u32 {
     BASE_RESPAWN + minutes * 60
 }
 const TOWER_HP: [f32; 3] = [550., 605., 660.];
-const PACK: usize = 4;
+const BASTION_HP: f32 = 490.;
 const TURRET_RANGE: f32 = 302.;
 const MINION_XP_RADIUS: f32 = 550.;
 const CORE_RANGE: f32 = 278.;
@@ -63,6 +70,8 @@ const SAFE: u32 = 84;
 const MAX_ARCHER_HP: f32 = 46.;
 const MAX_SWORD_HP: f32 = 66.;
 const MAX_CAPTAIN_HP: f32 = 150.;
+const MAX_MEGA_HP: f32 = 230.;
+const TROOP_GROWTH_PER_MINUTE: f32 = 0.03;
 const ESCORT_GRACE: u8 = 120;
 const FADE: u8 = 22;
 
@@ -84,6 +93,9 @@ fn post_id(team: usize, lane: usize, tier: usize) -> usize {
 }
 fn core_id(team: usize) -> usize {
     team * PER_SIDE + CORE
+}
+fn bastion_id(team: usize, lane: usize) -> usize {
+    team * PER_SIDE + BASTION + lane
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -132,9 +144,9 @@ impl Target {
         match self {
             Self::Hero(i) => 1 + i as u32,
             Self::Unit(i) => 11 + i as u32,
-            Self::Wild(i) => 80 + i as u32,
-            Self::Post(i) => 100 + i as u32,
-            Self::Fountain(i) => 120 + i as u32,
+            Self::Wild(i) => 0x100 + i as u32,
+            Self::Post(i) => 0x200 + i as u32,
+            Self::Fountain(i) => 0x300 + i as u32,
             Self::Sapling { owner, cast, index } => {
                 // Reserve distinct bits for every owner and every summon in
                 // a cast, including the third player on either side.
@@ -169,6 +181,11 @@ impl Post {
         let index = id % PER_SIDE;
         let (p, max) = if index == CORE {
             (at(sign(team) * HEART, 0.), 656.)
+        } else if index >= BASTION {
+            (
+                at(sign(team) * (HEART - 150.), sign(index - BASTION) * 236.),
+                BASTION_HP,
+            )
         } else {
             (
                 lane_at(index / 3, sign(team) * ROWS[index % 3], 58.),
@@ -219,6 +236,13 @@ impl Post {
     pub fn core(self) -> bool {
         self.index == CORE
     }
+    fn lane(self) -> Option<usize> {
+        match self.index {
+            CORE => None,
+            BASTION.. => Some(self.index - BASTION),
+            n => Some(n / 3),
+        }
+    }
     fn shot_damage(self, target: Target) -> f32 {
         match (self.core(), target) {
             (true, Target::Hero(_)) => 27.,
@@ -245,12 +269,58 @@ impl Post {
         self.hp > 0.
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum UnitKind {
+    #[default]
+    Warrior,
+    Archer,
+    Captain,
+    Mega,
+    Warden,
+    Sprout,
+    Catapult,
+}
+
+impl UnitKind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Warrior => "SWORD",
+            Self::Archer => "ARCHER",
+            Self::Captain => "CAPTAIN",
+            Self::Mega => "MEGA",
+            Self::Warden => "WARDEN",
+            Self::Sprout => "SPROUT",
+            Self::Catapult => "CATAPULT",
+        }
+    }
+    fn ranged(self) -> bool {
+        matches!(self, Self::Archer | Self::Sprout | Self::Catapult)
+    }
+    fn heavy(self) -> bool {
+        matches!(self, Self::Captain | Self::Mega)
+    }
+    fn swing_ticks(self) -> u8 {
+        if self.ranged() {
+            21
+        } else {
+            17
+        }
+    }
+    fn attack_event(self) -> EventKind {
+        match self {
+            Self::Catapult => EventKind::Boulder,
+            Self::Archer | Self::Sprout => EventKind::Arrow,
+            _ => EventKind::Sword,
+        }
+    }
+}
+
 #[derive(Copy, Clone, Default)]
 pub(super) struct Unit {
     pub team: usize,
     pub lane: usize,
-    pub bow: bool,
-    pub captain: bool,
+    pub kind: UnitKind,
+    growth: f32,
     // Captured jungle allies retain the seat of their recruiter.
     pub owner: Option<usize>,
     pub globe: bool,
@@ -312,32 +382,37 @@ impl Unit {
         }
         damage
     }
-    fn max(self) -> f32 {
-        if self.team == NEUTRAL {
-            if self.bow {
-                68.
-            } else {
-                112.
-            }
-        } else if self.owner.is_some() {
-            if self.bow {
-                106.
-            } else {
-                205.
-            }
-        } else if self.captain {
-            MAX_CAPTAIN_HP
-        } else if self.bow {
-            MAX_ARCHER_HP
-        } else {
-            MAX_SWORD_HP
+    pub(super) fn max(self) -> f32 {
+        let neutral = self.team == NEUTRAL;
+        let base = match self.kind {
+            UnitKind::Warrior => MAX_SWORD_HP,
+            UnitKind::Archer => MAX_ARCHER_HP,
+            UnitKind::Captain => MAX_CAPTAIN_HP,
+            UnitKind::Mega => MAX_MEGA_HP,
+            UnitKind::Warden if neutral => 125.,
+            UnitKind::Sprout if neutral => 76.,
+            UnitKind::Catapult if neutral => 100.,
+            UnitKind::Warden => 220.,
+            UnitKind::Sprout => 110.,
+            UnitKind::Catapult => 135.,
+        };
+        base * (1. + self.growth)
+    }
+    // Sample the match clock once per second, including on birth. A wounded
+    // unit keeps its health fraction and a dead one cannot be revived by growth.
+    fn scale_to(&mut self, time: u32) {
+        let bonus = (time / 60) as f32 * TROOP_GROWTH_PER_MINUTE / 60.;
+        if self.growth != bonus {
+            let fraction = self.hp / self.max();
+            self.growth = bonus;
+            self.hp = fraction * self.max();
         }
     }
 }
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(super) enum EventKind {
     Wave,
-    Capture,
+    Capture(usize),
     Globe,
     Drink,
     Dry,
@@ -345,6 +420,7 @@ pub(super) enum EventKind {
     Targeted,
     Sword,
     Arrow,
+    Boulder,
     Tower,
     Impact(Hero, HitSound),
     Fracture { core: bool },
@@ -512,12 +588,28 @@ impl<const N: usize> Battlefield<N> {
         let post = self.posts[i];
         if post.core() {
             (0..2).any(|lane| !self.posts[post_id(post.team, lane, 2)].alive())
+        } else if post.index >= BASTION {
+            // Both base towers can be targeted as soon as either lane opens.
+            // They defend the crystal with fire, without adding a fourth lock.
+            self.vulnerable(core_id(post.team))
         } else {
             post.index.is_multiple_of(3) || !self.posts[i - 1].alive()
         }
     }
+    fn lane_objective(&self, defender: usize, lane: usize) -> usize {
+        (0..ROWS.len())
+            .map(|tier| post_id(defender, lane, tier))
+            .chain(std::iter::once(bastion_id(defender, lane)))
+            .find(|&id| self.posts[id].alive())
+            .unwrap_or(core_id(defender))
+    }
+    fn wave_size(&self, team: usize, lane: usize) -> usize {
+        PACK + (0..ROWS.len())
+            .filter(|&tier| !self.posts[post_id(1 - team, lane, tier)].alive())
+            .count()
+    }
     fn first_breach(&self, team: usize, index: usize) -> bool {
-        index % 3 == 2 && self.posts[post_id(team, 1 - index / 3, 2)].alive()
+        index < CORE && index % 3 == 2 && self.posts[post_id(team, 1 - index / 3, 2)].alive()
     }
     pub fn winner(&self) -> Option<u8> {
         let a = !self.posts[core_id(0)].alive();
@@ -678,13 +770,26 @@ impl<const N: usize> Battlefield<N> {
         labels: &mut [ImpactLabel; N],
     ) {
         self.afterglow();
-        self.tick_fountains(players);
+        if self.time.is_multiple_of(60) {
+            for u in self
+                .units
+                .iter_mut()
+                .chain(&mut self.wild)
+                .filter(|u| u.alive())
+            {
+                u.scale_to(self.time);
+            }
+        }
         // One XP every half-second of live play, including time spent dead.
         if self.time.is_multiple_of(30) {
             for p in &mut self.progress {
                 p.gain(self.time, 1);
             }
         }
+        for (f, progress) in players.iter_mut().zip(self.progress) {
+            f.roster.a.set_level_bonus(progress.bonus());
+        }
+        self.tick_fountains(players);
         for (i, player) in players.iter().enumerate() {
             let visible = !self.down(i)
                 && self.safe[i] == 0
@@ -713,6 +818,7 @@ impl<const N: usize> Battlefield<N> {
                 self.respawn[i] -= 1;
                 if !self.down(i) {
                     let mut next = initial[i].clone();
+                    next.roster.a.set_level_bonus(self.progress[i].bonus());
                     next.roster.a.cd = last.roster.a.cd;
                     next.roster.a.total = last.roster.a.total;
                     if next.roster.hero() == Boran {
@@ -731,13 +837,13 @@ impl<const N: usize> Battlefield<N> {
                     continue;
                 }
                 let regen = if dist(a.p, base(i & 1)) <= HEAL_ZONE {
-                    a.hero.hp() * 0.60
+                    a.max_hp() * 0.60
                 } else if self.time > self.last_damage[i] + 264 {
-                    a.hero.hp() * 0.023
+                    a.max_hp() * 0.023
                 } else {
                     0.
                 };
-                a.hp = (a.hp + regen / 60.).min(a.hero.hp());
+                a.hp = (a.hp + regen / 60.).min(a.max_hp());
             }
         }
         if self.next_wave() == 0 {
@@ -778,7 +884,9 @@ impl<const N: usize> Battlefield<N> {
         for (i, f) in players.iter_mut().enumerate() {
             let hero = f.roster.hero();
             let enemy = 1 - (i & 1);
+            let bonus = f.roster.a.level_bonus;
             for (slot, damage, strike) in f.roster.a.collateral.drain(..) {
+                let damage = bonus.apply(damage);
                 let target = Target::from_slot(enemy, slot);
                 match target {
                     Target::Unit(id) => {
@@ -1008,6 +1116,9 @@ impl<const N: usize> Battlefield<N> {
         self.advance(players);
         self.collect_globes(players);
         for (i, f) in players.iter_mut().enumerate() {
+            // Publish kill XP after the full tick, so a multi-target spell
+            // cannot deal different damage based on the order of its hits.
+            f.roster.a.set_level_bonus(self.progress[i].bonus());
             if !self.down(i) && f.roster.a.hp <= 0. {
                 // A downed caster stops ticking. End Flurry now so the
                 // switch lock cannot outlive the cast during respawn.
@@ -1080,10 +1191,10 @@ impl<const N: usize> Battlefield<N> {
             if !u.alive() {
                 continue;
             }
-            add(u.captain as u32);
+            add(u.kind as u32);
+            add(u.growth.to_bits());
             add(u.team as u32);
             add(u.lane as u32);
-            add(u.bow as u32);
             add(u.file as u32);
             add(u.owner.map_or(0, |i| i as u32 + 1));
             add(u.globe as u32);

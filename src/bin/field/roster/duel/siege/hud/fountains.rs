@@ -71,7 +71,7 @@ impl<const N: usize> Battlefield<N> {
         if contacts::control(&players, local, true).held() || player.roster.tumbling() {
             return None;
         }
-        if player.roster.a.hp >= player.roster.hero().hp() {
+        if player.roster.a.hp >= player.roster.a.max_hp() {
             return Some(("G  FOUNTAIN  /  FULL HP".to_owned(), TEXT));
         }
         let amount = (HEAL_FRACTION * 100.).round() as u32;

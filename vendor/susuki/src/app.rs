@@ -305,6 +305,8 @@ pub struct HeroKeys {
     /// game consume HUD clicks before resolving the same frame's attack.
     pub click_at: Option<[f32; 2]>,
     pub dash: bool,
+    /// Pointer in the displayed picture when Shift went down.
+    pub dash_at: Option<[f32; 2]>,
     pub giant: bool,
     pub jump: bool,
     pub space_held: bool,
@@ -1347,8 +1349,12 @@ impl Demo {
         let on_screen = [(w as f32 * scale).min(window.0 as f32), (h as f32 * scale).min(window.1 as f32)];
         let corner = [((window.0 as f32 - on_screen[0]) * 0.5).floor(), ((window.1 as f32 - on_screen[1]) * 0.5).floor()];
         self.renderer.blit_area = Some([corner[0], corner[1], on_screen[0], on_screen[1]]);
-        let picture_pointer = cursor.map(|p| [(p[0] - corner[0]) / scale, (p[1] - corner[1]) / scale])
-            .filter(|p| p[0] >= 0.0 && p[1] >= 0.0 && p[0] < w as f32 && p[1] < h as f32);
+        let in_picture = |p: [f32; 2]| {
+            let [x, y] = [(p[0] - corner[0]) / scale, (p[1] - corner[1]) / scale];
+            (x >= 0. && y >= 0. && x < w as f32 && y < h as f32).then_some([x, y])
+        };
+        let picture_pointer = cursor.and_then(in_picture);
+        hero.dash_at = hero.dash_at.and_then(in_picture);
         ui_in.up |= pad.up;
         ui_in.down |= pad.down;
         ui_in.left |= pad.left;
@@ -1736,7 +1742,11 @@ impl ApplicationHandler for App<'_> {
                         // The arena owns its HUD and weather. Lobby text is handled above.
                         KeyCode::KeyF => { demo.ui_in.toggle_follow = true; return; }
                         KeyCode::KeyB => { demo.hero_keys.choose = 11; return; }
-                        KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
+                        KeyCode::ShiftLeft | KeyCode::ShiftRight => {
+                            demo.hero_keys.dash = true;
+                            demo.hero_keys.dash_at = demo.cursor;
+                            return;
+                        }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }
                         KeyCode::Backspace => { demo.hero_keys.reset = true; return; }

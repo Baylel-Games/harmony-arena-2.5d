@@ -1,8 +1,10 @@
 use super::*;
 use crate::tests::art;
-mod wells;
 #[cfg(not(target_arch = "wasm32"))]
 mod boran_gates;
+mod expansion;
+mod late_levels;
+mod wells;
 fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
     let (mut d, b) = Duel::new(art(), heroes).unwrap();
     d.set_siege();
@@ -122,7 +124,7 @@ fn fault_line_runs_under_groves_and_through_towers_without_opening_a_path_for_wa
         let id = post_id(1, 0, 0);
         let map = d.siege.as_mut().unwrap();
         let obstacle = if tree {
-            at(503., -349.)
+            at(754.5, -607.5)
         } else {
             map.posts[id].p
         };
@@ -135,7 +137,7 @@ fn fault_line_runs_under_groves_and_through_towers_without_opening_a_path_for_wa
             assert!(!a.clear(from, to));
             let walls = a.fault_walls.as_deref().unwrap();
             assert!(walls.depth(obstacle, RADIUS, HEIGHT) < 0.01);
-            assert!(walls.depth(at(303., -8.), RADIUS, HEIGHT) > 0.);
+            assert!(walls.depth(at(454.5, -12.), RADIUS, HEIGHT) > 0.);
             assert!(walls.depth(at(HALF[0] + 1., 0.), RADIUS, HEIGHT) > 0.);
         }
         let mut cast = Command::from_keys(
@@ -186,7 +188,7 @@ fn each_lane_has_stronger_towers_but_cores_keep_their_own_stats() {
 #[test]
 fn three_towers_on_each_side_of_each_road_have_an_order() {
     let mut m = Siege::default();
-    assert_eq!(m.posts.iter().filter(|p| !p.core()).count(), 12);
+    assert_eq!(m.posts.iter().filter(|p| !p.core()).count(), 16);
     for team in 0..2 {
         let core = core_id(team);
         assert!(!m.vulnerable(core));
@@ -225,13 +227,34 @@ fn three_crossings_and_both_spawn_yards_are_walkable() {
     let w = terrain();
     for x in [-CROSS, 0., CROSS, -SPAWN, SPAWN] {
         let p = at(x, -ROAD);
-        let q = w.move_circle(p, [0., 2. * ROAD], RADIUS, HEIGHT).pos;
+        // A single sweep is limited to 128 radii by World::move_circle.
+        let mid = w.move_circle(p, [0., ROAD], RADIUS, HEIGHT).pos;
+        assert!(dist(mid, at(x, 0.)) < 1.);
+        let q = w.move_circle(mid, [0., ROAD], RADIUS, HEIGHT).pos;
         assert!(dist(q, at(x, ROAD)) < 1.);
     }
     for (p, _) in islands() {
         assert!(w.depth(p, RADIUS, HEIGHT) > 0.);
         let from = [p[0], HOME[1] - ROAD];
         assert!(w.move_circle(from, [0., 2. * ROAD], RADIUS, HEIGHT).pos[1] < HOME[1]);
+    }
+}
+
+#[test]
+fn expanded_valley_seals_all_four_diagonal_edges_and_both_spawn_yards() {
+    let w = terrain();
+    assert_eq!(HALF, [4650., 2075.]);
+    for side in [-1., 1.] {
+        for rail in [-1., 1.] {
+            for step in 0..=20 {
+                let x = HALF[0] - (HALF[0] + HALF[1] - CORNER) * step as f32 / 20.;
+                let edge = at(side * x, rail * (CORNER - x));
+                assert!(w.depth(edge, RADIUS, HEIGHT) > 0., "open corner {edge:?}");
+            }
+            let yard = at(side * SPAWN, rail * 80.);
+            let end = w.move_circle(yard, [side * 700., 0.], RADIUS, HEIGHT).pos;
+            assert!((sub(end, HOME)[0].abs() - HALF[0] + RADIUS).abs() < 0.1);
+        }
     }
 }
 
@@ -250,7 +273,7 @@ fn opening_wave_is_symmetric_and_has_two_roles() {
                 .filter(|u| u.alive() && u.team == team && u.lane == lane)
                 .collect::<Vec<_>>();
             assert_eq!(us.len(), PACK);
-            assert_eq!(us.iter().filter(|u| u.bow).count(), 1);
+            assert_eq!(us.iter().filter(|u| u.kind.ranged()).count(), 1);
         }
     }
     assert_eq!(s.next_wave(), WAVE - OPENING_LEAD);
@@ -282,6 +305,18 @@ fn uncontested_lanes_stay_even_across_recycled_unit_slots() {
         map.finish(&mut d.players);
         let alive = map.units.iter().filter(|u| u.alive()).count();
         peak = peak.max(alive);
+        for id in 0..LINE_UNITS {
+            let west = &map.units[id];
+            let east = &map.units[id + TROOPS];
+            if west.alive() || east.alive() {
+                let [x, y] = sub(west.p, HOME);
+                assert_eq!(
+                    ([-x, y], west.hp, west.cooldown),
+                    (sub(east.p, HOME), east.hp, east.cooldown),
+                    "formation drift at tick {tick}, slot {id}"
+                );
+            }
+        }
         if tick % (60 * 60) == 0 {
             for lane in 0..2 {
                 let hp = [0, 1].map(|i| {
@@ -656,7 +691,7 @@ fn allied_archers_see_and_hit_through_a_partners_wall_but_not_enemy_branches() {
             team: 0,
             lane: 0,
             hp: MAX_SWORD_HP,
-            bow: true,
+            kind: UnitKind::Archer,
             p: origin,
             ..Unit::default()
         };
@@ -1164,7 +1199,7 @@ fn melee_splash_reaches_both_edges_of_a_pack_without_repeated_contact() {
 }
 
 #[test]
-fn return_fire_and_captain_waves_remain_fair_after_a_breach() {
+fn return_fire_and_mega_waves_remain_fair_after_a_breach() {
     let mut m = Siege::default();
     let core = core_id(1);
     m.time = 5;
@@ -1179,9 +1214,11 @@ fn return_fire_and_captain_waves_remain_fair_after_a_breach() {
             let officers = m
                 .units
                 .iter()
-                .filter(|u| u.alive() && u.team == team && u.lane == lane && u.captain)
+                .filter(|u| {
+                    u.alive() && u.team == team && u.lane == lane && u.kind == UnitKind::Mega
+                })
                 .count();
-            assert_eq!(officers, if team == 0 && lane == 1 { 2 } else { 0 });
+            assert_eq!(officers, usize::from(team == 0 && lane == 1));
         }
     }
     for t in [10, 16, 222, 230, 496] {
@@ -1233,7 +1270,7 @@ fn ability_movement_keeps_every_kit_inside_the_world() {
             let (mut d, mut b) = full_kits(pair);
             d.stage(std::array::from_fn(|i| {
                 at(
-                    sign(i) * 324.,
+                    sign(i) * 486.,
                     sign(i) * if at_edge { HALF[1] - 102. } else { BANK + 105. },
                 )
             }));
@@ -1338,7 +1375,7 @@ fn patrol_precedes_the_next_wave_by_one_march_interval() {
     for tick in 1..60 * 34 {
         d.step(&mut boards, art(), [Command::default(); 2]);
         let m = d.siege.as_ref().unwrap();
-        let slot = times.len() * 2 * PACK + 1;
+        let slot = times.len() * 2 * MAX_PACK + 1;
         if m.units[slot].alive() && dist(m.units[slot].p, at(0., -ROAD)) < 100. {
             times.push(tick);
             if times.len() == 2 {
@@ -1483,7 +1520,7 @@ fn an_unescorted_basic_pack_cannot_demolish_a_full_outer_tower() {
             u.p = add(
                 tower.p,
                 [
-                    if u.bow { -369. } else { -303. },
+                    if u.kind.ranged() { -369. } else { -303. },
                     -58. + (u.file as f32 - 1.) * 39.,
                 ],
             );
@@ -1616,8 +1653,8 @@ fn penetrating_attacks_do_not_ask_for_a_different_tower_while_sieging_the_right_
         let (mut d, mut boards) = full_kits([h, Colossus]);
         let outer = post_id(1, 0, 0);
         let mut contacts = 0;
-        // Include the longer march around the sanctuary.
-        for _ in 0..1320 {
+        // Allow the full march from the sanctuary on the expanded lane.
+        for _ in 0..1980 {
             let input = d.siege.as_ref().unwrap().bot(&d, 0);
             d.step(&mut boards, art(), [input, Command::default()]);
             let map = d.siege.as_ref().unwrap();
@@ -1778,7 +1815,7 @@ fn archers_can_pick_both_enemies_and_will_not_damage_their_other_ally() {
             map.units[home * TROOPS] = Unit {
                 team: home,
                 hp: MAX_ARCHER_HP,
-                bow: true,
+                kind: UnitKind::Archer,
                 p: center,
                 ..Default::default()
             };
@@ -2039,7 +2076,7 @@ fn melee_bot_does_not_wait_within_a_guarded_archers_range() {
     m.units[TROOPS] = Unit {
         team: 1,
         lane: 0,
-        bow: true,
+        kind: UnitKind::Archer,
         hp: MAX_ARCHER_HP,
         p: add(tower, [-197., 0.]),
         ..Default::default()
@@ -2169,7 +2206,7 @@ fn treant_takes_minion_fire_but_a_flying_arrow_does_not_transfer_to_a_new_cast()
             team: 1,
             lane: 0,
             hp: MAX_SWORD_HP,
-            bow: true,
+            kind: UnitKind::Archer,
             p: add(pos, [150., 0.]),
             ..Unit::default()
         };
@@ -2466,7 +2503,7 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
     }
     let m = game.siege.as_ref().unwrap();
     assert_eq!(m.posts[fort].hp, tower.hp);
-    assert_eq!(m.units[TROOPS].hp, MAX_SWORD_HP);
+    assert_eq!(m.units[TROOPS].hp, m.units[TROOPS].max());
     assert!((Bekonto.hp() - game.players[3].roster.a.hp - 62.1).abs() < 0.001);
     assert_eq!(
         game.players[0].roster.a.foes[Target::Hero(3).slot()].hit_count,

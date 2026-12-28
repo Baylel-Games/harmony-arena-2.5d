@@ -11,6 +11,17 @@ mod skills;
 use skills::{Skills, Spell};
 use susuki::ui::{Ui, UiInput};
 
+// The aiming plane passes through the fighter's chest at every camera tilt.
+// Both hover and press-time aiming use the same screen-space origin.
+pub(super) fn pointer_aim(ui: &Ui, p: V, pos: V) -> Option<V> {
+    let center = ui.over(pos, 42. / susuki::scene::SLICE_THICK);
+    let delta = [
+        p[0] - center[0],
+        (p[1] - center[1]) / ui.view.squash.max(0.1),
+    ];
+    (delta[0].hypot(delta[1]) > 5.).then(|| screen_to_world(delta, ui.view.angle))
+}
+
 pub(super) fn pointer_ground(ui: &Ui, p: V, pos: V) -> V {
     let ground = ui.over(pos, 0.);
     let from = screen_to_world(
@@ -553,17 +564,10 @@ impl Combat {
             self.target = None;
             return;
         };
-        // ui.over takes a layer index. Unproject on a plane passing through
-        // the fighter's chest so screen-centre aims work at both camera tilts.
         let over = |at: V| ui.over(at, 42. / susuki::scene::SLICE_THICK);
         let zoom = if ui.zoom > 0. { ui.zoom } else { 1. };
         self.skills.ground = Some(pointer_ground(ui, p, pos));
-        let center = over(pos);
-        let delta = [
-            p[0] - center[0],
-            (p[1] - center[1]) / ui.view.squash.max(0.1),
-        ];
-        self.aim = (delta[0].hypot(delta[1]) > 5.).then(|| screen_to_world(delta, ui.view.angle));
+        self.aim = pointer_aim(ui, p, pos);
         // A Q rebound or a rising charge moves the camera under a stationary
         // cursor. Only deliberate pointer movement should switch its target.
         if input.moved

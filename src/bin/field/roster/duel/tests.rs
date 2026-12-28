@@ -440,6 +440,27 @@ fn wire_round_trip_and_bad_controls() {
     assert_eq!(merged, c);
     assert_eq!(merged.hold().number, 0)
 }
+#[test]
+fn wide_ground_aim_and_ammo_share_the_packet_without_rounding_or_overflow() {
+    for number in 0..=3 {
+        let mut keys = Keys::default();
+        keys.hero.number = number;
+        for x in [-5600., -4650., -4335., 0., 4335., 4650., 5600.] {
+            for y in [-2800., -siege::HALF[1], 0., siege::HALF[1], 2800.] {
+                let aim = siege::at(x, y);
+                let cmd = Command::free_point(&keys, aim);
+                let (decoded, _, _) = Command::decode(cmd.encode(1, 0, 0), 1).unwrap();
+                assert_eq!(decoded, cmd);
+                assert_eq!(decoded.number, number);
+                assert_eq!(add(HOME, decoded.point.map(|d| d as f32 / POINT_SCALE)), aim);
+            }
+        }
+        let mut bytes = IDLE.encode(1, 0, 0);
+        let invalid = POINT_COUNT | (u32::from(number) << 30);
+        bytes[16..20].copy_from_slice(&invalid.to_le_bytes());
+        assert_eq!(Command::decode(bytes, 1), Err("BAD AIM"));
+    }
+}
 fn drive(i: u32, side: usize) -> Command {
     let t = i.saturating_sub(READY as u32);
     let mut c = Command {
@@ -947,10 +968,10 @@ fn twin_gates_rollback_covers_all_kits_and_both_lanes() {
         assert_eq!(map.wave, 3);
         for lane in 0..2 {
             for team in 0..2 {
-                assert!(map
-                    .units
-                    .iter()
-                    .any(|u| u.alive() && u.captain && u.team == team && u.lane == lane));
+                assert!(map.units.iter().any(|u| u.alive()
+                    && u.kind == siege::UnitKind::Captain
+                    && u.team == team
+                    && u.lane == lane));
             }
         }
         for m in [&mut a, &mut b] {

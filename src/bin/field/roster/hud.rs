@@ -23,7 +23,7 @@ impl Roster {
         if self.hero() == Boran {
             use crate::boran::cry::{BASE, PER_HERO};
             let capacity = BASE + PER_HERO * self.boran.cry.count() as f32;
-            return sat(self.a.total_shield() / capacity);
+            return sat(self.a.total_shield() / self.a.level_bonus.apply(capacity));
         }
         self.a.shield_fraction()
     }
@@ -298,7 +298,7 @@ impl Hero {
                 "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
                 "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
                 "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
-                "Charge 600 with WASD or aim, 708 in Storm. Knock each foe aside for 18. 8s cooldown.",
+                "Charge 600 toward the cursor, 708 in Storm. Knock each foe aside for 18. 8s cooldown.",
                 "Jump, aim and press again to vault to the cursor. Same range as Thunderclap. 6s cooldown.",
             ],
             Ghoul => [
@@ -366,7 +366,7 @@ impl Hero {
                 "Hold to draw. Fire into a wall for extra impact damage.",
                 "Send three hounds to hunt for 6.2 seconds.",
                 "Trap the first enemy caught in the net.",
-                "Place 7 traps up to 278 away. Plates and wires stun for 0.91s.",
+                "Place 7 traps up to 278 away. Plates and wires stun for 0.91s. 12s cooldown.",
                 "Click five times in the air. Each volley seeks all targets.",
                 "Roll with WASD. Three charges and a short speed boost.",
                 "Press Space again in the air for a second jump.",
@@ -431,7 +431,7 @@ impl Hero {
             return "Carry for 1s. Aim and press LMB or E to throw.";
         }
         if self == Boran && slot == SHIFT && width(full, 1.) + 22. >= w {
-            return "WASD or aim. Charge 600/708. Hit for 18.";
+            return "Charge 600/708 toward cursor. Hit for 18.";
         }
         if self != Varek || width(full, 1.) + 22. < w {
             return full;
@@ -1336,7 +1336,7 @@ impl Field {
             y + if tight { 14. } else { 17. },
             w0 - height - 10.,
             if tight { 7. } else { 9. },
-            a.hp / hero.hp(),
+            a.hp / a.max_hp(),
             if a.hurt > 0.05 {
                 [254, 92, 76, 255]
             } else {
@@ -1356,30 +1356,33 @@ impl Field {
         ui.text(left, y + height - 13., 1., PALE, &subline);
         if let Some((p, now)) = level {
             let lvl = p.level();
-            let floor = progression::THRESHOLDS[lvl - 1];
-            let next = progression::THRESHOLDS.get(lvl).copied();
-            let fill = next.map_or(1., |v| (p.xp - floor) as f32 / (v - floor) as f32);
+            let (earned, cost) = p.xp_bar();
+            let fill = earned as f32 / cost as f32;
             let line = y + height;
-            let info = next.map_or_else(
-                || "MAX LEVEL".to_owned(),
-                |v| format!("{} / {} XP", p.xp - floor, v - floor),
-            );
+            let bonus = p.bonus().0;
+            let badge = if bonus > 0 {
+                format!("LV {lvl} +{bonus}%")
+            } else {
+                format!("LV {lvl}")
+            };
+            let badge_width = (width(&badge, 1.) + 8.).max(39.);
+            let info = format!("{earned}/{cost} XP");
             let fresh = p.leveled.is_some_and(|t| now.saturating_sub(t) < 96);
             ui.rect(y, line, w0, 21., INK);
             ui.rect(
                 y + 1.,
                 line + 2.,
-                39.,
+                badge_width,
                 12.,
                 if fresh { SAND } else { [58, 50, 45, 245] },
             );
             mid(
                 ui,
-                y + 20.,
+                y + 1. + badge_width * 0.5,
                 line + 4.,
                 1.,
                 if fresh { INK } else { SAND },
-                &format!("LV {lvl}"),
+                &badge,
             );
             ui.text(y + w0 - 6. - width(&info, 1.), line + 4., 1., MILK, &info);
             ui.rect(y + 3., line + 16., w0 - 6., 3., EDGE);
@@ -1995,7 +1998,7 @@ fn boran_rampage_has_a_selectable_mark_and_compact_help() {
         assert!(!ui.quads.is_empty());
         assert!(ui.quads.iter().all(|q| q.colour == MILK));
         let hint = Boran.advice_for_width(SHIFT, size[0]);
-        assert!(hint.contains("WASD") && hint.contains("18"));
+        assert!(hint.contains("cursor") && hint.contains("18"));
         assert!(width(hint, 1.) + 22. < size[0]);
         let shield = Boran.advice_for_width(Q, size[0]);
         assert!(shield.contains("30 +15") && width(shield, 1.) + 22. < size[0]);

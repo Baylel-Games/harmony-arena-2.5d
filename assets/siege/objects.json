@@ -1070,6 +1070,134 @@
    ]
   },
   {
+   "id": "tg-mega-tide",
+   "w": 64,
+   "h": 88,
+   "count": 45,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 12,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1.5,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       44,
+       225,
+       220
+      ],
+      [
+       103,
+       255,
+       235
+      ],
+      [
+       168,
+       255,
+       244
+      ],
+      [
+       234,
+       255,
+       255
+      ],
+      [
+       255,
+       133,
+       55
+      ],
+      [
+       255,
+       168,
+       87
+      ],
+      [
+       255,
+       218,
+       134
+      ],
+      [
+       255,
+       245,
+       198
+      ],
+      [
+       255,
+       129,
+       48
+      ],
+      [
+       253,
+       181,
+       52
+      ],
+      [
+       255,
+       232,
+       100
+      ],
+      [
+       255,
+       248,
+       200
+      ],
+      [
+       230,
+       255,
+       255
+      ],
+      [
+       192,
+       235,
+       228
+      ],
+      [
+       254,
+       245,
+       205
+      ],
+      [
+       251,
+       255,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/mega-tide-0.png",
+      "sheets/mega-tide-1.png",
+      "sheets/mega-tide-2.png",
+      "sheets/mega-tide-3.png",
+      "sheets/mega-tide-4.png",
+      "sheets/mega-tide-5.png",
+      "sheets/mega-tide-6.png",
+      "sheets/mega-tide-7.png",
+      "sheets/mega-tide-8.png",
+      "sheets/mega-tide-9.png",
+      "sheets/mega-tide-10.png",
+      "sheets/mega-tide-11.png",
+      "sheets/mega-tide-12.png",
+      "sheets/mega-tide-13.png",
+      "sheets/mega-tide-14.png",
+      "sheets/mega-tide-15.png",
+      "sheets/mega-tide-16.png",
+      "sheets/mega-tide-17.png"
+     ]
+    }
+   ]
+  },
+  {
    "id": "tg-guard-sun",
    "w": 64,
    "h": 78,
@@ -1449,6 +1577,134 @@
       "sheets/captain-sun-15.png",
       "sheets/captain-sun-16.png",
       "sheets/captain-sun-17.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tg-mega-sun",
+   "w": 64,
+   "h": 88,
+   "count": 45,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 12,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1.5,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       44,
+       225,
+       220
+      ],
+      [
+       103,
+       255,
+       235
+      ],
+      [
+       168,
+       255,
+       244
+      ],
+      [
+       234,
+       255,
+       255
+      ],
+      [
+       255,
+       133,
+       55
+      ],
+      [
+       255,
+       168,
+       87
+      ],
+      [
+       255,
+       218,
+       134
+      ],
+      [
+       255,
+       245,
+       198
+      ],
+      [
+       255,
+       129,
+       48
+      ],
+      [
+       253,
+       181,
+       52
+      ],
+      [
+       255,
+       232,
+       100
+      ],
+      [
+       255,
+       248,
+       200
+      ],
+      [
+       230,
+       255,
+       255
+      ],
+      [
+       192,
+       235,
+       228
+      ],
+      [
+       254,
+       245,
+       205
+      ],
+      [
+       251,
+       255,
+       255
+      ]
+     ],
+     "frames": [
+      "sheets/mega-sun-0.png",
+      "sheets/mega-sun-1.png",
+      "sheets/mega-sun-2.png",
+      "sheets/mega-sun-3.png",
+      "sheets/mega-sun-4.png",
+      "sheets/mega-sun-5.png",
+      "sheets/mega-sun-6.png",
+      "sheets/mega-sun-7.png",
+      "sheets/mega-sun-8.png",
+      "sheets/mega-sun-9.png",
+      "sheets/mega-sun-10.png",
+      "sheets/mega-sun-11.png",
+      "sheets/mega-sun-12.png",
+      "sheets/mega-sun-13.png",
+      "sheets/mega-sun-14.png",
+      "sheets/mega-sun-15.png",
+      "sheets/mega-sun-16.png",
+      "sheets/mega-sun-17.png"
      ]
     }
    ]
@@ -2902,6 +3158,315 @@
      ],
      "frames": [
       "sheets/lily.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tg-shot",
+   "w": 18,
+   "h": 18,
+   "count": 11,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 12,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 0.08333333333333333,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       44,
+       225,
+       220
+      ],
+      [
+       103,
+       255,
+       235
+      ],
+      [
+       168,
+       255,
+       244
+      ],
+      [
+       234,
+       255,
+       255
+      ],
+      [
+       255,
+       133,
+       55
+      ],
+      [
+       255,
+       168,
+       87
+      ],
+      [
+       255,
+       218,
+       134
+      ],
+      [
+       255,
+       245,
+       198
+      ],
+      [
+       255,
+       129,
+       48
+      ],
+      [
+       253,
+       181,
+       52
+      ],
+      [
+       255,
+       232,
+       100
+      ],
+      [
+       255,
+       248,
+       200
+      ],
+      [
+       230,
+       255,
+       255
+      ],
+      [
+       192,
+       235,
+       228
+      ],
+      [
+       254,
+       245,
+       205
+      ],
+      [
+       251,
+       255,
+       255
+      ],
+      [
+       255,
+       212,
+       116
+      ],
+      [
+       255,
+       237,
+       171
+      ],
+      [
+       255,
+       251,
+       219
+      ],
+      [
+       57,
+       223,
+       134
+      ],
+      [
+       127,
+       255,
+       165
+      ],
+      [
+       185,
+       255,
+       198
+      ],
+      [
+       235,
+       255,
+       243
+      ]
+     ],
+     "frames": [
+      "sheets/shot.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tg-catapult",
+   "w": 64,
+   "h": 84,
+   "count": 42,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 12,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 1.5,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       44,
+       225,
+       220
+      ],
+      [
+       103,
+       255,
+       235
+      ],
+      [
+       168,
+       255,
+       244
+      ],
+      [
+       234,
+       255,
+       255
+      ],
+      [
+       255,
+       133,
+       55
+      ],
+      [
+       255,
+       168,
+       87
+      ],
+      [
+       255,
+       218,
+       134
+      ],
+      [
+       255,
+       245,
+       198
+      ],
+      [
+       255,
+       129,
+       48
+      ],
+      [
+       253,
+       181,
+       52
+      ],
+      [
+       255,
+       232,
+       100
+      ],
+      [
+       255,
+       248,
+       200
+      ],
+      [
+       230,
+       255,
+       255
+      ],
+      [
+       192,
+       235,
+       228
+      ],
+      [
+       254,
+       245,
+       205
+      ],
+      [
+       251,
+       255,
+       255
+      ],
+      [
+       255,
+       212,
+       116
+      ],
+      [
+       255,
+       237,
+       171
+      ],
+      [
+       255,
+       251,
+       219
+      ],
+      [
+       57,
+       223,
+       134
+      ],
+      [
+       127,
+       255,
+       165
+      ],
+      [
+       185,
+       255,
+       198
+      ],
+      [
+       235,
+       255,
+       243
+      ]
+     ],
+     "frames": [
+      "sheets/catapult-0.png",
+      "sheets/catapult-1.png",
+      "sheets/catapult-2.png",
+      "sheets/catapult-3.png",
+      "sheets/catapult-4.png",
+      "sheets/catapult-5.png",
+      "sheets/catapult-6.png",
+      "sheets/catapult-7.png",
+      "sheets/catapult-8.png",
+      "sheets/catapult-9.png",
+      "sheets/catapult-10.png",
+      "sheets/catapult-11.png",
+      "sheets/catapult-12.png",
+      "sheets/catapult-13.png",
+      "sheets/catapult-14.png",
+      "sheets/catapult-15.png",
+      "sheets/catapult-16.png",
+      "sheets/catapult-17.png"
      ]
     }
    ]

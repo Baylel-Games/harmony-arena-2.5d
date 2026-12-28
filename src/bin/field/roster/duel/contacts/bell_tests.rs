@@ -351,10 +351,11 @@ fn varek_bell_killing_a_minion_drops_its_mark_before_the_slot_is_reused() {
     assert!(d.siege.as_ref().unwrap().units[id].hp <= 0.);
     assert!(bell(&d.players[0]).marks.is_empty());
     let u = &mut d.siege.as_mut().unwrap().units[id];
-    u.hp = 90.;
+    u.hp = u.max();
     u.p = p;
     play(&mut d, &mut b, 0, Command::default(), STRIKE_FRAME - 31);
-    assert_eq!(d.siege.as_ref().unwrap().units[id].hp, 90.);
+    let replacement = d.siege.as_ref().unwrap().units[id];
+    assert_eq!(replacement.hp, replacement.max());
     assert!(bell(&d.players[0]).marks.is_empty());
 }
 

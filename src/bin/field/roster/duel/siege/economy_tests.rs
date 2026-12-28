@@ -400,7 +400,7 @@ fn full_valley_coordinates_round_trip_and_curves_clear_collision() {
         base(1),
         at(-HALF[0] + 11., -300.),
         at(HALF[0] - 11., 314.),
-        at(1400., -1221.),
+        at(2100., -HALF[1] + 29.),
     ] {
         let cmd = Command::free_point(&Keys::default(), p);
         let c = Command::decode(cmd.encode(3, 0, 0), 3).unwrap().0;
@@ -413,10 +413,11 @@ fn full_valley_coordinates_round_trip_and_curves_clear_collision() {
                 assert!(w.depth(p, 16., HEIGHT) < 0.01, "{lane} {p:?}");
             }
         }
-        for i in 0..2 {
-            let x = sign(i) * CROSS;
-            let from = camp_center(2 * i + lane);
+        for camp in (lane..CAMPS).step_by(2) {
+            let from = camp_center(camp);
+            let x = from[0] - HOME[0];
             let road = lane_at(lane, x, 0.);
+            assert!(w.depth(from, 160., HEIGHT) < 0.01, "camp {camp}");
             assert!(dist(w.move_circle(from, sub(road, from), 24., HEIGHT).pos, road) < 0.1);
         }
     }
@@ -428,17 +429,18 @@ fn camps_change_sides_on_the_last_kill_and_march_into_the_correct_lane() {
         let (mut d, _) = team_game();
         let m = d.siege.as_mut().unwrap();
         let lane = camp % 2;
-        let owner = 2 + (1 - camp / 2);
+        let owner = 2 + (1 - camp_side(camp));
         let team = owner & 1;
         let other = owner ^ 1;
         let id = 2 * camp;
         m.strike_wild(id, other, Scorch, 500., Strike::touch([1., 0.]));
         assert!(!m.wild[id].alive() && m.wild[id + 1].alive());
-        assert_eq!(m.progress[other].xp, ELDER_XP);
+        let siege = CampKind::of(camp) == CampKind::Siege;
+        assert_eq!(m.progress[other].xp, if siege { 32 } else { ELDER_XP });
         assert!(m.units.iter().all(|u| !u.alive()));
         m.strike_wild(id + 1, owner, Abaraku, 500., Strike::touch([1., 0.]));
         m.strike_wild(id + 1, other, Abaraku, 500., Strike::touch([1., 0.]));
-        assert_eq!(m.progress[owner].xp, GUARD_XP);
+        assert_eq!(m.progress[owner].xp, if siege { 32 } else { GUARD_XP });
         assert_eq!(m.progress[owner - 2].xp, 0);
         assert_eq!(m.claims[owner], 1);
         assert_eq!(m.claims[other], 0);
@@ -567,9 +569,12 @@ fn globe_is_reserved_then_open_heals_over_time_and_only_shares_with_nearby_allie
 
 #[test]
 fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
-    for h in HEROES {
+    for (camp, h) in [3, 7]
+        .into_iter()
+        .flat_map(|camp| HEROES.map(|h| (camp, h)))
+    {
         let (mut d, mut boards) = match_with([h, Colossus]);
-        let camp = 3;
+        let first = 2 * camp;
         let home = camp_center(camp);
         let start = add(
             home,
@@ -585,9 +590,13 @@ fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
         d.stage([start, base(1)]);
         for n in 0..(60 * 32) {
             let map = d.siege.as_ref().unwrap();
-            let Some(u) = map.wild[6..8].iter().filter(|u| u.alive()).min_by(|a, b| {
-                dist(a.p, d.players[0].position).total_cmp(&dist(b.p, d.players[0].position))
-            }) else {
+            let Some(u) = map.wild[first..first + 2]
+                .iter()
+                .filter(|u| u.alive())
+                .min_by(|a, b| {
+                    dist(a.p, d.players[0].position).total_cmp(&dist(b.p, d.players[0].position))
+                })
+            else {
                 break;
             };
             let p = d.players[0].position;
@@ -606,12 +615,19 @@ fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
         assert_eq!(
             m.claims,
             [1, 0],
-            "{h:?} hp {} vs {} + {}",
+            "{h:?} camp {camp} hp {} vs {} + {}",
             d.players[0].roster.a.hp,
-            m.wild[6].hp,
-            m.wild[7].hp
+            m.wild[first].hp,
+            m.wild[first + 1].hp
         );
-        assert!(m.camp_timer[camp] > 0 && m.progress[0].xp >= GUARD_XP + ELDER_XP);
+        let camp_xp = if camp == 3 { GUARD_XP + ELDER_XP } else { 64 };
+        assert!(m.camp_timer[camp] > 0);
+        assert_eq!(m.progress[0].xp, camp_xp + m.time / 30);
+        println!(
+            "{h:?} camp {camp}: {:.2}s, {:.0} hp left",
+            m.time as f32 / 60.,
+            d.players[0].roster.a.hp
+        );
         assert_eq!(m.progress[1].xp, m.time / 30);
         assert!(m.units.iter().any(|u| u.owner == Some(0)));
         assert_eq!(m.deaths, [0, 0]);

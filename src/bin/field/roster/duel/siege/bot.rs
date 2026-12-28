@@ -291,7 +291,7 @@ impl<const N: usize> Battlefield<N> {
             && !finishing
             && v[1].abs() > BANK + 40.
             && v[0] * side > 58.
-            && (home > -598. || v[0] * side > 890.)
+            && (home > -ROWS[0] + 42. || v[0] * side > CROSS - 58.)
         {
             return usize::from(v[1] > 0.);
         }
@@ -320,7 +320,7 @@ impl<const N: usize> Battlefield<N> {
                 .fold(0., f32::max)
         };
         let siege = [pressure(0), pressure(1)];
-        if siege[0].max(siege[1]) > 460. {
+        if siege[0].max(siege[1]) > ROWS[0] - 180. {
             return usize::from(siege[0] < siege[1]);
         }
         let strength = |lane| {
@@ -367,17 +367,30 @@ impl<const N: usize> Battlefield<N> {
     // a visible invasion takes priority over farming experience.
     fn camp_order(&self, f: &Field, i: usize, lane: usize, seen: Option<V>) -> Option<Command> {
         let team = i & 1;
-        let c = 2 * team + lane;
-        let home = camp_center(c);
         let a = &f.roster.a;
         let p = f.position;
+        if self.time < 24 * 60 {
+            return None;
+        }
+        let inner = 2 * team + lane;
+        let c = [inner, inner + 4]
+            .into_iter()
+            .filter(|&j| self.camp_timer[j] == 0 && (p[0] - camp_center(j)[0]).abs() <= 240.)
+            .min_by(|&j, &k| {
+                let score = |id: usize| {
+                    if self.focus[id] == Some(i) {
+                        0.
+                    } else {
+                        dist(p, camp_center(id))
+                    }
+                };
+                score(j).total_cmp(&score(k))
+            })?;
+        let home = camp_center(c);
         let nearby = dist(home, p);
         let fighting = self.focus[c] == Some(i);
-        if self.camp_timer[c] > 0
-            || self.time < 24 * 60
-            || nearby > 580.
-            || (p[0] - home[0]).abs() > 221.
-            || a.hp < a.hero.hp() * if fighting { 0.25 } else { 0.61 }
+        if nearby > 925.
+            || a.hp < a.max_hp() * if fighting { 0.25 } else { 0.61 }
             || seen.is_some_and(|q| dist(p, q) < 472. || (q[0] - HOME[0]) * sign(team) > 620.)
             || (!fighting
                 && self
@@ -436,7 +449,7 @@ impl<const N: usize> Battlefield<N> {
         let a = &f.roster.a;
         if self.fountain_cd[i] > 0
             || a.hp <= 0.
-            || a.hp > 0.65 * a.hero.hp()
+            || a.hp > 0.65 * a.max_hp()
             || a.z > 0.
             || a.tumbling()
             || f.ward.flurry_active()
@@ -457,10 +470,10 @@ impl<const N: usize> Battlefield<N> {
         }
         // Keep fighting unless this is a retreat away from a visible rival.
         // Towers are solid to heroes but are not part of the terrain grid.
-        if a.hp > 0.55 * a.hero.hp()
+        if a.hp > 0.55 * a.max_hp()
             || seen.is_some_and(|q| {
                 dist(q, p) < 430.
-                    && (a.hp > 0.30 * a.hero.hp() || dot(sub(well.p, p), sub(q, p)) >= 0.)
+                    && (a.hp > 0.30 * a.max_hp() || dot(sub(well.p, p), sub(q, p)) >= 0.)
             })
             || self
                 .posts
@@ -474,10 +487,7 @@ impl<const N: usize> Battlefield<N> {
     }
 
     fn march_goal(&self, team: usize, lane: usize) -> usize {
-        (0..3)
-            .map(|tier| post_id(1 - team, lane, tier))
-            .find(|&j| self.posts[j].alive())
-            .unwrap_or(core_id(1 - team))
+        self.lane_objective(1 - team, lane)
     }
     pub(in crate::roster::duel) fn bot(&self, duel: &Contest<N>, i: usize) -> Command {
         if matches!(duel.phase, Phase::Won(_)) {
@@ -563,7 +573,7 @@ impl<const N: usize> Battlefield<N> {
         let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul | Boran);
         let attack_range = attack_range(f);
         let ahead = rel[0] * side;
-        let low = a.hp < 0.27 * hero.hp();
+        let low = a.hp < 0.27 * a.max_hp();
         // The volley already marks nearby soldiers. Aim it at a visible
         // tower as a player would, even after the last soldier falls.
         if hero == Bekonto && f.roster.hunter.airborne_volley() {
@@ -587,7 +597,7 @@ impl<const N: usize> Battlefield<N> {
             k.hero.number = 3;
             return Command::free_point(&k, target.unwrap_or(fort.p));
         }
-        if (!fort.core() || ahead > -FORK) && rel[1] * rail < BANK + 55. {
+        if (fort.index < CORE || ahead > -FORK) && rel[1] * rail < BANK + 55. {
             if let Some(bridge) = self.route(rel, rail, side) {
                 let v = towards(p, bridge);
                 let mut k = Keys {
@@ -603,14 +613,14 @@ impl<const N: usize> Battlefield<N> {
         }
         let press = (escorted && (!low || (fort.hp < 207. && a.hp > 39.)))
             || (fort.hp < 74. && a.hp > 59.)
-            || (a.hp > 0.57 * hero.hp()
+            || (a.hp > 0.57 * a.max_hp()
                 && melee
                 && (1 - team..N).step_by(2).all(|j| self.respawn[j] > 101))
-            || (fort.core() && a.hp > 0.41 * hero.hp());
+            || (fort.core() && a.hp > 0.41 * a.max_hp());
         let waiting = !press && dist_to_post < fort.reach() + 75.;
         let danger = fort.focus == Some(Target::Hero(i))
             && dist_to_post < fort.reach() + 32.
-            && !(press && (fort.core() || a.hp > hero.hp() * 0.45));
+            && !(press && (fort.core() || a.hp > a.max_hp() * 0.45));
         let period = self.time + 17 * i as u32;
         // Don't spend the last dash on a chase under a hostile tower.
         if (hero == Saya
@@ -637,8 +647,8 @@ impl<const N: usize> Battlefield<N> {
         // A short lookahead on the same rail used by the troops preserves
         // the turn around each base and avoids cutting through a grove.
         let s = lane_progress(p);
-        let mut goal = if ahead > FORK + 280. && rel[1] * rail < 297. {
-            lane_at(lane, side * (FORK + 343.), 0.)
+        let mut goal = if ahead > FORK + 420. && rel[1] * rail < BANK + 75. {
+            lane_at(lane, side * (FORK + 0.6 * geography::BEND), 0.)
         } else if (s - lane_progress(fort.p)) * side > 280. {
             lane_at(lane, s - side * 284., 0.)
         } else {
@@ -666,7 +676,7 @@ impl<const N: usize> Battlefield<N> {
                 best = d;
                 enemy = Some(u.p);
                 kind = Focus::Soldier;
-                bow = u.bow;
+                bow = u.kind.ranged();
             }
         }
         let enemy_dist = seen.map_or(f32::INFINITY, |point| dist(p, point));
@@ -674,7 +684,7 @@ impl<const N: usize> Battlefield<N> {
             let dive = hero == Saya
                 && dist(q, fort.p) < fort.reach() + 30.
                 && enemy_dist > 112.
-                && (!escorted || a.hp < hero.hp() * 0.6 || fort.focus == Some(Target::Hero(i)));
+                && (!escorted || a.hp < a.max_hp() * 0.6 || fort.focus == Some(Target::Hero(i)));
             let nearby = enemy_dist < if melee { 429. } else { 421. }
                 && (enemy_dist < best + 91. || kind == Focus::Building);
             if !dive && nearby && a.clear(p, q) {
@@ -745,7 +755,11 @@ impl<const N: usize> Battlefield<N> {
             };
         }
         if waiting || danger {
-            let retreat = if fort.core() { [0., rail] } else { [side, 0.] };
+            let retreat = if fort.index >= CORE {
+                [0., rail]
+            } else {
+                [side, 0.]
+            };
             if dist_to_post < fort.reach() + 41. || danger {
                 goal = offset(fort.p, retreat, fort.reach() + 67.);
             } else if !engage || kind == Focus::Building {
@@ -772,7 +786,7 @@ impl<const N: usize> Battlefield<N> {
         {
             goal = lane_at(lane, (s + side * 231.).clamp(-END, END), 0.);
         }
-        if !danger && a.hp < hero.hp() * 0.92 && (kind != Focus::Building || !press) {
+        if !danger && a.hp < a.max_hp() * 0.92 && (kind != Focus::Building || !press) {
             if let Some(g) = self
                 .globes
                 .iter()
@@ -878,7 +892,7 @@ impl Fight {
         let d = dist(p, q);
         let in_skill_reach = d <= tempo::SKILL_REACH;
         let melee = matches!(hero, Kumbaba | Colossus | Saya | Varek | Ghoul | Boran);
-        let low = a.hp < 0.27 * hero.hp();
+        let low = a.hp < 0.27 * a.max_hp();
         let map = duel.siege.as_deref();
         let has = |slot| map.is_none_or(|m| m.progress[i].has(slot));
         let troops = || map.into_iter().flat_map(|m| m.units.iter());
@@ -1122,7 +1136,7 @@ impl Fight {
                         let rival = kind == Focus::Rival;
                         let commit = !screened
                             && (map.is_none() || !low)
-                            && (safe(point, 26.) || (escorted && a.hp > hero.hp() * 0.55));
+                            && (safe(point, 26.) || (escorted && a.hp > a.max_hp() * 0.55));
                         // Never let an autoattack consume a second bounce. Pick
                         // the ground point afresh using the delayed sighting.
                         if a.z > 0. {
@@ -1176,7 +1190,7 @@ impl Fight {
                             && rival
                             && commit
                             && (173. ..414.).contains(&d)
-                            && (map.is_none() || a.hp > hero.hp() * 0.51)
+                            && (map.is_none() || a.hp > a.max_hp() * 0.51)
                             && a.ready(SHIFT)
                             && has(SHIFT)
                             && period.is_multiple_of(15)
@@ -1524,7 +1538,7 @@ impl Fight {
             };
         }
         if hero == Colossus && f.roster.ice.rolling() {
-            keys.hero.dash = d < 72. || danger || waiting || a.hp < hero.hp() * 0.22;
+            keys.hero.dash = d < 72. || danger || waiting || a.hp < a.max_hp() * 0.22;
             keys.hero.jump = false;
         }
         if let Some(map) = map {

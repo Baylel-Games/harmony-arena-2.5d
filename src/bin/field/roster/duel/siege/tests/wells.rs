@@ -267,7 +267,13 @@ fn fountains_do_not_redirect_or_trap_minions_or_recruited_guards() {
                     hp: 100.,
                     owner: guard.then_some(team),
                     station: if guard { 3 } else { 1 },
-                    bow: file == 3,
+                    kind: if file == 3 {
+                        UnitKind::Archer
+                    } else if guard {
+                        UnitKind::Warden
+                    } else {
+                        UnitKind::Warrior
+                    },
                     ..Default::default()
                 };
                 let mut broken = live.clone();

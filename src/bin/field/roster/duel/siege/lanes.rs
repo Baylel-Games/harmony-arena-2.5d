@@ -4,39 +4,76 @@ const BOW_REACH: f32 = 177.;
 const MELEE_REACH: f32 = 39.;
 const CHASE: f32 = 203.;
 const SPEED: f32 = 126.;
+// Cover the longer route on the original wave schedule. Pursuit, melee
+// movement and hero contact keep their original local speed.
+const MARCH_SPEED: f32 = SPEED * 1.5;
+const SIEGE_REACH: f32 = 332.;
 const UNIT_TICK: f32 = 1. / 60.;
 const PUSH_DECAY: f32 = 0.86;
 
 impl Unit {
-    fn deploy(team: usize, lane: usize, file: usize, captain: bool) -> Self {
+    pub(super) fn attack(&self, target: Target) -> (u16, f32) {
+        let (cooldown, base) = match self.kind {
+            UnitKind::Warrior | UnitKind::Captain => (68, 6.),
+            UnitKind::Archer => (85, 9.),
+            UnitKind::Mega => (75, 15.),
+            UnitKind::Warden => (68, 11.),
+            UnitKind::Sprout => (85, 15.),
+            UnitKind::Catapult => (108, 15.),
+        };
+        let against = match target {
+            Target::Hero(_) => 0.62,
+            Target::Post(id) => match self.kind {
+                UnitKind::Catapult => 2.45,
+                UnitKind::Mega => 2.3,
+                UnitKind::Warden | UnitKind::Sprout => 1.65,
+                UnitKind::Captain if id % PER_SIDE == CORE => 4.6,
+                UnitKind::Captain => 3.82,
+                _ => 1.25,
+            },
+            Target::Unit(_) | Target::Sapling { .. } => match self.kind {
+                UnitKind::Captain => 1.70,
+                UnitKind::Mega | UnitKind::Warden | UnitKind::Sprout => 1.4,
+                _ => 1.,
+            },
+            Target::Wild(_) | Target::Fountain(_) => unreachable!(),
+        };
+        (cooldown, base * against * (1. + self.growth))
+    }
+
+    fn deploy(team: usize, lane: usize, file: usize, kind: UnitKind, opening: bool) -> Self {
         let side = sign(team);
         let y = sign(lane);
         let mut u = Self {
-            p: lane_at(
-                lane,
-                side * (END - if file == 3 { 118. } else { 168. }),
-                if file == 3 {
-                    0.
-                } else {
-                    (file as f32 - 1.) * 43.
-                },
-            ),
-            yaw: facing([-side, y]),
+            yaw: facing([-side, if opening { 0. } else { y }]),
             team,
             lane,
-            bow: file == 3,
-            captain,
+            kind,
+            station: u8::from(opening),
             file,
             ..Default::default()
         };
+        let front = if opening { 1387.5 } else { END - 220. };
+        let depth = match kind {
+            UnitKind::Archer => 64.,
+            UnitKind::Mega => -60.,
+            _ => 0.,
+        };
+        u.p = lane_at(lane, side * (front + depth), u.flank());
         u.hp = u.max();
         u
     }
     fn flank(&self) -> f32 {
-        if self.bow {
-            0.
-        } else {
-            (self.file as f32 - 1.) * 45.
+        match self.kind {
+            UnitKind::Catapult => sign(self.file) * 29.,
+            UnitKind::Warden | UnitKind::Sprout => 0.,
+            _ => match self.file {
+                0 => -45.,
+                2 => 45.,
+                4 => -90.,
+                5 => -48.,
+                _ => 0.,
+            },
         }
     }
     fn march(&mut self, outer_intact: bool) -> V {
@@ -81,22 +118,33 @@ impl Unit {
         };
         delta
     }
-    fn approach<const N: usize>(&mut self, players: &[Box<Field>; N], goal: V, spacing: V) {
-        let max_speed =
-            (if self.station == 3 { 167. } else { SPEED }) * (1. - self.slow.clamp(0., 0.75));
+    fn approach<const N: usize>(
+        &mut self,
+        players: &[Box<Field>; N],
+        goal: V,
+        spacing: V,
+        marching: bool,
+    ) {
+        let speed = if self.station == 3 {
+            167.
+        } else if marching {
+            MARCH_SPEED
+        } else {
+            SPEED
+        };
+        let max_speed = speed * (1. - self.slow.clamp(0., 0.75));
         let stride = if self.held == 0 {
             limited(O, sub(goal, self.p), max_speed * UNIT_TICK)
         } else {
             O
         };
         let before = self.p;
-        let desired = add(
-            offset(add(self.p, stride), spacing, UNIT_TICK),
+        let mut v = add(
+            offset(add(sub(before, HOME), stride), spacing, UNIT_TICK),
             self.drift(),
         );
         // Keep the formation in its corridor even after a hard knockback.
-        let mut v = sub(desired, HOME);
-        v[0] = v[0].clamp(-HALF[0] + 22., HALF[0] - 22.);
+        v[0] = geography::lane_x(v[0].clamp(-HALF[0] + 22., HALF[0] - 22.));
         v[1] = v[1].clamp(-HALF[1] + 22., HALF[1] - 22.);
         if v[0].abs() < FORK + 30. && self.station != 3 {
             v[1] = sign(self.lane) * (v[1] * sign(self.lane)).max(lane_y(v[0]) - 219.);
@@ -134,7 +182,7 @@ impl<const N: usize> Battlefield<N> {
             if self.pushing[id] {
                 supported |= 1 << Target::Post(id).slot();
             }
-            if (post.core() || post.index / 3 == lane) && dist(p, post.p) < 148. {
+            if post.lane().is_none_or(|l| l == lane) && dist(p, post.p) < 148. {
                 // Wait at the first exposed post until a real wave arrives.
                 goal = if dist(p, post.p) < 57. { p } else { post.p };
             }
@@ -146,36 +194,28 @@ impl<const N: usize> Battlefield<N> {
     }
 
     pub(super) fn spawn(&mut self, seed: u32) {
-        let row = (self.wave as usize % (LINE_UNITS / (2 * PACK))) * 2 * PACK;
         for team in 0..2 {
             for lane in 0..2 {
-                let start = team * TROOPS + lane * PACK;
-                let mut pack = [0; PACK];
+                // Only the three enemy forts on this road award extra bodies.
+                // The captain still replaces the central sword every third wave.
+                let start = (self.wave as usize * 2 + lane) * MAX_PACK;
+                let mut pack = [0; MAX_PACK];
                 let mut size = 0;
-                for file in 0..PACK {
-                    // Never overwrite a surviving soldier. Reuse an empty
-                    // slot in the same lane, keeping the count bounded.
-                    let id = (0..LINE_UNITS / (2 * PACK))
-                        .map(|k| start + ((row + k * 2 * PACK) % LINE_UNITS) + file)
+                for file in 0..self.wave_size(team, lane) {
+                    // Search the whole reserve before dropping a deployment.
+                    // Never recycle a living or fading body or a recruit slot.
+                    let id = (0..LINE_UNITS)
+                        .map(|k| team * TROOPS + (start + file + k) % LINE_UNITS)
                         .find(|&slot| !self.units[slot].alive() && self.units[slot].fallen == 0);
                     if let Some(id) = id {
-                        // One captain every third wave. Defeating the
-                        // second tower makes the captain permanent. At the
-                        // last breach two captains lead the charge.
-                        let mid = !self.posts[post_id(1 - team, lane, 1)].alive();
-                        let open = !self.posts[post_id(1 - team, lane, 2)].alive();
-                        let captain = (file == 1 && (mid || (self.wave + 1).is_multiple_of(3)))
-                            || (file == 0 && open);
-                        let mut u = Unit::deploy(team, lane, file, captain);
-                        if self.wave == 0 {
-                            u.station = 1;
-                            u.p = lane_at(
-                                lane,
-                                sign(team) * (925. + if u.bow { 61. } else { 0. }),
-                                u.flank(),
-                            );
-                            u.yaw = facing([-sign(team), 0.]);
-                        }
+                        let kind = match file {
+                            1 if (self.wave + 1).is_multiple_of(3) => UnitKind::Captain,
+                            3 | 5 => UnitKind::Archer,
+                            6 => UnitKind::Mega,
+                            _ => UnitKind::Warrior,
+                        };
+                        let mut u = Unit::deploy(team, lane, file, kind, self.wave == 0);
+                        u.scale_to(self.time);
                         self.units[id] = u;
                         pack[size] = id;
                         size += 1;
@@ -263,6 +303,15 @@ impl<const N: usize> Battlefield<N> {
         }
         let rival = 1 - u.team;
         let clear = |p| Self::clear_shot(players, u.team, u.p, p);
+        // Siege crews set up just outside turret range. An intact bastion
+        // takes priority over the exposed crystal behind it.
+        let id = self.lane_objective(rival, u.lane);
+        let post = self.posts[id];
+        let may_attack = post.alive() && (!post.core() || u.station > 1) && self.vulnerable(id);
+        let distance = dist(u.p, post.p);
+        if u.kind == UnitKind::Catapult && may_attack && distance <= SIEGE_REACH && clear(post.p) {
+            return Some((Target::Post(id), post.p));
+        }
         let mut best = CHASE;
         let mut found = None;
         for (i, t) in self.units.iter().enumerate() {
@@ -300,24 +349,12 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         // A troop already at a tower won't chase a distant target away.
-        for index in 0..PER_SIDE {
-            if index != CORE && index / 3 != u.lane {
-                continue;
-            }
-            let id = PER_SIDE * rival + index;
-            let post = self.posts[id];
-            if !post.alive() || !self.vulnerable(id) {
-                continue;
-            }
-            let d = dist(u.p, post.p);
-            if d < best
-                && (found.is_none() || d < 65. || (index == CORE && u.captain))
-                && (index != CORE || u.station > 1)
-                && clear(post.p)
-            {
-                best = d;
-                found = Some((Target::Post(id), post.p));
-            }
+        if may_attack
+            && distance < best
+            && (found.is_none() || distance < 65. || (post.core() && u.kind.heavy()))
+            && clear(post.p)
+        {
+            found = Some((Target::Post(id), post.p));
         }
         found
     }
@@ -334,7 +371,9 @@ impl<const N: usize> Battlefield<N> {
             u.flash = u.flash.saturating_sub(1);
             u.held = u.held.saturating_sub(1);
             let mut goal = u.march(self.posts[post_id(1 - u.team, u.lane, 0)].alive());
-            let mut space = O;
+            // Sum each formation separately so the order of the two slot
+            // ranges can't bias the contact forces on a mirrored pair.
+            let mut pressure = [O; 2];
             for (j, v) in self.units.iter().enumerate() {
                 if j == i || !v.alive() {
                     continue;
@@ -345,7 +384,7 @@ impl<const N: usize> Battlefield<N> {
                 }
                 let d = len(delta);
                 let personal = if v.team == u.team {
-                    if v.captain || u.captain {
+                    if v.kind.heavy() || u.kind.heavy() {
                         40.
                     } else {
                         36.
@@ -356,12 +395,15 @@ impl<const N: usize> Battlefield<N> {
                 if d < personal {
                     let n = if d > 0.01 {
                         mul(delta, 1. / d)
+                    } else if v.team != u.team {
+                        [sign(u.team), 0.]
                     } else {
                         [0., if j > i { -1. } else { 1. }]
                     };
-                    space = offset(space, n, (personal - d) * 6.4);
+                    pressure[v.team] = offset(pressure[v.team], n, (personal - d) * 6.4);
                 }
             }
+            let mut space = add(pressure[0], pressure[1]);
             for p in &self.posts {
                 if !p.alive() {
                     continue;
@@ -372,34 +414,28 @@ impl<const N: usize> Battlefield<N> {
                     space = offset(space, towards(p.p, u.p), (r - d) * 8.);
                 }
             }
-            if let Some((target, to)) = self.choose(*u, players) {
-                let radius = if u.bow { BOW_REACH } else { MELEE_REACH }
-                    + match target {
+            let order = self.choose(*u, players);
+            if let Some((target, to)) = order {
+                let radius = if u.kind == UnitKind::Catapult && matches!(target, Target::Post(_)) {
+                    SIEGE_REACH
+                } else {
+                    (if u.kind.ranged() {
+                        BOW_REACH
+                    } else {
+                        MELEE_REACH
+                    }) + match target {
                         Target::Post(id) if self.posts[id].core() => 37.,
                         Target::Post(_) => 16.,
                         _ => 0.,
-                    };
+                    }
+                };
                 if dist(u.p, to) <= radius {
                     goal = u.p;
                     u.yaw = facing(towards(u.p, to));
                     if u.held == 0 && u.cooldown == 0 {
-                        let (kind, force) = if u.bow {
-                            (EventKind::Arrow, 9.)
-                        } else {
-                            (EventKind::Sword, 6.)
-                        };
-                        let against = match target {
-                            Target::Wild(_) | Target::Fountain(_) => unreachable!(),
-                            Target::Hero(_) => 0.62,
-                            Target::Post(_) if u.owner.is_some() => 2.15,
-                            Target::Post(id) if u.captain && self.posts[id].core() => 4.6,
-                            Target::Post(_) if u.captain => 3.82,
-                            Target::Post(_) => 1.25,
-                            Target::Unit(_) | Target::Sapling { .. } if u.captain => 1.70,
-                            Target::Unit(_) | Target::Sapling { .. } => 1.,
-                        };
-                        u.cooldown = if u.bow { 85 } else { 68 };
-                        u.swing = if u.bow { 21 } else { 17 };
+                        let (cooldown, force) = u.attack(target);
+                        u.cooldown = cooldown;
+                        u.swing = u.kind.swing_ticks();
                         self.shots.push(Missile {
                             team: u.team,
                             source: u.owner.map_or(Actor::Minion(u.team), Actor::Guard),
@@ -407,20 +443,22 @@ impl<const N: usize> Battlefield<N> {
                             to,
                             target,
                             age: 0,
-                            travel: if u.bow {
+                            travel: if u.kind == UnitKind::Catapult {
+                                (dist(u.p, to) / 6.).round() as u16 + 8
+                            } else if u.kind.ranged() {
                                 (dist(u.p, to) / 7.).round().max(7.) as u16
                             } else {
                                 6
                             },
-                            kind,
-                            force: force * against * if u.owner.is_some() { 1.65 } else { 1. },
+                            kind: u.kind.attack_event(),
+                            force,
                         });
                     }
                 } else {
                     goal = to;
                 }
             }
-            u.approach(players, goal, space);
+            u.approach(players, goal, space, order.is_none());
         }
         self.hero_contacts(players, &mut next);
         self.units = next;

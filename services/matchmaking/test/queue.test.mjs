@@ -46,7 +46,7 @@ async function clients(mf) {
     return async (op, args = {}) => {
       const response = await mf.dispatchFetch(url, {
         method:"POST", headers:{ Origin:"http://127.0.0.1:8080", Authorization:"Bearer " + id },
-        body:JSON.stringify({protocol:"44",op,...args}),
+        body:JSON.stringify({protocol:"45",op,...args}),
       });
       if (![200,409].includes(response.status)) throw Error(await response.text());
       return response.json();

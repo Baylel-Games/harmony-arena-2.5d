@@ -159,13 +159,14 @@ mod tests {
     fn trees_block_sight_and_a_hidden_rival_never_displaces_a_map_marker() {
         let (mut d, _) = Duel::new(art(), [Scorch; 2]).unwrap();
         d.set_siege();
-        d.stage([at(320., -349.), at(680., -349.)]);
+        let tree = at(754.5, -607.5);
+        d.stage([add(tree, [-180., 0.]), add(tree, [180., 0.])]);
         let m = d.siege.as_mut().unwrap();
         let players = d.players.each_ref().map(Box::as_ref);
         m.selected[0] = Some(Target::Hero(1));
         let sight = Vision::new(m, players, 0);
         assert_eq!(sight.heroes, [true, false]);
-        assert!(sight.sees(at(342., -520.)));
+        assert!(sight.sees(add(tree, [-160., -170.])));
         assert_eq!(m.inspection(players, 0, &sight), None);
         for (size, big) in [([158., 72.], false), ([742., 313.], true)] {
             let render = |s: &Vision<2>| {
