@@ -3,7 +3,7 @@
 import { baylelID } from "./baylel-id.js?v=id1";
 const $ = id => document.getElementById("q-" + id);
 const local = ["127.0.0.1", "localhost"].includes(location.hostname);
-const id = baylelID({game:"afor",protocol:"43",
+const id = baylelID({game:"afor",protocol:"44",
   origin:local ? "http://" + location.hostname + ":8787" : "https://match.baylel.games"});
 const {request} = id;
 const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gates 3v3"};
@@ -138,18 +138,31 @@ export function matchmaking(start) {
     dialog.close();
     $("overlay").hidden = false;
     $("panel").hidden = false;
-    $("toggle").hidden = true;
     $("title").textContent = labels[s.mode];
     $("message").textContent = "Connecting players…";
     $("return").hidden = false;
     $("return").disabled = false;
     $("return").textContent = "Cancel";
-    const teams = [0,1].map(side => {
+    showTeams(s);
+  }
+  function showTeams(s, board) {
+    const teams = [0,1].map(index => {
+      const side = index ^ (s.seat & 1);
       const group = document.createElement("div");
       const heading = document.createElement("h3");
-      heading.textContent = side === (s.seat & 1) ? "Your side" : "Rivals";
+      heading.textContent = index === 0 ? "Your team" : "Rivals";
+      if (board) {
+        const [kills, deaths] = board.teams[side];
+        heading.textContent += " · " + kills + " K / " + deaths + " D";
+      }
       group.append(heading);
-      s.players.forEach((p,i) => { if ((i & 1) === side) group.append(row(p,i === s.seat)); });
+      s.players.forEach((p,i) => {
+        if ((i & 1) !== side) return;
+        const stats = board?.players[i];
+        const line = row(stats ? { ...p, hero: stats.hero } : p, i === s.seat);
+        if (stats) line.lastChild.textContent += " · " + stats.kills + " K / " + stats.deaths + " D";
+        group.append(line);
+      });
       return group;
     });
     $("roster").replaceChildren(...teams);
@@ -295,10 +308,6 @@ export function matchmaking(start) {
   };
   $("close").onclick = close;
   dialog.oncancel = e => { e.preventDefault(); close(); };
-  $("toggle").onclick = () => {
-    $("panel").hidden = !$("panel").hidden;
-    if ($("panel").hidden) document.getElementById("game").focus({preventScroll:true});
-  };
   $("return").onclick = () => {
     back = !!state?.match;
     stop();
@@ -323,7 +332,6 @@ export function matchmaking(start) {
     if (kind === "code") send("offer",{code:value});
     if (kind === "playing") {
       $("panel").hidden = true;
-      $("toggle").hidden = false;
       document.getElementById("game").focus({preventScroll:true});
       $("return").hidden = true;
       $("message").textContent = "Press F9 to leave the match.";
@@ -334,7 +342,6 @@ export function matchmaking(start) {
       $("title").textContent = outcome === 2 ? "Draw" : outcome === (state.seat & 1) ? "Victory" : "Defeat";
       $("message").textContent = "Confirming result…";
       $("panel").hidden = false;
-      $("toggle").hidden = true;
       $("return").hidden = false;
       $("return").disabled = true;
       $("return").textContent = "Back to matchmaking";
@@ -343,6 +350,11 @@ export function matchmaking(start) {
   }
   return {
     open, event, returned, busy: () => dialog.open || !$("overlay").hidden,
+    players(board) {
+      if (!state?.match) return;
+      if (board) showTeams(state, board);
+      return state.players;
+    },
     takeCancel() { const value = !!cancel; cancel = false; return value; },
   };
 }

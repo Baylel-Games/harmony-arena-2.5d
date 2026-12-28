@@ -39,23 +39,22 @@ enum Action {
     Rush,
     Cyclone,
     Blades,
-    Glass,
     Slash(u8),
     Recover(u8),
     Free,
 }
 use Action::*;
-const ACTIVE: [Action; 9] = [
-    Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
+const ACTIVE: [Action; 8] = [
+    Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades,
 ];
-const CD: [f32; 9] = [14., 6., 8., 10., 25., 8., 4., 2.5, 12.];
+const CD: [f32; 8] = [14., 6., 8., 10., 25., 8., 4., 2.5];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;
 const CLEAVE: f32 = 0.40;
 const SLASH_INTERVAL: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 8] = [
     "SANDSTORM GUARD",
     "SANDWHIRL",
     "SAND ERUPTION",
@@ -64,7 +63,6 @@ const NAMES: [&str; 9] = [
     "RUSH",
     "SAND CYCLONE",
     "SAND BLADES",
-    "GLASS CATACLYSM",
 ];
 // Distances from AM_Kumbaba_FlurryCast. The five impacts use montage time.
 pub(crate) const FLURRY_RANGE: f32 = tempo::court(975.) * 1.30;
@@ -222,8 +220,8 @@ pub struct Ward {
     momentum: f32,
     slash_charge: Option<f32>,
     still: f32,
-    pub(crate) cooldown: [f32; 9],
-    casts: [u32; 9],
+    pub(crate) cooldown: [f32; 8],
+    casts: [u32; 8],
     swings: [u32; 3],
     reflects: u32,
     pub(super) received: f32,
@@ -296,8 +294,8 @@ impl Ward {
             momentum: 0.,
             slash_charge: None,
             still: 0.,
-            cooldown: [0.; 9],
-            casts: [0; 9],
+            cooldown: [0.; 8],
+            casts: [0; 8],
             swings: [0; 3],
             reflects: 0,
             received: 0.,
@@ -342,9 +340,6 @@ impl Ward {
             k.skills[1],
             k.secondary,
             k.hero.dash,
-            false,
-            false,
-            k.hero.harmony,
         ];
         if let Some(i) = actions.iter().position(|x| *x) {
             self.pending.clear();
@@ -408,7 +403,6 @@ impl Ward {
             Mirage => ("mirage", t, false),
             Flurry if t < 1.62 => ("flurry", t, false),
             Flurry => ("finish", t - 1.62, false),
-            Glass => ("glass", t, false),
             Free if self.air > 0. => ("jump", LEAP - self.air, false),
             Free => {
                 let key = ["idle", "walk", "run"][gait as usize];
@@ -467,9 +461,6 @@ impl Ward {
             self.air > 0. && self.act != Cyclone,
             self.reflects,
         )
-    }
-    pub(crate) fn harmony_cues(&self) -> (u32, bool) {
-        (self.casts[8], self.act == Glass && self.time >= 1.45)
     }
     pub(crate) fn flurry_active(&self) -> bool {
         self.act == Flurry
@@ -1192,12 +1183,6 @@ impl Ward {
                     self.finish()
                 }
             }
-            Glass => {
-                self.harmony(c, *p, t);
-                if t >= 1.85 {
-                    self.finish()
-                }
-            }
         }
         if self.spar {
             self.reload -= STEP;
@@ -1279,7 +1264,7 @@ impl Ward {
         self.cooldown[Self::cooldown_index(slot)] = time;
     }
     fn cooldown_index(slot: usize) -> usize {
-        [7, 0, 1, 2, 3, 4, 5, 6, 8][slot]
+        [7, 0, 1, 2, 3, 4, 5, 6][slot]
     }
     pub(super) fn recharge(&self, slot: usize) -> (f32, f32) {
         let i = Self::cooldown_index(slot);
@@ -1334,7 +1319,6 @@ impl Field {
         }
         k.hero.giant = n == 885;
         k.hero.dash = n == 939;
-        k.hero.harmony = n == 985;
         k
     }
 }

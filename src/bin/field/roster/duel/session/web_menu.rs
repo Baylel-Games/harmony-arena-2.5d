@@ -6,6 +6,7 @@ use wasm_bindgen::prelude::*;
 export function roster(data) { window.aforMenu.roster(data); }
 export function present(show, hero, twin, bot) { window.aforMenu.present(show, hero, twin, bot); }
 export function quick(event, detail) { window.aforMenu.quick(event, detail); }
+export function scores(data) { window.aforMenu.scores(data); }
 export function quickCancel() { return window.aforMenu.quickCancel(); }
 export function takeMenu() { return window.aforMenu.take(); }
 ")]
@@ -13,6 +14,7 @@ extern "C" {
     fn roster(data: &str);
     fn present(show: bool, hero: u8, twin: bool, bot: u8);
     pub(super) fn quick(event: &str, detail: &str);
+    pub(super) fn scores(data: &str);
     fn quickCancel() -> bool;
     fn takeMenu() -> Option<String>;
 }

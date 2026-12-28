@@ -135,12 +135,9 @@ cues! {
     Cyclone 615 { [Arc,ReverseCut,Sickle] 74 119 0; [Grains,Dust] 54 162 44; [Edge,Riposte] 49 136 7; }
     AirBlades 930 { [SteelSweep,WindBlade] 72 161 0; [FourCuts] 58 206 57; [SwordStorm] 38 172 46; [Grains] 51 161 149; }
     DustLeap 430 { [Dust,Grains,SandPop,Grit] 68 131 13; [Dirt,HeelSoft] 57 117 0; }
-    GlassRise 1570 { [Mirage] 54 152 0; [Furnace,SparkJet] 58 99 312; [Refraction,Reflex] 44 108 738; [Shimmer,Halo] 35 123 587; }
-    GlassWave 1324 { [LavaBurst,Cinders] 59 129 0; [Shatter,Sunspot] 71 163 8; [Body,Boulder] 42 98 0; [SandBreak] 49 143 62; }
     SteelHit 345 { [BiteSteel,Pierce] 73 127 0; [Riposte,Nick] 54 134 0; [Smack,Knuckle] 47 114 5; [Grit,Dust] 26 148 11; }
     Cleave 695 { [BiteSteel,BladeCatch] 76 86 0; [Edge,SteelSong] 67 109 0; [Grains,SandFall] 49 130 18; [Body,Uppercut] 43 114 2; }
     DuneHit 691 { [SandBreak,SandRun] 72 146 0; [Grit,Grains] 57 132 10; [Boulder,Body] 54 151 0; }
-    GlassHit 833 { [Shatter,Sunspot] 69 117 0; [Body,Bass] 63 111 2; [Cinders,FireWhirl] 54 116 5; [Gems,Refraction] 36 151 55; }
 
     // Scorch · launch is a sweep, contact is ignition, flame and sparks.
     Orb 403 { [FireSwipe,FireSwing,FireWhirl,FireSwipe] 81 143 0; [Scorching,FlameStep] 42 178 0; [Embers,Crackle,Spit,Coals] 37 158 19; }
@@ -585,7 +582,6 @@ mod tests {
             SteelHit,
             Cleave,
             DuneHit,
-            GlassHit,
             Burn,
             Blast,
             LavaHit,

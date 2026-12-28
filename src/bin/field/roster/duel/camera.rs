@@ -8,7 +8,9 @@ pub(super) struct FreeCamera {
     pub input: UiInput,
     center: Option<V>,
     drag: Option<V>,
-    following: bool,
+    // F changes the player's preference. Death temporarily permits panning
+    // without changing that preference for the next life.
+    manual: bool,
     down: bool,
     round: u16,
 }
@@ -36,10 +38,11 @@ impl FreeCamera {
     pub fn place(&mut self, view: &mut View, size: V, player: &Field, twin: bool, round: u16) {
         let input = std::mem::take(&mut self.input);
         if input.toggle_follow {
-            self.following = !self.following;
+            self.manual = !self.manual;
         }
         let down = player.roster.a.hp <= 0.;
-        let reset = self.following || round != self.round || (self.down && !down);
+        // Recenter once on respawn even in manual mode, then honor F again.
+        let reset = round != self.round || (!down && (self.down || !self.manual));
         self.round = round;
         self.down = down;
         view.viewport = size;

@@ -42,7 +42,7 @@ Rakip görüşten çıkınca işareti küçük haritadan ve **U** haritasından 
 
 ## Kişisel XP ve yetenekler
 
-Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. Her yeni seviye bir puan daha verir. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca. Kumbaba’nın Tab yeteneği R ile birlikte gelir.
+Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep açıktır. Çoğu kahramanda bir puanla sağ tık, C, Q, E, Shift veya Boşluk tuşundaki özel hareketi seçebilirsin. Her yeni seviye bir puan daha verir. **R** için 4. seviyeyi bekle ve açmak istediğinde bir puan harca.
 
 - Simgedeki **+** işaretine tıkla ya da **Ctrl** ile yetenek tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu, **Ctrl+Boşluk** ile özel zıplamayı açarsın.
 - [Silver Storm](oynanis.md#silver-storm) ile **Ctrl+Boşluk** ikinci sıçrayışı açar. İlk sıçrayış ücretsizdir. **Ctrl+R** ile 4. seviyeden itibaren Wrath of the Storm’u açabilirsin. Q yalnızca rakip kahramanları sayar. E ile minyonların arasındaki rakip kahramanı yakalayıp başka bir kahramana fırlatabilirsin.

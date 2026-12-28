@@ -822,8 +822,8 @@ impl Game {
                         "{:02}:{:02}   {}-{} KO   {} CS   {} TOWERS",
                         seconds / 60,
                         seconds % 60,
-                        map.deaths[1 - local],
-                        map.deaths[local],
+                        map.team_kills(local),
+                        map.team_deaths(local),
                         map.kills[local],
                         structures
                     );

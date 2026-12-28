@@ -8,8 +8,9 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=id1">
-<link rel="stylesheet" href="./menu/queue.css?v=id1">
+<link rel="stylesheet" href="./menu/menu.css?v=score44">
+<link rel="stylesheet" href="./menu/queue.css?v=score44">
+<link rel="stylesheet" href="./menu/scores.css?v=score44">
 </head>
 <body>
 <canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
@@ -148,8 +149,11 @@
     <button id="q-confirm">Link progress</button>
   </footer>
 </dialog>
+<button id="q-toggle" hidden aria-controls="scores" aria-expanded="false" title="Hold Tab or click to pin the scoreboard">
+  <kbd>Tab</kbd> Scores
+</button>
+<section id="scores" hidden aria-label="Scoreboard"></section>
 <section id="q-overlay" hidden aria-label="Match roster">
-  <button id="q-toggle" hidden>Players</button>
   <div id="q-panel">
     <h2 id="q-title"></h2>
     <div id="q-roster"></div>
@@ -159,7 +163,7 @@
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=id1";
+  import { menu } from "./menu/menu.js?v=score44";
   window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");

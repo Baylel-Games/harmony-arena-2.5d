@@ -12,12 +12,9 @@ pub(super) struct Art {
     edge: usize,
     grit: usize,
     spike: usize,
-    prism: usize,
     ring: usize,
     spiral: usize,
     sweep: usize,
-    bird: usize,
-    wings: [usize; 2],
 }
 
 #[derive(Clone, Copy)]
@@ -37,9 +34,7 @@ pub(super) enum Kind {
         flight: f32,
     },
     Bolt(usize, bool),
-    Wave,
     Trace([Point; 3], f32),
-    Shatter,
 }
 #[derive(Clone, Copy)]
 pub(super) struct Effect {
@@ -116,28 +111,10 @@ impl Art {
             edge: get("edge")?,
             grit: get("grit")?,
             spike: get("spike")?,
-            prism: get("prism")?,
             ring: get("ring")?,
             spiral: get("spiral")?,
             sweep: get("sweep")?,
-            bird: get("phoenix")?,
-            wings: [get("wing-l")?, get("wing-r")?],
         })
-    }
-    fn phoenix(&self, f: &mut Fire, at: V, d: V, u: f32, scale: f32) {
-        let yaw = facing(d);
-        let height = 49. + 26. * (PI * u).sin() - 36. * u.powi(5);
-        let mut bird = placed(self.bird, at, height - 14. * scale, yaw, scale, 1.);
-        bird.pitch = 0.5 * u.powi(6);
-        bird.tilt_at = 9.;
-        f.pieces.push(bird);
-        for (i, &def) in self.wings.iter().enumerate() {
-            let mut wing = placed(def, at, height - 14. * scale, yaw, scale, 1.);
-            wing.roll = (1. - 2. * i as f32) * (0.35 + 0.69 * (TAU * u * 1.5).sin());
-            wing.tilt_at = 9.;
-            wing.pitch = 0.5 * u.powi(6);
-            f.pieces.push(wing)
-        }
     }
     pub(super) fn vortex(&self, f: &mut Fire, p: V, t: f32, s: f32, z: f32) {
         f.piece(self.ring, point(p, 1.), t * 5., s, 0.64);
@@ -245,11 +222,9 @@ impl Ward {
             o.flash = 0.25
         }
         f.pieces.push(o);
-        if key != "partner" {
-            let nodes = tr.sockets[i].map(|q| joint(p, 0., yaw, q));
-            f.pieces
-                .push(blade(self.art.blade, nodes, self.momentum, alpha, false));
-        }
+        let nodes = tr.sockets[i].map(|q| joint(p, 0., yaw, q));
+        f.pieces
+            .push(blade(self.art.blade, nodes, self.momentum, alpha, false));
     }
     pub(super) fn sword(
         &mut self,
@@ -286,7 +261,6 @@ impl Ward {
             Guard | Blades => true,
             Eruption => t > 0.1 && t < SHOT + 0.07,
             Flurry => t > 1.88 && t < 1.96,
-            Glass => t > 1.18 && t < 1.57,
             _ => false,
         };
         if trace {
@@ -309,41 +283,6 @@ impl Ward {
             self.previous = None
         }
     }
-    pub(super) fn harmony(&mut self, c: &mut Combat, p: V, t: f32) {
-        let d = self.axis;
-        let f = &mut c.fire;
-        let mate = along(along(p, side(d), 48.), d, -43.);
-        self.echo(
-            f,
-            ("partner", t),
-            mate,
-            facing(d),
-            sat(t * 7.) * sat((1.85 - t) * 4.),
-            true,
-        );
-        let center = along(p, d, 54.);
-        if (0.32..1.45).contains(&t) {
-            let power = sat((t - 0.32) * 1.5);
-            self.art.vortex(f, center, t, power * 0.8, 0.);
-            let flame = along(mate, sub(center, mate), power);
-            f.charge(point(flame, 43.), power);
-            if t > 1.10 {
-                self.art
-                    .phoenix(f, flame, d, 0., 0.34 * sat((t - 1.10) / 0.31));
-            }
-            for j in -3i32..=3 {
-                let at = along(center, side(d), j as f32 * 14.);
-                let u = sat((t - 0.78 - j.abs() as f32 * 0.11) * 6.);
-                let s = power * (0.94 - 0.1 * j.abs() as f32);
-                f.piece(self.art.spike, point(at, 0.), t, s, 1. - u);
-                f.piece(self.art.prism, point(at, 0.), t, s * u, u);
-            }
-        }
-        if crossed(t, 1.45) {
-            f.impact(point(center, 32.));
-            self.spawn(Wave, along(p, d, 26.), d, 0.75)
-        }
-    }
     // Returns true if a wind sphere consumed this projectile.
     fn contacts(&mut self, c: &mut Combat, e: &mut Effect, p: V, r: f32) -> bool {
         for i in 0..self.targets.len() {
@@ -359,14 +298,9 @@ impl Ward {
                         Strike::blow(e.d, 2, 135., 1560.).sounding(crate::strike::HitSound::Sand),
                     ),
                     BladeShot { .. } => (6., Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
-                    Wave => (
-                        112.,
-                        Strike::blow(e.d, 3, 390., 3000.).sounding(crate::strike::HitSound::Glass),
-                    ),
                     _ => unreachable!(),
                 };
-                if matches!(e.kind, BladeShot { .. } | Wave)
-                    && c.fire.deflections.intercept(i, damage, p)
+                if matches!(e.kind, BladeShot { .. }) && c.fire.deflections.intercept(i, damage, p)
                 {
                     return true;
                 }
@@ -689,46 +623,6 @@ impl Ward {
                         done = true
                     }
                     c.fire.bolt(point(q, 38.), reflected);
-                }
-                Wave => {
-                    // Between launch at 1.45 s and impact at 2.20 s the two elements
-                    // travel as a burning glass wing, widening in front of the caster.
-                    let at = along(p, d, 360. * u);
-                    let spread = (0.34 + u * 1.2).min(1.);
-                    for j in -6i32..=6 {
-                        let k = j.abs() as f32;
-                        let q = along(along(at, side(d), j as f32 * 13. * spread), d, -k * 6.);
-                        let mut o =
-                            placed(self.art.prism, q, 2. + k * 3., yaw, 0.95 - 0.061 * k, 0.96);
-                        o.pitch = -0.68;
-                        o.roll = j as f32 * 0.105;
-                        c.fire.pieces.push(o);
-                        if self.contacts(c, &mut e, q, 17.) {
-                            done = true;
-                            break;
-                        }
-                    }
-                    self.art.phoenix(&mut c.fire, at, d, u, spread);
-                    if done {
-                        c.fire.impact(point(at, 29.));
-                        self.spawn(Shatter, at, d, 0.52)
-                    }
-                }
-                Shatter => {
-                    for n in 0..18 {
-                        let a = n as f32 * 2.39;
-                        let at = along(p, dir(a), u * (50. + (n % 5) as f32 * 16.));
-                        let mut o = placed(
-                            self.art.prism,
-                            at,
-                            54. * (1. - u) * u * 4.,
-                            a,
-                            0.25 * (1. - u),
-                            1. - u,
-                        );
-                        o.pitch = 10. * t + a;
-                        c.fire.pieces.push(o)
-                    }
                 }
             }
             if done {

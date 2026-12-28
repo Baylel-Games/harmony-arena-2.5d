@@ -371,33 +371,26 @@ fn only_the_bolt_that_freezes_a_target_has_the_ice_lock_sound() {
 }
 
 #[test]
-fn winter_shatter_and_burning_glass_follow_their_visible_beats() {
-    for (hero, button) in [(Colossus, 1 << E), (Kumbaba, HARMONY)] {
-        let (mut d, mut b) = stage(hero, 127.);
-        let mut bus = Bus::default();
-        let mut cues = vec![];
-        for t in 0..439 {
-            let cmd = Command {
-                buttons: LOCK | if t == 2 { button } else { 0 },
-                ..Default::default()
-            };
-            d.step(&mut b, art(), [cmd, Command::default()]);
-            for _ in 0..2 {
-                bus.read(&d, Listener::Hero(0, Some(&d)), 0., |fx, _, _, _| {
-                    if matches!(fx, Rime | GlassRise | GlassWave | GlassHit | Cleave) {
-                        cues.push((fx, t));
-                    }
-                });
-            }
-        }
-        if hero == Colossus {
-            // The one burst lands at the end of the 240th frame, counting frame 2.
-            assert_eq!(cues, [(Rime, 241)]);
-        } else {
-            let heard: Vec<_> = cues.iter().map(|p| p.0).collect();
-            assert_eq!(heard, [GlassRise, GlassWave, GlassHit]);
+fn winter_shatter_follows_its_visible_beat() {
+    let (mut d, mut b) = stage(Colossus, 127.);
+    let mut bus = Bus::default();
+    let mut cues = vec![];
+    for t in 0..439 {
+        let cmd = Command {
+            buttons: LOCK | if t == 2 { 1 << E } else { 0 },
+            ..Default::default()
+        };
+        d.step(&mut b, art(), [cmd, Command::default()]);
+        for _ in 0..2 {
+            bus.read(&d, Listener::Hero(0, Some(&d)), 0., |fx, _, _, _| {
+                if matches!(fx, Rime | Cleave) {
+                    cues.push((fx, t));
+                }
+            });
         }
     }
+    // The one burst lands at the end of the 240th frame, counting frame 2.
+    assert_eq!(cues, [(Rime, 241)]);
 }
 
 #[test]

@@ -72,8 +72,9 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
 | G | Twin Gates’te yakındaki dost çeşmeden iç. 10 saniyede azami canının %40’ını yeniler. Tüm dost çeşmeler için kişisel bekleme süren 90 saniye. |
 | U | Twin Gates’te taktik haritayı aç veya kapat. Antrenmanda avluya kırılabilir siper kur. Hasarlıysa onar, sağlamsa kaldır. |
-| Fare | Serbest kamerayı kaydırmak için imleci ekranın kenarına getir veya orta tuşu basılı tutup sürükle. |
-| F | Kamera kahramanını takip etmeye başlar. Serbest kameraya dönmek için tekrar F’ye bas. |
+| Tab | Maçta takım ve oyuncu başına öldürme ve ölüm sayılarını görmek için basılı tut. Tab düğmesine tıklayarak tabloyu açık tutabilirsin. |
+| F | Kamera başlangıçta kahramanını takip eder. Serbest kamera ile takip arasında geçiş yap. |
+| Fare | Serbest kamerada veya ölüyken imleci ekranın kenarına getir ya da orta tuşla sürükle. Yeniden doğduğunda kamera kahramanına döner ve seçtiğin modda devam eder. |
 | Z / X, V | Kamerayı döndür veya eğimi değiştir. Yakınlaştırma sabittir. |
 | Esc | Menüyü aç veya kapat. Seçim ekranında Esc ve Quit Game ile çıkabilirsin. |
 
@@ -89,7 +90,7 @@ Mesafeyi atış anında, saldırıyı yapanın ayak hizasından hedefin merkezin
 
 ### Twin Gates’te ilk yetenek
 
-Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alttaki **+** işaretli simgeye tıkla ya da **Ctrl** ile yeteneğin tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu açarsın. Her seviye için bir puan kazanırsın. **R** yeteneği olan kahramanlar bu yeteneği 4. seviyeden itibaren açabilir. Kumbaba’nın **Tab** yeteneği R ile açılır. 7. seviyeye kadar yedi puan kazanırsın. Varek’te **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** birer puan ister. [Kişisel XP ve orman kampları](twin-gates.md#kişisel-xp-ve-yetenekler) Twin Gates’e özgüdür. Arena ve antrenmanda tüm yeteneklerin açık.
+Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alttaki **+** işaretli simgeye tıkla ya da **Ctrl** ile yeteneğin tuşuna birlikte bas. Örneğin **Ctrl+Q** ile Q’yu açarsın. Her seviye için bir puan kazanırsın. **R** yeteneği olan kahramanlar bu yeteneği 4. seviyeden itibaren açabilir. 7. seviyeye kadar yedi puan kazanırsın. Varek’te **sağ tık**, **C**, **Q**, **E**, **R**, **Shift** ve **Vault** birer puan ister. [Kişisel XP ve orman kampları](twin-gates.md#kişisel-xp-ve-yetenekler) Twin Gates’e özgüdür. Arena ve antrenmanda tüm yeteneklerin açık.
 
 ### Kumbaba
 

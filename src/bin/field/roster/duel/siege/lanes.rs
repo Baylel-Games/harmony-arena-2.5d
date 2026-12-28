@@ -629,6 +629,8 @@ impl<const N: usize> Battlefield<N> {
                     self.eliminations.push((b.source, Actor::Hero(i, a.hero)));
                     if let Some(j) = b.source.owner() {
                         self.credit_hero(j);
+                    } else if matches!(b.source, Actor::Minion(_) | Actor::Post(_)) {
+                        self.lane_takedowns[b.team] += 1;
                     }
                 }
                 a.hurt = if tower { 0.14 } else { 0.06 };

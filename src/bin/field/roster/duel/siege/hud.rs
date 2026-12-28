@@ -142,6 +142,10 @@ fn portrait_pos(
 }
 
 impl<const N: usize> Battlefield<N> {
+    pub(in crate::roster::duel) fn team_kills(&self, team: usize) -> u32 {
+        self.lane_takedowns[team & 1]
+            + self.takedowns.iter().skip(team & 1).step_by(2).sum::<u32>()
+    }
     pub(in crate::roster::duel) fn team_deaths(&self, team: usize) -> u32 {
         self.deaths
             .iter()
@@ -905,7 +909,7 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         if !small {
-            let kills = self.team_deaths(1 - (local & 1));
+            let kills = self.team_kills(local);
             let deaths = self.team_deaths(local);
             let mode = match N {
                 6 => "3V3",
@@ -913,9 +917,9 @@ impl<const N: usize> Battlefield<N> {
                 _ => "TWIN GATES",
             };
             let mut stats = if wide {
-                format!("{mode}   /   {kills} - {deaths}")
+                format!("{mode}   /   {kills} K  {deaths} D")
             } else {
-                format!("{kills} - {deaths}")
+                format!("{kills}K {deaths}D")
             };
             if !net.is_empty() {
                 stats.push_str("   /   ");

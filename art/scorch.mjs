@@ -286,7 +286,7 @@ const manifest={
 }
 if(sand){
  const {buildWarden}=await import('./kumbaba.mjs')
- buildWarden(figure,manifest.objects[0])
+ buildWarden(manifest.objects[0])
 }else if(skills){
  const {buildSkills}=await import('./skills.mjs')
  buildSkills(figure,manifest)

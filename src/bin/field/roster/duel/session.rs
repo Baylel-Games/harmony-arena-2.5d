@@ -6,6 +6,7 @@ mod party;
 #[cfg(target_arch = "wasm32")]
 mod web_menu;
 mod weather;
+mod scores;
 use party::Party;
 
 pub(super) const TEAM_BOTS: u8 = 6;
@@ -151,6 +152,7 @@ pub(crate) struct Game {
     pub(super) action: u8,
     pub(super) twin: bool,
     pub(super) tactical: bool,
+    scores: scores::Scoreboard,
     bot_hero: Hero,
     arena_opponent: Option<Hero>,
     arena_bots: [siege::bot::ArenaBot; 2],
@@ -272,6 +274,7 @@ impl Game {
             action: 0,
             twin,
             tactical: false,
+            scores: Default::default(),
             bot_hero: Colossus,
             arena_opponent: None,
             arena_bots: Default::default(),
@@ -836,7 +839,6 @@ impl Game {
                 || k.hero.interact
                 || k.skills.iter().any(|&v| v)
                 || k.hero.giant
-                || (k.hero.harmony && m.view.players[m.local].roster.hero() == Kumbaba)
                 || k.hero.dash
                 || k.hero.jump
             {
@@ -937,17 +939,17 @@ impl Game {
             // before the pending press reaches the simulation.
             let keep_primary = (air_saya || near_ice)
                 && self.input.buttons & (VOTE | 1 << L) == 1 << L
-                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+                && next.buttons & (VOTE | TAP_MASK) == 0;
             let throw_buttons = (1 << E) | (1 << L);
-            let keep_toss = (toss && next.buttons & ((1 << E) | HARMONY) == 0)
+            let keep_toss = (toss && next.buttons & (1 << E) == 0)
                 || (hurl && self.input.buttons & throw_buttons != 0
-                    && next.buttons & (throw_buttons | HARMONY) == 0);
+                    && next.buttons & throw_buttons == 0);
             let keep_bell = roster.hero() == Varek
                 && self.input.buttons & (VOTE | TAP_MASK) == 1 << R
-                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+                && next.buttons & (VOTE | TAP_MASK) == 0;
             let keep_ghoul = roster.hero() == Ghoul
                 && self.input.buttons & ((1 << Q) | (1 << E) | (1 << C)) != 0
-                && next.buttons & (VOTE | TAP_MASK | HARMONY) == 0;
+                && next.buttons & (VOTE | TAP_MASK) == 0;
             let keep_spring = spring
                 && self.input.buttons & (VOTE | 1 << JUMP) == 1 << JUMP
                 && next.buttons & (VOTE | 1 << JUMP) == 0;
@@ -1078,6 +1080,10 @@ impl Game {
     }
 }
 impl Play for Game {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn cursor_png(&self) -> Option<(&'static [u8], [u16; 2])> {
+        Some((include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/art/web/menu/realm-pointer.png")), [2, 2]))
+    }
     fn text_input(&mut self, key: app::TextKey<'_>) -> bool {
         self.edit_code(key)
     }
@@ -1186,6 +1192,8 @@ impl Play for Game {
         // Freeze local play in the menu. A network client must continue
         // sending neutral ticks and reconciling its peer at the normal rate.
         let mut keys = *k;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.score_input(&mut keys);
         if self.settings.open {
             let ctx = self.options();
             keys = Keys::default();
@@ -1223,7 +1231,7 @@ impl Play for Game {
         }
         if let Some(room) = self.room.as_mut().filter(|r| r.offline && r.await_start) {
             match room.start_choice.take() {
-                Some(StartChoice::Map) => keys.hero.harmony = true,
+                Some(StartChoice::Map) => keys.hero.tab = true,
                 Some(StartChoice::Practice) => keys.hero.selector = true,
                 None => {}
             }
@@ -1271,7 +1279,7 @@ impl Play for Game {
         }
         // A fresh fight on another map must get its own world, XP and bot.
         // Leave the normal picker and all live matches on their usual keys.
-        if (k.hero.selector || k.hero.harmony)
+        if (k.hero.selector || k.hero.tab)
             && Self::bot_scene(&self.solo.demo)
             && self
                 .room
@@ -1298,7 +1306,7 @@ impl Play for Game {
         }
         if self.room.is_none() {
             if self.solo.hero == 0 && self.solo.roster.picking {
-                if k.hero.harmony {
+                if k.hero.tab {
                     self.twin = !self.twin;
                     self.solo.roster.queued = None;
                     return;
@@ -1803,10 +1811,13 @@ impl Play for Game {
         let input = if was_open || raw.back { &passive } else { raw };
         // Apply pointer motion on the next update, before projecting actors,
         // so hit testing and rendering always use the same camera.
-        let live = |phase| matches!(phase, Phase::Ready(_) | Phase::Live(_));
-        let playing = self.local_match().is_some_and(|(_, phase)| live(phase))
-            || (self.room.is_none() && !self.solo.roster.picking);
-        self.free_camera.input = if playing
+        // Arena knockouts enter Finish before the next spawn. Twin Gates
+        // reserves that phase for its end-of-match core camera.
+        let camera_active = self.local_match().is_some_and(|(_, phase)| {
+            matches!(phase, Phase::Ready(_) | Phase::Live(_))
+                || (!self.twin && matches!(phase, Phase::Finish(..)))
+        }) || (self.room.is_none() && !self.solo.roster.picking);
+        self.free_camera.input = if camera_active
             && !self.preview
             && !self.tactical
             && !self.room.as_ref().is_some_and(|r| r.await_start)
@@ -1856,6 +1867,7 @@ impl Play for Game {
                 self.entry_ui(ui, input);
             }
         }
+        self.score_ui(ui, was_open || raw.back);
         if self.has_menu() {
             let ctx = self.options();
             let clicked = ctx.picker && !was_open && self.settings.launcher(ui, input);
@@ -2359,8 +2371,7 @@ mod menu_tests {
                         assert_eq!(game.twin, twin);
                     }
                 }
-                // Eight core inputs per hero, plus Glass Cataclysm on Tab.
-                assert_eq!(heard, HEROES.len() * 8 + 1);
+                assert_eq!(heard, HEROES.len() * 8);
             }
         }
     }
@@ -2378,7 +2389,7 @@ mod menu_tests {
     #[test]
     fn soundcheck_walks_the_entire_menu_once() {
         let mut preview = hud::Audition::default();
-        let mut seen = [[false; 9]; HEROES.len()];
+        let mut seen = [[false; 8]; HEROES.len()];
         for frame in 1..=hud::Audition::check_frames() {
             let hero = preview.check(frame);
             if let Some((h, slot)) = preview.pending.take() {
@@ -2388,7 +2399,7 @@ mod menu_tests {
             }
         }
         for hero in HEROES {
-            for slot in 0..9 {
+            for slot in 0..8 {
                 assert_eq!(seen[hero as usize][slot], hero.supports_slot(slot));
             }
         }
@@ -2638,7 +2649,7 @@ mod menu_tests {
         let (mut g, mut scene) = launch_scene("boran-bot");
         let mut ui = Ui::default();
         let mut k = Keys::default();
-        k.hero.harmony = true;
+        k.hero.tab = true;
         g.update(&mut scene, art(), &k, 0., tick);
         assert!(g.twin && g.room.as_ref().unwrap().await_start);
         assert!(g.battle.as_ref().unwrap().view.siege.is_some());
@@ -2695,7 +2706,7 @@ mod menu_tests {
             assert!(!g.preview && g.room.as_ref().unwrap().await_start);
             assert_eq!(d.frame, 0);
             let mut k = Keys::default();
-            k.hero.harmony = true;
+            k.hero.tab = true;
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
         }
         let mut k = Keys::default();
@@ -2888,7 +2899,7 @@ mod menu_tests {
         game.leave(&mut scene);
         assert_eq!(game.solo.roster.cursor, Boran);
         let mut tab = Keys::default();
-        tab.hero.harmony = true;
+        tab.hero.tab = true;
         game.update(&mut scene, art(), &tab, 0., tick);
         assert!(game.twin && game.available_heroes().contains(&Boran));
         assert_eq!(game.solo.roster.cursor, Boran);
@@ -2961,7 +2972,7 @@ mod menu_tests {
         assert!(g.solo.roster.picking && g.room.is_none() && g.battle.is_none());
         assert_eq!(g.solo.roster.cursor, Kumbaba);
         let mut tab = Keys::default();
-        tab.hero.harmony = true;
+        tab.hero.tab = true;
         g.update(&mut scene, art(), &tab, 0., 1. / 60.);
         assert_eq!(g.opponent(), Some(Colossus));
         g.update(&mut scene, art(), &tab, 0., 1. / 60.);
@@ -3151,7 +3162,7 @@ mod menu_tests {
         let mut ui = Ui::default();
         assert!(!g.twin);
         let mut tab = Keys::default();
-        tab.hero.harmony = true;
+        tab.hero.tab = true;
         g.update(&mut scene, art(), &tab, 0., 1. / 60.);
         assert!(g.twin && g.room.is_none());
         for (x, wanted) in [(306., false), (490., true)] {

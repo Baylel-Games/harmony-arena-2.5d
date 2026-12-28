@@ -429,6 +429,9 @@ fn wire_round_trip_and_bad_controls() {
     let mut bytes = c.encode(16, 12, 421);
     assert_eq!(Command::decode(bytes, 16).unwrap(), (c, 12, 421));
     assert!(Command::decode(bytes, 15).is_err());
+    let mut retired = bytes;
+    retired[13] |= 0x80;
+    assert!(Command::decode(retired, 16).is_err());
     bytes[14] = 128;
     assert!(Command::decode(bytes, 16).is_err());
     let mut merged = IDLE;
@@ -992,7 +995,8 @@ fn live_choices_are_one_shot_and_cannot_vote_or_turn_into_attacks() {
         SWITCH,
         SWITCH | (HEROES.len() as u16 + 1),
         SWITCH | 0x100 | 2,
-        SWITCH | HARMONY | 1,
+        RESERVED,
+        SWITCH | RESERVED | 1,
     ] {
         assert!(Command::decode(Command { buttons: n, ..IDLE }.encode(1, 0, 0), 1).is_err());
     }
@@ -1084,13 +1088,12 @@ fn abaraku_cannot_refresh_phase_by_switching_in_the_air_or_on_landing() {
 }
 
 #[test]
-fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
+fn switching_back_does_not_refill_spent_rolls_or_detonations() {
     let (mut d, mut boards) = fight([Bekonto, Abaraku], 300.);
     d.players[0].roster.hunter.rolls = 1;
     d.players[0].roster.hunter.refill = 0.5;
     d.players[1].roster.voids.renew = vec![0.5, 2., 4.];
     d.step(&mut boards, art(), [pick_live(Kumbaba); 2]);
-    d.players[0].ward.cooldown[8] = 7.;
     d.step(&mut boards, art(), [pick_live(Scorch); 2]);
     for _ in 0..60 {
         d.step(&mut boards, art(), [IDLE; 2]);
@@ -1100,7 +1103,7 @@ fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
     assert!((4.3..4.6).contains(&d.players[0].roster.hunter.refill));
     assert_eq!(d.players[1].roster.voids.renew.len(), 2);
     d.step(&mut boards, art(), [pick_live(Kumbaba), IDLE]);
-    assert!((5.8..6.1).contains(&d.players[0].ward.recharge(8).0));
+    assert_eq!(d.players[0].roster.hero(), Kumbaba);
 }
 
 #[test]

@@ -42,7 +42,7 @@ async function browser(mf) {
     return {Cookie,"X-Baylel-Session":session.user.tag};
   }
   async function game(headers,op,body={},expected=200) {
-    const response = await post("/v1/afor",{protocol:"43",op,...body},headers);
+    const response = await post("/v1/afor",{protocol:"44",op,...body},headers);
     const result = await response.json();
     assert.equal(response.status,expected,JSON.stringify(result));
     return result;
@@ -161,7 +161,7 @@ test("competing accounts cannot both claim a guest",async t=>{
   const sessions = [await login(),await login("second")];
   const review = await game({...guestSave,...sessions[0]},"previewLink");
   const results = await Promise.all(sessions.map(s=>
-    post("/v1/afor",{protocol:"43",op:"linkGuest",review},{...guestSave,...s})));
+    post("/v1/afor",{protocol:"44",op:"linkGuest",review},{...guestSave,...s})));
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   const profiles = await Promise.all(sessions.map(s=>game(s,"profile")));
   assert.deepEqual(profiles.map(p=>p.me?.level||0).sort(),[0,2]);

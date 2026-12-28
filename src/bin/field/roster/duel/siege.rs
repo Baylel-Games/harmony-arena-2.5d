@@ -408,6 +408,8 @@ pub(super) struct Battlefield<const N: usize> {
     regen: [u16; N],
     pub progress: [Progress; N],
     pub takedowns: [u32; N],
+    // Hero deaths caused by a team's towers or unowned lane minions.
+    pub lane_takedowns: [u32; 2],
     pub tower_kills: [u32; N],
     pub deaths: [u16; N],
     pub respawn: [u32; N],
@@ -446,6 +448,7 @@ impl<const N: usize> Default for Battlefield<N> {
             regen: [0; N],
             progress: [Progress::default(); N],
             takedowns: [0; N],
+            lane_takedowns: [0; 2],
             tower_kills: [0; N],
             deaths: [0; N],
             respawn: [0; N],
@@ -1027,6 +1030,9 @@ impl<const N: usize> Battlefield<N> {
         let q = |a: f32| (a * 16.).round() as i32 as u32;
         add(self.time);
         add(self.wave);
+        for kills in self.lane_takedowns {
+            add(kills);
+        }
         for i in 0..N {
             add(self.respawn[i]);
             add(self.respawn_total[i]);

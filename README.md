@@ -38,6 +38,8 @@ node art/web/serve.mjs
 
 Baylel Games’in Susuki ile geliştirilen piksel arena oyunu. Masaüstü sürümünde aynı kodla lobiye girip **Arena’da üç veya dört kişi herkes herkese**, iki koridorlu **Twin Gates’te 2’ye 2 veya 3’e 3** oynayabilirsiniz. İki haritada da çevrim içi 1’e 1 seçeneği var. Kahramanları antrenmanda ve iki haritada da bota karşı deneyebilirsin.
 
+Maçta **Tab** tuşunu basılı tutarak oyuncuların ve takımların öldürme ve ölüm sayılarını görebilirsin. Tabloyu sabitlemek için ekrandaki **Tab** düğmesine tıkla. Kamera başlangıçta kahramanını takip eder. **F** ile serbest kameraya geçebilirsin. Ölüyken her iki modda da ekran kenarına giderek veya orta fare tuşuyla sürükleyerek haritayı gezebilirsin.
+
 [Hızlı başlangıç](art/windows/BASLA.txt) · [Kahramanlar ve kontroller](docs/oynanis.md) · [Twin Gates](docs/twin-gates.md) · [Çevrim içi oyun](docs/multiplayer.md)
 
 ![Twin Gates’in iki koridoru, üç köprüsü ve iki üssü](preview/Harmony-Arena-Twin-Gates.png)

@@ -52,9 +52,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
 // Both platforms must agree on hero indices and simulation rules.
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/43";
-pub(crate) const PREFIX: &str = "HA43-";
-pub(crate) const TWIN_PREFIX: &str = "TG44-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/44";
+pub(crate) const PREFIX: &str = "HA44-";
+pub(crate) const TWIN_PREFIX: &str = "TG45-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 pub(crate) const OLD_INVITE: &str = "OLD INVITE / UPDATE BOTH GAMES";
 // Leave four bits for hero IDs.
@@ -479,9 +479,9 @@ mod tests {
         let id = iroh::SecretKey::from_bytes(&[41; 32]).public();
         let addr = EndpointAddr::new(id).with_relay_url(relays().remove(0));
         let code = Invite::issue(&addr, [42; 16]).unwrap();
-        assert!(code.starts_with("HA43-"));
-        for (prefix, siege) in [("HA43-", false), ("TG44-", true)] {
-            let ticket = code.replacen("HA43-", prefix, 1);
+        assert!(code.starts_with("HA44-"));
+        for (prefix, siege) in [("HA44-", false), ("TG45-", true)] {
+            let ticket = code.replacen("HA44-", prefix, 1);
             assert_eq!(ticket.len(), 5 + INVITE_PAYLOAD_LEN);
             let invite = Invite::parse(&ticket).unwrap();
             assert_eq!(invite.siege, siege);

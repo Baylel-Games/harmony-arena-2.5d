@@ -1,4 +1,4 @@
-#quick, #q-panel, #q-toggle, #q-transfer {
+#quick, #q-panel, #q-transfer {
   background: linear-gradient(160deg, #1d2841, #0d1329 42%, #090e20);
   color: #fff1d2;
   border: 1px solid #b98f54;
@@ -65,10 +65,9 @@
   margin-top: 5px;
 }
 #q-overlay { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
-#q-panel, #q-toggle { position: absolute; pointer-events: auto; }
-#q-toggle { left: 50%; top: 14%; transform: translateX(-50%); padding: 4px 11px; font-size: 12px; }
+#q-panel { position: absolute; pointer-events: auto; }
 #q-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-#q-overlay:has(#q-toggle[hidden]) { background: #030715c9; pointer-events: auto; }
+#q-overlay:has(#q-panel:not([hidden])) { background: #030715c9; pointer-events: auto; }
 #q-roster { grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
 #q-roster > div > div { display: grid; overflow-wrap: anywhere; }
 #q-roster h3 { margin: 0; color: #99eee2; }

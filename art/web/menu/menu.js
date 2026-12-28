@@ -1,6 +1,7 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
-import { matchmaking } from "./queue.js?v=id1";
+import { matchmaking } from "./queue.js?v=score44";
+import { scoreboard } from "./scores.js?v=score44";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
 const find = (selector) => root.querySelector(selector);
@@ -30,7 +31,8 @@ const atlases = [
 const letterKeys = ["N", "B", "L"];
 const glyphs = [0, 1, 2, 4, 5, 6, 7, 3];
 const atlas = (i) => atlases[i - statues.length];
-const keys = ["LMB", "RMB", "C", "Q", "E", "R", "Shift", "Space", "Tab"];
+const scores = scoreboard(canvas, i => atlas(i)?.url);
+const keys = ["LMB", "RMB", "C", "Q", "E", "R", "Shift", "Space"];
 const fighters = find("#fighters-panel");
 const abilities = find("#abilities-panel");
 const guide = find(".guide");
@@ -341,6 +343,10 @@ for (const section of root.querySelectorAll(".stage")) {
 // Called by session/web_menu.rs. Never synthesize key or mouse events, and
 // never let a hidden canvas receive a character pick as a combat action.
 export const menu = {
+  scores(json) {
+    const board = json ? JSON.parse(json) : null;
+    scores.update(board, heroes, queue.players(board));
+  },
   quick: queue.event,
   quickCancel: queue.takeCancel,
   warmup() {

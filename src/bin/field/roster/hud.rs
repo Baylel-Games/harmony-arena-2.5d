@@ -15,8 +15,8 @@ const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
 const THROW: Colour = [255, 91, 75, 255];
 const CRESCENT_HINT: &str = "RMB   AIR CRESCENT";
-const KEYS: [&str; 9] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE", "TAB"];
-const ICON: [usize; 9] = [0, 1, 2, 4, 5, 6, 7, 3, 8];
+const KEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
+const ICON: [usize; 8] = [0, 1, 2, 4, 5, 6, 7, 3];
 
 impl Roster {
     pub(super) fn shield_fraction(&self) -> f32 {
@@ -29,7 +29,7 @@ impl Roster {
     }
 }
 
-// Input uses this exact layout, including the compact and nine-slot bars.
+// Input uses this exact layout, including the compact bar.
 #[derive(Clone, Copy)]
 pub(super) struct BarLayout {
     slots: &'static [usize],
@@ -130,12 +130,8 @@ fn caps(ui: &mut Ui, x: f32, y: f32, span: f32, label: &str) {
 impl Hero {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn web_profile(self) -> serde_json::Value {
-        let mut moves = self.moves().to_vec();
-        let mut help: Vec<_> = (0..moves.len()).map(|slot| self.advice(slot)).collect();
-        if self.supports_slot(8) {
-            moves.push("Glass Cataclysm");
-            help.push("Press Tab to cast. In Twin Gates, learn Sand Flurry to unlock it.");
-        }
+        let moves = self.moves();
+        let help: Vec<_> = self.slots().iter().map(|&slot| self.advice(slot)).collect();
         serde_json::json!({
             "name": if self == Ghoul { "MASTER GHOUL" } else { self.name() },
             "type": self.speciality(), "hp": self.hp() as u16,
@@ -469,10 +465,6 @@ impl Hero {
             pixel_mark(ui, x, y, d, c, &FIST_MARK);
             return;
         }
-        if i == 8 {
-            ui.image([x, y, d, d], [40., 232., 32., 32.], c);
-            return;
-        }
         let n = ICON[i];
         ui.image(
             [x, y, d, d],
@@ -579,7 +571,7 @@ impl Audition {
     const SPAN: f32 = 1.50;
     // Each column leaves room for the longest release in that slot.
     // In particular Eclipse needs more space than a dodge or basic hit.
-    const LENGTHS: [u32; 9] = [72, 90, 90, 102, 114, 168, 75, 84, 108];
+    const LENGTHS: [u32; 8] = [72, 90, 90, 102, 114, 168, 75, 84];
     fn span(hero: Hero, slot: usize) -> u32 {
         match (hero, slot) {
             (Boran, C | Q) => 120,
@@ -607,8 +599,8 @@ impl Audition {
             self.active = None;
         }
     }
-    /// Audition every hero's core inputs plus Kumbaba's extra action through
-    /// the identical playback path, even during an audio-only bench run.
+    /// Audition every hero's eight inputs through the same playback path,
+    /// even during an audio-only bench run.
     pub(super) fn check(&mut self, frame: u32) -> Hero {
         let mut t = frame.saturating_sub(1) % Self::check_frames();
         for hero in HEROES {
@@ -1105,11 +1097,7 @@ impl Field {
         if show_label || (can_show_tip && audition.is_some()) {
             let line = if show_label { tip_y - 16. } else { tip_y };
             if let Some(i) = detail {
-                let name = if i == 8 {
-                    "Glass Cataclysm"
-                } else {
-                    selected.moves()[i]
-                };
+                let name = selected.moves()[i];
                 let message = if checking {
                     format!("{}   /   {}", KEYS[i], name)
                 } else if audition.is_some() {
@@ -1128,7 +1116,6 @@ impl Field {
             }
         }
         let tip = match detail {
-            Some(8) => "Kumbaba's extra action. Press Tab during play.",
             Some(i) => selected.advice_for_width(i, w),
             None => selected.tip(),
         };
@@ -1565,9 +1552,7 @@ impl Field {
                 (xx..xx + span).contains(&p[0]) && (row..row + h0).contains(&p[1])
             });
             if hot {
-                hovered = Some(if i == 8 {
-                    "Glass Cataclysm"
-                } else if vine {
+                hovered = Some(if vine {
                     advice = Some("Press E again to travel along the vine.");
                     "Burrow"
                 } else if shatter {
@@ -1622,8 +1607,6 @@ impl Field {
                 ui.frame(xx + 1., row, span - 2., h0, edge);
                 let badge = if i == R && progress.level() < progression::ULT_LEVEL {
                     "L4"
-                } else if i == 8 {
-                    "R"
                 } else if can {
                     "+"
                 } else {
@@ -1662,9 +1645,6 @@ impl Field {
                     if i == JUMP { MILK } else { tint },
                     short,
                 );
-                if hot && i == 8 {
-                    advice = Some("Unlock Sand Flurry to use Glass Cataclysm.");
-                }
                 continue;
             }
             let transformed = i == R && boran.storm > 0.;
@@ -1838,7 +1818,6 @@ impl Field {
                 Some(i) if progress.available_for(hero, i) => {
                     format!("CLICK OR CTRL + {} TO LEARN", KEYS[i])
                 }
-                Some(8) if !progress.has(R) => "UNLOCKS WITH R".to_owned(),
                 Some(i) if !progress.has(i) => "NEEDS 1 SKILL POINT".to_owned(),
                 _ if points > 0 => {
                     let suffix = if points > 1 { "S" } else { "" };
@@ -1924,10 +1903,22 @@ impl Field {
             return format!("Select a hero    1-9 / N{extra}");
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6/7-9/N{extra} heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7-9/N{extra} heroes   ESC menu   V view   F toggle follow   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }
+}
+
+#[test]
+fn all_heroes_have_eight_bound_skills_and_kumbaba_keeps_sand_flurry() {
+    for hero in HEROES {
+        assert_eq!(hero.slots(), &[L, B, C, Q, E, R, SHIFT, JUMP]);
+        assert_eq!(hero.slots().len(), KEYS.len());
+        assert_eq!(hero.moves().len(), KEYS.len());
+        assert!(!hero.supports_slot(KEYS.len()));
+    }
+    assert_eq!(Kumbaba.moves()[R], "Sand Flurry");
+    assert_eq!(KEYS[R], "R");
 }
 
 #[test]

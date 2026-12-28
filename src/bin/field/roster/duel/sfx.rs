@@ -7,6 +7,8 @@ use susuki::sound::{Clip, Sound};
 #[cfg(test)]
 mod feedback_tests;
 mod patches;
+// Generated PCM indices include retired cues to keep the packed offsets stable.
+#[allow(dead_code)]
 mod stems;
 use crate::roster::bekonto::Tip;
 use patches::{Fx, Mixer};
@@ -92,18 +94,17 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
             _ => {}
         }
     }
-    // The global glass and lava cues would cover the timed silver and
-    // water transients. The local contact is just the quieter body hit.
+    // The lava cue would cover Varek’s timed water transients.
     if hero == Varek {
         match sound {
-            HitSound::Glass | HitSound::Lava => return ChainHit,
+            HitSound::Lava => return ChainHit,
             HitSound::PoisonTick => return Scald,
             _ => {}
         }
     }
     match sound {
         HitSound::Sand => return DuneHit,
-        HitSound::Glass => return GlassHit,
+        HitSound::Glass => return ChainHit,
         HitSound::Lava => return LavaHit,
         HitSound::Meteor => return FireRain,
         HitSound::BlastArrow => return BlastTip,
@@ -140,7 +141,7 @@ fn contact_level(fx: Fx, heavy: bool, repeated: bool) -> f32 {
         Bite => 0.32,
         VoidboneBlast => 0.31,
         Snag => 0.50,
-        FreezeTip | GlassHit => 0.485,
+        FreezeTip => 0.485,
         Blast | LavaHit => 0.52,
         Crush => 0.49,
         FrostHit => 0.38,
@@ -500,9 +501,6 @@ impl Details {
             Kumbaba => {
                 let (_, air, reflected) = p.ward.action_detail();
                 edge(0, air as u32, DustLeap, 0.26, 1.08, 13);
-                let (cast, released) = p.ward.harmony_cues();
-                edge(2, cast, GlassRise, 0.54, 1., 25);
-                edge(3, released as u32, GlassWave, 0.62, 1., 25);
                 edge(1, reflected, Parried, 0.41, 1., 8);
                 // The long gap before the fifth shade is part of the move.
                 // Its blade lands 70 ms after it appears. Don't schedule the
@@ -1023,7 +1021,6 @@ impl Bus {
             return;
         }
         let cue = match (hero, slot) {
-            (Kumbaba, 8) => GlassRise,
             (Kumbaba, R) => FlurryPreview,
             (Abaraku, C) => GravityPreview,
             _ => action(hero, slot),

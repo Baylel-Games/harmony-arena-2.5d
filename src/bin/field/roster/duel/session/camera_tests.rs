@@ -42,8 +42,9 @@ fn rotated_arena_corners_are_reachable_by_drag_and_follow_even_in_the_air() {
     g.prepare(&mut scene, art(), &mut m);
     let corner = add(HOME, [750., -750.]);
     m.view.players[0].position = corner;
-    for x in [799., 1.] {
+    for (toggle_follow, x) in [(true, 799.), (false, 1.)] {
         g.free_camera.input = UiInput {
+            toggle_follow,
             pan_held: true,
             ..mouse([x, 225.])
         };
@@ -119,6 +120,7 @@ fn edge_pan_stays_put_until_follow_and_keeps_ground_aim() {
     let step = |g: &mut Game, scene: &mut Scene, angle| {
         g.update(scene, art(), &Keys::default(), angle, 1. / 60.);
     };
+    g.free_camera.input.toggle_follow = true;
     step(&mut g, &mut scene, 0.);
     let start = g.focus();
     for (p, axis, sign) in [
@@ -162,7 +164,7 @@ fn edge_pan_stays_put_until_follow_and_keeps_ground_aim() {
 }
 
 #[test]
-fn follow_stays_on_until_the_next_press_and_then_allows_panning() {
+fn follow_starts_on_and_stays_on_until_f_allows_panning() {
     for twin in [false, true] {
         let (mut g, mut scene) = practice();
         g.twin = twin;
@@ -170,7 +172,6 @@ fn follow_stays_on_until_the_next_press_and_then_allows_panning() {
         let mut m = sync::Simulation::on_map(art(), [Scorch, Kumbaba], 1, twin).unwrap();
         m.view.players[1].position = HOME;
         g.prepare(&mut scene, art(), &mut m);
-        g.free_camera.input.toggle_follow = true;
         g.draw_match(&mut m, &mut scene, art(), 0.);
         let start = g.camera.center;
         for (x, drag) in [(799., false), (400., true), (340., true)] {
@@ -200,6 +201,66 @@ fn follow_stays_on_until_the_next_press_and_then_allows_panning() {
 }
 
 #[test]
+fn arena_knockout_still_routes_camera_motion_until_the_next_round() {
+    let (mut g, mut scene) = practice();
+    let mut ui = Ui::default();
+    g.size = [800., 450.];
+    g.twin = false;
+    g.enter_offline(&mut scene, art(), Kumbaba, Scorch).unwrap();
+    let m = g.battle.as_mut().unwrap();
+    m.view.players[m.local].roster.a.hp = 0.;
+    m.view.phase = Phase::Finish(FINISH, 1);
+    let start = g.camera.center;
+    ui.clear(g.size);
+    g.ui(&mut ui, &mouse([799., 225.]));
+    let mut m = g.battle.take().unwrap();
+    g.draw_match(&mut m, &mut scene, art(), 0.);
+    assert!(g.camera.center[0] > start[0]);
+    m.view.phase = Phase::Won(1);
+    g.battle = Some(m);
+    ui.clear(g.size);
+    g.ui(&mut ui, &mouse([799., 225.]));
+    assert!(g.free_camera.input.pointer.is_none());
+}
+
+#[test]
+fn death_frees_edge_pan_and_drag_until_follow_resumes_at_spawn() {
+    let (mut g, mut scene) = practice();
+    g.twin = true;
+    g.size = [800., 450.];
+    let mut m = sync::Simulation::on_map(art(), [Kumbaba, Scorch], 1, true).unwrap();
+    m.view.phase = Phase::Live(LIMIT);
+    m.view.players[1].position = HOME;
+    g.prepare(&mut scene, art(), &mut m);
+    let start = g.camera.center;
+    m.view.players[1].roster.a.hp = 0.;
+    m.view.siege.as_mut().unwrap().respawn[1] = 90;
+    let before = m.view.signature();
+    g.free_camera.input = mouse([799., 225.]);
+    g.draw_match(&mut m, &mut scene, art(), 0.);
+    let panned = g.camera.center;
+    assert!(panned[0] > start[0]);
+    for x in [400., 340.] {
+        g.free_camera.input = UiInput {
+            pan_held: true,
+            ..mouse([x, 225.])
+        };
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+    }
+    assert!(g.camera.center[0] > panned[0] + 50.);
+    assert_eq!(m.view.signature(), before);
+
+    m.view.siege.as_mut().unwrap().respawn[1] = 0;
+    m.view.players[1].roster.a.hp = 100.;
+    for dx in [-300., -275.] {
+        m.view.players[1].position = add(HOME, [dx, 0.]);
+        g.free_camera.input = mouse([799., 225.]);
+        g.draw_match(&mut m, &mut scene, art(), 0.);
+        assert_eq!(g.camera.center, add(start, [dx, 0.]));
+    }
+}
+
+#[test]
 fn rotated_drag_and_respawn_work_in_arena_and_twin_gates_without_changing_simulation() {
     for siege in [false, true] {
         let (mut g, mut scene) = practice();
@@ -212,8 +273,9 @@ fn rotated_drag_and_respawn_work_in_arena_and_twin_gates_without_changing_simula
         g.prepare(&mut scene, art(), &mut m);
         let before = m.view.signature();
         let initial = g.camera.center;
-        for p in [[400., 225.], [340., 245.]] {
+        for (i, p) in [[400., 225.], [340., 245.]].into_iter().enumerate() {
             g.free_camera.input = UiInput {
+                toggle_follow: i == 0,
                 pan_held: true,
                 ..mouse(p)
             };

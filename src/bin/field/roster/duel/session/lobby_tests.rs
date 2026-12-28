@@ -429,7 +429,7 @@ fn run_match(g: &mut Game, scene: &mut Scene, player_id: usize, stage: usize) ->
                 if change && changed != Some(s.generation) {
                     if stage == 2 || (stage == 1 && !s.siege) {
                         let mut keys = Keys::default();
-                        keys.hero.harmony = true;
+                        keys.hero.tab = true;
                         g.update(scene, art(), &keys, 0., 1. / 60.);
                     } else if stage == 1 {
                         click(g, [393., 149.]); // first EAST card, P2

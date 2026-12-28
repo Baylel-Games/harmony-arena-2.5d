@@ -72,8 +72,8 @@ TWIN GATES   /   İKİ KORİDOR
   harcayabilirsin. Alttaki + işaretli simgeye tıkla veya Ctrl ile
   birlikte istediğin yeteneğin tuşuna bas. Örneğin Ctrl+Q.
   Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
-  R’yi 4. seviyeden itibaren bir puanla aç. Kumbaba’nın Tab
-  yeteneği R ile açılır. Her seviye bir puan verir. Son seviye 7.
+  R’yi 4. seviyeden itibaren bir puanla aç. Her seviye
+  bir puan verir. Son seviye 7.
   Varek’te Ctrl+sağ tık ile Whipnado’yu, Ctrl+Boşluk ile Vault’u aç.
   Normal zıplama ücretsiz.
   4. seviyeden itibaren Ctrl+R ile Kıyamet Çanı’nı açabilirsin.
@@ -116,9 +116,12 @@ WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
 saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
 tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
 V kameranın eğimini değiştirir. Yakınlaştırma sabittir.
-Kameranın kahramanını takip etmesi için F’ye bir kez bas. Serbest
-kameraya dönmek için tekrar F’ye bas. Serbest kamerayı kaydırmak için
-imleci ekranın kenarına götür veya orta fare tuşuyla sürükle.
+Kamera başlangıçta kahramanını takip eder. F ile serbest kamera ve
+takip arasında geçiş yap. Serbest kamerada veya ölüyken imleci ekranın
+kenarına götür ya da orta fare tuşuyla sürükle. Yeniden doğduğunda
+kamera kahramanına döner ve seçtiğin modda devam eder.
+Maçta takım ve oyuncuların öldürme ve ölüm sayılarını görmek için
+Tab tuşunu basılı tut veya ekrandaki Tab düğmesine tıkla.
 Işık, yağmur ve sis otomatik değişir.
 
 Scorch, Abar’aku, Bekonto, Star Boy ve Elder’ın normal saldırıları

@@ -5,7 +5,6 @@ use super::*;
 
 pub(crate) struct Trace {
     slots: [u32; 8],
-    glass: u32,
     airborne: bool,
 }
 
@@ -24,7 +23,6 @@ impl Field {
     pub(crate) fn cast_trace(&self) -> Trace {
         Trace {
             slots: self.action_counts(),
-            glass: self.ward.harmony_cues().0,
             airborne: self.ward.action_detail().1,
         }
     }
@@ -75,13 +73,12 @@ impl Field {
             };
             a.flourish(pattern, old, count, tint);
         }
-        if a.hero == Kumbaba {
-            if after.glass > before.glass {
-                a.flourish(Pattern::Fold(9, 86., 56.), old, after.glass, WHITE);
-            } else if after.airborne && !before.airborne && after.slots[JUMP] == before.slots[JUMP]
-            {
-                a.flourish(Pattern::Wake(2, 22., 31.), old, 0, WHITE);
-            }
+        if a.hero == Kumbaba
+            && after.airborne
+            && !before.airborne
+            && after.slots[JUMP] == before.slots[JUMP]
+        {
+            a.flourish(Pattern::Wake(2, 22., 31.), old, 0, WHITE);
         }
     }
 }

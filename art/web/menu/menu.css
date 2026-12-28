@@ -12,6 +12,10 @@ canvas {
   outline: none;
   image-rendering: pixelated;
 }
+/* The first ivory pixel sits inside a two-pixel ink outline. */
+#game:not([inert]) {
+  cursor: url("./realm-pointer.png") 2 2, crosshair;
+}
 #status:not(:empty) {
   position: fixed;
   z-index: 10;

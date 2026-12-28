@@ -893,11 +893,17 @@ fn respawn_protection_survives_movement_and_ends_on_offensive_inputs() {
     let c = Command::from_keys(&jog, 0., Some([1., 0.]), None, false);
     d.step(&mut boards, art(), [c; 2]);
     assert_eq!(d.siege.as_ref().unwrap().safe, [SAFE - 1; 2]);
-    let mut glass = Keys::default();
-    glass.hero.harmony = true;
+    let mut tab = Keys::default();
+    tab.hero.tab = true;
+    tab.hero.tab_held = true;
+    let look = Command::from_keys(&tab, 0., None, None, false);
+    assert_eq!(look.buttons, 0);
+    d.step(&mut boards, art(), [look; 2]);
+    assert_eq!(d.siege.as_ref().unwrap().safe, [SAFE - 2; 2]);
+    let flurry = Keys { secondary: true, ..Default::default() };
     let mut fire = Keys::default();
     fire.hero.attack_held = true;
-    let cmd = [glass, fire].map(|k| Command::from_keys(&k, 0., None, None, false));
+    let cmd = [flurry, fire].map(|k| Command::from_keys(&k, 0., None, None, false));
     d.step(&mut boards, art(), cmd);
     assert_eq!(d.siege.as_ref().unwrap().safe, [0; 2]);
 }

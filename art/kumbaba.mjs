@@ -148,29 +148,26 @@ function surf(u){
     return [x,y+6*crouch,z-6*crouch]
   })
 }
-export function buildWarden(figure,base){
+export function buildWarden(base){
   mkdirSync(root+'sheets',{recursive:true})
   const objects=[],tracks={}
   function bake(key,name,n,wind=0,start=0,end=source.clips[name].duration,rate=1,cycle=false,settle=0,pose=null){
-    const partner=key==='partner', duration=(end-start)/rate
-    const size=partner?{w:168,h:168,count:80}:{w:124,h:124,count:68}
+    const duration=(end-start)/rate
+    const size={w:124,h:124,count:68}
     const frames=[],sockets=[]
     for(let i=0;i<n;i++){
       const u=i/(cycle?n:n-1),t=u*PI*2
       let row=pose?pose(u):at(name,start+u*(end-start))
       if(settle>0)row=mix(row,at('MM_Idle',0),max(0,1-(1-u)*duration/settle))
       const {bone}=sample({poses:[row],duration},0,1)
-      if(partner)frames.push(figure(i,'partner',n,{bone,root,size}))
-      else{
-        const file='sheets/'+key+'-'+i+'.png'
-        warden(file,bone,t,wind,size)
-        frames.push(file)
-      }
+      const file='sheets/'+key+'-'+i+'.png'
+      warden(file,bone,t,wind,size)
+      frames.push(file)
       sockets.push([7,19,20].map(j=>row[j].map((x,k)=>+(0.4368*(x-row[0][k])).toFixed(3))))
     }
     tracks[key]={duration,sockets}
     objects.push({...base,...size,indexed:true,id:'kum-'+key,solid:10,fps:24,loop:n/24,
-      paints:[{...base.paints[0],frames,emissive:partner?base.paints[0].emissive:[]}]})
+      paints:[{...base.paints[0],frames,emissive:[]}]})
     console.log(key,n)
   }
   bake('idle','MM_Idle',20,0,0,2,1,true,.33)
@@ -191,8 +188,6 @@ export function buildWarden(figure,base){
   bake('air','Anim_CS3_ComboC2_RM_Still',17,1,0,.826,1.4)
   bake('whirl','AS_Kumbaba_RushStride',15,1,0,325/402,1,false,0,surf)
   bake('cyclone','Cyclone',19,.78,0,.66,1,false,0,lift)
-  bake('glass','AS_Glass_Kumbaba',30,.7,0,undefined,1,false,.13)
-  bake('partner','AS_Glass_Scorch',30,.7)
   writeFileSync(root+'tracks.json',JSON.stringify(tracks)+'\n')
   writeFileSync(root+'objects.json',JSON.stringify({refs:[{"turn":35,"t":1.3},{"turn":200,"t":2.7},{"turn":0,"t":0}],background:[26,31,39],objects},null,1)+'\n')
 }

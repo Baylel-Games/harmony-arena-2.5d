@@ -1085,6 +1085,9 @@ impl<const N: usize> Contest<N> {
                     );
                     if let Some(map) = self.siege.as_mut() {
                         map.credit_hero(j);
+                    } else {
+                        self.arena_kd[j].0 += 1;
+                        self.arena_kd[i].1 += 1;
                     }
                 }
                 a.lens.hurt(absorb > 0.);

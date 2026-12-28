@@ -416,10 +416,10 @@ impl Game {
                 let result = if let Some(map) = &d.siege {
                     let side = local & 1;
                     format!(
-                        "{}V{}    {} - {} KO   /   {} CS",
+                        "{}V{}    {} K   {} D   /   {} CS",
                         N / 2,
                         N / 2,
-                        map.team_deaths(side ^ 1),
+                        map.team_kills(side),
                         map.team_deaths(side),
                         map.kills[local]
                     )

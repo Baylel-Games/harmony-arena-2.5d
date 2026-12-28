@@ -232,6 +232,40 @@ fn minion_and_guard_finishing_shots_keep_their_source_and_only_score_once() {
     );
     assert_eq!(m.deaths, [1, 0, 0, 0]);
     assert_eq!(m.tower_kills, [0, 0, 0, 1]);
+    assert_eq!(d.team_kd(0), (0, 1));
+    assert_eq!(d.team_kd(1), (1, 0));
+    assert_eq!(d.player_kd(3), (0, 0));
+}
+
+#[test]
+fn hero_deaths_credit_the_correct_team_or_neutral_source_once() {
+    for (source, team, team_kills, owner_kills) in [
+        (Actor::Post(post_id(1, 0, 0)), 1, 1, 0),
+        (Actor::Guard(3), 1, 1, 1),
+        (Actor::Wild("SPROUT"), NEUTRAL, 0, 0),
+    ] {
+        let (mut d, _) = team_game();
+        let p = at(0., -ROAD);
+        d.stage([p, base(1), base(0), at(0., ROAD)]);
+        let m = d.siege.as_mut().unwrap();
+        let shot = Missile {
+            source,
+            team,
+            target: Target::Hero(0),
+            start: pt(add(p, [60., 0.]), 30.),
+            to: p,
+            age: 0,
+            travel: 1,
+            force: 9999.,
+            kind: EventKind::Arrow,
+        };
+        m.shots.extend([shot, shot]);
+        m.finish(&mut d.players);
+        m.finish(&mut d.players);
+        assert_eq!(d.team_kd(0), (0, 1));
+        assert_eq!(d.team_kd(1), (team_kills, 0));
+        assert_eq!(d.player_kd(3), (owner_kills, 0));
+    }
 }
 
 #[test]
@@ -308,7 +342,6 @@ fn every_hero_starts_with_an_attack_and_plain_jump_but_no_specials() {
             ..Default::default()
         };
         keys.hero.giant = true;
-        keys.hero.harmony = true;
         keys.hero.dash = true;
         keys.hero.guard_held = true;
         let spam = Command::from_keys(&keys, 0., None, None, false);

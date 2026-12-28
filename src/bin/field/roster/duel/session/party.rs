@@ -312,9 +312,9 @@ impl Game {
         if s.playing || room.error.is_some() {
             return;
         }
-        if p.id == 0 && k.hero.harmony && s.count() > 4 {
+        if p.id == 0 && k.hero.tab && s.count() > 4 {
             room.alert("ARENA HOLDS UP TO FOUR PLAYERS");
-        } else if p.id == 0 && k.hero.harmony {
+        } else if p.id == 0 && k.hero.tab {
             room.signal(Action::Rules {
                 siege: !s.siege,
                 four: s.four,
@@ -510,6 +510,7 @@ impl Game {
         self.settings.block_mouse = true;
     }
     pub(super) fn clear_battle(&mut self, scene: &mut Scene) {
+        self.scores.clear();
         self.battle = None;
         self.three = None;
         self.four = None;
