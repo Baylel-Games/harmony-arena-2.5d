@@ -93,7 +93,8 @@ impl Field {
         }
         let mut k = Keys::default();
         k.hero.spar = n == 0 || n == 145;
-        k.hero.jump = n == if h == Kumbaba { 27 } else { 93 };
+        // A Pirouette would evade the hit this showcase is meant to demonstrate.
+        k.hero.jump = h != WindDancer && n == if h == Kumbaba { 27 } else { 93 };
         self.combat.target = Some(1);
         self.advance(scene, assets, &k, dt);
     }
@@ -106,6 +107,19 @@ impl Field {
         let mut slot = Some(1);
         let mut goal = TARGETS[1];
         match self.roster.hero() {
+            WindDancer => {
+                k.hero.attack_held = matches!(n, 18..=119 | 195..=235 | 302..=383);
+                k.skills[2] = n == 120;
+                k.hero.guard_held = (120..180).contains(&n);
+                k.hero.spar = matches!(n, 196 | 328);
+                k.skills[0] = n == 263;
+                if (155..=235).contains(&n) {
+                    k.mv = [0., if n < 195 { 1. } else { -1. }];
+                }
+                if n == 329 {
+                    self.toggle_cover();
+                }
+            }
             Saya => saya::demo(&mut k, n),
             Varek => varek::demo(&mut k, n),
             Ghoul => master::demo(&mut k, n),
@@ -236,6 +250,7 @@ impl Field {
             return varek::show::FRAMES;
         }
         match self.roster.hero() {
+            WindDancer => 420,
             Abaraku => 1460,
             Elder => 1280,
             Varek => 1080,
@@ -247,7 +262,12 @@ impl Field {
             return self.varek_show_report(cut);
         }
         let a = &self.roster.a;
-        let attacks = if a.hero == Varek {
+        let attacks = if a.hero == WindDancer {
+            a.uses[L] >= 4
+                && a.uses[B] >= 1
+                && a.uses[Q] >= 1
+                && a.foes.iter().all(|f| f.hit_count > 0)
+        } else if a.hero == Varek {
             a.hero.slots().iter().all(|&i| a.uses[i] > 0)
         } else {
             a.uses.iter().all(|&n| n > 0)
@@ -272,7 +292,7 @@ impl Field {
 // resets practice. There are no teleports or montage jumps in a take.
 pub(crate) const FLOW_TAKE: u32 = 500;
 pub(crate) const FLOW_HEROES: [Hero; HEROES.len()] = [
-    Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+    Colossus, Scorch, Kumbaba, Abaraku, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul, WindDancer,
 ];
 
 impl Field {
@@ -286,6 +306,25 @@ impl Field {
         let mut lock = Some(1);
         let mut goal = TARGETS[1];
         match h {
+            WindDancer => {
+                k.mv = match n {
+                    1..=54 => [0., 1.],
+                    55..=108 => [0., -1.],
+                    _ => O,
+                };
+                k.hero.attack_held = (8..108).contains(&n);
+                k.hero.giant = n == 60;
+                k.skills[2] = n == 111;
+                k.skills[1] = n == 166;
+                k.secondary = n == 181;
+                k.skills[0] = n == 224;
+                k.hero.jump = n == 395;
+                k.hero.dash = n == 421;
+                if n >= 421 {
+                    lock = None;
+                    goal = HOME;
+                }
+            }
             Colossus => {
                 k.mv = match n {
                     0..=32 => [-1., 0.],

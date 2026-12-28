@@ -7,3 +7,4 @@
 *.zip binary
 *.exe binary
 assets/ghoul/** linguist-generated=true
+assets/wind/** linguist-generated=true

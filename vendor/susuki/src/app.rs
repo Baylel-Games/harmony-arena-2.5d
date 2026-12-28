@@ -1720,6 +1720,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::Digit8 => { demo.hero_keys.choose = 8; return; }
                         KeyCode::Digit9 => { demo.hero_keys.choose = 9; return; }
                         KeyCode::KeyN => { demo.hero_keys.choose = 10; return; }
+                        KeyCode::KeyL => { demo.hero_keys.choose = 11; return; }
                         _ if [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6].contains(&code) => {
                             demo.hero_keys.choose = match code {
                                 KeyCode::F1 => 1, KeyCode::F2 => 2, KeyCode::F3 => 3,

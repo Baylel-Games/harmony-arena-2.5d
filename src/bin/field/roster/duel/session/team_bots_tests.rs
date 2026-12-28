@@ -189,6 +189,11 @@ fn ghoul_three_on_three_preview_runs_with_six_controllers() {
 }
 
 #[test]
+fn liora_can_finish_a_three_on_three_match() {
+    finish_team_match(WindDancer);
+}
+
+#[test]
 fn six_bots_can_complete_a_twin_gates_match() {
     finish_team_match(Scorch);
 }

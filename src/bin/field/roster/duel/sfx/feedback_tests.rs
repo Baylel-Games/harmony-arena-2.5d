@@ -504,7 +504,7 @@ fn roster_sound_reel() {
                 ..Default::default()
             };
             match hero {
-                StarBoy | Kumbaba | Colossus | Scorch | Elder | Saya | Varek | Ghoul => {
+                StarBoy | Kumbaba | Colossus | Scorch | Elder | Saya | Varek | Ghoul | WindDancer => {
                     let end = match hero {
                         StarBoy => 133,
                         Scorch => 94,

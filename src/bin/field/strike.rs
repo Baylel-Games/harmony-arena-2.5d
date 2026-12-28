@@ -3,6 +3,25 @@
 //! after immunity, guard, damage reduction and shield absorption are known.
 use super::V;
 
+/// Each attacker addresses opponents by local target slot. Intercept at
+/// projectile contact, before on-hit effects or damage are combined with
+/// other hits (including damage over time) in the same simulation step.
+#[derive(Clone, Default)]
+pub(crate) struct Deflections {
+    pub guarded: crate::HitMask,
+    pub caught: Vec<(usize, f32, V)>,
+}
+
+impl Deflections {
+    pub fn intercept(&mut self, slot: usize, damage: f32, at: V) -> bool {
+        if self.guarded & (1 << slot) == 0 {
+            return false;
+        }
+        self.caught.push((slot, damage, at));
+        true
+    }
+}
+
 /// Repeated contacts from one salvo share a point window.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Group {
@@ -83,6 +102,8 @@ pub struct Strike {
     pub push: f32,
     pub pull: bool,
     pub launch: f32,
+    /// A vertical lift wins over ordinary hit reactions on the same tick.
+    pub knock_up: bool,
     pub group: Group,
     pub heavy: bool,
     pub sound: HitSound,
@@ -103,6 +124,7 @@ impl Strike {
             push,
             pull: false,
             launch,
+            knock_up: false,
             heavy: launch > 0.,
             group: Group::Single,
             sound: if launch > 0. {
@@ -154,7 +176,7 @@ impl Contact {
         if damage <= 0. {
             return;
         }
-        let rank = |s: Strike, d: f32| (s.points, s.launch, s.push, d);
+        let rank = |s: Strike, d: f32| (s.knock_up, s.points, s.launch, s.push, d);
         if rank(strike, damage) > rank(self.strike, self.strongest) {
             self.strike = strike;
             self.strongest = damage;

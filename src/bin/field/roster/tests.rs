@@ -828,6 +828,7 @@ fn fatal_bolt_during_jump_inherits_air_motion() {
     a.spar = true;
     a.hp = 8.;
     a.hostile.push(Hostile {
+        source: 1,
         p: add(a.p, [9., 0.]),
         d: [-1., 0.],
         remaining: 100.,

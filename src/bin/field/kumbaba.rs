@@ -647,10 +647,10 @@ impl Ward {
     }
     // Resolve the swept leading edge, not the index of the first opponent in the
     // lobby. A large tick may intersect two heroes at slightly different times.
-    fn whirl_contact(&self, from: V, to: V) -> Option<(usize, f32)> {
+    fn whirl_contact(&self, from: V, to: V, ground_immune: HitMask) -> Option<(usize, f32)> {
         let span = len(sub(to, from));
         (0..self.targets.len())
-            .filter(|&i| self.hero_targets & (1 << i) != 0)
+            .filter(|&i| self.hero_targets & !ground_immune & (1 << i) != 0)
             .filter_map(|i| {
                 let t = self.targets[i];
                 let delta = sub(t, from);
@@ -1097,7 +1097,7 @@ impl Ward {
                 let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
                 let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
                 if active {
-                    if let Some((i, entry)) = self.whirl_contact(from, *p) {
+                    if let Some((i, entry)) = self.whirl_contact(from, *p, c.fire.ground_immune) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
                         let power = if dot(delta, side(axis)).abs() > 9.2 {

@@ -313,9 +313,6 @@ impl Combat {
                 if let Some(i) = self.fire.targets.iter().position(|q| {
                     (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius && in_reach(shot.origin, *q)
                 }) {
-                    if let Some(n) = self.hits.get_mut(i) {
-                        *n += 1;
-                    }
                     let d = [p[0] - prev[0], p[1] - prev[1]];
                     let (damage, strike) = match shot.kind {
                         Fireball::Giant => (32., Strike::blow(d, 3, 145., 2040.)),
@@ -324,6 +321,12 @@ impl Combat {
                         }
                         Fireball::Basic => (13., Strike::blow(d, 1, 34., 0.)),
                     };
+                    if self.fire.deflections.intercept(i, damage, [p[0], p[1]]) {
+                        return false;
+                    }
+                    if let Some(n) = self.hits.get_mut(i) {
+                        *n += 1;
+                    }
                     self.fire.contacts[i].add(damage, strike.from([prev[0], prev[1]]));
                     self.fire.ignite(i, shot.kind != Fireball::Basic);
                 } else {

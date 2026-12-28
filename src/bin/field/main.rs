@@ -45,15 +45,16 @@ const DIRS: &[&str] = &[
     "assets/grove",
     "assets/varek",
     "assets/ghoul",
+    "assets/wind",
 ];
-const HELP: &str = "0 opens hero select in practice. Press 1-9 or N on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. H cycles heroes.
+const HELP: &str = "0 opens hero select in practice. Press 1-9, N or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. L selects Liora. H cycles heroes.
 In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens his original practice room. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT or 3V3 BOTS. U opens the tactical map in a match.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
-F1-F6 and 7-9/N choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
+F1-F6 and 7-9/N/L choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
 Arena supports free-for-all with three or four players. Twin Gates supports 2v2 with four players and 3v3 with six. Click east players to team up. Both also support 1v1.
 The host can return the group to the lobby with F8 during a match.
-Esc opens audio settings, hero selection and exit. F1-F6 and 7-9/N also switch heroes during play. M toggles mute.
+Esc opens audio settings, hero selection and exit. F1-F6 and 7-9/N/L also switch heroes during play. M toggles mute.
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Varek uses LMB for three lashes (291.87 reach, 45% movement speed). Each of the first two hits the first foe touched by any link during the swing. The third sweeps.
@@ -65,6 +66,17 @@ Bekonto uses 1/2/3 for venom, frost or blast. Colossus holds Space, releases, th
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
+--scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB to chain four Kinetic Blasts at 90% movement speed. Each deals 13 damage, then 9 and 6 on ricochets.
+Tap RMB for Air Crescent. The backhand locks direction on press and deals 28 damage.
+Aim at a hero and press C to tether the nearest enemy hero or minion for 3s. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether deals 24 per enemy.
+In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.
+Tap Q to surround yourself with a Wind Sphere that returns incoming shots for 1.2s. Y toggles firing dummies.
+Tap E to send a broad pink Air Wave toward the cursor. Its leading edge deals 12 damage and lifts enemies for 0.8 seconds.
+Press R for Breath of the Tempest. Steer the 3s torrent with the cursor and move at 40% speed. Space cancels into a hop.
+Tap Q during R up to 0.35s before a launch to resist it once. You still take damage.
+--scene wind-duel opens a practice duel with Star Boy. Move or cast to begin. Backspace restarts.
+Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor for half a second, then push nearby enemies outward on impact.
+Tap Space to hop and spin toward the cursor. Chain spins freely. Evade for 0.15 seconds at takeoff once every 6 seconds. Tailwind grants +30% movement speed for 1.5 seconds on landing, once every 6 seconds.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames N --wav FILE records the skill sounds in roster order. Use a high frame limit to include every hero.
@@ -641,7 +653,7 @@ impl Play for Field {
             return self.frames >= 588;
         }
         if self.demo == "impact" {
-            return self.frames >= 1920;
+            return self.frames >= 320 * roster::HEROES.len() as u32;
         }
         if self.roster.hero().new_kit() {
             return self.frames >= self.demo_limit();
@@ -789,20 +801,16 @@ impl Play for Field {
         }
         let saved = ui.zoom;
         ui.zoom *= self.court_zoom;
+        let marks = self.roster.target_marks(ui.view.angle, self.tilt);
         if !self.scripted {
             self.roster.hover = input.pointer;
-            self.combat.pointer_at(
-                ui,
-                input,
-                self.position,
-                self.roster.positions(),
-                self.roster.tracking_shot(),
-            );
+            self.combat
+                .pointer_at(ui, input, self.position, marks, self.roster.tracking_shot());
             if self.roster.wait_click {
                 self.combat.held = false;
             }
         }
-        self.combat.highlight(ui, self.roster.positions());
+        self.combat.highlight(ui, marks);
         if self.display_keys {
             self.roster_ui(ui);
         }

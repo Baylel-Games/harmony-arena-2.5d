@@ -24,6 +24,7 @@ mod star_boy;
 mod stride;
 mod varek;
 mod master;
+mod wind;
 pub(crate) use camera::MotionLevel;
 
 fn play_zoom(size: V) -> f32 {
@@ -45,10 +46,11 @@ pub(super) enum Hero {
     Saya,
     Varek,
     Ghoul,
+    WindDancer,
 }
 use Hero::*;
-pub(crate) const HEROES: [Hero; 10] = [
-    Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul,
+pub(crate) const HEROES: [Hero; 11] = [
+    Kumbaba, Scorch, Abaraku, Colossus, Bekonto, StarBoy, Elder, Saya, Varek, Ghoul, WindDancer,
 ];
 impl Hero {
     pub fn from_scene(scene: &str) -> Self {
@@ -62,11 +64,12 @@ impl Hero {
             "colossus" | "colossus-bot" | "breach" => Colossus,
             "abaraku" => Abaraku,
             "bekonto" | "strafe" => Bekonto,
+            "liora" | "liora-bot" | "liora-gates" | "wind-dancer" | "wind-duel" => WindDancer,
             _ => Scorch,
         }
     }
     fn shortcut(self) -> &'static str {
-        ["F1", "F2", "F3", "F4", "F5", "F6", "7", "8", "9", "N"][self as usize]
+        ["F1", "F2", "F3", "F4", "F5", "F6", "7", "8", "9", "N", "L"][self as usize]
     }
     pub fn name(self) -> &'static str {
         match self {
@@ -80,6 +83,7 @@ impl Hero {
             Saya => "SAYA",
             Varek => "VAREK",
             Ghoul => "GHOUL",
+            WindDancer => "LIORA",
         }
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {
@@ -118,12 +122,13 @@ impl Hero {
             Saya => [255, 104, 87],
             Varek => [255, 201, 109],
             Ghoul => [90, 233, 239],
+            WindDancer => wind::ROSE,
         }
     }
     pub fn new_kit(self) -> bool {
         matches!(
             self,
-            Abaraku | Colossus | Bekonto | StarBoy | Elder | Saya | Varek | Ghoul
+            Abaraku | Colossus | Bekonto | StarBoy | Elder | Saya | Varek | Ghoul | WindDancer
         )
     }
 }
@@ -270,6 +275,8 @@ struct Dummy {
     hidden: bool,
     // Feet and body size on the presentation-independent height axis.
     z: f32,
+    lift: Option<impact::Lift>,
+    ground_immune: bool,
     scale: f32,
     vel: V,
     stun: f32,
@@ -329,13 +336,18 @@ impl Dummy {
         }
     }
     fn held(&self) -> bool {
-        self.stun > 0. || self.net > 0. || self.freeze > 0.
+        self.stun > 0. || self.net > 0. || self.freeze > 0. || self.lift.is_some()
     }
     fn tick(&mut self) {
         self.pull_down = false;
         self.seed_hit = false;
         self.burn.tick();
         self.dives.tick();
+        if let Some(lift) = &mut self.lift {
+            if lift.advance(&mut self.z) {
+                self.lift = None;
+            }
+        }
         for v in [
             &mut self.stun,
             &mut self.flinch,
@@ -357,6 +369,7 @@ impl Dummy {
 }
 #[derive(Clone, Copy)]
 struct Hostile {
+    source: usize,
     p: V,
     d: V,
     remaining: f32,
@@ -380,6 +393,7 @@ struct Arena {
     // Resolve each Treant's swing from its own position, even when both
     // hit alongside Elder on the same substep.
     sapling_hit: [Option<(usize, V, f32)>; elder::SAPLINGS],
+    deflections: crate::strike::Deflections,
     response: impact::Response,
     hero: Hero,
     fx: Effects,
@@ -423,6 +437,7 @@ struct Arena {
     immune: bool,
     armored: bool,
     channeling: bool,
+    tempest_brace: u8,
     reduction: f32,
     ice_wall: colossus::IceWall,
     cd: [f32; 8],
@@ -458,6 +473,7 @@ impl Arena {
             arena_duel: false,
             dealt: Contact::default(),
             sapling_hit: Default::default(),
+            deflections: Default::default(),
             response: impact::Response::default(),
             fx,
             walls,
@@ -505,6 +521,7 @@ impl Arena {
             immune: false,
             armored: false,
             channeling: false,
+            tempest_brace: 0,
             reduction: 1.,
             ice_wall: Default::default(),
             cd: [0.; 8],
@@ -550,6 +567,8 @@ impl Arena {
         // Holds and basic attacks have their own hero-specific clocks.
         // A release must never turn into a delayed shot or a second jump.
         self.dash_direction = O;
+        // Buffer another Pirouette before the current one lands.
+        let buffer_space = self.z <= 0. || self.hero == WindDancer;
         let mut attack_pressed = false;
         // Elder's initial wall press is a cast. Only subsequent throws use
         // the live hold state, so releasing cannot queue extra spears.
@@ -578,7 +597,7 @@ impl Arena {
             }
         } else if self.buttons.tap[JUMP] {
             self.casts.clear();
-            if self.z <= 0. {
+            if buffer_space {
                 self.casts.press_for((JUMP, O), tempo::JUMP_BUFFER);
             }
         } else if self.buttons.tap[L] || (self.buttons.tap[B] && self.hero.supports_slot(B)) {
@@ -591,7 +610,7 @@ impl Arena {
                 self.casts.clear();
                 return;
             }
-            if slot == JUMP && self.z > 0. {
+            if slot == JUMP && !buffer_space {
                 self.casts.clear();
                 return;
             }
@@ -661,6 +680,20 @@ impl Arena {
             (self.time / 2.5).fract()
         };
         let id = match self.hero {
+            WindDancer => {
+                if self.z > 0. {
+                    return Pose {
+                        id: "wind-jete",
+                        u: sat(self.air_time / 0.8),
+                    };
+                } else if !moving {
+                    "wind-idle"
+                } else if walk {
+                    "wind-walk"
+                } else {
+                    "wind-run"
+                }
+            }
             Ghoul if self.z > 0. => return Pose { id: "gh-jump", u: sat(self.air_time / 0.78) },
             Ghoul if moving && walk => "gh-walk",
             Ghoul if moving => "gh-run",
@@ -1029,6 +1062,13 @@ impl Arena {
     }
     fn hit_feedback(&mut self, i: usize, damage: f32, c: Tint, strike: Strike) {
         let target = &mut self.foes[i];
+        // In a duel the defender resolves the hit after evasion, guard
+        // and shield absorption. Only practice targets are simulated here.
+        if strike.knock_up && !self.dueling && !target.structure && target.lift.is_none() {
+            target.vel = O;
+            target.lift = Some(impact::Lift::new(target.z));
+            target.tag("AIRBORNE", impact::Lift::TIME);
+        }
         target.flash = 0.19;
         target.hit_count += 1;
         if target.combo <= 0. {
@@ -1051,8 +1091,11 @@ impl Arena {
         }
         self.foes[i].flinch = 0.23;
     }
-    fn splash(&mut self, p: V, r: f32, damage: f32, launch: f32, c: Tint) {
+    fn splash(&mut self, p: V, r: f32, damage: f32, launch: f32, c: Tint, ground_only: bool) {
         for i in 0..self.foes.len() {
+            if ground_only && self.foes[i].ground_immune {
+                continue;
+            }
             let q = self.foes[i].p;
             if dist(p, q) < r + 15. && self.clear(p, q) {
                 let d = towards(p, q);
@@ -1123,17 +1166,19 @@ impl Arena {
             }
         }
     }
-    fn incoming(&mut self, grove: &elder::Grove, swallow: &mut saya::Swallow) {
+    fn incoming(&mut self, grove: &elder::Grove, swallow: &mut saya::Swallow, mut guard: Option<&mut wind::Sphere>) {
         if !self.spar || self.hero == Kumbaba {
             return;
         }
         self.timer -= STEP;
         if self.timer <= 0. {
-            let t = self.foes[self.shooter];
+            let source = self.shooter;
+            let t = self.foes[source];
             self.shooter ^= 1;
             self.timer = 1.28 + t.slow * 0.85;
             if !t.held() && t.flinch <= 0. {
                 self.hostile.push(Hostile {
+                    source,
                     p: t.p,
                     d: towards(t.p, self.p),
                     remaining: 780.,
@@ -1154,6 +1199,13 @@ impl Arena {
             }
             let at = pt(p, 39.);
             let mut end = bolt.remaining < 0. || self.walls.depth(p, 2., HEIGHT) > 0.;
+            if !end && gap <= wind::INTERCEPT && self.z < 50. {
+                if let Some(sphere) = guard.as_deref_mut().filter(|s| s.active()) {
+                    let source = self.hostile.swap_remove(n).source;
+                    sphere.send_back(self, source, at, 12.);
+                    continue;
+                }
+            }
             let touching = gap < if self.total_shield() > 0. { 44. } else { 16. } && self.z < 50.;
             if grove.obstacles().any(|b| b.distance(p) < 2.)
                 || (touching && grove.covers(p, self.p))
@@ -1204,6 +1256,7 @@ pub(super) struct Roster {
     swallow: saya::Swallow,
     varek: varek::Hunter,
     master: master::Master,
+    wind: wind::Dancer,
     pub picking: bool,
     pub hover: Option<V>,
     cursor: Hero,
@@ -1222,6 +1275,7 @@ impl Roster {
             swallow: Default::default(),
             varek: Default::default(),
             master: Default::default(),
+            wind: Default::default(),
             picking: false,
             cursor: hero,
             hover: None,
@@ -1260,6 +1314,18 @@ impl Roster {
     pub fn positions(&self) -> [V; 2] {
         std::array::from_fn(|i| self.a.foes[i].p)
     }
+    /// Move hover and brackets to the projected chest just as the duel
+    /// camera does. Keep the actual floor point for physics and aim.
+    pub(super) fn target_marks(&self, angle: f32, tilt: f32) -> [V; 2] {
+        let mut marks = self.positions();
+        for (mark, foe) in marks.iter_mut().zip(&self.a.foes) {
+            if foe.z > 0. {
+                let offset = screen_to_world([0., -foe.z / tilt.to_radians().tan()], angle);
+                *mark = add(*mark, offset);
+            }
+        }
+        marks
+    }
     pub fn draw(&self, o: &mut Object, tilt: f32) {
         *o = self.a.model();
         o.alt *= tilt.to_radians().cos();
@@ -1297,6 +1363,7 @@ impl Roster {
             a.recovery_input();
         }
         match a.hero {
+            WindDancer => self.wind.step(a, combat.skills.ground),
             StarBoy => {
                 self.light.step(a);
                 if !a.dueling {
@@ -1351,7 +1418,7 @@ impl Roster {
             a.advance_whip(self.varek.cast.as_ref(), self.varek.water.as_ref());
         }
         a.odometer += travelled;
-        if a.z > 10. && a.alpha > 0.1 && !a.tumbling() {
+        if a.z > 10. && a.alpha > 0.1 && !a.tumbling() && !self.wind.jete.active() {
             a.fx.ring(a.p, 13. + a.scale * 5., a.hero.color(), 0.77);
             for k in 1..(a.z / 14.) as i32 {
                 a.fx.piece(
@@ -1367,6 +1434,9 @@ impl Roster {
         for f in &a.foes {
             if f.hidden || f.structure {
                 continue;
+            }
+            if let Some(lift) = f.lift {
+                lift.display(&mut a.fx, f.p, f.z);
             }
             if f.freeze > 0. {
                 a.fx.piece("icicle", pt(f.p, 0.), 0.79, a.time, WHITE, 0.76)
@@ -1386,14 +1456,15 @@ impl Roster {
                 }
             }
         }
-        a.incoming(&self.grove, &mut self.swallow);
+        a.incoming(&self.grove, &mut self.swallow, (a.hero == WindDancer).then_some(&mut self.wind.guard));
         a.buttons.clear();
         combat.hits = std::array::from_fn(|i| a.foes[i].hit_count);
     }
-    fn animate_dummies(&self, scene: &mut Scene, hero: usize) {
+    fn animate_dummies(&self, scene: &mut Scene, hero: usize, tilt: f32) {
         for (i, f) in self.a.foes.iter().take(2).enumerate() {
             let o = &mut scene.objects[hero + 1 + POOL + i];
             o.pos = f.p;
+            o.alt = f.z * tilt.to_radians().cos();
             o.scale = 1.;
             if self.a.hero.new_kit() {
                 o.flash = f.flash * 3.65;
@@ -1479,6 +1550,7 @@ impl Field {
             a.spar = !a.spar;
             if !a.spar {
                 a.hostile.clear();
+                self.roster.wind.guard.clear_returns();
                 for (i, t) in a.foes.iter_mut().enumerate() {
                     t.p = TARGETS[i];
                     t.vel = O
@@ -1558,7 +1630,7 @@ impl Field {
         if let Some((at, d)) = self.combat.fire.cover_hit.take() {
             a.breach(at, d, 2., 42.)
         }
-        a.incoming(&self.roster.grove, &mut self.roster.swallow);
+        a.incoming(&self.roster.grove, &mut self.roster.swallow, None);
     }
     // The bare court has no static scenery. Project the freshly generated
     // stack instances around the same rounded centre that Susuki renders.
@@ -1612,7 +1684,7 @@ impl Field {
         scene.lights.last_mut().unwrap().pos = project(self.position);
     }
     pub(super) fn draw_targets(&self, scene: &mut Scene) {
-        self.roster.animate_dummies(scene, self.hero);
+        self.roster.animate_dummies(scene, self.hero, self.tilt);
         self.reveal_fighters(scene, self.angle);
         if self.cover_mask() != 0 {
             let (s, c) = self.angle.sin_cos();

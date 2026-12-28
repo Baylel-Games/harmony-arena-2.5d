@@ -6,6 +6,7 @@ const MILK: Colour = [251, 240, 217, 255];
 const SAND: Colour = [248, 195, 112, 255];
 const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
+const CRESCENT_HINT: &str = "RMB   AIR CRESCENT";
 const KEYS: [&str; 9] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE", "TAB"];
 const ICON: [usize; 9] = [0, 1, 2, 4, 5, 6, 7, 3, 8];
 
@@ -108,6 +109,7 @@ impl Hero {
             Saya => "TALON",
             Varek => "HUNTER",
             Ghoul => "WRAITH",
+            WindDancer => "WIND",
         }
     }
     fn tip(self) -> &'static str {
@@ -122,10 +124,21 @@ impl Hero {
             Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
             Ghoul => "RMB summons Frostbone. Mark a foe with C, then strike with LMB.",
             Varek => "RMB pulls foes in. Shift follows WASD or aim.",
+            WindDancer => "Hold LMB for four casts. Bank shots off walls or a C anchor.",
         }
     }
     fn moves(self) -> [&'static str; 8] {
         match self {
+            WindDancer => [
+                "Kinetic Blast",
+                "Air Crescent",
+                "Wind Tether",
+                "Wind Sphere",
+                "Air Wave",
+                "Breath of the Tempest",
+                "Grand Jete",
+                "Pirouette",
+            ],
             Kumbaba => [
                 "Sand Blades",
                 "Sandstorm Guard",
@@ -235,6 +248,16 @@ impl Hero {
                 "After a breath, stun nearby enemies and deal four pulses of damage.",
                 "Sink for one second of immunity and move 25% faster.",
                 "Press Space again in the air for a second jump.",
+            ],
+            WindDancer => [
+                self.tip(),
+                "Tap for a wide backhand wave. Deals 28 damage.",
+                "Link foes or anchor one for 3s. Snap deals 24.",
+                "Reflect for 1.2s. During R, resist one launch for 0.35s.",
+                "Fire a wide gust. Lift enemies in its path for 0.8s.",
+                "Steer for 3s at 40% speed. Q braces. Space cancels and hops.",
+                "Evade on ascent. Aim for 0.5s. Land and push foes away.",
+                "Hop freely. Every 6s dodge for 0.15s and gain +30% speed.",
             ],
             Kumbaba => [
                 "Nearest unit takes full damage. Cleave deals 40%. Air throws six blades.",
@@ -814,7 +837,11 @@ impl Field {
                 diamond(ui, x + ww * 0.5, y, 2, INK);
             }
             // Zero stays reserved for practice.
-            let key = if hero == Ghoul { hero.shortcut().to_owned() } else { (i + 1).to_string() };
+            let key = if i < 9 {
+                (i + 1).to_string()
+            } else {
+                hero.shortcut().to_owned()
+            };
             let badge = (width(&key, 1.) + 6.).max(15.);
             let inset = ((ww - badge) * 0.5).floor().min(5.);
             ui.rect(x + inset, y + 5., badge, 14., if sel { SAND } else { INK });
@@ -835,7 +862,7 @@ impl Field {
             // Leave room for all cards even in a 320px-wide window.
             let name = if ww < width(hero.name(), 1.) + 4. {
                 [
-                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL",
+                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL", "LIOR",
                 ][i]
             } else {
                 hero.name()
@@ -1080,6 +1107,30 @@ impl Field {
             && level.is_none_or(|(p, _)| p.has(JUMP));
         let airborne_water = airborne_hunter && a.ready(E) && level.is_none_or(|(p, _)| p.has(E));
         let subline = match hero {
+            WindDancer => {
+                let footwork = &r.wind.footwork;
+                if r.wind.jete.aiming() {
+                    "AIM LANDING".into()
+                } else if footwork.turning() && a.immune {
+                    "WIND DODGE".into()
+                } else if r.wind.guard.active() {
+                    "DEFLECTING".into()
+                } else if footwork.turning() {
+                    "PIROUETTE".into()
+                } else if r.wind.jete.active() {
+                    "LANDING LOCKED".into()
+                } else if footwork.haste() > 0. {
+                    "TAILWIND   +30%".into()
+                } else if footwork.ready_in() > 0. {
+                    format!("TAILWIND IN {:.1}S", footwork.ready_in().max(0.1))
+                } else if a.spar && a.ready(Q) {
+                    "Q   DEFLECT".into()
+                } else if a.ready(B) {
+                    CRESCENT_HINT.into()
+                } else {
+                    "KINETIC BLAST".into()
+                }
+            }
             Kumbaba => {
                 let (title, v) = self.ward.status();
                 status = title;
@@ -1133,11 +1184,23 @@ impl Field {
         };
         let y = if tight { 6. } else { 12. };
         let height = if tight { 36. } else { 46. };
-        let w0 = (width(&subline, 1.) + height + 14.).max(156.);
+        // Reserve the longest hint throughout a parry so the health bar
+        // stays still and the HP number clears the name.
+        let line = if hero == WindDancer {
+            CRESCENT_HINT
+        } else {
+            &subline
+        };
+        let w0 = (width(line, 1.) + height + 14.).max(156.);
         ui.rect(y, y, w0, height, INK);
         ui.image(
             [y + 2., y + 2., height - 4., height - 4.],
-            [hero as u8 as f32 * 144., 232., 40., 40.],
+            [
+                hero as u8 as f32 * 144.,
+                232.,
+                40.,
+                40.,
+            ],
             [255; 4],
         );
         ui.rect(y, y + height - 1., w0, 1., ink);
@@ -1279,12 +1342,12 @@ impl Field {
             if a.dueling || f.combo <= 0. && f.tag_left <= 0. {
                 continue;
             }
-            let [tx, ty] = ui.over(f.p, 94. / susuki::scene::SLICE_THICK);
+            let [tx, ty] = ui.over(f.p, (f.z + 94.) / thick);
             if tx < 0. || tx > w || ty < 0. || ty > row {
                 continue;
             }
             let mut tx = tx.clamp(34., (w - 34.).max(34.));
-            let mut ty = ty;
+            let mut ty = if f.lift.is_some() { ty - 14. } else { ty };
             let gap = if f.tag_left > 0. { 25. } else { 12. };
             if (tx - hx).abs() < extent + 34. && ty + gap > top && ty < bottom + 28. {
                 if top - gap >= 24. {
@@ -1468,16 +1531,28 @@ impl Field {
                 continue;
             }
             let instant = duration <= 0.46 && remaining > 0.;
-            let cold = remaining > 0. && duration > 0.46;
-            let on = hot
+            let active = match (hero, i) {
+                (WindDancer, R) => self.roster.wind.storm.fraction(),
+                (WindDancer, C) => self.roster.wind.tether.fraction(),
+                (WindDancer, Q) => self.roster.wind.guard.fraction(),
+                (WindDancer, SHIFT) => self.roster.wind.jete.fraction(),
+                (WindDancer, JUMP) => self.roster.wind.footwork.haste(),
+                _ => 0.,
+            };
+            let cold = active <= 0. && remaining > 0. && duration > 0.46;
+            let on = active > 0.
+                || hot
                 || (vault && i == JUMP)
                 || (airborne_water && i == E)
                 || vine
                 || pop
                 || instant
                 || i == L && self.combat.held
-                || i == B && self.input.hero.guard_held
-                || i == JUMP && self.input.hero.space_held;
+                || i == B && hero != WindDancer && self.input.hero.guard_held
+                || i == JUMP
+                    && (self.input.hero.space_held
+                        || hero == WindDancer
+                            && r.wind.footwork.turning());
             let edge = if on {
                 SAND
             } else if cold {
@@ -1520,7 +1595,18 @@ impl Field {
             } else {
                 a.charges.get(i).copied().flatten()
             };
-            if let Some(q) = charges {
+            if hero == WindDancer && i == JUMP && !a.basic_jump_only {
+                let wait = r.wind.footwork.dodge_in();
+                let label = if wait > 0. {
+                    format!("{:.0}", wait.ceil())
+                } else {
+                    "EVADE".to_string()
+                };
+                let tint = if wait > 0. { PALE } else { SAND };
+                let w = width(&label, 1.) + 4.;
+                ui.rect(cx - w / 2., row + 1., w, 11., INK);
+                mid(ui, cx, row + 3., 1., tint, &label);
+            } else if let Some(q) = charges {
                 ui.rect(xx + span - 12., row + 1., 10., 11., edge);
                 mid(ui, xx + span - 7., row + 3., 1., INK, &q.to_string());
             }
@@ -1536,7 +1622,7 @@ impl Field {
                     }
                 }
             } else {
-                let fill = if cold {
+                let fill = if active > 0. { active } else if cold {
                     sat(1. - remaining / duration)
                 } else {
                     1.
@@ -1664,10 +1750,10 @@ impl Field {
     }
     pub(crate) fn controls(&self) -> String {
         if self.roster.picking {
-            return "Select a hero    1-9 / N".into();
+            return "Select a hero    1-9 / N / L".into();
         }
         format!(
-            "{}   WASD move   CTRL walk   F1-F6/7-9/N heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
+            "{}   WASD move   CTRL walk   F1-F6/7-9/N/L heroes   ESC menu   V view   F center   MMB pan   Z/X rotate",
             self.roster.hero().name()
         )
     }
@@ -1708,10 +1794,11 @@ fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
 }
 
 #[test]
-fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
+fn eleven_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
     let (_, mut f) = crate::tests::start();
     let mut ui = Ui::default();
-    assert_eq!(HEROES.len(), 10);
+    assert_eq!(HEROES.len(), 11);
+    assert_eq!(WindDancer.shortcut(), "L");
     assert_eq!(Ghoul.shortcut(), "N");
     assert_eq!(Varek.shortcut(), "9");
     assert_eq!(Saya.shortcut(), "8");
@@ -1730,8 +1817,8 @@ fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
             let highlighted = f.roster.cursor;
             let row_y =
                 |i: usize| portraits[i].0[1] + if HEROES[i] == highlighted { 5. } else { 0. };
-            assert!(row_y(0) < row_y(5));
-            for &hero in &HEROES[..5] {
+            assert!(row_y(0) < row_y(6));
+            for &hero in &HEROES[..6] {
                 f.roster.cursor = hero;
                 ui.clear(size);
                 f.picker(
@@ -1741,12 +1828,13 @@ fn ten_portraits_fit_and_select_their_own_hero_in_both_picker_layouts() {
                         ..Default::default()
                     },
                 );
-                assert!(HEROES[5..].contains(&f.roster.cursor));
+                assert!(HEROES[6..].contains(&f.roster.cursor));
             }
             for i in 0..5 {
-                assert_eq!(portraits[i + 5].0[0], portraits[i].0[0]);
+                assert!(portraits[i + 6].0[0] > portraits[i].0[0]);
+                assert!(portraits[i + 6].0[0] < portraits[i + 1].0[0]);
                 assert_eq!(row_y(i), row_y(0));
-                assert_eq!(row_y(i + 5), row_y(5));
+                assert_eq!(row_y(i + 6), row_y(6));
             }
         }
         for (&hero, ([x, y, w, h], offset)) in HEROES.iter().zip(portraits) {

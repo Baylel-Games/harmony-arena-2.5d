@@ -647,6 +647,9 @@ impl<const N: usize> Contest<N> {
                 add((v * 16.).round() as i32 as u32)
             }
             a.response.digest(&mut add);
+            if a.hero == WindDancer {
+                add(a.tempest_brace as u32);
+            }
             if a.hero == Colossus {
                 f.roster.ice.digest(a, &mut add);
             }
@@ -741,6 +744,8 @@ mod switch;
 mod sync;
 pub(crate) use session::Game;
 #[cfg(test)]
+mod air_wave_tests;
+#[cfg(test)]
 mod four_tests;
 #[cfg(test)]
 mod grab_tests;
@@ -754,6 +759,10 @@ mod master_tests;
 mod reach_tests;
 #[cfg(test)]
 mod saya_tests;
+#[cfg(test)]
+mod jete_tests;
+#[cfg(test)]
+mod sphere_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

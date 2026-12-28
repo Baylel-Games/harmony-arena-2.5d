@@ -344,8 +344,12 @@ impl Ward {
             self.spawn(Wave, along(p, d, 26.), d, 0.75)
         }
     }
-    fn contacts(&mut self, c: &mut Combat, e: &mut Effect, p: V, r: f32) {
+    // Returns true if a wind sphere consumed this projectile.
+    fn contacts(&mut self, c: &mut Combat, e: &mut Effect, p: V, r: f32) -> bool {
         for i in 0..self.targets.len() {
+            if matches!(e.kind, Ridge) && c.fire.ground_immune & (1 << i) != 0 {
+                continue;
+            }
             let q = self.targets[i];
             if e.hit & (1 << i) == 0 && len(sub(q, p)) < r + 15. && clear(&self.terrain, p, q, 2.) {
                 e.hit |= 1 << i;
@@ -361,9 +365,15 @@ impl Ward {
                     ),
                     _ => unreachable!(),
                 };
+                if matches!(e.kind, BladeShot { .. } | Wave)
+                    && c.fire.deflections.intercept(i, damage, p)
+                {
+                    return true;
+                }
                 self.hit(c, i, damage, strike)
             }
         }
+        false
     }
 
     // A soft steer toward a visible runner in the original forward cone.
@@ -535,7 +545,7 @@ impl Ward {
                             sat(1. - 3. * a),
                         );
                         if (0.054..0.23).contains(&a) {
-                            self.contacts(c, &mut e, at, tempo::court(103.) * RIDGE_RADIUS_SCALE)
+                            self.contacts(c, &mut e, at, tempo::court(103.) * RIDGE_RADIUS_SCALE);
                         }
                     }
                 }
@@ -634,7 +644,11 @@ impl Ward {
                         }
                         if since >= flight && e.count == 0 {
                             e.count = 1;
-                            self.contacts(c, &mut e, to, tempo::court(130.) * BLADE_RADIUS_SCALE);
+                            if self.contacts(c, &mut e, to, tempo::court(130.) * BLADE_RADIUS_SCALE)
+                            {
+                                self.effects.swap_remove(i);
+                                continue;
+                            }
                             self.scatter(&mut c.fire, to, 3., 14, 101.);
                             c.fire.piece(
                                 self.art.ring,
@@ -689,7 +703,10 @@ impl Ward {
                         o.pitch = -0.68;
                         o.roll = j as f32 * 0.105;
                         c.fire.pieces.push(o);
-                        self.contacts(c, &mut e, q, 17.);
+                        if self.contacts(c, &mut e, q, 17.) {
+                            done = true;
+                            break;
+                        }
                     }
                     self.art.phoenix(&mut c.fire, at, d, u, spread);
                     if done {

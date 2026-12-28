@@ -588,7 +588,7 @@ impl Palette {
 }
 
 /// Many poses have a wide bounding box with only a hand or foot at either
-/// end. If trimming clear margins saves at least 15%, keep one RGBA texel
+/// end. If trimming clear margins saves at least 5%, keep one RGBA texel
 /// per row (first x, count, byte offset LE), then the original indices.
 /// Tiny and dense planes retain the single-index lookup. Transparent holes
 /// *inside* a span continue to refer to the palette's exact clear entry.
@@ -603,10 +603,19 @@ fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>)
     for (y, row) in src[..w*h].chunks_exact(w).enumerate() {
         let Some(first) = row.iter().position(|&i| i != clear) else { continue };
         let last = row.iter().rposition(|&i| i != clear).unwrap() + 1;
-        let [lo, hi] = (dst.len() as u16).to_le_bytes();
-        dst[4*y..4*y+4].copy_from_slice(&[first as u8, (last-first) as u8, lo, hi]);
-        dst.extend_from_slice(&row[first..last]);
-        if dst.len().next_multiple_of(4)*20 > src.len()*17 {
+        // Offsets can share data. Reuse an identical run or a short
+        // common edge without ever referencing the span table itself.
+        let span = &row[first..last];
+        let data = &dst[4*h..];
+        let shared = if data.ends_with(span) {
+            span.len()
+        } else {
+            (1..=span.len().min(8)).rev().find(|&n| data.ends_with(&span[..n])).unwrap_or(0)
+        };
+        let [lo, hi] = ((dst.len() - shared) as u16).to_le_bytes();
+        dst[4*y..4*y+4].copy_from_slice(&[first as u8, span.len() as u8, lo, hi]);
+        dst.extend_from_slice(&span[shared..]);
+        if dst.len().next_multiple_of(4)*20 > src.len()*19 {
             return false;
         }
     }
@@ -615,7 +624,7 @@ fn trim_index_rows(src: &[u8], w: usize, h: usize, clear: u8, dst: &mut Vec<u8>)
 }
 
 /// Packs the slices of every object into the atlas, numbers the blinking lamps and loads the flat sprites.
-fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet) -> Result<Assets, String> {
+fn finish(mut all: Vec<Loaded>, px: Vec<Vec<u8>>, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet) -> Result<Assets, String> {
     // Objects marked indexed share the first row as a lossless RGBA palette.
     // The alpha byte includes the existing lamp and blink codes. Four adjacent
     // pixel indices fit in one RGBA texel. Keep the logical slice size unchanged.
@@ -636,7 +645,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
         for cut in &loaded.cuts {
             if let Some(bank) = loaded.bank {
                 let palette = palettes.get_mut(bank).ok_or("indexed objects need a palette bank from 0 to 15")?;
-                let data = &px[cut.from..][..(cut.w * cut.h * 4) as usize];
+                let data = &px[loaded.def.pack][cut.from..][..(cut.w * cut.h * 4) as usize];
                 let key = (bank, cut.w, cut.h, data);
                 if let Some(&index) = shared.get(&key) {
                     refs_to_cut.push(index);
@@ -699,6 +708,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
             blinks.extend(lamps);
         }
         let mut cuts = cuts.iter();
+        let pack = def.pack;
         for slice in slices_of(&mut def) {
             slice_count += 1;
             if slice.w == 0 {
@@ -717,7 +727,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, dirs: &[&Path], refs: Vec<RefView>,
                 for row in 0..cut.h {
                     let from = cut.from + row as usize * line;
                     let to = (((y + first_rgba + row) * ATLAS_W + x) * 4) as usize;
-                    atlas[to..to + line].copy_from_slice(&px[from..from + line]);
+                    atlas[to..to + line].copy_from_slice(&px[pack][from..from + line]);
                 }
             }
         }
@@ -752,14 +762,17 @@ pub fn load(dir: &Path, sprites: Option<&Path>) -> Result<Assets, String> {
 ///   one, in the same order and by the same rules (`sprites::load_packs`).
 pub fn load_packs(dirs: &[&Path], sprites: Option<&Path>) -> Result<Assets, String> {
     let mut all: Vec<Loaded> = Vec::new();
-    let mut px = Vec::new();
+    // Keep trimmed pixels per pack. Growing a single RGBA buffer for all
+    // packs can double its capacity past the wasm32 allocation limit.
+    let mut px = Vec::with_capacity(dirs.len());
     let mut shared: Option<(Vec<RefView>, [u8; 3])> = None;
     for (n, dir) in dirs.iter().enumerate() {
         // the same folder twice (a game's `--assets` naming a pack it loads anyway) would only clash with itself
         if dirs[..n].contains(dir) {
             return Err(format!("the assets folder {} is named twice: each pack is loaded once", dir.display()));
         }
-        let (manifest, more) = read_pack(dir, n, &mut px)?;
+        px.push(Vec::new());
+        let (manifest, more) = read_pack(dir, n, &mut px[n])?;
         if let Some((refs, _)) = &shared {
             if *refs != manifest.refs {
                 return Err(format!("{} and {} have reference pictures from different views: export both with the same tools/export.js", dirs[0].display(), dir.display()));

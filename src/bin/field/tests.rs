@@ -36,12 +36,22 @@ fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, 
     }
 }
 
-// The full roster now includes all 776 Ghoul poses as well as Varek.
-// Allow 192 MiB for their combined RGBA8 upload. The required adapter
-// dimension stays at 8192, already required by the atlas width.
+// Preserve the original ten-hero upload budget alongside the full roster check.
+const ROSTER_MIB: usize = 192;
+#[test]
+fn original_ten_hero_atlas_budget() {
+    files::mount(PACK).unwrap();
+    let dirs = DIRS.iter().filter(|&&d| d != "assets/wind").map(Path::new).collect::<Vec<_>>();
+    let a = susuki::assets::load_packs(&dirs, None).unwrap();
+    println!("Standard roster atlas {} rows", a.atlas_h);
+    assert!(a.atlas.len() <= ROSTER_MIB * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+}
+
+// Liora adds up to 8 MiB to the shared native and browser atlas
+// without increasing the 8192 texture dimension required by the game.
 pub(super) fn check_atlas_budget(a: &Assets) {
     assert_eq!(a.atlas.len(), (a.atlas_h * susuki::assets::ATLAS_W * 4) as usize);
-    assert!(a.atlas.len() <= 192 * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+    assert!(a.atlas.len() <= (ROSTER_MIB + 8) * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
     assert!(a.atlas_h <= susuki::assets::ATLAS_W);
 }
 

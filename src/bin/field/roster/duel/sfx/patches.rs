@@ -23,6 +23,16 @@ macro_rules! cues {
 }
 
 cues! {
+    // Liora. Short cloth and air transients leave room for the next beat.
+    WandFlick 310 { [WindBlade] 47 171 0; [LightAir] 34 173 26; }
+    RoseCrescent 880 { [SteelSweep,ClothSurge] 39 140 0; [WindBlade] 63 113 170; }
+    WindLink 680 { [Cord] 41 129 0; [Pluck] 39 164 35; [Shimmer] 33 159 82; }
+    WindSphere 1170 { [Halo] 42 137 0; [LightAir] 54 94 10; }
+    Updraft 810 { [LightAir] 45 135 0; [Soar] 53 103 125; }
+    Tempest 2200 { [Pull] 36 132 0; [WindBlade] 57 79 332; [Soar] 42 78 520; }
+    Jete 790 { [HeelSoft] 38 129 0; [Soar] 44 126 25; [Shimmer] 24 154 159; }
+    Pirouette 361 { [ClothSurge] 40 153 0; [LightAir] 43 169 47; }
+
     // Master Ghoul. Keep the low voice and delayed impacts from the
     // original cast, with a different close-up attack on each take.
     RakeLeft 630 { [Hook,Fist,Glove] 48 137 0; [ClothSurge,Scuff] 23 106 11; }

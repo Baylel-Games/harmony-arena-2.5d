@@ -49,6 +49,7 @@ pub(super) struct Room {
     pub siege: bool,
     pub offline: bool,
     pub await_start: bool,
+    pub wind_trial: bool,
     pub start_choice: Option<StartChoice>,
     pub invite: Option<String>,
     pub note: &'static str,
@@ -66,6 +67,7 @@ impl Room {
             siege: false,
             offline: false,
             await_start: false,
+            wind_trial: false,
             start_choice: None,
             invite: None,
             note: if side == 0 {
@@ -188,7 +190,7 @@ impl Game {
     pub(super) fn bot_scene(stage: &str) -> bool {
         matches!(
             stage,
-            "colossus-bot" | "saya-bot" | "saya-gates" | "varek-bot" | "varek-gates" | "ghoul-bot" | "ghoul-gates"
+            "colossus-bot" | "saya-bot" | "saya-gates" | "varek-bot" | "varek-gates" | "ghoul-bot" | "ghoul-gates" | "liora-bot" | "liora-gates"
         )
     }
 
@@ -206,10 +208,11 @@ impl Game {
         #[cfg(target_arch = "wasm32")]
         let stage = args.scene.as_deref().unwrap_or_default();
         let siege = stage == "siege" || stage.starts_with("siege-");
-        let twin = siege || matches!(stage, "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates");
+        let twin = siege || matches!(stage, "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates" | "liora-gates");
         let team_hero = match stage {
             "siege-3v3" => Some(Scorch),
             "siege-3v3-ghoul" => Some(Ghoul),
+            "siege-3v3-liora" => Some(WindDancer),
             _ => None,
         };
         let preview = ((Self::bot_scene(stage) || team_hero.is_some()) && (args.bench || args.script))
@@ -295,6 +298,15 @@ impl Game {
             game.room.as_mut().unwrap().await_start = !preview;
         } else if stage == "starboy" && args.scene.is_none() {
             game.solo.select(scene, assets, StarBoy, true);
+        } else if stage == "wind-duel" {
+            let mut room = Room::new(WindDancer, 0);
+            room.wind_trial = true;
+            room.offline = true;
+            game.room = Some(room);
+            game.enter(scene, assets, StarBoy).map_err(str::to_string)?;
+            let m = game.battle.as_mut().unwrap();
+            m.confirmed.phase = Phase::Live(LIMIT);
+            m.view.phase = m.confirmed.phase;
         } else if args.scene.as_deref() == Some("trailer") {
             game.size = [args.size.0 as f32, args.size.1 as f32];
             game.saved = Some(Box::new(std::mem::replace(scene, meadow::arena().scene)));
@@ -454,7 +466,7 @@ impl Game {
     pub(in crate::roster) fn rival(hero: Hero) -> Hero {
         match hero {
             Scorch | Abaraku | Bekonto => Colossus,
-            Kumbaba => StarBoy,
+            Kumbaba | WindDancer => StarBoy,
             Colossus | StarBoy | Elder | Saya | Varek | Ghoul => Scorch,
         }
     }
@@ -555,6 +567,32 @@ impl Game {
             self.six = Some(m);
             result
         } else if let Some(mut m) = self.battle.take() {
+            if self.room.as_ref().is_some_and(|r| r.wind_trial) {
+                self.gather(&m, k, angle);
+                if k.hero.reset {
+                    self.reset_practice(&mut m);
+                }
+                self.elapsed = (self.elapsed + dt * 60.).min(7.);
+                while self.elapsed + 1e-5 >= 1. {
+                    if matches!(m.view.phase, Phase::Finish(1, _)) {
+                        self.reset_practice(&mut m);
+                        break;
+                    }
+                    if m.view.frame == 0 && self.input.mv == [0, 0]
+                        && self.input.buttons & (TAP_MASK | 0x700) == 0
+                    {
+                        self.elapsed = 0.;
+                        break;
+                    }
+                    let bot = sparring_star(&m.view);
+                    m.view.step(&mut m.boards, assets, [self.input, bot]);
+                    self.input = self.input.hold();
+                    self.elapsed -= 1.;
+                }
+                self.draw_match(&mut m, scene, assets, angle);
+                self.battle = Some(m);
+                return Ok(());
+            }
             if self.room.as_ref().is_some_and(|r| r.await_start) {
                 if k.hero.spar {
                     let current = m.view.players[1].roster.hero();
@@ -580,6 +618,13 @@ impl Game {
             self.lobby_keys(k);
             Ok(())
         }
+    }
+    fn reset_practice(&mut self, m: &mut Match) {
+        m.view.clone_from(&m.confirmed);
+        self.input = Command::default();
+        self.elapsed = 0.;
+        self.free_camera = Default::default();
+        self.audio = sfx::Bus::default();
     }
     fn group_frame<const N: usize>(
         &mut self,
@@ -874,6 +919,30 @@ impl Game {
         self.weather.apply(scene, m.view.frame as f32 / 60.);
     }
 }
+// Local arena sparring. Use Star Boy's actual inputs, including his
+// movement penalty while firing, Flicker charges and cannon windup.
+fn sparring_star(duel: &Duel) -> Command {
+    let t = duel.frame;
+    let p = duel.players[1].position;
+    let q = duel.players[0].position;
+    let gap = dist(p, q);
+    let aim = towards(p, q);
+    let strafe = if (t / 104).is_multiple_of(2) { 1. } else { -1. };
+    let radial = ((gap - 355.) / 90.).clamp(-1.6, 1.6);
+    let edge = sub(HOME, p).map(|x| x.signum() * sat((x.abs() - 540.) / 110.) * 3.);
+    let mut k = Keys::default();
+    k.mv = dir(add(offset(mul(aim, radial), side(aim), strafe), edge));
+    if gap < 170. && t.is_multiple_of(39) {
+        k.hero.dash = true;
+    } else if (134..191).contains(&(t % 310)) {
+        k.hero.guard_held = true;
+    } else if t > 26 && gap < 740. {
+        k.hero.attack_held = true;
+        k.skills[1] = t % 720 == 285;
+    }
+    Command::from_keys(&k, 0., Some(aim), Some(q), true)
+}
+
 impl sfx::Bus {
     fn match_sound<const N: usize>(
         &mut self,
@@ -1079,6 +1148,7 @@ impl Play for Game {
             if self.solo.hero == 0 && self.solo.roster.picking {
                 if k.hero.harmony {
                     self.twin = !self.twin;
+                    self.solo.roster.queued = None;
                     return;
                 }
                 if self.opponent().is_some() && k.hero.selector {
@@ -1951,7 +2021,7 @@ mod menu_tests {
             [480., 350., 252.],
             [414., 736., 352.],
             [586., 320., 241.],
-            [800., 450., 333.],
+            [800., 450., 301.],
             [1920., 1080., 674.],
         ] {
             for twin in [false, true] {
@@ -2036,7 +2106,7 @@ mod menu_tests {
         let mut k = Keys::default();
         k.hero.spar = true;
         for rival in [
-            Bekonto, StarBoy, Elder, Saya, Varek, Ghoul, Kumbaba, Scorch, Abaraku, Colossus,
+            Bekonto, StarBoy, Elder, Saya, Varek, Ghoul, WindDancer, Kumbaba, Scorch, Abaraku, Colossus,
         ] {
             g.update(&mut scene, art(), &k, 0., 1. / 60.);
             assert_eq!(g.bot_hero, rival);
@@ -3050,6 +3120,126 @@ mod menu_tests {
                 );
             }
         }
+    }
+    #[test]
+    fn tempest_brace_against_the_practice_bots_charged_cannon() {
+        // The bot charges at frame 134, releases at 191 and fires after
+        // its windup. Both Q timings still have a visible sphere at impact.
+        for (press, braced) in [(165, false), (193, true)] {
+            let (mut d, mut boards) = Duel::new(art(), [WindDancer, StarBoy]).unwrap();
+            d.phase = Phase::Live(LIMIT);
+            // Isolate the interrupt from kiting and the opening volley. Keep
+            // the muzzle in range even as Tempest pushes Star Boy back.
+            d.stage([add(HOME, [-90., 0.]), add(HOME, [90., 0.])]);
+            d.frame = 134;
+            let mut hit = false;
+            for frame in 134..225 {
+                let mut bot = sparring_star(&d);
+                bot.mv = [0, 0];
+                let mut k = Keys::default();
+                k.secondary = frame == 134;
+                k.skills[0] = frame == press;
+                let from = d.players[0].position;
+                let to = d.players[1].position;
+                let cmd = Command::from_keys(&k, 0., Some(towards(from, to)), Some(to), true);
+                let old_hp = d.players[0].roster.a.hp;
+                d.step(&mut boards, art(), [cmd, bot]);
+                let caster = &d.players[0].roster;
+                if old_hp - caster.a.hp > 30. {
+                    assert_eq!(old_hp - caster.a.hp, 41.);
+                    assert_eq!(caster.tumbling(), !braced);
+                    assert_eq!(caster.wind.storm.fraction() > 0., braced);
+                    assert_eq!(caster.a.last == "BRACED", braced);
+                    hit = true;
+                }
+            }
+            assert!(hit);
+            assert_eq!(d.players[0].action_counts()[Q], 1);
+            assert_eq!(d.players[0].action_counts()[R], 1);
+            assert_eq!(d.players[0].roster.wind.storm.fraction() > 0., braced);
+        }
+    }
+
+    #[test]
+    fn tempest_practice_waits_for_input_kites_fires_and_resets() {
+        let mut args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+        args.scene = Some("wind-duel".into());
+        let (mut scene, f) = start();
+        let mut game = Game::new(f, art(), &args, &mut scene).unwrap();
+        let mut ui = Ui::default();
+        ui.clear([900., 530.]);
+        game.battle_ui(&mut ui, &UiInput::default());
+        let tick = |game: &mut Game, scene: &mut Scene, k: Keys| {
+            game.update(scene, art(), &k, 0., 1. / 60.);
+        };
+        tick(&mut game, &mut scene, Keys::default());
+        let m = game.battle.as_ref().unwrap();
+        assert_eq!(m.view.frame, 0);
+        let spawn = m.view.players[1].position;
+        tick(
+            &mut game,
+            &mut scene,
+            Keys {
+                secondary: true,
+                ..Default::default()
+            },
+        );
+        for _ in 0..120 {
+            tick(&mut game, &mut scene, Keys::default());
+        }
+        let m = game.battle.as_ref().unwrap();
+        assert_eq!(m.view.players[0].action_counts()[R], 1);
+        assert!(m.view.players[1].action_counts()[L] > 0);
+        assert!(dist(spawn, m.view.players[1].position) > 40.);
+        assert!(m.view.players[1].roster.a.hp < StarBoy.hp());
+        let mut k = Keys::default();
+        k.hero.reset = true;
+        tick(&mut game, &mut scene, k);
+        let d = &game.battle.as_ref().unwrap().view;
+        assert_eq!(d.frame, 0);
+        assert_eq!(d.players[1].position, spawn);
+        assert_eq!(d.players[1].roster.a.hp, StarBoy.hp());
+        assert!(d.players[0].roster.a.ready(R));
+    }
+
+    #[test]
+    fn liora_launches_into_practice_arena_and_both_twin_gates_sizes() {
+        for stage in ["liora", "liora-bot", "liora-gates", "siege-3v3-liora"] {
+            let args = app::parse_with(
+                DIRS,
+                ["--scene", stage].into_iter().map(String::from),
+                HELP,
+            ).unwrap();
+            let (mut scene, field) = setup(art(), &args).unwrap();
+            let game = Game::new(field, art(), &args, &mut scene).unwrap();
+            if stage == "liora" {
+                assert_eq!(game.solo.roster.hero(), WindDancer);
+                assert!(!game.solo.roster.picking);
+            } else if stage == "siege-3v3-liora" {
+                let view = &game.six.as_ref().unwrap().view;
+                assert!(view.siege.is_some());
+                assert_eq!(view.players[0].roster.hero(), WindDancer);
+            } else {
+                let view = &game.battle.as_ref().unwrap().view;
+                assert_eq!(view.players[0].roster.hero(), WindDancer);
+                assert_eq!(view.siege.is_some(), stage == "liora-gates");
+            }
+        }
+    }
+
+    #[test]
+    fn liora_shortcut_opens_practice_and_keeps_her_selected() {
+        let (mut g, mut scene) = start_game();
+        let mut keys = Keys::default();
+        keys.hero.choose = 11;
+        g.update(&mut scene, art(), &keys, 0., 1. / 60.);
+        assert_eq!(g.solo.roster.hero(), WindDancer);
+        assert!(g.room.is_none() && g.battle.is_none());
+        assert_eq!(g.solo.action_counts(), [0; 8]);
+        let mut menu = Keys::default();
+        menu.hero.selector = true;
+        g.update(&mut scene, art(), &menu, 0., 1. / 60.);
+        assert_eq!(g.solo.roster.cursor, WindDancer);
     }
     #[test]
     fn menu_actions_and_skipping_a_cinematic_never_open_a_room() {

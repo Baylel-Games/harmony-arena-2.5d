@@ -557,6 +557,7 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
         (Hero::Saya, "saya-idle"),
         (Hero::Varek, "varek-idle"),
         (Hero::Ghoul, "gh-idle"),
+        (Hero::WindDancer, "wind-idle"),
         (Hero::Kumbaba, "kum-idle"),
     ];
     for (expected, idle) in order {

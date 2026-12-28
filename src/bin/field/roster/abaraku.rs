@@ -273,6 +273,7 @@ impl Shadow {
             18. * (1. + over * 0.6),
             700. * (2. + 0.35 * over),
             LILAC,
+            true,
         );
         a.fx.shock(v.p, r, VOID, 0.29);
         a.fx.shock(v.p, r, LILAC, 0.17);
@@ -359,7 +360,7 @@ impl Shadow {
             }
         }
         for i in 0..a.foes.len() {
-            if a.foes[i].structure {
+            if a.foes[i].structure || a.foes[i].ground_immune {
                 continue;
             }
             let p = a.foes[i].p;

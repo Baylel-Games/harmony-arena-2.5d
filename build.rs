@@ -61,6 +61,7 @@ fn main() {
             "assets/grove",
             "assets/varek",
             "assets/ghoul",
+            "assets/wind",
         ],
     );
 }

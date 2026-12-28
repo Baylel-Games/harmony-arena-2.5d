@@ -38,6 +38,7 @@ impl Permafrost {
         for i in 0..a.foes.len() {
             let t = &a.foes[i];
             if t.p == duel::ABSENT
+                || t.ground_immune
                 || t.z > FIST_HEIGHT
                 || dist(t.p, self.mark) > HIT_RADIUS
                 || !a.clear(self.mark, t.p)

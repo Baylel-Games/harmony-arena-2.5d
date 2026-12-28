@@ -1,0 +1,3187 @@
+{
+ "refs": [
+  {
+   "turn": 35,
+   "t": 1.3
+  },
+  {
+   "turn": 200,
+   "t": 2.7
+  },
+  {
+   "turn": 0,
+   "t": 0
+  }
+ ],
+ "background": [
+  26,
+  31,
+  39
+ ],
+ "objects": [
+  {
+   "id": "wind-idle",
+   "w": 104,
+   "h": 88,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.875,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-idle-0.png",
+      "sheets/wind-idle-1.png",
+      "sheets/wind-idle-2.png",
+      "sheets/wind-idle-3.png",
+      "sheets/wind-idle-4.png",
+      "sheets/wind-idle-5.png",
+      "sheets/wind-idle-6.png",
+      "sheets/wind-idle-7.png",
+      "sheets/wind-idle-8.png",
+      "sheets/wind-idle-9.png",
+      "sheets/wind-idle-10.png",
+      "sheets/wind-idle-11.png",
+      "sheets/wind-idle-12.png",
+      "sheets/wind-idle-13.png",
+      "sheets/wind-idle-14.png",
+      "sheets/wind-idle-15.png",
+      "sheets/wind-idle-16.png",
+      "sheets/wind-idle-17.png",
+      "sheets/wind-idle-18.png",
+      "sheets/wind-idle-19.png",
+      "sheets/wind-idle-20.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-walk",
+   "w": 86,
+   "h": 96,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-walk-0.png",
+      "sheets/wind-walk-1.png",
+      "sheets/wind-walk-2.png",
+      "sheets/wind-walk-3.png",
+      "sheets/wind-walk-4.png",
+      "sheets/wind-walk-5.png",
+      "sheets/wind-walk-6.png",
+      "sheets/wind-walk-7.png",
+      "sheets/wind-walk-8.png",
+      "sheets/wind-walk-9.png",
+      "sheets/wind-walk-10.png",
+      "sheets/wind-walk-11.png",
+      "sheets/wind-walk-12.png",
+      "sheets/wind-walk-13.png",
+      "sheets/wind-walk-14.png",
+      "sheets/wind-walk-15.png",
+      "sheets/wind-walk-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-walk-feet",
+   "w": 72,
+   "h": 96,
+   "count": 30,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-walk-feet-0.png",
+      "sheets/wind-walk-feet-1.png",
+      "sheets/wind-walk-feet-2.png",
+      "sheets/wind-walk-feet-3.png",
+      "sheets/wind-walk-feet-4.png",
+      "sheets/wind-walk-feet-5.png",
+      "sheets/wind-walk-feet-6.png",
+      "sheets/wind-walk-feet-7.png",
+      "sheets/wind-walk-feet-8.png",
+      "sheets/wind-walk-feet-9.png",
+      "sheets/wind-walk-feet-10.png",
+      "sheets/wind-walk-feet-11.png",
+      "sheets/wind-walk-feet-12.png",
+      "sheets/wind-walk-feet-13.png",
+      "sheets/wind-walk-feet-14.png",
+      "sheets/wind-walk-feet-15.png",
+      "sheets/wind-walk-feet-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-run",
+   "w": 86,
+   "h": 102,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-run-0.png",
+      "sheets/wind-run-1.png",
+      "sheets/wind-run-2.png",
+      "sheets/wind-run-3.png",
+      "sheets/wind-run-4.png",
+      "sheets/wind-run-5.png",
+      "sheets/wind-run-6.png",
+      "sheets/wind-run-7.png",
+      "sheets/wind-run-8.png",
+      "sheets/wind-run-9.png",
+      "sheets/wind-run-10.png",
+      "sheets/wind-run-11.png",
+      "sheets/wind-run-12.png",
+      "sheets/wind-run-13.png",
+      "sheets/wind-run-14.png",
+      "sheets/wind-run-15.png",
+      "sheets/wind-run-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-run-feet",
+   "w": 74,
+   "h": 102,
+   "count": 31,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-run-feet-0.png",
+      "sheets/wind-run-feet-1.png",
+      "sheets/wind-run-feet-2.png",
+      "sheets/wind-run-feet-3.png",
+      "sheets/wind-run-feet-4.png",
+      "sheets/wind-run-feet-5.png",
+      "sheets/wind-run-feet-6.png",
+      "sheets/wind-run-feet-7.png",
+      "sheets/wind-run-feet-8.png",
+      "sheets/wind-run-feet-9.png",
+      "sheets/wind-run-feet-10.png",
+      "sheets/wind-run-feet-11.png",
+      "sheets/wind-run-feet-12.png",
+      "sheets/wind-run-feet-13.png",
+      "sheets/wind-run-feet-14.png",
+      "sheets/wind-run-feet-15.png",
+      "sheets/wind-run-feet-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-forehand",
+   "w": 122,
+   "h": 128,
+   "count": 62,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-forehand-0.png",
+      "sheets/wind-forehand-1.png",
+      "sheets/wind-forehand-2.png",
+      "sheets/wind-forehand-3.png",
+      "sheets/wind-forehand-4.png",
+      "sheets/wind-forehand-5.png",
+      "sheets/wind-forehand-6.png",
+      "sheets/wind-forehand-7.png",
+      "sheets/wind-forehand-8.png",
+      "sheets/wind-forehand-9.png",
+      "sheets/wind-forehand-10.png",
+      "sheets/wind-forehand-11.png",
+      "sheets/wind-forehand-12.png",
+      "sheets/wind-forehand-13.png",
+      "sheets/wind-forehand-14.png",
+      "sheets/wind-forehand-15.png",
+      "sheets/wind-forehand-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-forehand-upper",
+   "w": 122,
+   "h": 128,
+   "count": 62,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-forehand-upper-0.png",
+      "sheets/wind-forehand-upper-1.png",
+      "sheets/wind-forehand-upper-2.png",
+      "sheets/wind-forehand-upper-3.png",
+      "sheets/wind-forehand-upper-4.png",
+      "sheets/wind-forehand-upper-5.png",
+      "sheets/wind-forehand-upper-6.png",
+      "sheets/wind-forehand-upper-7.png",
+      "sheets/wind-forehand-upper-8.png",
+      "sheets/wind-forehand-upper-9.png",
+      "sheets/wind-forehand-upper-10.png",
+      "sheets/wind-forehand-upper-11.png",
+      "sheets/wind-forehand-upper-12.png",
+      "sheets/wind-forehand-upper-13.png",
+      "sheets/wind-forehand-upper-14.png",
+      "sheets/wind-forehand-upper-15.png",
+      "sheets/wind-forehand-upper-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-backhand",
+   "w": 120,
+   "h": 122,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-backhand-0.png",
+      "sheets/wind-backhand-1.png",
+      "sheets/wind-backhand-2.png",
+      "sheets/wind-backhand-3.png",
+      "sheets/wind-backhand-4.png",
+      "sheets/wind-backhand-5.png",
+      "sheets/wind-backhand-6.png",
+      "sheets/wind-backhand-7.png",
+      "sheets/wind-backhand-8.png",
+      "sheets/wind-backhand-9.png",
+      "sheets/wind-backhand-10.png",
+      "sheets/wind-backhand-11.png",
+      "sheets/wind-backhand-12.png",
+      "sheets/wind-backhand-13.png",
+      "sheets/wind-backhand-14.png",
+      "sheets/wind-backhand-15.png",
+      "sheets/wind-backhand-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-backhand-upper",
+   "w": 120,
+   "h": 122,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-backhand-upper-0.png",
+      "sheets/wind-backhand-upper-1.png",
+      "sheets/wind-backhand-upper-2.png",
+      "sheets/wind-backhand-upper-3.png",
+      "sheets/wind-backhand-upper-4.png",
+      "sheets/wind-backhand-upper-5.png",
+      "sheets/wind-backhand-upper-6.png",
+      "sheets/wind-backhand-upper-7.png",
+      "sheets/wind-backhand-upper-8.png",
+      "sheets/wind-backhand-upper-9.png",
+      "sheets/wind-backhand-upper-10.png",
+      "sheets/wind-backhand-upper-11.png",
+      "sheets/wind-backhand-upper-12.png",
+      "sheets/wind-backhand-upper-13.png",
+      "sheets/wind-backhand-upper-14.png",
+      "sheets/wind-backhand-upper-15.png",
+      "sheets/wind-backhand-upper-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-downstroke",
+   "w": 76,
+   "h": 126,
+   "count": 78,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-downstroke-0.png",
+      "sheets/wind-downstroke-1.png",
+      "sheets/wind-downstroke-2.png",
+      "sheets/wind-downstroke-3.png",
+      "sheets/wind-downstroke-4.png",
+      "sheets/wind-downstroke-5.png",
+      "sheets/wind-downstroke-6.png",
+      "sheets/wind-downstroke-7.png",
+      "sheets/wind-downstroke-8.png",
+      "sheets/wind-downstroke-9.png",
+      "sheets/wind-downstroke-10.png",
+      "sheets/wind-downstroke-11.png",
+      "sheets/wind-downstroke-12.png",
+      "sheets/wind-downstroke-13.png",
+      "sheets/wind-downstroke-14.png",
+      "sheets/wind-downstroke-15.png",
+      "sheets/wind-downstroke-16.png",
+      "sheets/wind-downstroke-17.png",
+      "sheets/wind-downstroke-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-downstroke-upper",
+   "w": 76,
+   "h": 126,
+   "count": 78,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-downstroke-upper-0.png",
+      "sheets/wind-downstroke-upper-1.png",
+      "sheets/wind-downstroke-upper-2.png",
+      "sheets/wind-downstroke-upper-3.png",
+      "sheets/wind-downstroke-upper-4.png",
+      "sheets/wind-downstroke-upper-5.png",
+      "sheets/wind-downstroke-upper-6.png",
+      "sheets/wind-downstroke-upper-7.png",
+      "sheets/wind-downstroke-upper-8.png",
+      "sheets/wind-downstroke-upper-9.png",
+      "sheets/wind-downstroke-upper-10.png",
+      "sheets/wind-downstroke-upper-11.png",
+      "sheets/wind-downstroke-upper-12.png",
+      "sheets/wind-downstroke-upper-13.png",
+      "sheets/wind-downstroke-upper-14.png",
+      "sheets/wind-downstroke-upper-15.png",
+      "sheets/wind-downstroke-upper-16.png",
+      "sheets/wind-downstroke-upper-17.png",
+      "sheets/wind-downstroke-upper-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-upswing",
+   "w": 104,
+   "h": 124,
+   "count": 72,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-upswing-0.png",
+      "sheets/wind-upswing-1.png",
+      "sheets/wind-upswing-2.png",
+      "sheets/wind-upswing-3.png",
+      "sheets/wind-upswing-4.png",
+      "sheets/wind-upswing-5.png",
+      "sheets/wind-upswing-6.png",
+      "sheets/wind-upswing-7.png",
+      "sheets/wind-upswing-8.png",
+      "sheets/wind-upswing-9.png",
+      "sheets/wind-upswing-10.png",
+      "sheets/wind-upswing-11.png",
+      "sheets/wind-upswing-12.png",
+      "sheets/wind-upswing-13.png",
+      "sheets/wind-upswing-14.png",
+      "sheets/wind-upswing-15.png",
+      "sheets/wind-upswing-16.png",
+      "sheets/wind-upswing-17.png",
+      "sheets/wind-upswing-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-upswing-upper",
+   "w": 104,
+   "h": 124,
+   "count": 72,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-upswing-upper-0.png",
+      "sheets/wind-upswing-upper-1.png",
+      "sheets/wind-upswing-upper-2.png",
+      "sheets/wind-upswing-upper-3.png",
+      "sheets/wind-upswing-upper-4.png",
+      "sheets/wind-upswing-upper-5.png",
+      "sheets/wind-upswing-upper-6.png",
+      "sheets/wind-upswing-upper-7.png",
+      "sheets/wind-upswing-upper-8.png",
+      "sheets/wind-upswing-upper-9.png",
+      "sheets/wind-upswing-upper-10.png",
+      "sheets/wind-upswing-upper-11.png",
+      "sheets/wind-upswing-upper-12.png",
+      "sheets/wind-upswing-upper-13.png",
+      "sheets/wind-upswing-upper-14.png",
+      "sheets/wind-upswing-upper-15.png",
+      "sheets/wind-upswing-upper-16.png",
+      "sheets/wind-upswing-upper-17.png",
+      "sheets/wind-upswing-upper-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-forehand-rest",
+   "w": 104,
+   "h": 114,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-forehand-rest-0.png",
+      "sheets/wind-forehand-rest-1.png",
+      "sheets/wind-forehand-rest-2.png",
+      "sheets/wind-forehand-rest-3.png",
+      "sheets/wind-forehand-rest-4.png",
+      "sheets/wind-forehand-rest-5.png",
+      "sheets/wind-forehand-rest-6.png",
+      "sheets/wind-forehand-rest-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-forehand-rest-upper",
+   "w": 104,
+   "h": 114,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-forehand-rest-upper-0.png",
+      "sheets/wind-forehand-rest-upper-1.png",
+      "sheets/wind-forehand-rest-upper-2.png",
+      "sheets/wind-forehand-rest-upper-3.png",
+      "sheets/wind-forehand-rest-upper-4.png",
+      "sheets/wind-forehand-rest-upper-5.png",
+      "sheets/wind-forehand-rest-upper-6.png",
+      "sheets/wind-forehand-rest-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-backhand-rest",
+   "w": 104,
+   "h": 102,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-backhand-rest-0.png",
+      "sheets/wind-backhand-rest-1.png",
+      "sheets/wind-backhand-rest-2.png",
+      "sheets/wind-backhand-rest-3.png",
+      "sheets/wind-backhand-rest-4.png",
+      "sheets/wind-backhand-rest-5.png",
+      "sheets/wind-backhand-rest-6.png",
+      "sheets/wind-backhand-rest-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-backhand-rest-upper",
+   "w": 104,
+   "h": 102,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-backhand-rest-upper-0.png",
+      "sheets/wind-backhand-rest-upper-1.png",
+      "sheets/wind-backhand-rest-upper-2.png",
+      "sheets/wind-backhand-rest-upper-3.png",
+      "sheets/wind-backhand-rest-upper-4.png",
+      "sheets/wind-backhand-rest-upper-5.png",
+      "sheets/wind-backhand-rest-upper-6.png",
+      "sheets/wind-backhand-rest-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-downstroke-rest",
+   "w": 104,
+   "h": 116,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-downstroke-rest-0.png",
+      "sheets/wind-downstroke-rest-1.png",
+      "sheets/wind-downstroke-rest-2.png",
+      "sheets/wind-downstroke-rest-3.png",
+      "sheets/wind-downstroke-rest-4.png",
+      "sheets/wind-downstroke-rest-5.png",
+      "sheets/wind-downstroke-rest-6.png",
+      "sheets/wind-downstroke-rest-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-downstroke-rest-upper",
+   "w": 104,
+   "h": 116,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-downstroke-rest-upper-0.png",
+      "sheets/wind-downstroke-rest-upper-1.png",
+      "sheets/wind-downstroke-rest-upper-2.png",
+      "sheets/wind-downstroke-rest-upper-3.png",
+      "sheets/wind-downstroke-rest-upper-4.png",
+      "sheets/wind-downstroke-rest-upper-5.png",
+      "sheets/wind-downstroke-rest-upper-6.png",
+      "sheets/wind-downstroke-rest-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw",
+   "w": 104,
+   "h": 122,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-0.png",
+      "sheets/wind-draw-1.png",
+      "sheets/wind-draw-2.png",
+      "sheets/wind-draw-3.png",
+      "sheets/wind-draw-4.png",
+      "sheets/wind-draw-5.png",
+      "sheets/wind-draw-6.png",
+      "sheets/wind-draw-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-upper",
+   "w": 104,
+   "h": 122,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-upper-0.png",
+      "sheets/wind-draw-upper-1.png",
+      "sheets/wind-draw-upper-2.png",
+      "sheets/wind-draw-upper-3.png",
+      "sheets/wind-draw-upper-4.png",
+      "sheets/wind-draw-upper-5.png",
+      "sheets/wind-draw-upper-6.png",
+      "sheets/wind-draw-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-cross",
+   "w": 96,
+   "h": 104,
+   "count": 58,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-cross-0.png",
+      "sheets/wind-draw-cross-1.png",
+      "sheets/wind-draw-cross-2.png",
+      "sheets/wind-draw-cross-3.png",
+      "sheets/wind-draw-cross-4.png",
+      "sheets/wind-draw-cross-5.png",
+      "sheets/wind-draw-cross-6.png",
+      "sheets/wind-draw-cross-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-cross-upper",
+   "w": 96,
+   "h": 70,
+   "count": 58,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-cross-upper-0.png",
+      "sheets/wind-draw-cross-upper-1.png",
+      "sheets/wind-draw-cross-upper-2.png",
+      "sheets/wind-draw-cross-upper-3.png",
+      "sheets/wind-draw-cross-upper-4.png",
+      "sheets/wind-draw-cross-upper-5.png",
+      "sheets/wind-draw-cross-upper-6.png",
+      "sheets/wind-draw-cross-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-high",
+   "w": 96,
+   "h": 104,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-high-0.png",
+      "sheets/wind-draw-high-1.png",
+      "sheets/wind-draw-high-2.png",
+      "sheets/wind-draw-high-3.png",
+      "sheets/wind-draw-high-4.png",
+      "sheets/wind-draw-high-5.png",
+      "sheets/wind-draw-high-6.png",
+      "sheets/wind-draw-high-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-high-upper",
+   "w": 96,
+   "h": 100,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-high-upper-0.png",
+      "sheets/wind-draw-high-upper-1.png",
+      "sheets/wind-draw-high-upper-2.png",
+      "sheets/wind-draw-high-upper-3.png",
+      "sheets/wind-draw-high-upper-4.png",
+      "sheets/wind-draw-high-upper-5.png",
+      "sheets/wind-draw-high-upper-6.png",
+      "sheets/wind-draw-high-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-low",
+   "w": 98,
+   "h": 104,
+   "count": 56,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-low-0.png",
+      "sheets/wind-draw-low-1.png",
+      "sheets/wind-draw-low-2.png",
+      "sheets/wind-draw-low-3.png",
+      "sheets/wind-draw-low-4.png",
+      "sheets/wind-draw-low-5.png",
+      "sheets/wind-draw-low-6.png",
+      "sheets/wind-draw-low-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-draw-low-upper",
+   "w": 98,
+   "h": 86,
+   "count": 56,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-draw-low-upper-0.png",
+      "sheets/wind-draw-low-upper-1.png",
+      "sheets/wind-draw-low-upper-2.png",
+      "sheets/wind-draw-low-upper-3.png",
+      "sheets/wind-draw-low-upper-4.png",
+      "sheets/wind-draw-low-upper-5.png",
+      "sheets/wind-draw-low-upper-6.png",
+      "sheets/wind-draw-low-upper-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-gather",
+   "w": 98,
+   "h": 112,
+   "count": 56,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5416666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-gather-0.png",
+      "sheets/wind-gather-1.png",
+      "sheets/wind-gather-2.png",
+      "sheets/wind-gather-3.png",
+      "sheets/wind-gather-4.png",
+      "sheets/wind-gather-5.png",
+      "sheets/wind-gather-6.png",
+      "sheets/wind-gather-7.png",
+      "sheets/wind-gather-8.png",
+      "sheets/wind-gather-9.png",
+      "sheets/wind-gather-10.png",
+      "sheets/wind-gather-11.png",
+      "sheets/wind-gather-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-gather-upper",
+   "w": 98,
+   "h": 62,
+   "count": 56,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5416666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-gather-upper-0.png",
+      "sheets/wind-gather-upper-1.png",
+      "sheets/wind-gather-upper-2.png",
+      "sheets/wind-gather-upper-3.png",
+      "sheets/wind-gather-upper-4.png",
+      "sheets/wind-gather-upper-5.png",
+      "sheets/wind-gather-upper-6.png",
+      "sheets/wind-gather-upper-7.png",
+      "sheets/wind-gather-upper-8.png",
+      "sheets/wind-gather-upper-9.png",
+      "sheets/wind-gather-upper-10.png",
+      "sheets/wind-gather-upper-11.png",
+      "sheets/wind-gather-upper-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-cleave",
+   "w": 122,
+   "h": 130,
+   "count": 69,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-cleave-0.png",
+      "sheets/wind-cleave-1.png",
+      "sheets/wind-cleave-2.png",
+      "sheets/wind-cleave-3.png",
+      "sheets/wind-cleave-4.png",
+      "sheets/wind-cleave-5.png",
+      "sheets/wind-cleave-6.png",
+      "sheets/wind-cleave-7.png",
+      "sheets/wind-cleave-8.png",
+      "sheets/wind-cleave-9.png",
+      "sheets/wind-cleave-10.png",
+      "sheets/wind-cleave-11.png",
+      "sheets/wind-cleave-12.png",
+      "sheets/wind-cleave-13.png",
+      "sheets/wind-cleave-14.png",
+      "sheets/wind-cleave-15.png",
+      "sheets/wind-cleave-16.png",
+      "sheets/wind-cleave-17.png",
+      "sheets/wind-cleave-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-cleave-upper",
+   "w": 122,
+   "h": 130,
+   "count": 69,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7916666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-cleave-upper-0.png",
+      "sheets/wind-cleave-upper-1.png",
+      "sheets/wind-cleave-upper-2.png",
+      "sheets/wind-cleave-upper-3.png",
+      "sheets/wind-cleave-upper-4.png",
+      "sheets/wind-cleave-upper-5.png",
+      "sheets/wind-cleave-upper-6.png",
+      "sheets/wind-cleave-upper-7.png",
+      "sheets/wind-cleave-upper-8.png",
+      "sheets/wind-cleave-upper-9.png",
+      "sheets/wind-cleave-upper-10.png",
+      "sheets/wind-cleave-upper-11.png",
+      "sheets/wind-cleave-upper-12.png",
+      "sheets/wind-cleave-upper-13.png",
+      "sheets/wind-cleave-upper-14.png",
+      "sheets/wind-cleave-upper-15.png",
+      "sheets/wind-cleave-upper-16.png",
+      "sheets/wind-cleave-upper-17.png",
+      "sheets/wind-cleave-upper-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-orbit",
+   "w": 118,
+   "h": 118,
+   "count": 72,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.1666666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-orbit-0.png",
+      "sheets/wind-orbit-1.png",
+      "sheets/wind-orbit-2.png",
+      "sheets/wind-orbit-3.png",
+      "sheets/wind-orbit-4.png",
+      "sheets/wind-orbit-5.png",
+      "sheets/wind-orbit-6.png",
+      "sheets/wind-orbit-7.png",
+      "sheets/wind-orbit-8.png",
+      "sheets/wind-orbit-9.png",
+      "sheets/wind-orbit-10.png",
+      "sheets/wind-orbit-11.png",
+      "sheets/wind-orbit-12.png",
+      "sheets/wind-orbit-13.png",
+      "sheets/wind-orbit-14.png",
+      "sheets/wind-orbit-15.png",
+      "sheets/wind-orbit-16.png",
+      "sheets/wind-orbit-17.png",
+      "sheets/wind-orbit-18.png",
+      "sheets/wind-orbit-19.png",
+      "sheets/wind-orbit-20.png",
+      "sheets/wind-orbit-21.png",
+      "sheets/wind-orbit-22.png",
+      "sheets/wind-orbit-23.png",
+      "sheets/wind-orbit-24.png",
+      "sheets/wind-orbit-25.png",
+      "sheets/wind-orbit-26.png",
+      "sheets/wind-orbit-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-orbit-upper",
+   "w": 118,
+   "h": 118,
+   "count": 72,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.1666666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-orbit-upper-0.png",
+      "sheets/wind-orbit-upper-1.png",
+      "sheets/wind-orbit-upper-2.png",
+      "sheets/wind-orbit-upper-3.png",
+      "sheets/wind-orbit-upper-4.png",
+      "sheets/wind-orbit-upper-5.png",
+      "sheets/wind-orbit-upper-6.png",
+      "sheets/wind-orbit-upper-7.png",
+      "sheets/wind-orbit-upper-8.png",
+      "sheets/wind-orbit-upper-9.png",
+      "sheets/wind-orbit-upper-10.png",
+      "sheets/wind-orbit-upper-11.png",
+      "sheets/wind-orbit-upper-12.png",
+      "sheets/wind-orbit-upper-13.png",
+      "sheets/wind-orbit-upper-14.png",
+      "sheets/wind-orbit-upper-15.png",
+      "sheets/wind-orbit-upper-16.png",
+      "sheets/wind-orbit-upper-17.png",
+      "sheets/wind-orbit-upper-18.png",
+      "sheets/wind-orbit-upper-19.png",
+      "sheets/wind-orbit-upper-20.png",
+      "sheets/wind-orbit-upper-21.png",
+      "sheets/wind-orbit-upper-22.png",
+      "sheets/wind-orbit-upper-23.png",
+      "sheets/wind-orbit-upper-24.png",
+      "sheets/wind-orbit-upper-25.png",
+      "sheets/wind-orbit-upper-26.png",
+      "sheets/wind-orbit-upper-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-updraft",
+   "w": 120,
+   "h": 124,
+   "count": 79,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-updraft-0.png",
+      "sheets/wind-updraft-1.png",
+      "sheets/wind-updraft-2.png",
+      "sheets/wind-updraft-3.png",
+      "sheets/wind-updraft-4.png",
+      "sheets/wind-updraft-5.png",
+      "sheets/wind-updraft-6.png",
+      "sheets/wind-updraft-7.png",
+      "sheets/wind-updraft-8.png",
+      "sheets/wind-updraft-9.png",
+      "sheets/wind-updraft-10.png",
+      "sheets/wind-updraft-11.png",
+      "sheets/wind-updraft-12.png",
+      "sheets/wind-updraft-13.png",
+      "sheets/wind-updraft-14.png",
+      "sheets/wind-updraft-15.png",
+      "sheets/wind-updraft-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-updraft-upper",
+   "w": 120,
+   "h": 124,
+   "count": 79,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.7083333333333334,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-updraft-upper-0.png",
+      "sheets/wind-updraft-upper-1.png",
+      "sheets/wind-updraft-upper-2.png",
+      "sheets/wind-updraft-upper-3.png",
+      "sheets/wind-updraft-upper-4.png",
+      "sheets/wind-updraft-upper-5.png",
+      "sheets/wind-updraft-upper-6.png",
+      "sheets/wind-updraft-upper-7.png",
+      "sheets/wind-updraft-upper-8.png",
+      "sheets/wind-updraft-upper-9.png",
+      "sheets/wind-updraft-upper-10.png",
+      "sheets/wind-updraft-upper-11.png",
+      "sheets/wind-updraft-upper-12.png",
+      "sheets/wind-updraft-upper-13.png",
+      "sheets/wind-updraft-upper-14.png",
+      "sheets/wind-updraft-upper-15.png",
+      "sheets/wind-updraft-upper-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-pirouette",
+   "w": 124,
+   "h": 124,
+   "count": 73,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.625,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-pirouette-0.png",
+      "sheets/wind-pirouette-1.png",
+      "sheets/wind-pirouette-2.png",
+      "sheets/wind-pirouette-3.png",
+      "sheets/wind-pirouette-4.png",
+      "sheets/wind-pirouette-5.png",
+      "sheets/wind-pirouette-6.png",
+      "sheets/wind-pirouette-7.png",
+      "sheets/wind-pirouette-8.png",
+      "sheets/wind-pirouette-9.png",
+      "sheets/wind-pirouette-10.png",
+      "sheets/wind-pirouette-11.png",
+      "sheets/wind-pirouette-12.png",
+      "sheets/wind-pirouette-13.png",
+      "sheets/wind-pirouette-14.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-jete",
+   "w": 118,
+   "h": 116,
+   "count": 68,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0416666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-jete-0.png",
+      "sheets/wind-jete-1.png",
+      "sheets/wind-jete-2.png",
+      "sheets/wind-jete-3.png",
+      "sheets/wind-jete-4.png",
+      "sheets/wind-jete-5.png",
+      "sheets/wind-jete-6.png",
+      "sheets/wind-jete-7.png",
+      "sheets/wind-jete-8.png",
+      "sheets/wind-jete-9.png",
+      "sheets/wind-jete-10.png",
+      "sheets/wind-jete-11.png",
+      "sheets/wind-jete-12.png",
+      "sheets/wind-jete-13.png",
+      "sheets/wind-jete-14.png",
+      "sheets/wind-jete-15.png",
+      "sheets/wind-jete-16.png",
+      "sheets/wind-jete-17.png",
+      "sheets/wind-jete-18.png",
+      "sheets/wind-jete-19.png",
+      "sheets/wind-jete-20.png",
+      "sheets/wind-jete-21.png",
+      "sheets/wind-jete-22.png",
+      "sheets/wind-jete-23.png",
+      "sheets/wind-jete-24.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-knock",
+   "w": 104,
+   "h": 186,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4583333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-knock-0.png",
+      "sheets/wind-knock-1.png",
+      "sheets/wind-knock-2.png",
+      "sheets/wind-knock-3.png",
+      "sheets/wind-knock-4.png",
+      "sheets/wind-knock-5.png",
+      "sheets/wind-knock-6.png",
+      "sheets/wind-knock-7.png",
+      "sheets/wind-knock-8.png",
+      "sheets/wind-knock-9.png",
+      "sheets/wind-knock-10.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-getup",
+   "w": 104,
+   "h": 188,
+   "count": 61,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-getup-0.png",
+      "sheets/wind-getup-1.png",
+      "sheets/wind-getup-2.png",
+      "sheets/wind-getup-3.png",
+      "sheets/wind-getup-4.png",
+      "sheets/wind-getup-5.png",
+      "sheets/wind-getup-6.png",
+      "sheets/wind-getup-7.png",
+      "sheets/wind-getup-8.png",
+      "sheets/wind-getup-9.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-tempest",
+   "w": 104,
+   "h": 118,
+   "count": 63,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0416666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-tempest-0.png",
+      "sheets/wind-tempest-1.png",
+      "sheets/wind-tempest-2.png",
+      "sheets/wind-tempest-3.png",
+      "sheets/wind-tempest-4.png",
+      "sheets/wind-tempest-5.png",
+      "sheets/wind-tempest-6.png",
+      "sheets/wind-tempest-7.png",
+      "sheets/wind-tempest-8.png",
+      "sheets/wind-tempest-9.png",
+      "sheets/wind-tempest-10.png",
+      "sheets/wind-tempest-11.png",
+      "sheets/wind-tempest-12.png",
+      "sheets/wind-tempest-13.png",
+      "sheets/wind-tempest-14.png",
+      "sheets/wind-tempest-15.png",
+      "sheets/wind-tempest-16.png",
+      "sheets/wind-tempest-17.png",
+      "sheets/wind-tempest-18.png",
+      "sheets/wind-tempest-19.png",
+      "sheets/wind-tempest-20.png",
+      "sheets/wind-tempest-21.png",
+      "sheets/wind-tempest-22.png",
+      "sheets/wind-tempest-23.png",
+      "sheets/wind-tempest-24.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wind-tempest-upper",
+   "w": 104,
+   "h": 118,
+   "count": 63,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 1.0416666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       152,
+       123
+      ],
+      [
+       255,
+       247,
+       219
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-tempest-upper-0.png",
+      "sheets/wind-tempest-upper-1.png",
+      "sheets/wind-tempest-upper-2.png",
+      "sheets/wind-tempest-upper-3.png",
+      "sheets/wind-tempest-upper-4.png",
+      "sheets/wind-tempest-upper-5.png",
+      "sheets/wind-tempest-upper-6.png",
+      "sheets/wind-tempest-upper-7.png",
+      "sheets/wind-tempest-upper-8.png",
+      "sheets/wind-tempest-upper-9.png",
+      "sheets/wind-tempest-upper-10.png",
+      "sheets/wind-tempest-upper-11.png",
+      "sheets/wind-tempest-upper-12.png",
+      "sheets/wind-tempest-upper-13.png",
+      "sheets/wind-tempest-upper-14.png",
+      "sheets/wind-tempest-upper-15.png",
+      "sheets/wind-tempest-upper-16.png",
+      "sheets/wind-tempest-upper-17.png",
+      "sheets/wind-tempest-upper-18.png",
+      "sheets/wind-tempest-upper-19.png",
+      "sheets/wind-tempest-upper-20.png",
+      "sheets/wind-tempest-upper-21.png",
+      "sheets/wind-tempest-upper-22.png",
+      "sheets/wind-tempest-upper-23.png",
+      "sheets/wind-tempest-upper-24.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-curl",
+   "w": 52,
+   "h": 52,
+   "count": 5,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-curl.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-shell",
+   "w": 122,
+   "h": 122,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-shell.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-meridian",
+   "w": 124,
+   "h": 124,
+   "count": 77,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-meridian.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-jet",
+   "w": 146,
+   "h": 146,
+   "count": 23,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-jet.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-wave",
+   "w": 208,
+   "h": 208,
+   "count": 62,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.5416666666666666,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       141,
+       181
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       220,
+       228
+      ],
+      [
+       255,
+       243,
+       246
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-wave.png",
+      "sheets/wind-wave-1.png",
+      "sheets/wind-wave-2.png",
+      "sheets/wind-wave-3.png",
+      "sheets/wind-wave-4.png",
+      "sheets/wind-wave-5.png",
+      "sheets/wind-wave-6.png",
+      "sheets/wind-wave-7.png",
+      "sheets/wind-wave-8.png",
+      "sheets/wind-wave-9.png",
+      "sheets/wind-wave-10.png",
+      "sheets/wind-wave-11.png",
+      "sheets/wind-wave-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-steam",
+   "w": 148,
+   "h": 268,
+   "count": 46,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4166666666666667,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       141,
+       181
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       220,
+       228
+      ],
+      [
+       255,
+       243,
+       246
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-steam.png",
+      "sheets/wind-steam-1.png",
+      "sheets/wind-steam-2.png",
+      "sheets/wind-steam-3.png",
+      "sheets/wind-steam-4.png",
+      "sheets/wind-steam-5.png",
+      "sheets/wind-steam-6.png",
+      "sheets/wind-steam-7.png",
+      "sheets/wind-steam-8.png",
+      "sheets/wind-steam-9.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-puff",
+   "w": 48,
+   "h": 62,
+   "count": 23,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       141,
+       181
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       220,
+       228
+      ],
+      [
+       255,
+       243,
+       246
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-puff.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-wisp",
+   "w": 26,
+   "h": 68,
+   "count": 7,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       141,
+       181
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       243,
+       246
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-wisp.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-ribbon",
+   "w": 16,
+   "h": 34,
+   "count": 9,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-ribbon.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-bloom",
+   "w": 60,
+   "h": 60,
+   "count": 11,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-bloom.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-stroke",
+   "w": 14,
+   "h": 36,
+   "count": 9,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-stroke.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-gust",
+   "w": 84,
+   "h": 80,
+   "count": 25,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.041666666666666664,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-gust.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-crescent",
+   "w": 496,
+   "h": 224,
+   "count": 29,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-crescent.png",
+      "sheets/wind-crescent-1.png",
+      "sheets/wind-crescent-2.png",
+      "sheets/wind-crescent-3.png",
+      "sheets/wind-crescent-4.png",
+      "sheets/wind-crescent-5.png",
+      "sheets/wind-crescent-6.png",
+      "sheets/wind-crescent-7.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fx-wind-stream",
+   "w": 44,
+   "h": 122,
+   "count": 11,
+   "indexed": true,
+   "paletteBank": 10,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.3333333333333333,
+   "fps": 24,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       255,
+       242,
+       223
+      ],
+      [
+       255,
+       177,
+       195
+      ],
+      [
+       255,
+       104,
+       158
+      ],
+      [
+       255,
+       243,
+       246
+      ],
+      [
+       245,
+       54,
+       132
+      ],
+      [
+       184,
+       32,
+       99
+      ],
+      [
+       255,
+       141,
+       181
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/wind-stream.png",
+      "sheets/wind-stream-1.png",
+      "sheets/wind-stream-2.png",
+      "sheets/wind-stream-3.png",
+      "sheets/wind-stream-4.png",
+      "sheets/wind-stream-5.png",
+      "sheets/wind-stream-6.png",
+      "sheets/wind-stream-7.png"
+     ]
+    }
+   ]
+  }
+ ]
+}

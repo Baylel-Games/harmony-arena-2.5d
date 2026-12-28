@@ -22,7 +22,7 @@ Kendi takımın turkuaz, rakip takım mercan renginde görünür. Çift halka ke
 
 ![Twin Gates’te kahraman seçimi ve 3V3 BOTS düğmesi](../preview/AFOR-Twin-Gates-Picker.png)
 
-1. Çevrimdışı 1v1 için **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına, ardından **1V1 BOT** düğmesine tıkla. **1–9** veya **N** de doğrudan 1v1 başlatır. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
+1. Çevrimdışı 1v1 için **Y** veya **BOT** düğmesiyle rakibi seç. Kendi kartına, ardından **1V1 BOT** düğmesine tıkla. **1–9**, **N** veya **L** de doğrudan 1v1 başlatır. İnternette iki kişiyseniz lobide **SET 1V1**’i seçin.
 2. Geri sayımda açmak istediğin ilk yeteneğe tıkla. Üzerinde **+** olan simgelerden birini seçebilirsin.
 3. **WASD** ile kuzey veya güney yoluna çık. İlk dalga önden başlar. İlk minyonlar maç saatinin yaklaşık yedinci saniyesinde ortada karşılaşır.
 4. Rakibin minyonlarını temizle, kendi birliğinle kuleye yaklaş. Önce rakip kahramana vurursan kule odağını sana çevirebilir. Kırmızı menzil çemberini ve hedef uyarısını takip et.
@@ -111,8 +111,8 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 - **GUARDED** yazan yapı açıktır. Bir dost minyon veya ele geçirilmiş kamp birliği yapının merkezine 355 birimden daha yakın olduğunda dalga desteği başlar. Son birlik ölünce ya da menzilden çıkınca destek 2 saniye daha sürer.
 - İlk iç kule düştüğünde iki taraf da core’un açıldığını görür ve duyar. Rakip core’una saldırdığında ayrı bir uyarı alırsın.
 - Yeniden doğma süresi **12 saniyeden** başlar. Maçta geçen her tam dakika için 1 saniye eklenir. Örneğin 0:59’da düşersen 12 saniye, 1:00’da düşersen 13 saniye, 5:00’te düşersen 17 saniye beklersin. Geri sayım başladıktan sonra süre uzamaz. Rövanşta süre yeniden 12 saniyeden başlar. Bekleme süreleri bu sırada işler. Üsten çıkarken 1,4 saniye korunursun. Saldırmak bu korumayı erken bitirir.
-- Maç sırasında veya yeniden doğmayı beklerken **F1–F6**, **7–9** veya **N** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
-- Sonuç ekranında **F1–F6**, **7–9** veya **N** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
+- Maç sırasında veya yeniden doğmayı beklerken **F1–F6**, **7–9**, **N** veya **L** ile kahraman değiştir. **Esc** menüsündeki portreler de aynı işi yapar. Can oranın, konumun ve yeteneklerinin kalan bekleme süreleri korunur.
+- Sonuç ekranında **F1–F6**, **7–9**, **N** veya **L** ile kahraman seç, **Backspace** ile rövanşı onayla. **F9** ile çık.
 
 ### Yapı hasarı çarpanları
 
@@ -121,7 +121,7 @@ Her takımın her koridorda üç kulesi var. Aynı koridordaki ardışık kulele
 | Kumbaba | ×0,86 | ×1,15 | ×1,75 |
 | Colossus | ×0,86 | ×1,15 | ×2,22 |
 | Saya, Varek ve Master Ghoul | ×0,86 | ×1,15 | ×1,40 |
-| Diğer beş kahraman | ×0,34 | ×0,72 | ×1,00 |
+| Diğer altı kahraman | ×0,34 | ×0,72 | ×1,00 |
 
 Kumbaba’nın koridor minyonlarına verdiği hasar 110 birime kadar ×1,45’tir. Mesafe arttıkça bu çarpan kademeli olarak düşer ve 236 birimden itibaren ×1,16 olur. Kahraman düelloları bu çarpanlardan etkilenmez.
 
@@ -167,7 +167,7 @@ Tabloya iki tarafın aynı kahramanı seçtiği 14 maçı katmadık. Her kahrama
 
 Kumbaba’nın diğer kahramanlara karşı ortanca maç süresi 7 dakika 42 saniyeydi. Kumbaba’nın takımı 87 kule yıktı ve 106 kamp aldı. Rakipleri 24 kule yıktı ve 57 kamp aldı. Kumbaba 24 maçın 16’sında rakibinden daha az kahraman öldürmesine rağmen kazandı.
 
-Elder, Kumbaba’ya dört kez yenildi. Diğer beş kahramana karşı 20 maçını da kazandı. Bu sonuçlar tek bir ortamda çalışan botların bire bir maçlarını gösteriyor. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
+Elder, Kumbaba’ya dört kez yenildi. Diğer altı kahramana karşı 20 maçını da kazandı. Bu sonuçlar tek bir ortamda çalışan botların bire bir maçlarını gösteriyor. İnsanların oynadığı 2’ye 2 maçların dengesini ayrıca değerlendirmek gerekir.
 
 <details>
 <summary>0.7.0 sonuçları</summary>

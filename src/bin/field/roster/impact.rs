@@ -48,6 +48,7 @@ impl Roster {
         };
         let force = if a.hero == Colossus { 70. } else { 104. };
         let flight = a.response.flight.take();
+        a.response.lift = None;
         let launch = if let Some(f) = flight {
             limited(O, f.velocity, 1150.)
         } else {
@@ -108,6 +109,15 @@ impl Roster {
     pub(crate) fn draw_impact(&self, o: &mut Object, tilt: f32) -> Option<Object> {
         let a = &self.a;
         let Some(k) = &a.knock else {
+            if let Some(lift) = a.response.lift {
+                // Recoil, then right the body before the feet touch down.
+                let pose = 0.08 + 0.19 * (lift.fraction() * PI).sin();
+                *o =
+                    a.fx.pose(DOWN[a.hero as usize], pose, a.feet(), a.yaw, a.scale);
+                o.alt *= tilt.to_radians().cos();
+                o.flash = a.hurt * 2.7;
+                return None;
+            }
             if let Some(f) = a.response.flight {
                 *o = f.draw(a, tilt);
                 return None;
@@ -173,6 +183,53 @@ impl Field {
     }
 }
 
+/// Knock straight up, without the horizontal slide, prone time or get-up
+/// animation of a knockdown. Dummies and live fighters use the same arc.
+#[derive(Clone, Copy)]
+pub(super) struct Lift {
+    start: f32,
+    tick: u8,
+}
+impl Lift {
+    const TICKS: u8 = 96;
+    pub(super) const TIME: f32 = Self::TICKS as f32 * STEP;
+    pub(super) fn new(z: f32) -> Self {
+        Self {
+            start: z.max(0.),
+            tick: 0,
+        }
+    }
+    fn fraction(self) -> f32 {
+        self.tick as f32 / Self::TICKS as f32
+    }
+    pub(super) fn advance(&mut self, z: &mut f32) -> bool {
+        self.tick += 1;
+        let u = self.fraction();
+        *z = self.start * (1. - u * u) + 4. * 84. * u * (1. - u);
+        self.tick == Self::TICKS
+    }
+    pub(super) fn display(self, fx: &mut Effects, p: V, z: f32) {
+        fx.ring(p, 19., wind::ROSE, 0.77);
+        // Brief crosswinds trail the lifted body as the main front passes.
+        for sign in [-1., 1.] {
+            let q = add(p, [sign * 7., 0.]);
+            let u = self.fraction();
+            let height = z * (0.58 + 0.16 * sign * (u * TAU).cos());
+            fx.piece(
+                "wind-wisp",
+                pt(q, height),
+                0.51,
+                sign * 1.35,
+                WHITE,
+                0.82 * (u * PI).sin(),
+            );
+        }
+        if self.tick == Self::TICKS - 1 {
+            fx.shock(p, 36., wind::ROSE, 0.18);
+        }
+    }
+}
+
 /// Gameplay state is part of every predicted / confirmed Duel checkpoint.
 /// No wall clock, draw call or additional network packet is involved.
 #[derive(Clone, Default)]
@@ -187,6 +244,7 @@ pub(super) struct Response {
     recoil: Option<Recoil>,
     flight: Option<Flight>,
     pub(super) kick_owner: Option<usize>,
+    lift: Option<Lift>,
 }
 
 impl Response {
@@ -241,7 +299,11 @@ impl Response {
         ] {
             add((x * 120.).round() as i32 as u32);
         }
-        if let Some(f) = self.flight {
+        if let Some(lift) = self.lift {
+            add(3);
+            add(lift.tick as u32);
+            add(lift.start.to_bits());
+        } else if let Some(f) = self.flight {
             add(1 + f.wall as u32);
             for v in [
                 f.age,
@@ -262,7 +324,7 @@ impl Response {
 
 impl Arena {
     pub(super) fn tumbling(&self) -> bool {
-        self.response.flight.is_some()
+        self.response.flight.is_some() || self.response.lift.is_some()
     }
 
     /// Must be called with the part that reached health, after all defenses.
@@ -285,17 +347,32 @@ impl Arena {
         // Fault Line and Charged Leap still take damage. A deliberate pull
         // or a knock-up that launches on its own can break the wind-up.
         // Chip damage must neither cash in nor build a stagger stack here.
-        let hard_control = hit.pull || (hit.points >= 3 && hit.launch > 0.);
+        let hard_control = hit.pull || hit.knock_up || (hit.points >= 3 && hit.launch > 0.);
         if self.channeling && !hard_control {
             return;
         }
-        if self.response.qualifies(hit) {
+        if hit.knock_up || self.response.qualifies(hit) {
+            // Damage has already landed. Only a hit that would actually
+            // launch the caster spends the brace, including a combo finisher.
+            if self.tempest_brace > 0 && self.hp > 0. {
+                self.tempest_brace = 0;
+                self.say("BRACED");
+                self.meter.title = "BRACED";
+                self.fx.shock(self.p, 57., wind::ROSE, 0.22);
+                self.fx.burst(self.chest(), 16, WHITE, 165.);
+                return;
+            }
             self.response.slide = O;
             self.response.slide_is_pull = false;
             self.response.recoil = None;
-            self.response.flight = Some(Flight::new(self, d, hit.launch));
-            self.fx.burst(self.chest(), 14, SUN, 169.);
-            self.fx.shock(self.p, 34., self.hero.color(), 0.16);
+            if hit.knock_up {
+                self.response.lift = Some(Lift::new(self.z));
+                self.fx.shock(self.p, 35., wind::ROSE, 0.16);
+            } else {
+                self.response.flight = Some(Flight::new(self, d, hit.launch));
+                self.fx.burst(self.chest(), 14, SUN, 169.);
+                self.fx.shock(self.p, 34., self.hero.color(), 0.16);
+            }
             return;
         }
         if hit.push > 0. {
@@ -344,19 +421,31 @@ impl Arena {
         if slide != O {
             self.move_by(slide);
         }
-        if let Some(mut flight) = self.response.flight.take() {
-            if flight.tick(self) {
-                self.z = 0.;
-                self.vz = 0.;
-                self.jump_used = false;
-                self.air_time = 0.;
-                self.land = 0.;
-                self.response.kick_owner = None;
-                self.response.immunity = 0.65;
-            } else {
-                self.response.flight = Some(flight);
+        if let Some(lift) = &mut self.response.lift {
+            let old = self.z;
+            self.vel = O;
+            self.alpha = 1.;
+            if !lift.advance(&mut self.z) {
+                self.vz = (self.z - old) / STEP;
+                lift.display(&mut self.fx, self.p, self.z);
+                return;
             }
+            self.response.lift = None;
+        } else if let Some(mut flight) = self.response.flight.take() {
+            if !flight.tick(self) {
+                self.response.flight = Some(flight);
+                return;
+            }
+        } else {
+            return;
         }
+        self.z = 0.;
+        self.vz = 0.;
+        self.jump_used = false;
+        self.air_time = 0.;
+        self.land = 0.;
+        self.response.kick_owner = None;
+        self.response.immunity = 0.65;
     }
 }
 impl Roster {
@@ -377,9 +466,11 @@ impl Field {
             Saya => self.roster.swallow.interrupt(),
             Varek => self.roster.varek.interrupt(),
             Ghoul => self.roster.master.interrupt(),
+            WindDancer => self.roster.wind.interrupt(),
         }
         let a = &mut self.roster.a;
         a.channeling = false;
+        a.tempest_brace = 0;
         a.casts.clear();
         a.buttons = Buttons::default();
         a.meter = Meter::default();
@@ -402,6 +493,9 @@ impl Field {
         }
         let a = &mut self.roster.a;
         a.advance_response();
+        if a.hero == WindDancer && !a.tumbling() {
+            self.roster.wind.guard.display(a);
+        }
         a.flush(&mut self.combat.fire);
         self.position = a.p;
         self.yaw = a.yaw;

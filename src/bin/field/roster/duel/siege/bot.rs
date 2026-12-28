@@ -47,6 +47,7 @@ impl Sight {
             Bekonto => distance / tempo::court(8200.),
             Scorch => distance / tempo::FIRE_SPEED,
             StarBoy => 0.11,
+            WindDancer => (distance - 60.).max(0.) / wind::BLAST_SPEED,
             Elder => 0.17,
             Varek if distance <= varek::WHIP_REACH => 0.20,
             Varek => 0.53,
@@ -98,7 +99,7 @@ fn attack_range(f: &Field) -> f32 {
         Saya => 105.,
         Ghoul => 110.,
         Varek => varek::WHIP_REACH,
-        Scorch | Bekonto | StarBoy | Elder | Abaraku => tempo::RANGED_REACH,
+        Scorch | Bekonto | StarBoy | Elder | Abaraku | WindDancer => tempo::RANGED_REACH,
     }
 }
 
@@ -126,7 +127,8 @@ impl ArenaBot {
             };
         }
         let rival = &duel.players[1 - i];
-        let visible = !rival.ward.concealed() && !rival.ward.phasing();
+        let visible = !rival.ward.concealed() && !rival.ward.phasing()
+            && !rival.roster.wind.jete.ascending();
         self.sight
             .observe(duel.frame, visible.then_some(rival.position));
         let p = f.position;
@@ -394,6 +396,7 @@ impl<const N: usize> Battlefield<N> {
                 Colossus | Elder | Saya => keys.hero.giant = true,
                 Abaraku => keys.skills[2] = true,
                 Bekonto => keys.hero.number = 3,
+                WindDancer => keys.skills[2] = true,
             }
         }
         if a.hero == Colossus && f.roster.ice.rolling() {
@@ -1130,6 +1133,39 @@ impl Fight {
                             keys.hero.jump = true;
                         }
                     }
+                    WindDancer => {
+                        let dancer = &f.roster.wind;
+                        let fighting = kind == Focus::Rival;
+                        let away = offset(p, towards(q, p), 210.);
+                        let escape = safe(away, 25.) && a.clear(p, away);
+                        if dancer.jete.active() {
+                            point = away;
+                        } else if dancer.storm.fraction() > 0. {
+                            // Use the same delayed sighting as the other ranged bots.
+                            keys.skills[0] = has(Q) && a.ready(Q) && period.is_multiple_of(31);
+                        } else if !dancer.footwork.turning() && period.is_multiple_of(SAMPLE) {
+                            if fighting && d < 120. && escape && has(SHIFT) && a.ready(SHIFT) {
+                                keys.hero.dash = true;
+                                point = away;
+                            } else if fighting && d < 155. && escape && has(JUMP)
+                                && dancer.footwork.dodge_in() <= 0. {
+                                keys.hero.jump = true;
+                                point = away;
+                            } else if fighting && has(C) && a.ready(C) && !screened {
+                                keys.hero.giant = true;
+                                point = q;
+                            } else if fighting && has(E) && a.ready(E) && !screened {
+                                keys.skills[1] = true;
+                            } else if fighting && has(R) && a.ready(R) && !danger
+                                && !screened && a.clear(p, q) && d > 175. {
+                                keys.secondary = true;
+                            } else if kind != Focus::Building && has(B) && a.ready(B) {
+                                keys.skills[2] = true;
+                            } else if fighting && has(Q) && a.ready(Q) && a.hurt > 0. {
+                                keys.skills[0] = true;
+                            }
+                        }
+                    }
                     Scorch => {
                         keys.skills[0] = chance(period + 11);
                         keys.skills[1] = chance(period + 21);
@@ -1762,6 +1798,11 @@ fn sight_leads_motion_after_a_delay_and_forgets_concealed_heroes() {
 }
 
 #[test]
+fn arena_liora_matches_finish_from_either_seat_and_reset_on_rematch() {
+    check_arena_matches(WindDancer);
+}
+
+#[test]
 fn arena_varek_matches_finish_from_either_seat_and_reset_on_rematch() {
     check_arena_matches(Varek);
 }
@@ -1833,3 +1874,6 @@ mod colossus_tests;
 mod fountain_tests;
 #[cfg(test)]
 mod range_tests;
+
+#[cfg(test)]
+mod balance;

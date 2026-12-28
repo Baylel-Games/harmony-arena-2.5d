@@ -85,6 +85,10 @@ impl Effects {
             }).collect();
             clips.insert(id, Clip { def: 0, fps: 0., marks, cyclic, drive: Vec::new() });
         }
+        let wind: HashMap<String, Clip> =
+            serde_json::from_str(include_str!("../../../../assets/wind/tracks.json"))
+                .map_err(|e| e.to_string())?;
+        clips.extend(wind);
         for (id, m) in &mut clips {
             m.def = assets.def(id).ok_or_else(|| format!("Missing {id}"))?;
             m.fps = assets.defs[m.def].fps;

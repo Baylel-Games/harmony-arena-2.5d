@@ -26,6 +26,8 @@
 <script type="module">
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");
+  // Right drag aims charged abilities. Keep the native menu off the court.
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
   const retry = document.getElementById("retry");
   retry.onclick = () => location.reload();
   const fail = (text) => { load.style.display = "grid"; document.getElementById("bar").style.display = "none"; what.textContent = text; retry.hidden = false; };
@@ -38,7 +40,16 @@
     if (event.button === 1) event.preventDefault();
   });
   // Never interpret marketing query parameters as Susuki command-line flags.
-  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+  if (location.search) {
+    const options = new URLSearchParams(location.search);
+    const flags = [];
+    const scene = options.get("scene");
+    if (["wind-dancer", "wind-duel", "liora", "liora-bot", "liora-gates", "siege-3v3-liora"].includes(scene)) {
+      flags.push("scene=" + scene);
+    }
+    if (options.has("mute")) flags.push("mute");
+    history.replaceState(null, "", location.pathname + (flags.length ? "?" + flags.join("&") : "") + location.hash);
+  }
 
   // Having WebGPU is not enough: the browser must also offer a graphics card for it.
   async function gpuProblem() {

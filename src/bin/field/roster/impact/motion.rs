@@ -13,6 +13,7 @@ pub(super) const DOWN: [&str; HEROES.len()] = [
     "saya-knock",
     "varek-knock",
     "gh-sink",
+    "wind-knock",
 ];
 const RISE: [&str; HEROES.len()] = [
     "sand-getup",
@@ -25,6 +26,7 @@ const RISE: [&str; HEROES.len()] = [
     "saya-getup",
     "varek-getup",
     "gh-rise",
+    "wind-getup",
 ];
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];
