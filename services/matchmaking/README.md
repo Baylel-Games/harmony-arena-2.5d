@@ -25,7 +25,7 @@ node art/web/serve.mjs 8080
 Open [AFOR](http://127.0.0.1:8080/) in two **separate browser profiles** with WebGPU enabled. Tabs on the same origin share one player identity. An internet connection is required for the game's relay even with a local Worker.
 
 - For Arena 1v1, queue solo on both clients. Both must be human.
-- For Twin Gates, choose 2v2 or 3v3. Use **Party & profile** to create a party and give the other player the ten-character code. Choose different heroes. The leader starts a search for everyone. Any member can cancel.
+- From **Choose mode**, click **Create party** and copy the ten-character code. On the other client click **Join party**, enter the code and press Enter. Pick different portraits and save changes. The leader chooses Twin Gates 2v2 or 3v3 and starts the search for everyone. Any member can cancel.
 - Full compatible matches start immediately. After the earliest selected player waits 20 seconds, two or more humans can start with bots in all open seats. Three in 2v2 and five in 3v3 each get one bot. The matcher keeps parties intact and balances human counts where possible. A lone party of friends can face a team of bots. Teammates must have distinct heroes, so incompatible players can remain queued.
 - Check **Players** in-game. F9 leaves early. Each participant starts at level 1 and gains one level per completed, unanimously confirmed match, win or lose. The hero level within Twin Gates resets independently.
 

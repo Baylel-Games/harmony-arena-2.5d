@@ -158,7 +158,7 @@ impl Kit {
         self.body.yaw = yaw;
     }
 
-    pub(crate) fn sound(&mut self, audio: &mut susuki::sound::Sound) {
+    pub(crate) fn sound(&mut self, audio: &impl StormSink) {
         self.grab.audio.play(audio);
         self.rampage.audio.play(audio);
         self.brace.audio.play(audio);

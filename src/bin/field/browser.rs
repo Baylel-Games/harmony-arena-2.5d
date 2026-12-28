@@ -74,3 +74,46 @@ pub fn load(key: &str) -> Option<String> {
 pub fn store(key: &str, value: &str) -> bool {
     ha_store(key, value)
 }
+
+/// The browser inflates each piece directly into this one pre-sized atlas.
+/// Starting consumes the loader and transfers its allocation to the renderer.
+#[wasm_bindgen]
+pub struct ArenaLoader {
+    assets: susuki::assets::Assets,
+    expected: usize,
+}
+
+#[wasm_bindgen]
+impl ArenaLoader {
+    #[wasm_bindgen(constructor)]
+    pub fn new(index: &[u8]) -> Result<ArenaLoader, JsValue> {
+        let (mut assets, expected) = crate::web_atlas::decode(index, crate::DIRS)?;
+        assets
+            .atlas
+            .try_reserve_exact(expected)
+            .map_err(|_| "Not enough memory for the AFOR textures")?;
+        Ok(Self { assets, expected })
+    }
+
+    pub fn append(&mut self, chunk: &[u8]) -> Result<(), JsValue> {
+        if chunk.len() > self.expected - self.assets.atlas.len() {
+            return Err("The texture download exceeds the atlas size".into());
+        }
+        self.assets.atlas.extend_from_slice(chunk);
+        Ok(())
+    }
+
+    pub fn start(self) -> Result<(), JsValue> {
+        if self.assets.atlas.len() != self.expected {
+            return Err("The texture download is incomplete".into());
+        }
+        let _ = crate::HELP;
+        susuki::app::web_prepared(
+            crate::DIRS,
+            "AFOR — Ancient Fighters of The Realm",
+            self.assets,
+            &crate::make,
+        );
+        Ok(())
+    }
+}

@@ -10,36 +10,36 @@ const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gate
 const sizes = {arena: 1, gates2: 2, gates3: 3};
 const defaultName = "Fighter" + crypto.randomUUID().slice(0,4);
 
-export function matchmaking(start, startSolo) {
+export function matchmaking(start, startSolo, portraitURL) {
   const dialog = document.getElementById("quick");
   const title = document.getElementById("queue-title");
   const modes = [...dialog.querySelectorAll("[data-queue]")];
   let roster, mode, state, timer, started, cancel, epoch = 0, back, outcome;
   let chain = Promise.resolve();
-  let errors = 0;
+  let errors = 0, selected, initial, displayName, loading, memberKey;
+  let noticeTimer;
 
   function errorMessage(e) {
     return e instanceof TypeError || e.name === "TimeoutError" ?
       "Matchmaking is unavailable. Try again shortly." : e.message;
   }
-  function status(text) { $("status").textContent = text; }
+  function status(text, persistent = false) {
+    clearTimeout(noticeTimer);
+    $("status").textContent = text;
+    if (text && !persistent) noticeTimer = setTimeout(() => { $("status").textContent = ""; }, 4800);
+  }
   let account = {}, preview, signingIn, profileReady = false;
   function showIdentity() {
     const signed = !!account.handle;
     const unavailable = local ? "Discord isn’t configured locally" : "Discord sign-in unavailable";
     $("who").textContent = signed ? "@" + account.handle :
-      account.available === undefined ? "Checking sign-in…" :
-      !account.available ? "Guest · " + unavailable :
-      state?.party ? "Guest · Leave the party to sign in" : "Guest · This browser";
-    $("signin").hidden = signed || !!signingIn;
-    $("signin").disabled = !account.available || !!state?.party || $("action").disabled;
-    $("signout").hidden = !signed || !!state?.party;
-    $("review").hidden = !signed || !preview?.guest || !!state?.party;
+      account.available === undefined ? (loading ? "Checking sign-in…" : "Service unavailable") :
+      state?.party ? "Guest · Leave the party to sign in" :
+      !account.available ? "Guest · " + unavailable : "Guest · This browser";
   }
   async function loadIdentity() {
     account = await id.refresh();
     preview = account.handle ? await id.previewLink() : null;
-    showIdentity();
   }
   function review() {
     const {guest,account:current} = preview;
@@ -62,7 +62,7 @@ export function matchmaking(start, startSolo) {
   $("signout").onclick = () => changeAccount("logout");
   $("cancel-login").onclick = () => signingIn?.abort();
   async function changeAccount(action) {
-    if (state?.match || state?.party || state?.state === "queued" || $("action").disabled) return;
+    if (state?.match || state?.party || state?.state === "queued" || loading || !profileReady) return;
     pending(true);
     let linked = false;
     try {
@@ -71,16 +71,14 @@ export function matchmaking(start, startSolo) {
         $("cancel-login").hidden = false;
         $("cancel-login").disabled = false;
         $("signin").hidden = true;
-        status("Finish signing in with Discord in the other window.");
+        status("Finish signing in with Discord in the other window.", true);
         await id.signIn(signingIn.signal);
       } else if (action === "logout") await id.signOut();
       else linked = (await id.linkGuest(preview)).linked;
       profileReady = false;
       await loadIdentity();
       const profile = await request("profile");
-      $("name").value = defaultName;
-      apply(profile,"profile");
-      if (profile.me) $("hero").value = profile.me.hero;
+      apply(profile,"profile","profile");
       if (!profile.match && !profile.party && profile.state !== "queued") {
         if (linked) status("Progress linked · Level " + profile.me.level);
         else if (action === "login" && preview?.guest) review();
@@ -95,52 +93,164 @@ export function matchmaking(start, startSolo) {
     } finally {
       signingIn = null;
       $("cancel-login").hidden = true;
-      showIdentity();
       pending(false);
     }
   }
-  function modeHint() {
-    for (const b of modes) {
-      b.setAttribute("aria-pressed", String(mode === b.dataset.queue));
-      b.disabled = sizes[b.dataset.queue] < (state?.members?.length || 1) || state?.leader === false;
-    }
-    $("solo").hidden = mode === "arena" || !!state?.party || !!state?.match || state?.state === "queued";
-    $("solo").textContent = "Play " + sizes[mode] + "v" + sizes[mode] + " solo vs bots";
-    $("hint").textContent = mode === "arena" ? "Solo queue · Two human players" :
-      "Friends stay together · With 2+ players, bots fill open seats after 20s.";
+  function portrait(el, index) {
+    const art = portraitURL(index);
+    el.style.backgroundImage = art ? 'url("' + art + '")' : "";
+    el.style.backgroundSize = art ? "100% auto" : "";
+    el.style.backgroundPositionX = art ? "center" : (100 * index / 6) + "%";
   }
-  for (const button of modes) button.onclick = () => { mode = button.dataset.queue; modeHint(); };
-  function row(player, you = false) {
-    const line = document.createElement("div");
-    const who = document.createElement("strong"), hero = document.createElement("span");
-    who.textContent = player.bot ? "BOT" : player.name + " · Lv " + player.level + (you ? " · You" : "");
+  function picker() {
+    const group = $("hero");
+    group.replaceChildren(...roster.map((_, i) => {
+      const button = document.createElement("button");
+      button.className = "q-avatar";
+      button.dataset.hero = i;
+      portrait(button, i);
+      button.onclick = () => {
+        selected = i;
+        status("");
+        show();
+      };
+      return button;
+    }));
+    group.onkeydown = e => {
+      const delta = {ArrowLeft:-1, ArrowRight:1, ArrowDown:6, ArrowUp:-6}[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const next = group.children[(Number(e.target.dataset.hero) + delta + roster.length) % roster.length];
+      next.click();
+      next.focus();
+    };
+  }
+  function playerRow(player, you = false, captain = false) {
+    const row = document.createElement("div");
+    const avatar = document.createElement("span");
+    avatar.className = "q-avatar";
+    portrait(avatar, player.hero);
+    const name = document.createElement("strong");
+    name.textContent = player.bot ? "Bot" : player.name;
+    const tag = document.createElement("small");
+    tag.textContent = player.bot ? "" : "Lv " + player.level + (you ? " · You" : "");
+    const hero = document.createElement("span");
     hero.textContent = roster[player.hero].name;
-    line.append(who,hero);
-    return line;
+    if (captain) {
+      const crown = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const glyph = document.createElementNS(crown.namespaceURI, "use");
+      glyph.setAttribute("href","#i-crown");
+      crown.append(glyph);
+      crown.setAttribute("class","pixel");
+      crown.setAttribute("aria-label","Party leader");
+      name.prepend(crown);
+    }
+    row.append(avatar,name,tag,hero);
+    return row;
   }
-  function show(s) {
-    showIdentity();
+  function invite(open) {
+    $("invite").hidden = !open;
+    $("party").hidden = open || !!state?.party;
+    $("enter").setAttribute("aria-expanded", String(open));
+    if (open) $("code").focus();
+  }
+  function editName(open) {
+    $("editor").hidden = !open;
+    $("edit").hidden = open;
+    if (open) $("name").select();
+    else $("name").value = displayName;
+  }
+  function show() {
+    const s = state || {};
     const queued = s.state === "queued";
-    title.textContent = queued ? "Searching · " + labels[s.mode] : "Find a match";
-    $("setup").hidden = queued;
-    $("party").hidden = !!s.party;
-    $("save").hidden = s.leader === false;
-    $("group").hidden = !s.party;
-    $("leave").hidden = queued;
-    $("copy").textContent = "Copy code · " + (s.party || "");
-    $("members").replaceChildren(...(s.party ? s.members.map((p,i) => row(p,i === s.position)) : []));
-    $("action").textContent = queued ? "Cancel search" : s.leader === false ? "Save fighter" : "Find match";
-    $("level").textContent = "Lv " + (s.me?.level || 1);
+    const follower = s.leader === false;
+    const party = !!s.party;
+    const members = s.members || [];
+    const size = members.length || 1;
+    const locked = loading || !profileReady || queued;
+    const dirty = selected !== s.me?.hero || !$("editor").hidden;
+    const otherPicks = members.filter((_,i) => i !== s.position).map(p => p.hero);
+    const duplicate = new Set([selected,...otherPicks]).size < size;
+    const editing = !$("editor").hidden;
+    const offline = !loading && (!profileReady || errors >= 3);
+    const fighter = roster[selected];
     if (s.mode) mode = s.mode;
-    if (s.members?.length > sizes[mode]) mode = s.members.length > 2 ? "gates3" : "gates2";
-    modeHint();
-    if (queued) {
-      const remaining = Math.max(0,20-s.waited);
-      const fill = s.waiting < 2 ? " · Waiting for a second player" :
-        remaining ? " · Bot fill in " + remaining + "s" : "";
-      status(s.waiting + " searching · " + s.waited + "s" + (mode === "arena" ? "" : fill));
-    } else status(s.leader === false ? "Party leader starts the search." : "");
+    if (size > sizes[mode]) mode = size > 2 ? "gates3" : "gates2";
+    title.textContent = queued ? "Searching · " + s.waited + "s" : party ? "Party lobby" : "Battle lobby";
+    dialog.classList.toggle("q-queued",queued);
+    $("close").disabled = loading;
+    $("back").textContent = queued ? "Cancel" : "Back";
+    $("team-title").textContent = queued && !party ? "Matchmaking" : "Your party";
+    $("player").textContent = displayName;
+    $("level").textContent = "Lv " + (s.me?.level || 1);
+    $("fighter").textContent = fighter.name;
+    $("type").textContent = fighter.type;
+    $("hp").textContent = fighter.hp + " HP";
+    portrait($("face"), selected);
+    for (const [i, button] of [...$("hero").children].entries()) {
+      button.disabled = locked && !offline;
+      button.setAttribute("aria-pressed", String(selected === i));
+      button.tabIndex = selected === i ? 0 : -1;
+      const taken = otherPicks.includes(i);
+      button.classList.toggle("taken", taken);
+      button.setAttribute("aria-label", roster[i].name + (taken ? " · Teammate pick" : ""));
+    }
+    for (const b of modes) {
+      b.setAttribute("aria-pressed", String(mode === b.dataset.queue && (!follower || queued)));
+      b.disabled = loading || queued || follower || sizes[b.dataset.queue] < size;
+      b.classList.toggle("q-eligible", follower && !queued && sizes[b.dataset.queue] >= size);
+    }
+    for (const key of ["create","enter","join","code","leave","save","review","signout","name","edit","apply"]) {
+      $(key).disabled = locked;
+    }
+    $("save").hidden = queued || follower || editing || selected === (s.me?.hero ?? initial);
+    $("signin").disabled = locked || party || !account.available;
+    $("signout").hidden = !account.handle || party || queued;
+    $("review").hidden = !account.handle || !preview?.guest || party || queued;
+    $("signin").hidden = !!account.handle || !!signingIn || party || queued;
+    $("copy").hidden = !party;
+    $("party-code").textContent = s.party || "";
+    $("leave").hidden = !party || queued;
+    if (party || queued) invite(false);
+    $("party").hidden = party || queued || !$("invite").hidden;
+    $("count").textContent = party ? size + "/3" : "";
+    const key = JSON.stringify([s.party, s.position, members, queued]);
+    if (key !== memberKey) {
+      const rows = party ? members.map((p,i) => playerRow(p,i === s.position,i === 0)) : [];
+      if (party && size < 3 && !queued) {
+        const empty = document.createElement("button");
+        empty.className = "q-open";
+        empty.textContent = "+  Invite a friend";
+        empty.onclick = copyCode;
+        rows.push(empty);
+      }
+      $("members").replaceChildren(...rows);
+      memberKey = key;
+    }
+    const solo = !party && !queued && mode !== "arena";
+    $("solo").hidden = !solo;
+    $("solo").disabled = loading;
+    $("solo-label").textContent = sizes[mode] + "v" + sizes[mode] + " vs bots";
+    $("action").disabled = loading || (!offline && !queued && (follower ? !dirty : duplicate));
+    $("action").classList.toggle("q-wait", follower && !dirty && !queued && !offline);
+    $("action-label").textContent = offline ? "Retry connection" : queued ? "Cancel search" :
+      follower ? (dirty ? "Save changes" : "Waiting for leader") : "Find match";
+    $("hint").textContent = queued ? (s.waiting + " searching · " + labels[mode] +
+      (mode === "arena" ? "" : s.waiting < 2 ? " · Waiting for a rival" :
+      " · Bots in " + Math.max(0,20-s.waited) + "s")) :
+      duplicate ? "Teammates need different fighters. Choose another portrait." :
+      follower ? (dirty ? "Save your pick to update the party." : "Your leader chooses the mode and starts the search.") :
+      mode === "arena" ? "One fighter against one rival. No bots." :
+      "With 2+ players, bots fill open slots after 20s.";
+    $("hint").classList.toggle("q-warning",duplicate && !queued);
+    $("hint").classList.toggle("q-priority",duplicate && !queued && !editing);
+    showIdentity();
   }
+  for (const button of modes) button.onclick = () => {
+    mode = button.dataset.queue;
+    status("");
+    show();
+  };
   function panel(s) {
     dialog.close();
     $("overlay").hidden = false;
@@ -166,7 +276,7 @@ export function matchmaking(start, startSolo) {
       s.players.forEach((p,i) => {
         if ((i & 1) !== side) return;
         const stats = board?.players[i];
-        const line = row(stats ? { ...p, hero: stats.hero } : p, i === s.seat);
+        const line = playerRow(stats ? { ...p, hero: stats.hero } : p, i === s.seat);
         if (stats) line.lastChild.textContent += " · " + stats.kills + " K / " + stats.deaths + " D";
         group.append(line);
       });
@@ -177,7 +287,7 @@ export function matchmaking(start, startSolo) {
   function schedule() {
     clearTimeout(timer);
     if (!state || (!dialog.open && $("overlay").hidden) || state.state === "done") return;
-    if (state.state === "idle" && !state.party) return;
+    if (!state.party && (state.state === "idle" || state.state === "new")) return;
     timer = setTimeout(() => send("poll"), state.state === "playing" ? 12000 : 1600);
   }
   function stop(text) {
@@ -200,19 +310,20 @@ export function matchmaking(start, startSolo) {
       setTimeout(() => { if (box.textContent === text) box.textContent = ""; }, 6000);
     }
   }
-  function apply(s, op) {
+  function apply(s, op, entry) {
     const old = state;
     state = s;
     if (op === "profile") profileReady = true;
     if (!s.match) {
       if (preview && s.me) preview.account = s.me;
       if (old?.match) { stop("Match closed. Find another match when ready."); return; }
-      if (s.state === "new") { show(s); return; }
-      if (op === "profile" && s.me) {
-        $("name").value = s.me.name;
-        if (s.party || s.state === "queued") $("hero").value = s.me.hero;
+      if (op === "profile" || op === "save" || s.state === "queued") {
+        displayName = s.me?.name || defaultName;
+        if (s.me && (entry !== "match" || s.party || s.state === "queued")) selected = s.me.hero;
+        editName(false);
       }
-      show(s);
+      if (op !== "poll" || old?.state !== s.state) status("");
+      show();
     } else {
       if (!old?.match) panel(s);
       if (!started && ["playing","reporting","done"].includes(s.state)) {
@@ -235,14 +346,10 @@ export function matchmaking(start, startSolo) {
   // Serialise poll/offer/cancel to avoid applying a stale queue response
   // after a newer action. The generation also invalidates a closed dialog.
   function pending(value) {
-    $("close").disabled = value;
-    $("signin").disabled = value || !profileReady || !account.available || !!state?.party;
-    $("solo").disabled = value;
-    for (const key of ["action", "create", "join", "leave", "save", "signout", "review", "name", "hero"]) {
-      $(key).disabled = value || !profileReady;
-    }
+    loading = value;
+    if (!state?.match) show();
   }
-  function send(op, data = {}) {
+  function send(op, data = {}, entry) {
     const serial = epoch;
     clearTimeout(timer);
     chain = chain.then(async () => {
@@ -253,9 +360,12 @@ export function matchmaking(start, startSolo) {
       try {
         if (op === "profile") await loadIdentity();
         if (["queue","join","create","save"].includes(op)) {
-          const s = await request("save", {hero:Number($("hero").value),name:$("name").value.trim()});
+          const s = await request("save", {hero:selected,name:$("name").value.trim()});
           if (epoch !== serial) return;
-          if (op === "save") { apply(s,op); status("Profile saved"); return; }
+          errors = 0;
+          apply(s,"save");
+          if (op === "save") { status("Profile saved"); return; }
+          clearTimeout(timer);
         }
         let s;
         for (let attempt=0; ; ++attempt) {
@@ -266,62 +376,98 @@ export function matchmaking(start, startSolo) {
         }
         if (serial !== epoch) return;
         errors = 0;
-        apply(s,op);
+        apply(s,op,entry);
+        // A shortcut first restores the account. Never create a second party,
+        // queue or save on top of a reservation recovered by the profile read.
+        if (op === "profile" && !s.party && !s.match && s.state !== "queued") {
+          if (entry === "create") send("create");
+          if (entry === "join") invite(true);
+        }
       } catch (e) {
         if (serial !== epoch) return;
         const text = errorMessage(e);
         if (op === "poll" && ++errors < 3) { schedule(); return; }
         if (match) { stop(text); return; }
-        if (op === "profile" && account.available === undefined) {
-          $("who").textContent = "Sign-in service unavailable";
-        }
         status(text);
-        if (op !== "poll") schedule();
+        if (op === "poll") show();
+        else schedule();
       } finally {
-        if (interactive && serial === epoch) pending(false);
+        if (interactive && serial === epoch) {
+          pending(false);
+          if (entry === "join" && !$("invite").hidden) $("code").focus();
+        }
       }
     });
   }
-  function open(heroes, hero, twin, party) {
+  function open(heroes, hero, twin, entry = "match") {
     if (dialog.open || started) return;
     ++epoch;
     account = {}; preview = null; profileReady = false;
     state = null; cancel = false; outcome = null; errors = 0;
     roster = heroes;
-    mode = party || twin ? "gates2" : "arena";
-    $("hero").replaceChildren(...heroes.map((h,i) => new Option(h.name,i)));
-    $("hero").value = hero;
-    $("name").value = defaultName;
+    selected = initial = hero;
+    displayName = defaultName;
+    mode = entry !== "match" || twin ? "gates2" : "arena";
+    picker();
+    invite(false);
+    editName(false);
     $("code").value = "";
+    status("");
     pending(true);
-    show({});
     dialog.showModal();
-    send("profile");
+    dialog.scrollTop = 0;
+    send("profile",{},entry);
   }
   $("solo").onclick = () => {
     if (mode === "arena" || state?.party || state?.match || state?.state === "queued") return;
-    const hero = Number($("hero").value);
     stop();
-    startSolo(hero, sizes[mode]);
+    startSolo(selected, sizes[mode]);
   };
   $("action").onclick = () => {
-    if (state?.state === "queued") send("cancel");
+    if (!profileReady || errors >= 3) send("profile",{},"profile");
+    else if (state?.state === "queued") send("cancel");
     else if (state?.leader === false) send("save");
     else send("queue",{mode});
   };
-  $("save").onclick = () => send("save");
-  $("join").onclick = () => send("join", {code:$("code").value.trim().toUpperCase()});
-  $("create").onclick = () => send("create");
-  $("copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(state.party); status("Party code copied"); }
-    catch { status("Share the code shown above."); }
+  $("edit").onclick = () => { editName(true); show(); };
+  $("discard").onclick = () => { editName(false); show(); $("edit").focus(); };
+  $("name").onkeydown = e => {
+    if (e.key === "Enter" && !e.isComposing) $("apply").click();
   };
+  $("apply").onclick = $("save").onclick = () => send("save");
+  $("enter").onclick = () => invite(true);
+  $("dismiss").onclick = () => { invite(false); $("enter").focus(); };
+  $("code").onkeydown = e => {
+    if (e.key === "Enter" && !e.isComposing) $("join").click();
+  };
+  $("join").onclick = () => {
+    const code = $("code").value.trim().toUpperCase();
+    if (!/^[0-9A-F]{10}$/.test(code)) {
+      status("Enter the 10-character code from your party leader.");
+      $("code").select();
+      return;
+    }
+    send("join", {code});
+  };
+  $("create").onclick = () => send("create");
+  async function copyCode() {
+    try { await navigator.clipboard.writeText(state.party); status("Party code copied. Send it to a friend."); }
+    catch { status("Share the code next to Your party."); }
+  }
+  $("copy").onclick = copyCode;
   $("leave").onclick = () => send("leave");
   const close = () => {
     if (signingIn) { signingIn.abort(); return; }
-    if ($("close").disabled) return;
+    if (loading) return;
+    if (!$("editor").hidden) { $("discard").click(); return; }
+    if (!$("invite").hidden) { $("dismiss").click(); return; }
+    if (errors >= 3) { stop(); return; }
     if (state?.state === "queued") { send("cancel"); return; }
-    if (state?.party) { status("Leave the party first, or stay to play with friends."); return; }
+    if (state?.party) {
+      $("leave").focus();
+      status("Leave the party to return to the menu.");
+      return;
+    }
     stop();
   };
   $("close").onclick = close;
@@ -335,9 +481,9 @@ export function matchmaking(start, startSolo) {
     if (back) {
       back = false;
       const previous = mode;
-      open(roster, Number($("hero").value), mode !== "arena", false);
+      open(roster, selected, mode !== "arena");
       mode = previous;
-      modeHint();
+      show();
     }
   }
   window.addEventListener("pagehide", () => {

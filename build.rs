@@ -74,25 +74,13 @@ fn arena_sheet() {
     .unwrap();
 }
 
+include!("src/field_dirs.rs");
+
 fn main() {
+    println!("cargo:rerun-if-changed=src/field_dirs.rs");
     bundle("scorch.pack", &["assets/scorch"]);
-    let field = [
-        "assets/meadow",
-        "assets/stride",
-        "assets/attacks",
-        "assets/skills",
-        "assets/kumbaba",
-        "assets/sand",
-        "assets/roster",
-        "assets/techniques",
-        "assets/siege",
-        "assets/grove",
-        "assets/varek",
-        "assets/ghoul",
-        "assets/boran",
-        "assets/boran_fists",
-        "assets/wind",
-    ];
     arena_sheet();
-    bundle("field.pack", &field);
+    if env::var("CARGO_CFG_TARGET_ARCH").unwrap() != "wasm32" {
+        bundle("field.pack", DIRS);
+    }
 }

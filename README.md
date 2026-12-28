@@ -4,7 +4,7 @@
 
 Bu kılavuz depodaki masaüstü ve tarayıcı sürümlerini anlatır. Her iki sürümde de aynı on iki kahraman var. Çevrim içi oyun için herkes aynı platformu ve sürümü kullanmalı. Canlı site henüz bu güncellemeyi içermeyebilir.
 
-Tarayıcıda oynamak için WebGPU destekli bir masaüstü tarayıcısı, klavye ve fare gerekir. **Find match** ile Arena’da 1’e 1 veya Twin Gates’te 2’ye 2 ve 3’e 3 maç ara. **Party & profile** ekranında misafir olarak oyna veya [Baylel ID](services/matchmaking/BAYLEL-ID.md) ile Discord üzerinden giriş yapıp ilerlemeni bağla. Adını kaydet, grup oluştur veya arkadaşının grup koduyla katıl. Grup aynı takımda oynar. Twin Gates’te en az iki kişi varsa 20 saniye sonra boş yerleri botlar doldurur. [Eşleştirme ve oyuncu seviyesi](docs/multiplayer.md)
+Tarayıcıda oynamak için WebGPU destekli bir masaüstü tarayıcısı, klavye ve fare gerekir. **Find match** ile Arena’da 1’e 1 veya Twin Gates’te 2’ye 2 ve 3’e 3 maç ara. **Profile** ekranında misafir olarak oyna veya [Baylel ID](services/matchmaking/BAYLEL-ID.md) ile Discord üzerinden giriş yapıp ilerlemeni bağla. Adını kaydet. **Choose mode** ekranında **Create party** ile grup kur veya **Join party** ile arkadaşının kodunu gir. Grup aynı takımda oynar. Twin Gates’te en az iki kişi varsa 20 saniye sonra boş yerleri botlar doldurur. [Eşleştirme ve oyuncu seviyesi](docs/multiplayer.md)
 
 Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevrim içi oyuncular aynı maç saatine göre aynı hava koşullarını görür. Hava durumu dövüşü etkilemez.
 
@@ -33,6 +33,8 @@ node art/web/serve.mjs
 ```
 
 `http://127.0.0.1:8080/` adresini aç. Çevrim içi oyun için [eşleştirme servisini](services/matchmaking/README.md) ayrı bir terminalde 8787 numaralı bağlantı noktasında çalıştır. Yayın için `out/web` içeriğini HTTPS üzerinde aynı klasör yapısıyla sun. Tüm parçalar ve `pkg/snippets` gereklidir.
+
+`build.mjs`, `bake-atlas` aracını derleme makinesinde çalıştırarak doku atlaslarını önceden hazırlar. `target/afor-prepared` içindeki ara dosyaları yayımlama. `pkg/parts.json` ile aynı derlemeden gelen `art.*.bin` parçalarını `application/octet-stream` olarak sun. Bu parçaları oyun kendisi açtığı için sunucuda `Content-Encoding: gzip` başlığı ekleme. Yükleme çubuğu indirme ve doku hazırlığını izler, ilk kare hazır olduğunda %100’e ulaşır.
 
 ## Oyun
 
