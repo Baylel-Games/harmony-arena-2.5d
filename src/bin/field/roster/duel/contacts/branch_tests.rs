@@ -54,9 +54,10 @@ fn varek_stake_and_flame_respect_the_last_branch_and_the_open_gap() {
                 play(&mut d, &mut b, 0, at(B, add(elder, [0., -220.])), 2);
             }
             play(&mut d, &mut b, 1, at(slot, elder), 24);
-            let damage = if slot == C { 34. } else { 30. };
+            let damage = if slot == C { 34. } else { 36. };
             if slot == C {
-                assert_eq!(d.control(0).net > 0., open);
+                assert_eq!(d.control(0).stun > 0., open);
+                assert_eq!(d.players[1].roster.a.shield > 0., open);
                 assert_eq!(d.players[1].roster.varek.cast.unwrap().hit, open);
             } else {
                 play(&mut d, &mut b, 1, at(L, elder), 50);
@@ -129,11 +130,12 @@ fn sparring_bolt_cannot_drain_a_shield_through_the_last_branch() {
     for (dx, shield) in [(40., 20.), (-40., 8.)] {
         let p = add(a.p, [dx, 0.]);
         a.hostile.push(Hostile {
+            source: 0,
             p,
             d: towards(p, a.p),
             remaining: 100.,
         });
-        a.incoming(&r.grove, &mut r.swallow);
+        a.incoming(&r.grove, &mut r.swallow, None);
         assert!(a.hostile.is_empty());
         assert_eq!(a.shield, shield);
     }

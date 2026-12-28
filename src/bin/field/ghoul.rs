@@ -3,46 +3,19 @@ use super::*;
 use crate::ghoul_kit::*;
 use std::collections::HashMap;
 use susuki::ui::{Ui, UiInput};
-mod fx;
 mod hud;
 mod minions;
-mod rake;
 mod sound;
 mod spar;
-use fx::{particle, Burst, Kind};
-use minions::{Imp, Pet};
+use crate::ghoul_visuals::*;
+use minions::Pet;
 use sound::{Cue, Sounds};
 use spar::Foe;
 
 pub(super) const DIRS: &[&str] = &["assets/roster", "assets/techniques", "assets/ghoul"];
 const PADS: [V; 2] = [[946., 1090.], [1054., 1090.]];
-fn add(a: V, b: V) -> V {
-    [a[0] + b[0], a[1] + b[1]]
-}
-fn sub(a: V, b: V) -> V {
-    [a[0] - b[0], a[1] - b[1]]
-}
-fn mul(v: V, k: f32) -> V {
-    [v[0] * k, v[1] * k]
-}
-fn len(v: V) -> f32 {
-    v[0].hypot(v[1])
-}
-fn unit(v: V) -> V {
-    mul(v, 1. / len(v).max(0.0001))
-}
-fn dir(yaw: f32) -> V {
-    [-yaw.sin(), yaw.cos()]
-}
 fn decay(t: &mut f32, dt: f32) {
     *t = (*t - dt).max(0.)
-}
-fn sample(n: usize, u: f32, looped: bool) -> usize {
-    if looped {
-        ((u.rem_euclid(1.) * n as f32) as usize) % n
-    } else {
-        (u.clamp(0., 1.) * (n - 1) as f32).round() as usize
-    }
 }
 type Tracks = HashMap<String, Vec<Vec<[f32; 3]>>>;
 struct Practice {
@@ -101,7 +74,6 @@ pub(super) fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     }
     game.draw(&mut scene, assets);
     let court = include_str!("arena.wgsl").replace("v.x-180.,u.y+26.", "v.x-54.,u.y-90.");
-    let base = include_str!("field_light.wgsl").replace("fn shade(", "fn original_shade(");
     Ok(Setup {
         tilt: TILT,
         scale: 2.,
@@ -110,7 +82,8 @@ pub(super) fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
             [
                 include_str!("siege.wgsl"),
                 &court,
-                &base,
+                include_str!("field_light.wgsl"),
+                "const gh_courtyard = true;\n",
                 include_str!("ghoul/light.wgsl"),
             ]
             .concat(),
@@ -119,7 +92,29 @@ pub(super) fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     })
 }
 
+impl Sockets for Practice {
+    fn joint(
+        &self,
+        clip: &str,
+        u: f32,
+        looped: bool,
+        index: usize,
+        pos: V,
+        z: f32,
+        yaw: f32,
+    ) -> [f32; 3] {
+        let seq = &self.tracks[clip];
+        let [x, y, h] = seq[sample(seq.len(), u, looped)][index];
+        let (s, c) = yaw.sin_cos();
+        [pos[0] + c * x - s * y, pos[1] + s * x + c * y, z + h]
+    }
+}
+
 impl Practice {
+    fn burst(&mut self, pos: V, z: f32, kind: Kind) {
+        self.fx.push(Burst::new(pos, z, kind))
+    }
+
     fn new(film: bool) -> Self {
         Self {
             world: meadow::court_bounds(Vec::new(), PADS),
@@ -230,45 +225,6 @@ impl Practice {
         };
         (CLIPS[self.action], t / LENGTH[self.action], false, z, yaw)
     }
-    fn socket(
-        &self,
-        clip: &str,
-        u: f32,
-        looped: bool,
-        index: usize,
-        pos: V,
-        z: f32,
-        yaw: f32,
-    ) -> [f32; 3] {
-        let seq = &self.tracks[clip];
-        let [x, y, h] = seq[sample(seq.len(), u, looped)][index];
-        let (s, c) = yaw.sin_cos();
-        [pos[0] + c * x - s * y, pos[1] + s * x + c * y, z + h]
-    }
-    fn actor(
-        &self,
-        sc: &mut Scene,
-        a: &Assets,
-        clip: &str,
-        u: f32,
-        looped: bool,
-        pos: V,
-        z: f32,
-        yaw: f32,
-    ) {
-        let f = sample(self.tracks[clip].len(), u, looped);
-        sc.objects.push(Object {
-            def: a.def(clip).unwrap(),
-            pos,
-            turn: yaw,
-            alt: z,
-            roll: 0.0001,
-            phase: f as f32 / 60.,
-            speed: 0.,
-            motion: Motion::Free,
-            ..Default::default()
-        });
-    }
     // Clear the sight line when a heavy body passes between camera and player.
     // Use the current elevation so a jump can naturally clear the obstruction.
     fn visibility(&self, pos: V, height: f32, width: f32) -> f32 {
@@ -279,19 +235,43 @@ impl Practice {
             * smooth(9., 52., clearance);
         1. - 0.68 * overlap * (1. - self.shadow())
     }
+    fn visuals(&self) -> Visuals<'_> {
+        Visuals {
+            socket: self,
+            pose: self.pose(),
+            pos: self.pos,
+            yaw: self.yaw,
+            time: self.time,
+            action: self.action,
+            elapsed: self.elapsed,
+            shadow: self.shadow(),
+            stride: self.stride_weight * if self.gait == 1 { 0.5 } else { 1. },
+            goal: self.goal,
+            summon: self.summon,
+            fx: &self.fx,
+        }
+    }
     fn draw(&mut self, sc: &mut Scene, a: &Assets) {
         sc.objects.clear();
         self.draw_foes(sc, a);
         self.draw_minions(sc, a);
         let (clip, u, lo, z, yaw) = self.pose();
         if self.shadow() < 1. {
-            self.actor(sc, a, clip, u, lo, self.pos, z, yaw);
+            actor(sc, a, clip, u, lo, self.pos, z, yaw);
             sc.objects.last_mut().unwrap().flash = self.flash;
         }
-        if matches!(self.action, 1 | 2) {
-            self.rake(sc, a)
+        self.visuals().effects(sc, a);
+        for (i, foe) in self.foes.iter().enumerate().filter(|(_, f)| f.hp > 0.) {
+            fx::target(
+                sc,
+                a,
+                foe.pos,
+                foe.root,
+                foe.stun,
+                self.mark == Some(i),
+                self.time,
+            );
         }
-        self.effects(sc, a);
         // As in the duel camera, transform the moving stacks around the lens and
         // leave the shader, simulation, and target projection in world coordinates.
         self.zoom = self.screen_scale * self.lens();
@@ -446,7 +426,7 @@ impl Practice {
                         if marked {
                             self.bonus = false
                         }
-                        self.damage(i, if marked { 19. } else { 14. });
+                        self.damage(i, rake_damage(marked));
                         self.burst(self.foes[i].pos, 44., Kind::Hit);
                         self.sounds.play(Cue::Impact);
                     }
@@ -471,7 +451,7 @@ impl Practice {
             }
             5 if crossed(0.45) => {
                 for claw in [1, 2] {
-                    let [x, y, _] = self.socket(
+                    let [x, y, _] = self.joint(
                         "gh-grasp",
                         0.45 / LENGTH[5],
                         false,
@@ -482,7 +462,7 @@ impl Practice {
                     );
                     self.burst([x, y], 1., Kind::Dust);
                 }
-                self.burst(self.goal, 4., Kind::Root);
+                self.burst(self.goal, 4., Kind::Eruption);
                 for i in 0..2 {
                     if len(sub(self.goal, self.foes[i].pos)) <= 68. && self.foes[i].hp > 0. {
                         self.foes[i].root = 1.1;
@@ -511,11 +491,11 @@ impl Practice {
                 let pulse = (0..4).any(|j| crossed(0.60 + j as f32 * 0.4125));
                 if pulse {
                     let [x, y, h] =
-                        self.socket("gh-scream", t / LENGTH[9], false, 5, self.pos, 0., self.yaw);
+                        self.joint("gh-scream", t / LENGTH[9], false, 5, self.pos, 0., self.yaw);
                     self.burst([x, y], h, Kind::Voice)
                 }
                 for i in 0..2 {
-                    if len(sub(self.pos, self.foes[i].pos)) <= 180. && self.foes[i].hp > 0. {
+                    if len(sub(self.pos, self.foes[i].pos)) <= WAIL_RADIUS && self.foes[i].hp > 0. {
                         self.foes[i].stun = 2.25 - t;
                         if pulse {
                             self.damage(i, 4.)
@@ -606,7 +586,7 @@ impl Practice {
                 // Contacts occur at phase zero and half a cycle. Place the
                 // scuff under the actual arriving heel even during a turn.
                 let (phase, index) = if next >= 1. { (0., 7) } else { (0.5, 8) };
-                let [x, y, _] = self.socket(clip, phase, true, index, self.pos, 0., self.yaw);
+                let [x, y, _] = self.joint(clip, phase, true, index, self.pos, 0., self.yaw);
                 let back = (next - phase).fract() * stride;
                 self.sounds.play(Cue::Step);
                 self.burst(sub([x, y], mul(unit(v), back)), 1., Kind::Dust);
@@ -833,30 +813,11 @@ impl Play for Practice {
         g.light[1] = 0.60;
         g.ground2 = [self.pos[0], self.pos[1], meadow::LIMIT, 0x469cff as f32];
         g.shadow[1] = 0.;
-        let (clip, u, lo, z, yaw) = self.pose();
-        let bone = |index| self.socket(clip, u, lo, index, self.pos, z, yaw);
-        let eye = bone(0);
-        let claw = bone(if self.action == 1 { 2 } else { 1 });
-        let rake = if matches!(self.action, 1 | 2) {
-            smooth(0.1, 0.28, self.elapsed) * (1. - smooth(0.34, 0.52, self.elapsed))
-        } else {
-            0.
-        };
-        let hit = self
-            .fx
-            .iter()
-            .rev()
-            .find(|e| e.kick() > 0.)
-            .map_or([0.; 4], |e| e.light());
-        g.pushers[2] = [self.pos[0], self.pos[1], z, self.time];
-        g.pushers[3] = [self.action as f32, self.elapsed, self.yaw, self.shadow()];
-        g.pushers[4] = [self.goal[0], self.goal[1], self.summon[0], self.summon[1]];
-        g.pushers[5] = self
-            .pet
-            .map_or([0.; 4], |p| [p.pos[0], p.pos[1], 1., p.flash]);
-        g.pushers[6] = [eye[0], eye[1], eye[2], 0.];
-        g.pushers[7] = [claw[0], claw[1], claw[2], rake];
-        g.pushers[8] = hit;
+        g.world[3] = 1.;
+        g.player_fx[0] = self.visuals().lighting(self.pet.map(|p| (p.pos, p.flash)));
+        let z = g.player_fx[0][0][2];
+        let rake = g.player_fx[0][5][3];
+        let hit = g.player_fx[0][6];
         g.ground = [self.pos[0], self.pos[1], z + 31., 0.39 + 0.22 * rake];
         g.bg = [hit[0], hit[1], hit[2], hit[3] * 0.55];
     }

@@ -5,13 +5,15 @@ use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
 const HOUND_LIFETIME: f32 = 9.25 * 0.67;
 const HOUND_RUN_SCALE: f32 = 1.15;
-const BOLT_RANGE: f32 = tempo::RANGED_REACH;
 const ROLL_RANGE: f32 = tempo::court(850.);
-const NET_RANGE: f32 = tempo::RANGED_REACH;
+const NET_RANGE: f32 = tempo::SKILL_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
-const TRAP_SPREAD: f32 = tempo::area(632.);
-const PLATE_RADIUS: f32 = tempo::area(154.);
-const WIRE: f32 = tempo::area(69.);
+const TRAP_RANGE: f32 = tempo::court(950.) * 1.30;
+// Scale the hexagon, jaws and tripwires together to preserve the gaps.
+const TRAP_SCALE: f32 = 1.25;
+const TRAP_SPREAD: f32 = tempo::area(632.) * TRAP_SCALE;
+const PLATE_RADIUS: f32 = tempo::area(154.) * TRAP_SCALE;
+const WIRE: f32 = tempo::area(69.) * TRAP_SCALE;
 const TRAP_STUN: f32 = 0.91;
 // Integrate the four keys of USwordHunterRollProfile. Sampling the
 // difference of this integral keeps the final step inside the 8.5 m roll.
@@ -56,6 +58,7 @@ impl Tip {
 #[derive(Clone)]
 struct Arrow {
     origin: V,
+    range: f32,
     pos: Point,
     start: Point,
     to: Point,
@@ -381,19 +384,24 @@ impl Hunter {
         })
     }
     fn shoot(&mut self, a: &mut Arena, draw: f32, sky: Option<usize>, sign: f32) {
+        let range = if sky.is_some() || draw >= 0. {
+            tempo::SKILL_REACH
+        } else {
+            tempo::RANGED_REACH
+        };
         // Free shots pass through the aimed point. Do not correct a near
         // miss to the centre of a moving hero. Sky Volley keeps its marks.
         let aim = if a.unassisted && sky.is_none() {
             a.target
-                .filter(|&i| dist(a.p, a.foes[i].p) <= BOLT_RANGE && a.clear(a.p, a.foes[i].p))
+                .filter(|&i| dist(a.p, a.foes[i].p) <= range && a.clear(a.p, a.foes[i].p))
         } else {
-            sky.or_else(|| a.first(a.p, a.aim, BOLT_RANGE, 3.))
+            sky.or_else(|| a.first(a.p, a.aim, range, 3.))
         };
         let to = aim.map(|i| a.foes[i].body(41.)).unwrap_or_else(|| {
             if a.unassisted {
                 pt(a.goal, 41.)
             } else {
-                pt(a.reach(a.p, a.aim, BOLT_RANGE, 2.), 36.)
+                pt(a.reach(a.p, a.aim, range, 2.), 36.)
             }
         });
         let muzzle = a.socket(6);
@@ -420,14 +428,14 @@ impl Hunter {
             // archer. This preserves off-centre aim without adding bow length.
             let delta = sub(xy(start), a.p);
             let along = dot(delta, axis);
-            let limit = (BOLT_RANGE * BOLT_RANGE - dot(delta, delta) + along * along)
+            let limit = (range * range - dot(delta, delta) + along * along)
                 .max(0.)
                 .sqrt()
                 - along;
-            let range = limit.min(start[2] / slope.max(0.001));
+            let travel = limit.min(start[2] / slope.max(0.001));
             pt(
-                offset(xy(start), axis, range),
-                (start[2] - slope * range).max(0.),
+                offset(xy(start), axis, travel),
+                (start[2] - slope * travel).max(0.),
             )
         } else {
             to
@@ -443,6 +451,7 @@ impl Hunter {
         let bend = mul(side(towards(xy(start), xy(to))), sign * 110.);
         self.bolts.push(Arrow {
             origin: a.p,
+            range,
             pos: start,
             start,
             to,
@@ -473,7 +482,7 @@ impl Hunter {
                 b.lost |= a.dueling && !duel_hero && a.foes[i].hidden;
                 if !b.lost {
                     let target = a.foes[i].body(37.);
-                    b.to = pt(limited(b.origin, xy(target), BOLT_RANGE), target[2]);
+                    b.to = pt(limited(b.origin, xy(target), b.range), target[2]);
                 }
             }
             let mut p = mix3(b.start, b.to, u);
@@ -483,7 +492,7 @@ impl Hunter {
             if b.sky.is_some() {
                 p[2] += 58. * (PI * u).sin()
             }
-            let (p, hit, blocked) = a.trace_toward(last, p, 3., mark, Some(b.origin));
+            let (p, hit, blocked) = a.trace_toward(last, p, 3., mark, Some((b.origin, b.range)));
             let hit = hit.filter(|_| !b.lost);
             let d = sub(xy(p), xy(last));
             b.pos = p;
@@ -530,6 +539,9 @@ impl Hunter {
                     Tip::Blast => base,
                 };
                 let amount = scaled * multiplier;
+                if a.deflections.intercept(i, amount, xy(p)) {
+                    return false;
+                }
                 let tangent = sub(xy(p), xy(last));
                 let strike = if b.draw >= 0. {
                     Strike::blow(tangent, 3, 145., 700. + 1400. * b.draw)
@@ -788,7 +800,7 @@ impl Hunter {
         }
         for i in 0..a.foes.len() {
             let strike = a.foes[i].p;
-            if a.foes[i].structure || self.trapped & (1 << i) != 0 {
+            if a.foes[i].structure || a.foes[i].ground_immune || self.trapped & (1 << i) != 0 {
                 continue;
             }
             if let Some(n) = self
@@ -833,7 +845,7 @@ impl Hunter {
                 let mut jaw = a.fx.obj(
                     "trap",
                     pt(at, lift),
-                    1.02 + 0.23 * (u * PI).sin(),
+                    (1.02 + 0.23 * (u * PI).sin()) * TRAP_SCALE,
                     0.,
                     WHITE,
                     sat((CLOSE + 1. - snap.t) * 7.),
@@ -850,7 +862,7 @@ impl Hunter {
             a.fx.piece(
                 "trap",
                 pt(plate.at, 0.),
-                1.02 * smooth(plate.t / 0.37),
+                1.02 * TRAP_SCALE * smooth(plate.t / 0.37),
                 0.,
                 WHITE,
                 1.,
@@ -895,7 +907,7 @@ impl Hunter {
                 // only receives its own arrow if the player points at it.
                 if !a.foes[i].hidden
                     && (!a.foes[i].structure || a.target == Some(i))
-                    && dist(a.p, p) <= BOLT_RANGE + 0.001
+                    && dist(a.p, p) <= tempo::SKILL_REACH + 0.001
                     && a.clear(a.p, p)
                 {
                     selected.push(i);
@@ -1149,7 +1161,7 @@ impl Hunter {
             self.kick = 0.23;
             a.start(Q, 9., "HUNTER NET")
         } else if a.want(E) {
-            let center = limited(a.p, a.goal, tempo::court(950.));
+            let center = limited(a.p, a.goal, TRAP_RANGE);
             if a.free(center, 5.) && a.clear(a.p, center) {
                 self.traps.clear();
                 self.trapped = 0;
@@ -1221,6 +1233,40 @@ impl Hunter {
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn steel_traps_clamp_the_center_and_scale_each_part_of_the_hexagon() {
+        let (mut scene, mut field) = start();
+        for (aim, range) in [(255., 255.), (450., 277.875)] {
+            field.select(&mut scene, art(), Bekonto, true);
+            let a = &mut field.roster.a;
+            let hunter = &mut field.roster.hunter;
+            a.aim = [1., 0.];
+            a.goal = offset(a.p, a.aim, aim);
+            a.buttons.tap[E] = true;
+            hunter.step(a);
+            let traps = &mut hunter.traps;
+            assert_eq!(traps.len(), 7);
+            let center = traps[0].at;
+            assert!(dist(center, offset(a.p, a.aim, range)) < 0.001);
+            for trap in traps.iter_mut() {
+                if trap.slot != 0 {
+                    assert!((dist(center, trap.at) - 126.4).abs() < 0.001);
+                }
+                trap.t = 0.4;
+            }
+
+            // Probe outward so another plate or a spoke cannot mask a miss.
+            let outer = traps[1].at;
+            let midpoint = mix(outer, traps[2].at, 0.5);
+            let catches = |p| traps.iter().any(|trap| trap.senses(p, traps, a));
+            for (p, width) in [(outer, 30.8), (midpoint, 13.8)] {
+                let outward = towards(center, p);
+                assert!(catches(offset(p, outward, width - 0.1)));
+                assert!(!catches(offset(p, outward, width + 0.1)));
+            }
+        }
+    }
 
     #[test]
     fn repeater_impaler_and_sky_volley_scale_their_own_impacts_and_venom() {

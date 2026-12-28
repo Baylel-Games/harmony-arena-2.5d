@@ -7,6 +7,8 @@ use susuki::sound::{Clip, Sound};
 #[cfg(test)]
 mod feedback_tests;
 mod patches;
+// Generated PCM indices include retired cues to keep the packed offsets stable.
+#[allow(dead_code)]
 mod stems;
 use crate::roster::bekonto::Tip;
 use patches::{Fx, Mixer};
@@ -14,12 +16,13 @@ use Fx::*;
 
 fn action(hero: Hero, slot: usize) -> Fx {
     let bank = match hero {
+        Boran => unreachable!("Boran uses animation events for cast audio"),
         Ghoul => [
             RakeLeft,
             FrostboneCall,
             FrostboneHunt,
-            BlackGrasp,
-            Homecoming,
+            GhoulPounce,
+            GraveSwarm,
             DeathWail,
             ShadowIn,
             GhoulJump,
@@ -27,7 +30,7 @@ fn action(hero: Hero, slot: usize) -> Fx {
         Varek => {
             return match slot {
                 L => ChainDraw,
-                B => SnareCast,
+                B => WhipUncoil,
                 SHIFT => ChainVault,
                 C => StakeDraw,
                 Q => HolySeal,
@@ -37,6 +40,9 @@ fn action(hero: Hero, slot: usize) -> Fx {
                 _ => unreachable!("Varek action without a bound input"),
             }
         }
+        WindDancer => [
+            WandFlick, RoseCrescent, WindLink, WindSphere, Updraft, Tempest, Jete, Pirouette,
+        ],
         Kumbaba => [
             Cut, Guard, Sandwhirl, Eruption, MirageStep, Flurry, Rush, Cyclone,
         ],
@@ -88,18 +94,17 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
             _ => {}
         }
     }
-    // The global glass and lava cues would cover the timed silver and
-    // water transients. The local contact is just the quieter body hit.
+    // The lava cue would cover Varek’s timed water transients.
     if hero == Varek {
         match sound {
-            HitSound::Glass | HitSound::Lava => return ChainHit,
+            HitSound::Lava => return ChainHit,
             HitSound::PoisonTick => return Scald,
             _ => {}
         }
     }
     match sound {
         HitSound::Sand => return DuneHit,
-        HitSound::Glass => return GlassHit,
+        HitSound::Glass => return ChainHit,
         HitSound::Lava => return LavaHit,
         HitSound::Meteor => return FireRain,
         HitSound::BlastArrow => return BlastTip,
@@ -114,6 +119,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         HitSound::Normal | HitSound::Heavy => {}
     }
     (match hero {
+        WindDancer => [Glint, Spark],
         Kumbaba => [SteelHit, Cleave],
         Scorch => [Burn, Blast],
         Abaraku => [Spark, Implode],
@@ -124,6 +130,7 @@ fn contact(hero: Hero, sound: HitSound) -> Fx {
         Saya => [BootHit, VolleyHit],
         Varek => [ChainHit, FlailHit],
         Ghoul => [RakeHit, FrostboneHit],
+        Boran => [BootHit, Crush],
     })[sound.heavy() as usize]
 }
 
@@ -134,7 +141,7 @@ fn contact_level(fx: Fx, heavy: bool, repeated: bool) -> f32 {
         Bite => 0.32,
         VoidboneBlast => 0.31,
         Snag => 0.50,
-        FreezeTip | GlassHit => 0.485,
+        FreezeTip => 0.485,
         Blast | LavaHit => 0.52,
         Crush => 0.49,
         FrostHit => 0.38,
@@ -180,6 +187,10 @@ fn casts(
     mut play: impl FnMut(Fx, f32, f32),
 ) {
     let hero = player.roster.hero();
+    if hero == Boran {
+        *previous = current;
+        return;
+    }
     for (i, &n) in current.iter().enumerate() {
         if n <= previous[i] || (hero == Varek && i != JUMP && !hero.supports_slot(i)) {
             continue;
@@ -200,6 +211,14 @@ fn casts(
         match (hero, i) {
             (Ghoul, L) if n.is_multiple_of(2) => fx = RakeRight,
             (Ghoul, B) if r.master.pet.is_some() => fx = FrostboneRecall,
+            (WindDancer, L) => {
+                rate = [1.11, 1.21, 1.32, 0.94][r.wind.beat];
+                gain = 0.32;
+            }
+            (WindDancer, B) => {
+                rate = 0.72;
+                gain = 0.57;
+            }
             (Kumbaba, L) if player.ward.action_detail().0 => {
                 fx = AirBlades;
                 gain = 0.56;
@@ -295,6 +314,7 @@ impl Details {
     fn on_ground(&mut self, p: &Field, frame: u32, ear: V, axis: V) -> Option<(Fx, f32, f32)> {
         let hero = p.roster.hero();
         let hit = match hero {
+            WindDancer => p.roster.wind.surface,
             Abaraku => return self.pull(p, frame, ear, axis),
             Scorch => p.combat.fire.surface,
             Colossus => p.roster.ice.surface,
@@ -310,6 +330,7 @@ impl Details {
         }
         self.next_surface = frame + 8;
         let (cue, gain) = match (hero, hit.sound) {
+            (WindDancer, _) => (Spark, 0.23),
             (Colossus, _) => (IceBreak, 0.34),
             (_, HitSound::Heavy | HitSound::Lava) => (ScorchedStone, 0.34),
             _ => (Fizzle, 0.27),
@@ -401,6 +422,7 @@ impl Details {
             self.marks[i] = n;
         };
         match r.hero() {
+            Boran => {}
             Ghoul => {
                 let rising = a.pose.is_some_and(|pose| pose.id == "gh-rise");
                 edge(0, u32::from(rising), ShadowOut, 0.35, 1., 12);
@@ -436,16 +458,11 @@ impl Details {
                 edge(3, active(Flip, 22.), StakeDrive, 0.59, 1., 12);
                 edge(4, active(Flip, 30.), HunterTurn, 0.38, 1., 12);
                 edge(5, active(Flip, 68.), HunterLand, 0.36, 1., 12);
-                let bound = c.is_some_and(|s| s.kind == Snare && s.hit);
-                edge(7, u32::from(bound), SnareCatch, 0.53, 1., 12);
-                edge(
-                    8,
-                    u32::from(bound) * active(Snare, 18.),
-                    SnarePull,
-                    0.38,
-                    1.,
-                    12,
-                );
+                // Start the sweep just ahead of contact, once per turn.
+                let turns = c
+                    .filter(|s| s.kind == Whipnado)
+                    .map_or(0, |s| (s.f / varek::WHIPNADO_PERIOD + 0.65) as u32);
+                edge(7, turns, WhipOrbit, 0.37, 1., 12);
                 edge(9, active(Pursuit, 6.), VaultRush, 0.43, 1., 8);
                 // A late packet can skip the downswing entirely. Never
                 // stack an out-of-date crack on top of the rebound.
@@ -484,9 +501,6 @@ impl Details {
             Kumbaba => {
                 let (_, air, reflected) = p.ward.action_detail();
                 edge(0, air as u32, DustLeap, 0.26, 1.08, 13);
-                let (cast, released) = p.ward.harmony_cues();
-                edge(2, cast, GlassRise, 0.54, 1., 25);
-                edge(3, released as u32, GlassWave, 0.62, 1., 25);
                 edge(1, reflected, Parried, 0.41, 1., 8);
                 // The long gap before the fifth shade is part of the move.
                 // Its blade lands 70 ms after it appears. Don't schedule the
@@ -566,6 +580,7 @@ impl Details {
                 // Barrage are autonomous and use a separate, lighter voice.
                 edge(3, r.light.orbs as u32, Satellite, 0.22, 1.08, 11);
             }
+            WindDancer => edge(1, r.wind.guard.count, Parried, 0.42, 1.26, 5),
         }
     }
 }
@@ -593,6 +608,11 @@ impl Boots {
     fn landing(&mut self, f: &Field, now: u32, siege: bool) -> Option<(Fx, f32, f32)> {
         let a = &f.roster.a;
         let h = f.roster.hero();
+        // Rampage has its own hand contacts, including takeoff and braking.
+        if h == Boran && (f.roster.boran.charging() || f.roster.boran.jumping()) {
+            self.leg = None;
+            return None;
+        }
         if f.gait == Gait::Idle
             || a.z > 3.
             || a.hp <= 0.
@@ -617,6 +637,7 @@ impl Boots {
             && (v[1].abs() - siege::lane_y(v[0])).abs() > 125.
             && (v[0] - siege::CROSS * (v[0] / siege::CROSS).round()).abs() > siege::BRIDGE;
         let (cue, rate, weight) = match h {
+            WindDancer => (LeatherStep, 1.23, 0.066),
             Colossus => (ArmouredStep, 0.89, 0.15),
             Kumbaba => (SandStep, 0.92, 0.093),
             Bekonto => (LeatherStep, 1.08, 0.089),
@@ -624,6 +645,7 @@ impl Boots {
             Saya => (LeatherStep, 1.23, 0.071),
             Varek => (LeatherStep, 0.94, 0.105),
             Ghoul => (GhoulStep, 0.97, 0.112),
+            Boran => (EarthStep, 0.79, 0.16),
             StarBoy => (GleamStep, 1.14, 0.074),
             Abaraku => (VoidStep, 0.91, 0.064),
             Scorch => (EmberStep, 1.02, 0.093),
@@ -994,8 +1016,11 @@ impl Bus {
         if !hero.supports_slot(slot) {
             return;
         }
+        if hero == Boran {
+            boran_kit::audition::play(sound, slot);
+            return;
+        }
         let cue = match (hero, slot) {
-            (Kumbaba, 8) => GlassRise,
             (Kumbaba, R) => FlurryPreview,
             (Abaraku, C) => GravityPreview,
             _ => action(hero, slot),
@@ -1486,7 +1511,7 @@ mod tests {
     #[test]
     fn all_roster_input_sequences_play_their_own_sound_with_cast_geometry() {
         let mut missed = Vec::new();
-        for hero in HEROES {
+        for hero in STOCK_HEROES {
             let (mut original, mut b) = Duel::new(art(), [hero, Colossus]).unwrap();
             original.stage([add(HOME, [-66., 0.]), add(HOME, [66., 0.])]);
             original.phase = Phase::Live(LIMIT);
@@ -1503,7 +1528,8 @@ mod tests {
                         "fx-saya-feather",
                         "fx-mace",
                         "gh-talon",
-                    ][hero as usize],
+                        "fx-wind-curl",
+                    ][hero.stock_index()],
                 )
                 .unwrap();
             for slot in (0..8).filter(|&i| hero.supports_slot(i)) {
@@ -1681,7 +1707,7 @@ mod tests {
     #[test]
     fn all_main_actions_have_different_patches() {
         let mut seen = vec![];
-        for h in HEROES {
+        for h in STOCK_HEROES {
             for slot in (0..8).filter(|&i| h.supports_slot(i)) {
                 let fx = action(h, slot);
                 assert!(!seen.contains(&fx), "{h:?} slot {slot}");
@@ -1690,7 +1716,7 @@ mod tests {
         }
         assert_eq!(
             seen.len(),
-            HEROES
+            STOCK_HEROES
                 .iter()
                 .map(|h| h.slots().iter().filter(|&&slot| slot < 8).count())
                 .sum::<usize>()

@@ -81,6 +81,13 @@ pub(super) enum Fireball {
 }
 
 impl Fireball {
+    fn range(self) -> f32 {
+        match self {
+            Self::Basic => tempo::RANGED_REACH,
+            Self::Volley | Self::Giant => tempo::SKILL_REACH,
+        }
+    }
+
     fn speed(self) -> f32 {
         match self {
             Self::Basic => tempo::FIRE_SPEED,
@@ -98,8 +105,8 @@ impl Fireball {
     }
 }
 
-fn in_reach(origin: V, target: V) -> bool {
-    (target[0] - origin[0]).hypot(target[1] - origin[1]) <= tempo::FIRE_RANGE + 0.001
+fn in_reach(origin: V, target: V, range: f32) -> bool {
+    (target[0] - origin[0]).hypot(target[1] - origin[1]) <= range + 0.001
 }
 
 #[derive(Clone, Copy)]
@@ -131,7 +138,7 @@ impl Shot {
         // not change the maximum horizontal range.
         let [x, y] = [from[0] - origin[0], from[1] - origin[1]];
         let side = x * axis[1] - y * axis[0];
-        let reach = (tempo::FIRE_RANGE.powi(2) - side * side).sqrt() - x * axis[0] - y * axis[1];
+        let reach = (kind.range().powi(2) - side * side).sqrt() - x * axis[0] - y * axis[1];
         let len = len.max(0.001);
         let length = len.min(205.);
         let (up, right) = track.roll.to_radians().sin_cos();
@@ -311,19 +318,23 @@ impl Combat {
                     continue;
                 }
                 if let Some(i) = self.fire.targets.iter().position(|q| {
-                    (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius && in_reach(shot.origin, *q)
+                    (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius
+                        && in_reach(shot.origin, *q, shot.kind.range())
                 }) {
-                    if let Some(n) = self.hits.get_mut(i) {
-                        *n += 1;
-                    }
                     let d = [p[0] - prev[0], p[1] - prev[1]];
                     let (damage, strike) = match shot.kind {
                         Fireball::Giant => (32., Strike::blow(d, 3, 145., 2040.)),
                         Fireball::Volley => {
                             (13., Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot))
                         }
-                        Fireball::Basic => (13., Strike::blow(d, 1, 34., 0.)),
+                        Fireball::Basic => (16., Strike::blow(d, 1, 34., 0.)),
                     };
+                    if self.fire.deflections.intercept(i, damage, [p[0], p[1]]) {
+                        return false;
+                    }
+                    if let Some(n) = self.hits.get_mut(i) {
+                        *n += 1;
+                    }
                     self.fire.contacts[i].add(damage, strike.from([prev[0], prev[1]]));
                     self.fire.ignite(i, shot.kind != Fireball::Basic);
                 } else {
@@ -406,7 +417,7 @@ impl Combat {
         let offset = if action.mobile {
             let from = *pos;
             *pos = world
-                .move_circle(from, movement.map(|x| x * STEP * 0.45), RADIUS, HEIGHT)
+                .move_circle(from, movement.map(|x| x * STEP * 0.65), RADIUS, HEIGHT)
                 .pos;
             self.feet.step(from, *pos, *yaw);
             self.feet.offset(action, track.frame(action.time), *yaw)
@@ -448,23 +459,23 @@ impl Combat {
             if action.power == Some(Spell::Giant) {
                 source[2] = source[2].max(60. + alt);
             }
-            let ahead = |p: V| (p[0] - pos[0]) * axis[0] + (p[1] - pos[1]) * axis[1];
-            let target = self.target.filter(|&i| {
-                let p = self.fire.targets[i];
-                ahead(p) > 0. && in_reach(*pos, p)
-            });
-            let to = target.map(|i| self.fire.targets[i]).unwrap_or([
-                pos[0] + axis[0] * tempo::FIRE_RANGE,
-                pos[1] + axis[1] * tempo::FIRE_RANGE,
-            ]);
-            self.fire.launch(source);
-            // A point-blank kick may put the foot beyond the target. Check
-            // the segment from Scorch's chest to the muzzle before launch.
             let kind = match action.power {
                 Some(Spell::Giant) => Fireball::Giant,
                 Some(Spell::Volley) => Fireball::Volley,
                 _ => Fireball::Basic,
             };
+            let range = kind.range();
+            let ahead = |p: V| (p[0] - pos[0]) * axis[0] + (p[1] - pos[1]) * axis[1];
+            let target = self.target.filter(|&i| {
+                let p = self.fire.targets[i];
+                ahead(p) > 0. && in_reach(*pos, p, range)
+            });
+            let to = target
+                .map(|i| self.fire.targets[i])
+                .unwrap_or([pos[0] + axis[0] * range, pos[1] + axis[1] * range]);
+            self.fire.launch(source);
+            // A point-blank kick may put the foot beyond the target. Check
+            // the segment from Scorch's chest to the muzzle before launch.
             // The giant fireball still expands from its original core on launch.
             let radius = if kind == Fireball::Giant {
                 7.
@@ -516,7 +527,7 @@ impl Combat {
         }
         true
     }
-    pub fn draw(&self, scene: &mut Scene, tilt: f32) {
+    pub fn draw(&self, scene: &mut Scene, tilt: f32) -> std::ops::Range<usize> {
         self.fire.draw(
             scene,
             tilt,
@@ -525,7 +536,7 @@ impl Combat {
                 let q = shot.at(shot.along + 1.);
                 (p, facing([q[0] - p[0], q[1] - p[1]]), shot.kind)
             }),
-        );
+        )
     }
     pub fn pointer_at<const N: usize>(
         &mut self,
@@ -629,21 +640,22 @@ mod tests {
     }
 
     #[test]
-    fn scorch_fireballs_share_ground_reach_despite_bend_height_and_radius() {
+    fn scorch_fireballs_respect_their_ground_reach_despite_bend_height_and_radius() {
         let (_, f) = crate::tests::start();
         let empty = World::new(vec![]);
-        for (index, kind) in [Fireball::Basic, Fireball::Volley, Fireball::Giant]
-            .into_iter()
-            .enumerate()
-        {
-            for (range, expected) in [(450., 1), (450.1, 0), (600., 0)] {
+        for (index, kind, limit) in [
+            (0, Fireball::Basic, 450.),
+            (1, Fireball::Volley, 675.),
+            (2, Fireball::Giant, 675.),
+        ] {
+            for (range, expected) in [(limit, 1), (limit + 0.1, 0), (limit + 150., 0)] {
                 let mut c = f.combat.clone();
                 c.lane_targets = 1;
                 c.fire.targets = vec![[range, 0.]];
                 c.shots.push(Shot::new(
                     [0.; 2],
                     [38., -14., 179.],
-                    [450., 0.],
+                    [limit, 0.],
                     &c.tracks[index],
                     kind,
                 ));
@@ -659,9 +671,9 @@ mod tests {
                     let source = c.fire.contacts[0].strike.origin.unwrap();
                     assert!(source[0] > 380. && source[0] < range);
                 }
-                if range == 600. {
+                if range > limit + 100. {
                     let [x, y, ..] = c.fire.glow;
-                    assert!((x - 450.).abs() < 0.01 && y.abs() < 0.01);
+                    assert!((x - limit).abs() < 0.01 && y.abs() < 0.01);
                 }
             }
         }

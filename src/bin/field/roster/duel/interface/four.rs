@@ -37,6 +37,11 @@ fn aim<const N: usize>(
     let target = me.combat.target.filter(|&slot| feet[slot] != ABSENT);
     cursor.heading = me.combat.aim;
     cursor.point = me.combat.skills.ground;
+    if free_storm_cursor(&me.roster) {
+        cursor.lock = false;
+        me.combat.target = None;
+        return;
+    }
     cursor.lock = target.is_some();
     if let Some(slot) = target {
         cursor.point = Some(feet[slot]);
@@ -91,11 +96,7 @@ fn arena_hud<const N: usize>(
         ui.rect(lx, row, 2., bh, c);
         let mut start = lx + 6.;
         if !tight {
-            ui.image(
-                [start - 2., row + 1., bh - 2., bh - 2.],
-                [hero as u8 as f32 * 144., 232., 40., 40.],
-                [255; 4],
-            );
+            hero.portrait(ui, [start - 2., row + 1., bh - 2., bh - 2.]);
             start += bh;
         }
         let status = if !alive {
@@ -106,7 +107,9 @@ fn arena_hud<const N: usize>(
             format!("{}  /  2", d.score[i])
         };
         let name = format!("P{} {}", ids[i] + 1, hero.name());
-        ui.label(start, row + if tiny { 1. } else { 3. }, 1., c, &name);
+        let space = lx + bw - width(&status, 1.) - start - 8.;
+        let scale = (space / width(&name, 1.)).min(1.);
+        ui.label(start, row + if tiny { 1. } else { 3. }, scale, c, &name);
         ui.label(
             lx + bw - width(&status, 1.) - 4.,
             row + if tiny { 1. } else { 3. },
@@ -126,7 +129,7 @@ fn arena_hud<const N: usize>(
             [59, 72, 93, 255],
         );
         if a.total_shield() > 0. {
-            ui.rect(start, y - 1., span * a.shield_fraction(), 1., BONE);
+            ui.rect(start, y - 1., span * p.roster.shield_fraction(), 1., BONE);
         }
         row += bh + 1.;
     }
@@ -153,8 +156,14 @@ fn arena_hud<const N: usize>(
     } else {
         format!("P{}  /  YOU  {} OF 2", ids[local] + 1, d.score[local])
     };
-    let width = width(&status, 1.) + 8.;
-    ui.rect(tx - width * 0.5, ty + 10. + 7. * size, width, 13., INK);
+    let status_width = width(&status, 1.) + 8.;
+    ui.rect(
+        tx - status_width * 0.5,
+        ty + 10. + 7. * size,
+        status_width,
+        13.,
+        INK,
+    );
     label(ui, tx, ty + 13. + 7. * size, 1., TINT[ids[local]], &status);
     if !tight && !net.is_empty() {
         label(ui, lx + bw * 0.5, row + 3., 1., COOL, net);
@@ -173,7 +182,7 @@ fn arena_hud<const N: usize>(
             &format!("SPECTATING   /   {alive} ALIVE"),
         );
     }
-    let mut occupied = Vec::<V>::new();
+    let mut occupied = Vec::<(V, f32)>::new();
     for (i, f) in d.players.iter().enumerate() {
         if f.roster.a.hp <= 0. || f.ward.phasing() || (i != local && f.ward.concealed()) {
             continue;
@@ -185,7 +194,24 @@ fn arena_hud<const N: usize>(
         );
         let c = TINT[ids[i]];
         let span = if tight { 30. } else { 42. };
-        let top = if px > lx - 23. {
+        let cc = d.control(i);
+        let text = if cc.freeze > 0. {
+            "FROZEN".into()
+        } else if cc.stun > 0. {
+            "STUNNED".into()
+        } else if cc.net > 0. {
+            "ROOTED".into()
+        } else if i == local {
+            "YOU".into()
+        } else {
+            format!("P{}", ids[i] + 1)
+        };
+        let half = (width(&text, 1.) + 6.).max(span + 2.) * 0.5;
+        if px < -half || px > w + half {
+            continue;
+        }
+        let px = px.clamp(half, (w - half).max(half));
+        let top = if px + half > lx - 2. {
             row + if tight || net.is_empty() { 14. } else { 27. }
         } else if px < if w < 400. { 134. } else { 193. } {
             gap + if tight { 51. } else { 61. }
@@ -198,26 +224,14 @@ fn arena_hud<const N: usize>(
         for _ in 0..3 {
             if occupied
                 .iter()
-                .all(|q| (px - q[0]).abs() > span + 4. || (y - q[1]).abs() > 15.)
+                .all(|&(q, r)| (px - q[0]).abs() > half + r + 2. || (y - q[1]).abs() > 15.)
             {
                 break;
             }
             y += 16.;
         }
-        occupied.push([px, y]);
-        let cc = d.control(i);
-        let text = if cc.freeze > 0. {
-            "FROZEN".into()
-        } else if cc.stun > 0. {
-            "STUN".into()
-        } else if cc.net > 0. {
-            "NET".into()
-        } else if i == local {
-            "YOU".into()
-        } else {
-            format!("P{}", ids[i] + 1)
-        };
-        ui.rect(px - span * 0.5 - 1., y - 13., span + 2., 16., INK);
+        occupied.push(([px, y], half));
+        ui.rect(px - half, y - 13., half * 2., 16., INK);
         label(
             ui,
             px,
@@ -239,7 +253,7 @@ fn arena_hud<const N: usize>(
             ui.rect(
                 px - span * 0.5,
                 y - 3.,
-                span * a.shield_fraction(),
+                span * f.roster.shield_fraction(),
                 1.,
                 BONE,
             );
@@ -277,7 +291,7 @@ impl Game {
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         let y = (h * 0.5).floor();
-        let host = self.room.as_ref().is_some_and(|r| r.hosting_match());
+        let host = self.room.as_ref().is_some_and(|r| r.quick_humans.is_none() && r.hosting_match());
         let active = matches!(d.phase, Phase::Live(_) | Phase::Ready(_));
         if !self.preview && active {
             aim(
@@ -402,10 +416,10 @@ impl Game {
                 let result = if let Some(map) = &d.siege {
                     let side = local & 1;
                     format!(
-                        "{}V{}    {} - {} KO   /   {} CS",
+                        "{}V{}    {} K   {} D   /   {} CS",
                         N / 2,
                         N / 2,
-                        map.team_deaths(side ^ 1),
+                        map.team_kills(side),
                         map.team_deaths(side),
                         map.kills[local]
                     )

@@ -23,6 +23,16 @@ macro_rules! cues {
 }
 
 cues! {
+    // Liora. Short cloth and air transients leave room for the next beat.
+    WandFlick 310 { [WindBlade] 47 171 0; [LightAir] 34 173 26; }
+    RoseCrescent 880 { [SteelSweep,ClothSurge] 39 140 0; [WindBlade] 63 113 170; }
+    WindLink 680 { [Cord] 41 129 0; [Pluck] 39 164 35; [Shimmer] 33 159 82; }
+    WindSphere 1170 { [Halo] 42 137 0; [LightAir] 54 94 10; }
+    Updraft 810 { [LightAir] 45 135 0; [Soar] 53 103 125; }
+    Tempest 2200 { [Pull] 36 132 0; [WindBlade] 57 79 332; [Soar] 42 78 520; }
+    Jete 790 { [HeelSoft] 38 129 0; [Soar] 44 126 25; [Shimmer] 24 154 159; }
+    Pirouette 361 { [ClothSurge] 40 153 0; [LightAir] 43 169 47; }
+
     // Master Ghoul. Keep the low voice and delayed impacts from the
     // original cast, with a different close-up attack on each take.
     RakeLeft 630 { [Hook,Fist,Glove] 48 137 0; [ClothSurge,Scuff] 23 106 11; }
@@ -32,8 +42,8 @@ cues! {
     FrostboneRecall 910 { [Phase,Pull] 40 122 0; [Boulder,Dirt] 29 112 354; }
     FrostboneHunt 590 { [Nick,Whip] 41 96 0; [IceTick,Plate] 23 114 83; }
     FrostboneHit 830 { [Thud,Body,Knock] 44 91 0; [IcePunch,IceElbow] 32 102 3; }
-    BlackGrasp 1930 { [Dirt,Scuff] 41 88 0; [Rubble,StoneRoll] 30 112 451; }
-    Homecoming 2200 { [ClothSurge,Scuff] 39 96 0; [Pull,Phase] 28 116 21; }
+    GhoulPounce 520 { [ClothSurge,Whip] 41 126 0; [Knuckle,Smack] 30 112 220; }
+    GraveSwarm 1680 { [Dirt,Scuff] 39 96 125; [Rubble,StoneRoll] 28 116 285; }
     VoidboneBlast 395 { [Knuckle,Smack] 45 131 0; [Violet,Negative] 28 143 7; }
     ShadowIn 1240 { [Shade,Negative] 41 93 0; [VacuumSeal,Pull] 20 101 172; }
     ShadowOut 850 { [Dirt,Scuff] 46 101 0; [Phase,Shade] 28 116 96; }
@@ -47,9 +57,8 @@ cues! {
     ChainDraw 316 { [Cord,ClothSurge] 43 122 0; [Ratchet] 25 139 5; [DrawSteel] 18 115 19; }
     ChainReverse 334 { [ReverseCut,ClothSurge] 46 117 0; [Ratchet] 27 119 9; }
     ChainArc 415 { [SteelSweep,Arc] 44 108 0; [Cord] 44 125 15; [Ratchet] 22 103 58; }
-    SnareCast 358 { [Cord,SteelSweep] 61 113 0; [Ratchet] 39 134 9; [RopeSnap] 43 114 87; }
-    SnareCatch 430 { [Latch,Lock] 49 116 0; [Clunk] 47 125 6; [Cinch] 43 105 27; }
-    SnarePull 337 { [Tension] 46 135 0; [Ratchet] 39 135 49; [Glove,ClothSurge] 41 130 81; }
+    WhipUncoil 287 { [Cord,SteelSweep] 49 121 0; [Ratchet] 33 134 9; [ClothSurge] 31 130 40; }
+    WhipOrbit 403 { [WindBlade,Soar] 51 115 0; [Arc,SteelSweep] 41 125 36; [Ratchet] 25 128 66; }
     ChainVault 262 { [RopeSnap,Cord] 54 151 0; [SteelSweep] 35 159 3; [Latch] 30 157 69; }
     VaultRush 259 { [Soar,WindBlade] 54 135 0; [ClothSurge] 41 146 12; [ReverseCut] 27 168 60; }
     // Airborne Space. The short unspooling sound ends before contact.
@@ -126,12 +135,9 @@ cues! {
     Cyclone 615 { [Arc,ReverseCut,Sickle] 74 119 0; [Grains,Dust] 54 162 44; [Edge,Riposte] 49 136 7; }
     AirBlades 930 { [SteelSweep,WindBlade] 72 161 0; [FourCuts] 58 206 57; [SwordStorm] 38 172 46; [Grains] 51 161 149; }
     DustLeap 430 { [Dust,Grains,SandPop,Grit] 68 131 13; [Dirt,HeelSoft] 57 117 0; }
-    GlassRise 1570 { [Mirage] 54 152 0; [Furnace,SparkJet] 58 99 312; [Refraction,Reflex] 44 108 738; [Shimmer,Halo] 35 123 587; }
-    GlassWave 1324 { [LavaBurst,Cinders] 59 129 0; [Shatter,Sunspot] 71 163 8; [Body,Boulder] 42 98 0; [SandBreak] 49 143 62; }
     SteelHit 345 { [BiteSteel,Pierce] 73 127 0; [Riposte,Nick] 54 134 0; [Smack,Knuckle] 47 114 5; [Grit,Dust] 26 148 11; }
     Cleave 695 { [BiteSteel,BladeCatch] 76 86 0; [Edge,SteelSong] 67 109 0; [Grains,SandFall] 49 130 18; [Body,Uppercut] 43 114 2; }
     DuneHit 691 { [SandBreak,SandRun] 72 146 0; [Grit,Grains] 57 132 10; [Boulder,Body] 54 151 0; }
-    GlassHit 833 { [Shatter,Sunspot] 69 117 0; [Body,Bass] 63 111 2; [Cinders,FireWhirl] 54 116 5; [Gems,Refraction] 36 151 55; }
 
     // Scorch · launch is a sweep, contact is ignition, flame and sparks.
     Orb 403 { [FireSwipe,FireSwing,FireWhirl,FireSwipe] 81 143 0; [Scorching,FlameStep] 42 178 0; [Embers,Crackle,Spit,Coals] 37 158 19; }
@@ -336,7 +342,7 @@ fn hunter_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         return Some((&bells[usize::from(fx == BellLock)], 0.96));
     }
     let (i, level) = match fx {
-        ChainDraw | ChainReverse | ChainArc | SnareCast | BellDraw => (0, 0.48),
+        ChainDraw | ChainReverse | ChainArc | WhipUncoil | BellDraw => (0, 0.48),
         BellSweep => (3, 0.63),
         BellJudgment => (5, 0.72),
         ChainSnap => (1, 0.79),
@@ -372,8 +378,8 @@ fn ghoul_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         FrostboneRecall => (4, 0.91),
         FrostboneHunt => (5, 0.91),
         FrostboneHit => (6, 0.90),
-        BlackGrasp => (7, 0.94),
-        Homecoming => (8, 0.92),
+        GhoulPounce => (12, 0.76),
+        GraveSwarm => (8, 0.74),
         VoidboneBlast => (9, 0.88),
         ShadowIn => (10, 0.96),
         ShadowOut => (11, 0.91),
@@ -513,9 +519,9 @@ impl Mixer {
         if fx.sustained()
             || matches!(
                 fx,
-                Fx::BlackGrasp
+                Fx::GhoulPounce
                     | Fx::DeathWail
-                    | Fx::Homecoming
+                    | Fx::GraveSwarm
                     | Fx::FrostboneCall
                     | Fx::FrostboneRecall
             )
@@ -576,7 +582,6 @@ mod tests {
             SteelHit,
             Cleave,
             DuneHit,
-            GlassHit,
             Burn,
             Blast,
             LavaHit,

@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 pub(super) fn art() -> &'static Assets {
     static ART: OnceLock<Assets> = OnceLock::new();
     ART.get_or_init(|| {
-        files::mount(PACK).unwrap();
+        files::mount_static(test_pack()).unwrap();
         susuki::assets::load_packs(&DIRS.iter().map(Path::new).collect::<Vec<_>>(), None).unwrap()
     })
 }
@@ -36,13 +36,28 @@ fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, 
     }
 }
 
-// The full roster now includes all 776 Ghoul poses as well as Varek.
-// Allow 192 MiB for their combined RGBA8 upload. The required adapter
-// dimension stays at 8192, already required by the atlas width.
+// Preserve the original ten-hero upload budget alongside the full roster check.
+const ROSTER_MIB: usize = 192;
+#[test]
+fn original_ten_hero_atlas_budget() {
+    files::mount_static(test_pack()).unwrap();
+    let dirs = DIRS.iter().filter(|&&d| d != "assets/wind" && !d.starts_with("assets/boran")).map(Path::new).collect::<Vec<_>>();
+    let a = susuki::assets::load_packs(&dirs, None).unwrap();
+    println!("Standard roster atlas {} rows", a.atlas_h);
+    assert!(a.atlas.len() <= ROSTER_MIB * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+}
+
+// The shared roster fits one page. Desktop animation packs use only
+// the additional pages needed at the same per-layer budget.
 pub(super) fn check_atlas_budget(a: &Assets) {
     assert_eq!(a.atlas.len(), (a.atlas_h * susuki::assets::ATLAS_W * 4) as usize);
-    assert!(a.atlas.len() <= 192 * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
-    assert!(a.atlas_h <= susuki::assets::ATLAS_W);
+    let layers = a.atlas_layers();
+    assert_eq!(layers, (a.atlas.len() as u32).div_ceil(192 * 1024 * 1024));
+    assert!(layers <= if a.def("boran-idle").is_some() { 3 } else { 2 });
+    assert!(a.atlas_h <= 16384);
+    assert_eq!(a.atlas_h % layers, 0);
+    assert!(a.atlas.len() / layers as usize <= 192 * 1024 * 1024, "atlas needs {} rows", a.atlas_h);
+    assert!(a.atlas_h / layers <= susuki::assets::ATLAS_W);
 }
 
 #[test]
@@ -611,7 +626,7 @@ fn skills_replay_on_the_courtyard() {
 
 #[test]
 fn arena_is_clear_and_both_fighters_run_by_default() {
-    for (sand, run, walk) in [(false, RUN, WALK), (true, 276., 72.45)] {
+    for (sand, run, walk) in [(false, RUN, WALK), (true, 252., 66.15)] {
         let (mut scene, mut f) = start();
         if sand {
             f.select(&mut scene, art(), Hero::Kumbaba, false);
@@ -648,9 +663,9 @@ fn arena_is_clear_and_both_fighters_run_by_default() {
 #[test]
 fn kumbaba_keeps_his_speed_on_diagonals_jumps_and_guard() {
     for (jump, guard, speed) in [
-        (false, false, 276.),
-        (true, false, 276.),
-        (false, true, 207.),
+        (false, false, 252.),
+        (true, false, 252.),
+        (false, true, 189.),
     ] {
         let (mut scene, mut f) = start();
         f.select(&mut scene, art(), Hero::Kumbaba, true);
@@ -676,7 +691,7 @@ fn kumbaba_keeps_his_speed_on_diagonals_jumps_and_guard() {
 }
 
 #[test]
-fn scorch_can_steer_the_entire_combo_at_forty_five_percent() {
+fn scorch_can_steer_the_entire_combo_at_sixty_five_percent() {
     for (mv, angle, walk) in [
         ([0., -1.], 0., false),
         ([-1., 0.], 0., false),
@@ -692,7 +707,7 @@ fn scorch_can_steer_the_entire_combo_at_forty_five_percent() {
         };
         keys.hero.attack_held = true;
         let dir = screen_to_world(mv, angle);
-        let per_tick = (if walk { WALK } else { RUN }) * 0.45 * STEP;
+        let per_tick = (if walk { WALK } else { RUN }) * 0.65 * STEP;
         let delta = dir.map(|x| x * per_tick / dir[0].hypot(dir[1]));
         let mut plants = [false; 3];
         let mut kicks = [false; 3];

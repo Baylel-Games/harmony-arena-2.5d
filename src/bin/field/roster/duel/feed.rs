@@ -56,11 +56,7 @@ impl Actor {
         ui.frame(x, y, size, size, colour);
         let icon = match self {
             Self::Hero(_, hero) => {
-                ui.image(
-                    [x + 1., y + 1., size - 2., size - 2.],
-                    [hero as u8 as f32 * 144., 232., 40., 40.],
-                    [255; 4],
-                );
+                hero.portrait(ui, [x + 1., y + 1., size - 2., size - 2.]);
                 return;
             }
             Self::Post(id) if id % siege::PER_SIDE == siege::CORE => [

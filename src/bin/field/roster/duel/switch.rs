@@ -8,7 +8,6 @@ pub(super) struct PlayerSwitch {
     pub(super) at: u32,
     // These resources don't have a corresponding action on every hero.
     // Store absolute 60 Hz deadlines so they keep recharging off the field.
-    glass: u32,
     fuel: u32,
     blooms: (usize, u32),
     bolts: Option<(bekonto::Tip, usize, u32, u32)>,
@@ -22,7 +21,6 @@ pub(super) struct PlayerSwitch {
 impl PlayerSwitch {
     pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
         add(self.at);
-        add(self.glass);
         add(self.fuel);
         add(self.blooms.0 as u32);
         add(self.blooms.1);
@@ -66,7 +64,6 @@ impl PlayerSwitch {
                 let light = &old.roster.light;
                 self.flickers = queue(light.spent, light.refill, 3.5);
             }
-            Kumbaba => self.glass = deadline(old.ward.recharge(8).0),
             Bekonto => {
                 let h = &old.roster.hunter;
                 self.rolls = queue(3 - h.rolls, h.refill, 5.);
@@ -81,7 +78,6 @@ impl PlayerSwitch {
         }
         let hero = next.roster.hero();
         match hero {
-            Kumbaba => next.ward.inherit_recharge(8, left(self.glass)),
             Scorch => next.combat.skills.refuel_in(left(self.fuel)),
             Saya => next.roster.swallow.refills = self.scissors.map(left),
             Varek => next.roster.varek.refills = self.pursuit.map(left),
@@ -134,6 +130,14 @@ impl PlayerSwitch {
                 }
             }
         }
+        // Scorch stores inherited jump time but has no fixed duration for
+        // its fuel-driven jet. Restore the Vault bar on a switch back.
+        if hero == Varek && next.roster.a.cd[JUMP] > 0. && next.roster.a.total[JUMP] == 0. {
+            next.roster.a.total[JUMP] = varek::VAULT_CD.max(next.roster.a.cd[JUMP]);
+        }
+        if hero == Boran {
+            next.roster.boran.inherit_recharge(&next.roster.a.cd);
+        }
     }
 }
 
@@ -173,7 +177,9 @@ impl<const N: usize> Contest<N> {
         self.next_heroes[i] = hero;
         let mut next = self.initial[i].clone();
         let old = &mut self.players[i];
-        // A live swap ends airborne Phase before its normal landing.
+        // A live swap ends airborne skills. Pass the landing cooldown to
+        // the next kit just like any other recharge on the same key.
+        old.roster.a.finish_vault();
         if old.roster.hero() == Abaraku {
             let roster = &mut old.roster;
             roster.voids.finish_phase(&mut roster.a);

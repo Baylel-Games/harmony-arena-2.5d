@@ -310,7 +310,9 @@ pub struct HeroKeys {
     pub space_held: bool,
     pub guard_held: bool,
     pub change: bool,
-    pub harmony: bool,
+    /// Map selection is an edge. The match scoreboard lasts until release.
+    pub tab: bool,
+    pub tab_held: bool,
     pub interact: bool,
     pub spar: bool,
     pub choose: u8,
@@ -350,6 +352,9 @@ pub enum TextKey<'a> {
 
 /// A game that runs in a scene. The window gives it the keys; `--bench` and `--script` let it play itself.
 pub trait Play {
+    /// Optional 8-bit RGBA pointer PNG and hotspot in image pixels. On the web the canvas owns its cursor.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn cursor_png(&self) -> Option<(&'static [u8], [u16; 2])> { None }
     fn text_input(&mut self, _key: TextKey<'_>) -> bool { false }
     fn hero_controls(&self) -> bool { false }
     /// In a hero selection screen or a kit with ammo choices, use digits in-game.
@@ -651,6 +656,7 @@ pub fn globals(assets: &Assets, scene: &Scene, cam: &Camera, lit: bool, outline:
         tiles: [0.0; 4],
         tiles2: [0.0; 4],
         shadow: [scene.shadow_edge.clamp(0.0, 3.0).round(), 0.0, 0.0, 0.0],
+        player_fx: [[[0.; 4]; 7]; 6],
     }
 }
 
@@ -1312,6 +1318,7 @@ impl Demo {
         let mut hero = std::mem::take(&mut self.hero_keys);
         hero.guard_held = hero_mode && self.held.right_down;
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
+        hero.tab_held = hero_mode && self.held.keys.contains(&KeyCode::Tab);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
         let sprint = if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0
@@ -1523,6 +1530,19 @@ impl Demo {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn cursor_source((png, [x, y]): (&[u8], [u16; 2])) -> Option<winit::window::CustomCursorSource> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
+    let (w, h) = reader.info().size();
+    let limit = u32::from(winit::window::MAX_CURSOR_SIZE);
+    if w > limit || h > limit || reader.info().color_type != png::ColorType::Rgba || reader.info().bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    let mut rgba = vec![0; (w * h * 4) as usize];
+    reader.next_frame(&mut rgba).ok()?;
+    winit::window::CustomCursor::from_rgba(rgba, w as u16, h as u16, x, y).ok()
+}
+
 impl ApplicationHandler for App<'_> {
     #[cfg(not(target_arch = "wasm32"))]
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
@@ -1532,7 +1552,12 @@ impl ApplicationHandler for App<'_> {
                 self.open(Gpu { window, surface, adapter, device, queue })
             });
             match opened {
-                Ok(d) => self.demo = Some(d),
+                Ok(d) => {
+                    if let Some(source) = d.play.as_ref().and_then(|p| p.cursor_png()).and_then(cursor_source) {
+                        d.window.set_cursor(event_loop.create_custom_cursor(source));
+                    }
+                    self.demo = Some(d);
+                }
                 Err(e) => {
                     self.error = Some(e);
                     event_loop.exit();
@@ -1707,10 +1732,10 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::KeyY => { demo.hero_keys.spar = true; return; }
                         KeyCode::KeyU => { demo.hero_keys.practice_cover = true; return; }
                         KeyCode::KeyK => { demo.hero_keys.camera_preset = true; return; }
-                        KeyCode::Tab => { demo.hero_keys.harmony = true; return; }
+                        KeyCode::Tab => { demo.hero_keys.tab = true; return; }
                         // The arena owns its HUD and weather. Lobby text is handled above.
                         KeyCode::KeyF => { demo.ui_in.toggle_follow = true; return; }
-                        KeyCode::KeyB => return,
+                        KeyCode::KeyB => { demo.hero_keys.choose = 11; return; }
                         KeyCode::ShiftLeft | KeyCode::ShiftRight => { demo.hero_keys.dash = true; return; }
                         KeyCode::Space => { demo.hero_keys.jump = true; return; }
                         KeyCode::KeyV => { if let Some(play) = &mut demo.play { play.toggle_view(); } return; }
@@ -1720,6 +1745,7 @@ impl ApplicationHandler for App<'_> {
                         KeyCode::Digit8 => { demo.hero_keys.choose = 8; return; }
                         KeyCode::Digit9 => { demo.hero_keys.choose = 9; return; }
                         KeyCode::KeyN => { demo.hero_keys.choose = 10; return; }
+                        KeyCode::KeyL => { demo.hero_keys.choose = 12; return; }
                         _ if [KeyCode::F1, KeyCode::F2, KeyCode::F3, KeyCode::F4, KeyCode::F5, KeyCode::F6].contains(&code) => {
                             demo.hero_keys.choose = match code {
                                 KeyCode::F1 => 1, KeyCode::F2 => 2, KeyCode::F3 => 3,
@@ -1926,10 +1952,21 @@ pub fn web_in(dir: &str, title: &str, pack: &[u8], make: Make<'static>) {
 /// `--pack` wrote) holds them all.
 #[cfg(target_arch = "wasm32")]
 pub fn web_with(dirs: &[&str], title: &str, pack: &[u8], make: Make<'static>) {
+    web_mounted(dirs, title, crate::files::mount(pack), make);
+}
+
+/// Use an embedded pack without allocating a second copy of every file.
+#[cfg(target_arch = "wasm32")]
+pub fn web_static(dirs: &[&str], title: &str, pack: &'static [u8], make: Make<'static>) {
+    web_mounted(dirs, title, crate::files::mount_static(pack), make);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_mounted(dirs: &[&str], title: &str, mounted: Result<(), String>, make: Make<'static>) {
     let dirs: Vec<String> = dirs.iter().map(|d| d.to_string()).collect();
     console_error_panic_hook::set_once();
     let start = || -> Result<(), String> {
-        crate::files::mount(pack)?;
+        mounted?;
         let query = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
         let mut list = Vec::new();
         for pair in query.trim_start_matches('?').split('&').filter(|p| !p.is_empty()) {

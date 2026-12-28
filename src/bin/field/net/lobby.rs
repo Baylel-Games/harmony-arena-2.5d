@@ -12,7 +12,55 @@ use wire::Wire;
 
 pub(crate) const MAX_PLAYERS: usize = 6;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/34";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/44";
+// Public matches have a separate admission handshake. A private room
+// code alone can never grant a seat in a match made by the queue.
+const QUICK: &[u8] = b"baylel/harmony-arena/quick/44";
+#[derive(Clone, serde::Deserialize)]
+pub(crate) struct Lineup {
+    pub heroes: Vec<u8>,
+    pub human_mask: u8,
+    pub seat: usize,
+    // UUIDs for the host, or just this client's own one-use seat pass.
+    pub passes: Vec<String>,
+    pub code: Option<String>,
+}
+impl Lineup {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub fn valid(&self) -> bool {
+        matches!(self.heroes.len(), 2 | 4 | 6)
+            && self.human_mask & 1 == 1
+            && self.human_mask.count_ones() >= 2
+            && self.human_mask >> self.heroes.len() == 0
+            && self.seat < self.heroes.len()
+            && self.human_mask & (1 << self.seat) != 0
+            && self.heroes.iter().all(|&h| h < crate::net::HERO_COUNT)
+            && self.passes.len()
+                == if self.seat == 0 {
+                    self.heroes.len() - 1
+                } else {
+                    1
+                }
+            && self.passes.iter().enumerate().all(|(i, p)| {
+                if self.seat == 0 && self.human_mask & (2 << i) == 0 {
+                    p.is_empty()
+                } else {
+                    p.len() == 36 && p.is_ascii()
+                }
+            })
+            && (self.seat == 0) == self.code.is_none()
+            && self.state().unique_heroes()
+    }
+    pub fn state(&self) -> State {
+        let siege = self.heroes.len() > 2;
+        let mut state = State::new(self.heroes[0], siege);
+        state.four = siege;
+        for (i, &hero) in self.heroes.iter().enumerate() {
+            state.players[i] = Some(Member { hero, ready: true });
+        }
+        state
+    }
+}
 const FULL: &str = "LOBBY FULL";
 const IN_GAME: &str = "MATCH IN PROGRESS";
 const GONE: &str = "HOST DISCONNECTED";
@@ -46,17 +94,37 @@ impl Drop for Lobby {
 
 impl Lobby {
     pub fn host(hero: u8, siege: bool, relay_only: bool) -> ResultNet<Self> {
-        Self::open(hero, None, siege, relay_only)
+        Self::open(hero, None, siege, relay_only, None)
     }
     pub fn join(hero: u8, code: &str, relay_only: bool) -> ResultNet<Self> {
-        Self::open(hero, Some(Code::parse(code)?), false, relay_only)
+        Self::open(hero, Some(Code::parse(code)?), false, relay_only, None)
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn matched(line: &Lineup) -> ResultNet<Self> {
+        if !line.valid() {
+            return Err(BAD);
+        }
+        let code = line.code.as_deref().map(Code::parse).transpose()?;
+        Self::open(
+            line.heroes[line.seat],
+            code,
+            line.heroes.len() > 2,
+            true,
+            Some(line.clone()),
+        )
     }
     pub fn send(&self, generation: u32, action: Action) -> ResultNet<()> {
         self.outbound
             .try_send((generation, action))
             .map_err(|_| STALLED)
     }
-    fn open(hero: u8, code: Option<Code>, siege: bool, relay_only: bool) -> ResultNet<Self> {
+    fn open(
+        hero: u8,
+        code: Option<Code>,
+        siege: bool,
+        relay_only: bool,
+        line: Option<Lineup>,
+    ) -> ResultNet<Self> {
         if hero >= crate::net::HERO_COUNT {
             return Err("CHOOSE A HERO");
         }
@@ -72,12 +140,13 @@ impl Lobby {
                 let _ = unavailable.try_send(Event::Error("NETWORK UNAVAILABLE"));
             },
             move || async move {
+                let protocol = if line.is_some() { QUICK } else { GAME };
                 let open = async {
                     let relay = match code {
                         Some(c) => c.relay(),
                         None => nearest_relay().await,
                     };
-                    bind_game(relay, GAME, relay_only).await
+                    bind_game(relay, protocol, relay_only).await
                 };
                 let ep = tokio::select! {
                     _=&mut cancel=>return,
@@ -87,9 +156,12 @@ impl Lobby {
                 };
                 let run = async {
                     if let Some(c) = code {
-                        guest(&ep, c, hero, &tx, rx).await
+                        guest(&ep, c, hero, &tx, rx, line.as_ref()).await
                     } else {
-                        host::serve(&ep, State::new(hero, siege), &tx, rx).await
+                        let state = line
+                            .as_ref()
+                            .map_or_else(|| State::new(hero, siege), Lineup::state);
+                        host::serve(&ep, state, &tx, rx, line).await
                     }
                 };
                 let result = tokio::select! {_=cancel=>Ok(()),res=run=>res};
@@ -179,11 +251,18 @@ async fn transport<T>(
     tokio::select! {result=reader=>result,result=writer=>result,_=paths=>Ok(())}
 }
 
-async fn guest(ep: &Endpoint, code: Code, hero: u8, tx: &Inbox, rx: Controls) -> ResultNet<()> {
+async fn guest(
+    ep: &Endpoint,
+    code: Code,
+    hero: u8,
+    tx: &Inbox,
+    rx: Controls,
+    line: Option<&Lineup>,
+) -> ResultNet<()> {
     let establish = async {
         let invite = code.lookup(ep).await?;
         let conn = ep
-            .connect(invite.remote, GAME)
+            .connect(invite.remote, if line.is_some() { QUICK } else { GAME })
             .await
             .map_err(|_| "LOBBY NOT FOUND")?;
         let (mut send, recv) = conn.open_bi().await.map_err(|_| GONE)?;
@@ -191,12 +270,27 @@ async fn guest(ep: &Endpoint, code: Code, hero: u8, tx: &Inbox, rx: Controls) ->
         hello[..16].copy_from_slice(&invite.secret);
         hello[16] = hero;
         send.write_all(&hello).await.map_err(|_| GONE)?;
+        if let Some(line) = line {
+            send.write_all(line.passes[0].as_bytes())
+                .await
+                .map_err(|_| GONE)?;
+        }
         Ok::<_, &'static str>((conn, send, recv))
     };
     let pipe = timeout(Duration::from_secs(22), establish)
         .await
         .map_err(|_| "JOIN TIMEOUT")??;
-    let forward = |data| tx.try_send(wire::event(data)?).map_err(|_| STALLED);
+    let forward = |data| {
+        let event = wire::event(data)?;
+        if let (Some(line), Event::Roster(s, id)) = (line, &event) {
+            let mut expected = line.state();
+            expected.apply(0, Action::Start);
+            if *id != line.seat || *s != expected {
+                return Err(BAD);
+            }
+        }
+        tx.try_send(event).map_err(|_| STALLED)
+    };
     let status = |route| {
         let _ = tx.try_send(Event::Route(0, route));
     };

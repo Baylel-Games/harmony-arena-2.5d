@@ -14,6 +14,7 @@ pub struct Simulation<const N: usize> {
     pub view: Contest<N>,
     pub boards: Stages<N>,
     pub local: usize,
+    pub(super) human_mask: u8,
     received: [u32; N],
     pending: [VecDeque<Command>; N],
     last: [Command; N],
@@ -65,6 +66,7 @@ impl<const N: usize> Simulation<N> {
             confirmed,
             boards,
             local,
+            human_mask: (1 << N) - 1,
             received: [0; N],
             pending: std::array::from_fn(|_| VecDeque::new()),
             last: [Command::default(); N],
@@ -104,7 +106,7 @@ impl<const N: usize> Simulation<N> {
         self.pending
             .iter()
             .enumerate()
-            .filter(|(i, _)| *i != self.local)
+            .filter(|(i, _)| self.human_mask & (1 << *i) != 0 && *i != self.local)
             .map(|(_, q)| q.len())
             .min()
             .unwrap_or(0)
@@ -127,7 +129,7 @@ impl<const N: usize> Simulation<N> {
         }
     }
     pub fn receive(&mut self, seat: usize, data: Packet) -> Result<(), &'static str> {
-        if seat >= N || seat == self.local {
+        if seat >= N || self.human_mask & (1 << seat) == 0 || seat == self.local {
             return Err("INVALID PLAYER");
         }
         if self.pending[seat].len() >= BUFFER {
@@ -157,8 +159,25 @@ impl<const N: usize> Simulation<N> {
     }
     pub fn reconcile(&mut self, assets: &Assets) -> Result<(), &'static str> {
         let mut rewind = std::mem::take(&mut self.correction);
-        while self.pending.iter().all(|q| !q.is_empty()) {
-            let frame = std::array::from_fn(|i| self.pending[i].pop_front().unwrap());
+        // Every peer runs the same AI on the same
+        // confirmed state. A predicted decision can never enter a checkpoint.
+        while self
+            .pending
+            .iter()
+            .enumerate()
+            .all(|(i, q)| self.human_mask & (1 << i) == 0 || !q.is_empty())
+        {
+            let frame = std::array::from_fn(|i| {
+                if self.human_mask & (1 << i) != 0 {
+                    self.pending[i].pop_front().unwrap()
+                } else {
+                    self.confirmed
+                        .siege
+                        .as_ref()
+                        .unwrap()
+                        .bot(&self.confirmed, i)
+                }
+            });
             self.confirmed.step(&mut self.boards, assets, frame);
             self.checks
                 .push_back((self.confirmed.frame, self.confirmed.signature()));
@@ -187,6 +206,9 @@ impl<const N: usize> Simulation<N> {
             // One high-latency connection must not hide a second guest's
             // already received movement or skill. Extrapolate only missing seats.
             let frame = std::array::from_fn(|i| {
+                if self.human_mask & (1 << i) == 0 {
+                    return self.view.siege.as_ref().unwrap().bot(&self.view, i);
+                }
                 self.pending[i]
                     .get(n)
                     .copied()

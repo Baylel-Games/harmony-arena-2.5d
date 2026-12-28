@@ -47,6 +47,12 @@ impl Entry {
         } else {
             s
         };
+        // A short lobby code can also start with a prefix like HA39-.
+        if s.len() > crate::net::INVITE_PAYLOAD_LEN && crate::net::old_invite(s) {
+            self.clear();
+            self.warning = Some(crate::net::OLD_INVITE);
+            return;
+        }
         if [crate::net::PREFIX, crate::net::TWIN_PREFIX]
             .iter()
             .any(|prefix| {
@@ -237,32 +243,6 @@ impl Game {
         false
     }
 
-    // An invite link joins its lobby from the menu. A clipboard answer
-    // fills the code field on the frame it arrives.
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn browser_input(&mut self, scene: &mut Scene) {
-        let invite = crate::browser::invite();
-        if invite.is_some() && self.room.is_none() {
-            self.select_room(scene, 2);
-        }
-        let Some(e) = self
-            .room
-            .as_mut()
-            .and_then(|r| r.party.as_mut())
-            .and_then(|p| p.edit.as_mut())
-        else {
-            return;
-        };
-        if let Some(code) = invite {
-            e.paste(&code);
-            if e.warning.is_none() {
-                self.action = 5;
-            }
-        } else if let Some(text) = crate::browser::take_paste() {
-            e.paste(&text);
-        }
-    }
-
     pub(super) fn select_room(&mut self, scene: &mut Scene, action: u8) {
         if action == 3 {
             self.leave(scene);
@@ -292,7 +272,9 @@ impl Game {
         };
         let mut room = Room::new(hero, usize::from(action == 2));
         room.siege = self.twin && self.solo.roster.picking && room.side == 0;
-        if self.solo.hero != 0 {
+        if !HEROES.contains(&hero) {
+            room.error = Some("CHOOSE A ROSTER HERO FOR ONLINE PLAY");
+        } else if self.solo.hero != 0 {
             room.error = Some("USE THE ARENA MAP");
         } else if action == 2 {
             room.party = Some(Party {
@@ -330,9 +312,9 @@ impl Game {
         if s.playing || room.error.is_some() {
             return;
         }
-        if p.id == 0 && k.hero.harmony && s.count() > 4 {
+        if p.id == 0 && k.hero.tab && s.count() > 4 {
             room.alert("ARENA HOLDS UP TO FOUR PLAYERS");
-        } else if p.id == 0 && k.hero.harmony {
+        } else if p.id == 0 && k.hero.tab {
             room.signal(Action::Rules {
                 siege: !s.siege,
                 four: s.four,
@@ -434,6 +416,11 @@ impl Game {
             }
             match net.events.try_recv() {
                 Ok(Event::Code(code)) => {
+                    #[cfg(target_arch = "wasm32")]
+                    if r.quick_humans.is_some() {
+                        super::web_menu::quick("code", &code);
+                        continue;
+                    }
                     r.invite = Some(code);
                     r.issued = Some(web_time::Instant::now());
                 }
@@ -489,6 +476,9 @@ impl Game {
         if self.twin && !self.preview {
             self.camera.tilt = 40.;
         }
+        if let Some(humans) = self.room.as_ref().and_then(|r| r.quick_humans) {
+            m.human_mask = humans;
+        }
         self.camera.viewer = Some(m.local);
         self.camera.ids = self
             .room
@@ -520,6 +510,7 @@ impl Game {
         self.settings.block_mouse = true;
     }
     pub(super) fn clear_battle(&mut self, scene: &mut Scene) {
+        self.scores.clear();
         self.battle = None;
         self.three = None;
         self.four = None;
@@ -739,6 +730,19 @@ mod tests {
         game.set_roster(&mut scene, art(), s, 5).unwrap();
         assert!(!game.in_match() && game.saved.is_none());
         assert!(!s.can_start());
+    }
+
+    #[test]
+    fn stale_duel_invites_explain_the_version_mismatch() {
+        let mut entry = Entry::default();
+        for prefix in ["HA40-", "TG41-", "HA41-", "TG42-"] {
+            let ticket = format!("{prefix}{}", "A".repeat(crate::net::INVITE_PAYLOAD_LEN));
+            for value in [ticket.clone(), format!("https://example.com/#{ticket}")] {
+                entry.paste(&value);
+                assert!(entry.value.is_empty());
+                assert_eq!(entry.warning, Some(crate::net::OLD_INVITE));
+            }
+        }
     }
 
     #[test]

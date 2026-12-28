@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 350 112" role="img" aria-label="AFOR">
+ <defs>
+
+  <linearGradient id="gold" gradientUnits="userSpaceOnUse" x2="0" y1="11" y2="91">
+   <stop stop-color="#fffde0"/><stop offset=".2" stop-color="#fff1b0"/><stop offset=".43" stop-color="#ffd16c"/><stop offset=".51" stop-color="#ffbf57"/>
+   <stop offset=".515" stop-color="#f89934"/><stop offset=".75" stop-color="#ee8023"/><stop offset=".99" stop-color="#ffd570"/>
+  </linearGradient>
+  <linearGradient id="inner" x2=".2" y2="1">
+   <stop stop-color="#fffcda"/><stop offset=".37" stop-color="#ffe173"/><stop offset=".69" stop-color="#bc4e18"/><stop offset="1" stop-color="#843119"/>
+  </linearGradient>
+
+  <path id="letters" fill-rule="evenodd" d="
+  M9 94 L21 78 51 7 84 77 92 85 60 82 65 76 60 64 37 65 31 80 36 85 Z M42 52 L56 52 50 35Z
+  M86 17 L161 21 154 40 148 34 122 33 122 49 144 49 151 43 148 66 141 61 122 61 122 75 130 82 95 84 102 75 102 32 Z
+  M163 37 L180 20 216 20 234 37 234 66 217 83 181 83 163 66Z M182 41 L182 62 190 71 207 71 215 62 215 41 207 33 190 33Z
+  M229 20 L300 16 321 32 321 48 302 62 325 84 341 97 307 89 280 63 268 63 268 77 275 85 240 82 248 75 248 34 Z
+  M268 32 L268 51 292 51 301 44 301 38 292 31Z"/>
+  <clipPath id="trim"><use xlink:href="#letters" clip-rule="evenodd"/></clipPath>
+ </defs>
+ <g stroke-linejoin="miter" stroke-miterlimit="4">
+   <use xlink:href="#letters" y="5.5" stroke="#0c091b" stroke-width="7.5" fill="#120e20"/>
+   <use xlink:href="#letters" stroke="#100f24" stroke-width="7" fill="#171124"/>
+   <use xlink:href="#letters" y="3.7" stroke="#723024" stroke-width="2.7" fill="#61242a"/>
+   <use xlink:href="#letters" y="1.75" stroke="#b95422" stroke-width="2.4" fill="#a44621"/>
+   <use xlink:href="#letters" fill="url(#gold)"/>
+   <g clip-path="url(#trim)">
+    <path fill="#ffed98" opacity=".47" d="M-8 82 45 0H69L14 82ZM43 98 109 0H128L62 98ZM80 99 147 0H154L87 99ZM131 99 202 0H242L170 99ZM228 99 300 0H321L249 99ZM257 99 329 0H337L265 99Z"/>
+    <path fill="#fff7cc" d="M9 94 51 7 50 19 24 81Z M9 94 28 85 36 85Z M42 52 56 52 50 35 50 26 62 55 38 55Z
+    M86 17 161 21 155 24 97 21 106 30 106 77 95 84 102 75 102 32Z M119 52 122 49 144 49 151 43 146 52Z
+    M163 66 163 37 180 20 216 20 211 23 182 23 167 39 167 65Z M179 63 190 71 207 71 215 62 215 41 219 39 219 63 209 74 188 74Z
+    M229 20 300 16 298 20 243 23 252 32 252 77 240 82 248 75 248 34Z M268 51 292 51 301 44 301 38 305 36 305 45 294 54 265 54Z M280 63 287 59 311 86 341 97 307 89Z"/>
+    <path fill="url(#inner)" d="M51 7 84 77 92 85 78 79 50 19Z M37 65 60 64 65 76 60 82 56 68 39 69 31 80Z
+    M122 33 148 34 154 40 161 21 153 30 118 29 118 52 122 49Z M151 43 148 66 141 61 122 61 122 75 130 82 118 77 118 57 143 57 146 52Z
+    M163 66 181 83 217 83 234 66 234 37 216 20 213 23 229 39 229 64 215 79 183 79Z M182 62 182 41 190 33 207 33 215 41 208 29 188 29 178 39 178 64Z
+    M300 16 321 32 321 48 302 62 341 97 295 60 316 46 316 34 298 20Z M268 51 268 32 292 31 301 38 293 27 264 28 264 54Z M268 63 280 63 287 59 264 59 264 78 275 85 268 77Z"/>
+    <path fill="#ffc046" d="M86 17 97 21 106 30 102 32Z M122 75 130 82 118 77Z M229 20 243 23 252 32 248 34Z M215 41 207 33 208 29 219 39Z M301 38 292 31 293 27 305 36Z"/>
+    <path stroke="#fffaba" stroke-width=".8" fill="none" d="M50 19 24 81 M106 30V77 M167 65V39L182 23H213M252 77V32 M265 54H294L305 45M118 52H146"/>
+    <path fill="#fff3a2" opacity=".75" d="M9 94 33 82 36 85ZM60 82 78 79 92 85ZM95 84 106 77 118 77 130 82ZM181 83 183 79 215 79 217 83ZM240 82 252 77 264 78 275 85ZM307 89 311 86 341 97Z"/>
+   </g>
+   <use xlink:href="#letters" fill="none" stroke="#ffdd82" stroke-width=".85"/>
+ </g>
+ <path fill="#150f22" d="M198.5 34 213 51.5 198.5 69 184 51.5Z"/>
+ <path fill="#0c6473" d="m198.5 36 12 15.5-12 15.5-12-15.5Z"/>
+ <path fill="#60f4dc" d="m198.5 36 12 15.5h-24Z"/>
+ <path fill="#c2ffed" d="M198.5 36V51.5H186.5Z"/>
+ <path fill="#16b9ad" d="M198.5 51.5V67L186.5 51.5Z"/>
+ <path fill="#f7fff5" d="m198.5 43 5 8.5-5 8.5-5-8.5Z"/>
+</svg>

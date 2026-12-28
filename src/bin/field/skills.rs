@@ -315,7 +315,7 @@ impl Combat {
             if spell == Shower {
                 let p = target.or(s.ground).unwrap_or(goal);
                 axis = unit(delta(p, pos)).unwrap_or(axis);
-                goal = ahead(pos, axis, distance(p, pos).clamp(25., tempo::RANGED_REACH));
+                goal = ahead(pos, axis, distance(p, pos).clamp(25., tempo::SKILL_REACH));
             }
             *yaw = facing(axis);
         }
@@ -513,7 +513,7 @@ impl Combat {
                                     ],
                                     goal: c.goal,
                                     time: -(n as f32) * 0.25,
-                                    delay: 0.45,
+                                    delay: 0.30,
                                 });
                             }
                         } else {
@@ -602,10 +602,17 @@ impl Skills {
                     let along = x * dx + y * dy;
                     let lateral = (x * dy - y * dx).abs();
                     if inferno::crosses(before, f.distance, along, lateral, 15.)
-                        && in_reach(f.origin, target)
+                        && in_reach(f.origin, target, inferno::RANGE)
                     {
                         f.mask |= 1 << i;
                         if visible(terrain, f.origin, target) {
+                            if fire
+                                .deflections
+                                .intercept(i, 80., ahead(start, f.dir, along))
+                            {
+                                end = true;
+                                break;
+                            }
                             hit(
                                 i,
                                 fire,
@@ -640,7 +647,7 @@ impl Skills {
                         hit(
                             i,
                             fire,
-                            9.,
+                            11.,
                             Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
                                 .from(m.goal)
                                 .once(Group::Firestorm)
@@ -680,6 +687,9 @@ impl Skills {
                 let mut end = next;
                 let mut impact = (next >= lava::RANGE).then_some((0., None));
                 for (i, &target) in targets.iter().enumerate() {
+                    if fire.ground_immune & (1 << i) != 0 {
+                        continue;
+                    }
                     let [x, y] = delta(target, lava.start);
                     let along = x * lava.dir[0] + y * lava.dir[1];
                     let across = x * side[0] + y * side[1];
@@ -688,7 +698,10 @@ impl Skills {
                         continue;
                     }
                     let dx = (15. * 15. - lateral * lateral).sqrt();
-                    if along + dx >= old && along - dx <= end && in_reach(lava.start, target) {
+                    if along + dx >= old
+                        && along - dx <= end
+                        && in_reach(lava.start, target, lava::RANGE)
+                    {
                         end = (along - dx).max(old);
                         impact = Some((across.clamp(-lava::HALF_WIDTH, lava::HALF_WIDTH), Some(i)));
                     }
@@ -713,6 +726,9 @@ impl Skills {
                     let p = ahead(ahead(lava.start, lava.dir, end), side, shift);
                     let mut landed = false;
                     for (i, &target) in targets.iter().enumerate() {
+                        if fire.ground_immune & (1 << i) != 0 {
+                            continue;
+                        }
                         let [x, y] = delta(target, p);
                         let along = x * lava.dir[0] + y * lava.dir[1];
                         let across = x * side[0] + y * side[1];
@@ -829,14 +845,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bombardment_lands_after_release_in_quarter_second_intervals() {
+        let (_, f) = crate::tests::start();
+        let mut c = f.combat;
+        let empty = World::new(vec![]);
+        let (mut pos, mut yaw) = (HOME, 0.);
+        c.request(Shower, pos, &mut yaw, [1., 0.]);
+        let release = c.skills.clips[Shower as usize].release;
+        let mut landed = 0;
+        for tick in 1..=240 {
+            c.tick(&mut pos, &mut yaw, &empty, &empty, [0.; 2]);
+            if c.skills.landed > landed {
+                let expected = release + 0.30 + landed as f32 * 0.25;
+                assert!((tick as f32 * STEP - expected).abs() <= STEP + 0.0001);
+                landed += 1;
+            }
+        }
+        assert_eq!(landed, 4);
+    }
+
+    #[test]
     fn scorch_fronts_stop_at_the_feet_limit_and_local_blasts_keep_their_size() {
         let (_, f) = crate::tests::start();
         let empty = World::new(vec![]);
         for (spell, edge, expected) in [
-            (Inferno, 450., 1),
-            // A missed wave erupts at 450. Each dummy has a 15-unit radius.
-            (Lava, 450. + 40.5 + 15., 1),
-            (Shower, 450. + 81. + 15., 4),
+            (Inferno, 675., 1),
+            // A missed wave erupts at 675. Each dummy has a 15-unit radius.
+            (Lava, 675. + 40.5 + 15., 1),
+            (Shower, 675. + 81. + 15., 4),
         ] {
             let mut c = f.combat.clone();
             let mut pos = HOME;
@@ -846,7 +882,7 @@ mod tests {
             c.skills.ground = Some(ahead(pos, dir, 800.));
             c.fire.targets = vec![ahead(pos, dir, edge - 0.1), ahead(pos, dir, edge + 0.1)];
             c.request(spell, pos, &mut yaw, dir);
-            for _ in 0..360 {
+            for _ in 0..480 {
                 c.tick(&mut pos, &mut yaw, &empty, &empty, [0.; 2]);
             }
             assert_eq!(c.hits, [expected, 0], "{spell:?}");

@@ -172,9 +172,18 @@ fn all_six_fly_land_rise_and_resume_control_without_resetting_hp() {
             f.paint(scene, art());
             let actor = &scene.objects[f.hero];
             let clip = &art().defs[actor.def].id;
-            // Master Ghoul burrows and rises using the original Shadow poses.
-            saw_down |= (if h == Ghoul { clip == "gh-sink" } else { clip.ends_with("-knock") }) && z > 50.;
-            saw_getup |= (if h == Ghoul { clip == "gh-rise" } else { clip.ends_with("-getup") }) && z <= 0.;
+            let (down, rise) = match h {
+                // This rig rotates the full body in flight and stands it back up.
+                Boran => {
+                    let angle = actor.pitch.hypot(actor.roll);
+                    assert!(clip.starts_with("boran-"));
+                    (angle > 0.25, angle < 0.5)
+                }
+                Ghoul => (clip == "gh-sink", clip == "gh-rise"),
+                _ => (clip.ends_with("-knock"), clip.ends_with("-getup")),
+            };
+            saw_down |= down && z > 50.;
+            saw_getup |= rise && z <= 0.;
         }
         let f = &d.players[1];
         assert!((60..=80).contains(&locked), "invalid wakeup {h:?} {locked}");
@@ -283,8 +292,11 @@ fn simultaneous_ultimates_launch_both_and_fault_line_cannot_tunnel_out() {
         both && reversed,
         "contact {both}, wall {furthest}, bounce {reversed}"
     );
-    assert_eq!(d.players[0].roster.a.hp, 132.);
-    assert_eq!(d.players[1].roster.a.hp, Colossus.hp() - 80. - 3. * 2.);
+    assert_eq!(d.players[0].roster.a.hp, Scorch.hp() - 68.);
+    assert_eq!(
+        d.players[1].roster.a.hp,
+        Colossus.hp() - 80. - 3. * crate::fire::BURN_DAMAGE
+    );
 }
 
 #[test]

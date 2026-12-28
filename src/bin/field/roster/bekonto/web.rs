@@ -64,7 +64,7 @@ impl Net {
         0.1 + 0.9 * smooth(t * 1.15 / 0.22)
     }
 
-    fn catch(&mut self, a: &mut Arena) {
+    fn try_catch(&mut self, a: &mut Arena) -> bool {
         let p = self.center(self.time);
         let last = xy(self.center(self.time - STEP));
         let traveled = dist(last, xy(p));
@@ -96,7 +96,7 @@ impl Net {
                 along
             } else {
                 let d = (across / NET_RADIUS).powi(2) + (along / tempo::court(320.)).powi(2);
-                if d > 1. || foe.z > 23. {
+                if d > 1. || foe.z > 23. || foe.ground_immune {
                     continue;
                 }
                 d
@@ -107,6 +107,10 @@ impl Net {
             }
         }
         if let Some(i) = victim {
+            // A thrown web is a projectile until it settles into a trap.
+            if self.time <= self.flight + STEP && a.deflections.intercept(i, 9., xy(p)) {
+                return false;
+            }
             self.caught = Some(Catch {
                 index: i,
                 time: self.time,
@@ -121,6 +125,7 @@ impl Net {
             a.foes[i].net = HOLD;
             a.foes[i].tag("NETTED", HOLD);
         }
+        true
     }
 
     pub(super) fn holding(&self) -> bool {
@@ -138,10 +143,9 @@ impl Net {
                     return false;
                 }
             }
-            if self.time > self.flight + 14. {
+            if self.time > self.flight + 14. || !self.try_catch(a) {
                 return false;
             }
-            self.catch(a);
         }
         // When an escape moves the hero beyond the ground pins, release
         // the root and cloth in the same fixed step.
@@ -194,11 +198,11 @@ impl Net {
                 if let Some(f) = captive {
                     let s = f.scale.max(1.);
                     let (radius, height) = match f.form {
-                        Some(Colossus) => (28., 72.),
+                        Some(Colossus | Boran) => (28., 72.),
                         Some(Ghoul) => (27., 45.),
                         Some(Kumbaba) => (18., 51.),
                         Some(Bekonto) => (18., 54.),
-                        Some(StarBoy) => (17.5, 54.),
+                        Some(StarBoy | WindDancer) => (17.5, 54.),
                         Some(Scorch | Elder | Saya | Varek) => (18.5, 54.),
                         Some(Abaraku) => (17.5, 60.),
                         None => (17., 42.),

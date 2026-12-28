@@ -23,10 +23,7 @@ impl Hero {
     // One source of truth for the HUD, sound previews, bots and purchases.
     // The first jump is always free. JUMP buys the airborne technique.
     pub(super) fn slots(self) -> &'static [usize] {
-        match self {
-            Kumbaba => &[L, B, C, Q, E, R, SHIFT, JUMP, 8],
-            _ => &[L, B, C, Q, E, R, SHIFT, JUMP],
-        }
+        &[L, B, C, Q, E, R, SHIFT, JUMP]
     }
     pub(super) fn supports_slot(self, slot: usize) -> bool {
         self.slots().contains(&slot)
@@ -40,10 +37,7 @@ impl Progress {
     pub fn points(self) -> usize {
         self.level() - self.learned.count_ones() as usize
     }
-    pub fn has(self, key: usize) -> bool {
-        // Glass Cataclysm is Kumbaba's bonus cast on Tab. It comes with
-        // Sand Flurry and never costs an extra point.
-        let slot = if key == 8 { R } else { key };
+    pub fn has(self, slot: usize) -> bool {
         slot == L || (slot <= JUMP && self.learned & (1 << slot) != 0)
     }
     pub fn available(self, slot: usize) -> bool {
@@ -95,7 +89,6 @@ impl Progress {
         k.skills[0] &= self.has(Q);
         k.skills[1] &= self.has(E);
         k.secondary &= self.has(R);
-        k.hero.harmony &= self.has(R);
         k.hero.dash &= self.has(SHIFT);
         if !self.has(JUMP) {
             k.hero.space_held = false;
@@ -108,6 +101,7 @@ impl Progress {
             return None;
         }
         let order: &[usize] = match hero {
+            WindDancer => &[B, E, Q, R, SHIFT, C, JUMP],
             Kumbaba => &[Q, C, SHIFT, R, JUMP, B, E],
             Scorch => &[Q, E, SHIFT, R, C, B, JUMP],
             Abaraku => &[B, C, Q, R, E, SHIFT, JUMP],
@@ -119,6 +113,7 @@ impl Progress {
             Saya => &[Q, C, SHIFT, R, B, E, JUMP],
             Varek => &[Q, E, B, R, SHIFT, C, JUMP],
             Ghoul => &[B, Q, E, R, SHIFT, C, JUMP],
+            Boran => &[C, Q, B, R, E, SHIFT, JUMP],
         };
         order
             .iter()
@@ -194,8 +189,9 @@ mod tests {
         assert!(!p.learn(R));
         p.gain(2, 1);
         assert_eq!((p.level(), p.points()), (4, 3));
-        assert!(!p.has(R) && !p.has(8));
-        assert!(p.learn(R) && p.has(8));
+        assert!(!p.has(R));
+        assert!(p.learn(R) && p.has(R));
+        assert!(!p.has(8));
         assert!(!p.learn(R));
         p.gain(3, 5000);
         for key in [C, B, JUMP, Q, E] {

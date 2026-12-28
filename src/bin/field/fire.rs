@@ -12,7 +12,7 @@ const CAPACITY: usize = 512;
 const BURN_INTERVAL: u8 = 54;
 const BURN_STEPS: u8 = BURN_INTERVAL * 3;
 const BURN: f32 = BURN_STEPS as f32 * STEP;
-pub(super) const BURN_DAMAGE: f32 = 2.;
+pub(super) const BURN_DAMAGE: f32 = 3.;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Burn {
@@ -66,6 +66,7 @@ struct Flare {
 pub struct Fire {
     pub(crate) targets: Vec<V>,
     pub(crate) aim_height: [f32; MAX_TARGETS],
+    pub(crate) ground_immune: HitMask,
     pool: Vec<Flare>,
     pub(super) pieces: Vec<Object>,
     pub(super) sand_hit: [f32; MAX_TARGETS],
@@ -90,6 +91,7 @@ pub struct Fire {
     rng: Rng,
     shin: Option<(Point, Point)>,
     pub contacts: [Contact; MAX_TARGETS],
+    pub(crate) deflections: crate::strike::Deflections,
     pub surface: crate::strike::Surface,
     pub cover_hit: Option<(V, V)>,
     pub glow: [f32; 4],
@@ -121,6 +123,7 @@ impl Fire {
             pool: Vec::with_capacity(CAPACITY),
             targets: TARGETS.to_vec(),
             aim_height: [42.; MAX_TARGETS],
+            ground_immune: 0,
             pieces: Vec::with_capacity(150),
             sun: def("sun")?,
             fist: def("fx-fist")?,
@@ -144,6 +147,7 @@ impl Fire {
             shin: None,
             rng: Rng(2912317),
             contacts: [Contact::default(); MAX_TARGETS],
+            deflections: Default::default(),
             cover_hit: None,
             surface: Default::default(),
             glow: [0.; 4],
@@ -324,7 +328,7 @@ impl Fire {
         scene: &mut Scene,
         tilt: f32,
         shots: impl Iterator<Item = (Point, f32, combat::Fireball)>,
-    ) {
+    ) -> std::ops::Range<usize> {
         let rise = tilt.to_radians().cos();
         for (i, t) in self.heat.iter().enumerate() {
             let o = &mut scene.objects[self.base + i];
@@ -404,9 +408,12 @@ impl Fire {
                 ..Default::default()
             };
         }
+        let end = self.base + 2 + CAPACITY;
+        let free = end - slots.len()..end;
         for o in slots {
             o.opacity = 0.;
         }
+        free
     }
 }
 

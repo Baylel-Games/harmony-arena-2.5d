@@ -88,21 +88,23 @@ fn gh_lift(d:vec2<f32>, now:f32, height:f32, strength:f32)->vec3<f32> {
   return (gh_mint*ray+gh_iris*veil)*envelope*strength;
 }
 
-fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
-  let raw=original_shade(p,colour,info);
-  let hero=g.pushers[2];
-  let act=g.pushers[3];
-  let sites=g.pushers[4];
-  let pet=g.pushers[5];
-  let face=g.pushers[6];
-  let claw=g.pushers[7];
-  let blast=g.pushers[8];
+fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec3<f32> {
+  let hero=g.player_fx[i][0];
+  let act=g.player_fx[i][1];
+  let sites=g.player_fx[i][2];
+  let pet=g.player_fx[i][3];
+  let face=g.player_fx[i][4];
+  let claw=g.player_fx[i][5];
+  let blast=g.player_fx[i][6];
   let now=hero.w;
   let t=act.y;
   let id=u32(act.x);
-  let w=court_position(p);
   let d=w-hero.xy;
   let r=length(d);
+  // A distant pet can still have a local aura. Skip the expensive
+  // engraving, smoke and lighting for the rest of the map.
+  if (!gh_courtyard && r>450. && (pet.z==0. || distance(w,pet.xy)>65.) &&
+      (blast.w==0. || distance(w,blast.xy)>160.)) { return raw; }
   let solid=(info.g & OBJECT)!=0u;
   let call=id==3u;
   let grasp=id==5u;
@@ -113,11 +115,13 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
   let power=charge+spin;
   var c=raw;
   if (!solid) {
-    // Indigo stone, warm brass. Ease the exposure down as the voice builds.
-    let warm=smoothstep(8.,52.,raw.r-raw.b);
-    let pool=gh_soft(r,480.);
-    let grade=mix(vec3<f32>(.43,.52,.73),vec3<f32>(.84,.66,.54),warm);
-    c=raw*grade*(.91+.32*pool-.26*power)+vec3<f32>(4.,6.,14.);
+    if (gh_courtyard) {
+      // Indigo stone, warm brass. Ease the exposure down as the voice builds.
+      let warm=smoothstep(8.,52.,raw.r-raw.b);
+      let pool=gh_soft(r,480.);
+      let grade=mix(vec3<f32>(.43,.52,.73),vec3<f32>(.84,.66,.54),warm);
+      c=raw*grade*(.91+.32*pool-.26*power)+vec3<f32>(4.,6.,14.);
+    }
     if (r<94.+act.w*90.) {
       c=gh_smoke(c,d,now,act.z,act.w,power);
     }
@@ -128,7 +132,7 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
         c+=gh_iris*(.26+.26*pet.w)*pet.z*gh_soft(abs(q-23.),26.);
       }
     }
-    if (call) {
+    if (call && distance(w,sites.zw)<90.) {
       let to=w-sites.zw;
       let strength=smoothstep(.02,.23,t)*(1.-smoothstep(.43,.76,t));
       let q=length(to);
@@ -157,8 +161,8 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
         c+=flash*(gh_mint*gh_soft(q,82.)+gh_ice*.66*gh_stroke(q-57.,6.));
       }
     }
-    if (power>0. && r<310.) {
-      let radius=select(180.,280.,swarm);
+    if (power>0. && r<max(310.,face.w+32.)) {
+      let radius=select(face.w,280.,swarm);
       let a=atan2(d.y,d.x+.0001);
       let phase=select(max(0.,t-.6)*2.424,(t-.16)*1.76,swarm);
       let cycle=fract(phase);
@@ -183,7 +187,7 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
     if (power>0.) {
       c+=gh_lift(gh_relative(p,vec3<f32>(hero.xy,0.)),now,127.+hero.z,power);
     }
-  } else {
+  } else if (gh_courtyard) {
     // Keep the original value contrast and preserve emissive highlights.
     if ((info.g & LAMP)==0u) {c=raw*vec3<f32>(.96,.98,1.04)+vec3<f32>(1.,2.,4.);}
   }
@@ -199,7 +203,7 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
     let a=atan2(plane.y,plane.x+.001);
     let radius=length(plane);
     let fringe=sin(a*19.+now*7.)*sin(a*8.-now*11.);
-    let edge=radius-(21.+151.*u)+fringe*5.;
+    let edge=radius-(21.+(face.w-29.)*u)+fringe*5.;
     let rim=gh_stroke(edge,1.3)+gh_stroke(edge+8.+fringe*3.,.74)*.55;
     let air=gh_iris*gh_soft(edge,27.)*.49+gh_mint*(.81*rim+.26*gh_soft(edge,11.));
     c+=wave*air*select(1.,.45,solid);
@@ -230,6 +234,17 @@ fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
     let q=length(impact);
     let glare=gh_soft(abs(impact.x),58.)*gh_stroke(impact.y,1.);
     c+=blast.w*.63*(gh_mint*.64*gh_soft(q,59.)+gh_ice*(.82*gh_soft(q,19.)+.64*glare));
+  }
+  return c;
+}
+
+fn shade(p:vec2<f32>, colour:vec3<f32>, info:vec2<u32>)->vec3<f32> {
+  var c=field_shade(p,colour,info);
+  let count=min(6u,u32(g.world.w));
+  if (count==0u) { return c; }
+  let w=court_position(p);
+  for (var i=0u; i<count; i++) {
+    c=gh_shade(p,c,info,w,i);
   }
   return c;
 }

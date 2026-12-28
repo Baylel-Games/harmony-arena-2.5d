@@ -8,6 +8,7 @@ struct Peer {
 enum Mail {
     Join {
         hero: u8,
+        pass: Option<[u8; 36]>,
         out: async_channel::Sender<Wire>,
         answer: oneshot::Sender<ResultNet<(usize, u64)>>,
     },
@@ -20,6 +21,7 @@ enum Mail {
 struct Host<'a> {
     state: State,
     tx: &'a Inbox,
+    matched: Option<Lineup>,
     peers: [Option<Peer>; MAX_PLAYERS],
     serial: u64,
     frames: [u32; MAX_PLAYERS],
@@ -35,6 +37,20 @@ impl Host<'_> {
         self.state.remove(id);
     }
     fn publish(&mut self) -> ResultNet<()> {
+        if let Some(line) = &self.matched {
+            if self.state.count() != line.heroes.len() {
+                return Err(GONE);
+            }
+            // Only publish once all reserved human connections are present.
+            if (1..line.heroes.len())
+                .any(|i| line.human_mask & (1 << i) != 0 && self.peers[i].is_none())
+            {
+                return Ok(());
+            }
+            if !self.state.apply(0, Action::Start) {
+                return Err(BAD);
+            }
+        }
         self.activity = Instant::now();
         self.frames.fill(0);
         // Never block the entire lobby on one stalled receiver.
@@ -49,6 +65,9 @@ impl Host<'_> {
                 }
             }
             if let Some(id) = stalled {
+                if self.matched.is_some() {
+                    return Err(STALLED);
+                }
                 self.remove(id);
             } else {
                 break;
@@ -60,6 +79,9 @@ impl Host<'_> {
     }
     fn handle(&mut self, id: usize, epoch: u32, action: Action) -> ResultNet<()> {
         if epoch != self.state.generation {
+            return Ok(());
+        }
+        if self.matched.is_some() && !matches!(action, Action::Input(_)) {
             return Ok(());
         }
         if let Action::Input(packet) = action {
@@ -107,9 +129,30 @@ impl Host<'_> {
         }
         Ok(())
     }
+    fn admit(&mut self, hero: u8, pass: Option<[u8; 36]>) -> ResultNet<usize> {
+        let Some(line) = &self.matched else {
+            return self.state.add(hero);
+        };
+        let pass = pass.ok_or(BAD)?;
+        let seat = line
+            .passes
+            .iter()
+            .position(|key| key.as_bytes() == pass)
+            .ok_or(BAD)?
+            + 1;
+        if self.state.playing || self.peers[seat].is_some() || line.heroes[seat] != hero {
+            return Err(BAD);
+        }
+        Ok(seat)
+    }
     fn mail(&mut self, msg: Mail) -> ResultNet<()> {
         match msg {
-            Mail::Join { hero, out, answer } => match self.state.add(hero) {
+            Mail::Join {
+                hero,
+                pass,
+                out,
+                answer,
+            } => match self.admit(hero, pass) {
                 Ok(id) => {
                     self.serial += 1;
                     if answer.send(Ok((id, self.serial))).is_ok() {
@@ -118,7 +161,7 @@ impl Host<'_> {
                             out,
                         });
                         self.publish()?;
-                    } else {
+                    } else if self.matched.is_none() {
                         self.state.players[id] = None;
                     }
                 }
@@ -156,6 +199,7 @@ fn host_relays_inputs_by_match_seat_after_a_guest_leaves() {
     let mut host = Host {
         state,
         tx: &tx,
+        matched: None,
         peers: [
             None,
             None,
@@ -198,6 +242,7 @@ fn six_seats_receive_five_inputs_each_after_teams_are_reassigned() {
     let mut host = Host {
         state,
         tx: &tx,
+        matched: None,
         peers: std::array::from_fn(|id| {
             if id == 0 {
                 return None;
@@ -244,6 +289,7 @@ async fn peer(
     secret: [u8; 16],
     hub: async_channel::Sender<Mail>,
     ui: Inbox,
+    reserved: bool,
 ) -> ResultNet<()> {
     let welcome = async {
         let conn = incoming.await.map_err(|_| CLOSED)?;
@@ -253,16 +299,28 @@ async fn peer(
         if hello[..16] != secret || hello[16] >= crate::net::HERO_COUNT {
             return Err(BAD);
         }
-        Ok((conn, send, recv, hello[16]))
+        let pass = if reserved {
+            let mut token = [0; 36];
+            recv.read_exact(&mut token).await.map_err(|_| CLOSED)?;
+            Some(token)
+        } else {
+            None
+        };
+        Ok((conn, send, recv, hello[16], pass))
     };
-    let (conn, mut send, recv, hero) = timeout(Duration::from_secs(8), welcome)
+    let (conn, mut send, recv, hero, pass) = timeout(Duration::from_secs(8), welcome)
         .await
         .map_err(|_| CLOSED)??;
     let (out, rx) = async_channel::channel(512);
     let (answer, result) = oneshot::channel();
-    hub.send(Mail::Join { hero, out, answer })
-        .await
-        .map_err(|_| CLOSED)?;
+    hub.send(Mail::Join {
+        hero,
+        pass,
+        out,
+        answer,
+    })
+    .await
+    .map_err(|_| CLOSED)?;
     let (id, serial) = match result.await.map_err(|_| CLOSED)? {
         Ok(info) => info,
         Err(reason) => {
@@ -294,6 +352,7 @@ pub(super) async fn serve(
     state: State,
     tx: &Inbox,
     mut local: Controls,
+    matched: Option<Lineup>,
 ) -> ResultNet<()> {
     let mut secret = [0; 16];
     getrandom::fill(&mut secret).map_err(|_| "CANNOT CREATE ROOM")?;
@@ -303,6 +362,7 @@ pub(super) async fn serve(
     let mut host = Host {
         state,
         tx,
+        matched,
         peers: Default::default(),
         serial: 0,
         frames: [0; MAX_PLAYERS],
@@ -322,15 +382,17 @@ pub(super) async fn serve(
             incoming=ep.accept()=>{
                 let incoming=incoming.ok_or(CLOSED)?;
                 reap(&mut tasks).await;
-                if tasks.len()<12 { tasks.spawn(peer(incoming,secret,hub.clone(),tx.clone())); }
+                if tasks.len()<12 { tasks.spawn(peer(incoming,secret,hub.clone(),tx.clone(),host.matched.is_some())); }
                 else {incoming.refuse();}
             }
             _=tick.tick()=>{
                 // A suspended client can stop producing controls while its
                 // transport still responds to heartbeats. Keep the room usable.
                 if host.state.playing && host.activity.elapsed()>=Duration::from_secs(15) {
+                    if host.matched.is_some() { return Err(STALLED); }
                     host.handle(0,host.state.generation,Action::Return)?;
                 }
+                if host.matched.is_some() && !host.state.playing && host.activity.elapsed() >= Duration::from_secs(50) { return Err("MATCH TIMED OUT"); }
                 if host.state.count()==1 && host.activity.elapsed()>=Duration::from_secs(30*60) {
                     return Err("LOBBY EXPIRED");
                 }

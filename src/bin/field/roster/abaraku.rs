@@ -3,7 +3,7 @@
 use super::*;
 
 const BEAM_RANGE: f32 = tempo::RANGED_REACH;
-const LASER_RANGE: f32 = tempo::RANGED_REACH;
+const LASER_RANGE: f32 = tempo::SKILL_REACH;
 const LASER_WIDTH: f32 = 34.;
 const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
@@ -20,6 +20,7 @@ impl Arena {
     pub(super) fn shield_fraction(&self) -> f32 {
         let capacity = match self.hero {
             Colossus => colossus::WINTER_SHIELD,
+            Varek => varek::STAKE_SHIELD,
             _ => VOID_SHIELD_HP,
         };
         sat(self.total_shield() / capacity)
@@ -217,7 +218,7 @@ impl Shadow {
             let l = dist(at, xy(end));
             shade.aim = facing(d);
             shade.cast = 0.46;
-            let max = l.min(BEAM_RANGE);
+            let max = l.min(tempo::SKILL_REACH);
             let stop = a.reach(at, d, max, 2.);
             let hit = a.first(at, d, max, 3.);
             let point = if let Some(i) = hit {
@@ -273,6 +274,7 @@ impl Shadow {
             18. * (1. + over * 0.6),
             700. * (2. + 0.35 * over),
             LILAC,
+            true,
         );
         a.fx.shock(v.p, r, VOID, 0.29);
         a.fx.shock(v.p, r, LILAC, 0.17);
@@ -359,7 +361,7 @@ impl Shadow {
             }
         }
         for i in 0..a.foes.len() {
-            if a.foes[i].structure {
+            if a.foes[i].structure || a.foes[i].ground_immune {
                 continue;
             }
             let p = a.foes[i].p;
@@ -773,6 +775,9 @@ impl Shadow {
         let shade = u8::from(self.shade.is_some());
         format!("VOID {levels}/{VOID_LEVEL_BUDGET}  SHADE {shade}/1")
     }
+    pub(super) fn eclipse_active(&self) -> bool {
+        self.eclipse > 0.
+    }
     pub(super) fn dark(&self) -> f32 {
         smooth((ECLIPSE_DURATION - self.eclipse) / 2.) * sat(self.eclipse)
     }
@@ -806,6 +811,35 @@ mod tests {
         assert_eq!(shadow.voids.len(), 1);
         assert_eq!(shadow.voids[0].p, other);
         assert_eq!(shadow.void_levels(), 4);
+    }
+
+    #[test]
+    fn shade_and_eclipse_measure_skill_reach_from_their_own_origins() {
+        for (gap, in_range) in [(675., true), (676., false)] {
+            let (mut scene, mut f) = start();
+            f.select(&mut scene, art(), Abaraku, true);
+            let a = &mut f.roster.a;
+            let shadow = &mut f.roster.voids;
+            a.p = HOME;
+            a.aim = [1., 0.];
+            a.goal = add(HOME, [gap, 0.]);
+            a.foes.truncate(1);
+            a.foes[0].p = a.goal;
+            a.buttons.tap[E] = true;
+            shadow.step(a);
+
+            // Leave the shade behind and fire from the basic beam's limit.
+            a.p = add(HOME, [gap - 450., 0.]);
+            a.buttons.tap[E] = false;
+            a.buttons.fire = true;
+            shadow.step(a);
+            assert_eq!(a.foes[0].damage, if in_range { 9.75 } else { 6.5 });
+
+            a.p = HOME;
+            shadow.eclipse = 11.9;
+            shadow.eclipse(a);
+            assert_eq!(a.foes[0].latest, if in_range { 3. } else { 6.5 });
+        }
     }
 
     #[test]

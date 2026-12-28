@@ -1,5 +1,6 @@
 //! Keep the lower gait playing through a moving upper-body animation.
-//! Both halves reuse ordinary atlas slices, with no second set of textures.
+//! The Wind Dancer's sweeping wand can pass below the belt. Her two
+//! independently baked layers overlap in Z so the tip stays attached.
 use super::*;
 use susuki::scene::SLICE_THICK;
 
@@ -16,6 +17,10 @@ pub(super) struct Split {
     pub phase: f32,
 }
 impl Arena {
+    pub(super) fn split_cast(&self) -> bool {
+        self.mv != O || self.z > 0.
+    }
+
     // Atlas frames cannot be cross-faded without a double silhouette.
     // These are actual intermediate poses evaluated at the current foot
     // phase. Simulation, hit detection and direction changes stay immediate.
@@ -101,6 +106,13 @@ impl Arena {
                     "saya-run"
                 }
             }
+            id if id.starts_with("wind-") && id.ends_with("-upper") => {
+                if self.speed < 100. || id == "wind-tempest-upper" {
+                    "wind-walk-feet"
+                } else {
+                    "wind-run-feet"
+                }
+            }
             _ => return None,
         };
         // Backpedal instead of turning the hips all the way away from the aim.
@@ -122,22 +134,22 @@ impl Arena {
         // Keep the low points of the running crossbow out of the lower
         // half, otherwise they appear as floating pixels beneath the rail.
         let belt = if self.hero == Bekonto { -4.5 } else { 1. };
-        let cut = |z: f32| ((z + belt) / SLICE_THICK).round() as u16;
+        let cut = |z: f32| ((z - self.z + belt) / SLICE_THICK).round() as u16;
         let base = cut(hips[2]);
         let waist = cut(spine[2]);
         let mut legs = self.fx.pose(gait, phase, self.feet(), heading, 1.);
-        legs.layer_range = [0, base + 1];
+        if self.hero != WindDancer {
+            legs.layer_range = [0, base + 1];
+        }
         legs.tint = self.tint;
         legs.flash = self.hurt * 2.7;
         legs.opacity = self.alpha;
-        let pivot = pt(
-            add(self.p, sub(xy(hips), xy(spine))),
-            (base as f32 - waist as f32) * SLICE_THICK,
-        );
+        let rise = (base as f32 - waist as f32) * SLICE_THICK;
+        let pivot = pt(add(self.p, sub(xy(hips), xy(spine))), self.z + rise);
         Some(Stride {
             legs,
             pivot,
-            waist,
+            waist: if self.hero == WindDancer { 0 } else { waist },
             split: None,
         })
     }

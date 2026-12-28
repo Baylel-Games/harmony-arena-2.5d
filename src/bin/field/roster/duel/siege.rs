@@ -408,6 +408,8 @@ pub(super) struct Battlefield<const N: usize> {
     regen: [u16; N],
     pub progress: [Progress; N],
     pub takedowns: [u32; N],
+    // Hero deaths caused by a team's towers or unowned lane minions.
+    pub lane_takedowns: [u32; 2],
     pub tower_kills: [u32; N],
     pub deaths: [u16; N],
     pub respawn: [u32; N],
@@ -446,6 +448,7 @@ impl<const N: usize> Default for Battlefield<N> {
             regen: [0; N],
             progress: [Progress::default(); N],
             takedowns: [0; N],
+            lane_takedowns: [0; 2],
             tower_kills: [0; N],
             deaths: [0; N],
             respawn: [0; N],
@@ -712,6 +715,9 @@ impl<const N: usize> Battlefield<N> {
                     let mut next = initial[i].clone();
                     next.roster.a.cd = last.roster.a.cd;
                     next.roster.a.total = last.roster.a.total;
+                    if next.roster.hero() == Boran {
+                        next.roster.boran.inherit_recharge(&next.roster.a.cd);
+                    }
                     next.ward.cooldown = last.ward.cooldown;
                     next.combat.skills.cooldown = last.combat.skills.cooldown;
                     players[i] = next;
@@ -789,8 +795,8 @@ impl<const N: usize> Battlefield<N> {
                             Colossus => 1.04 + near * 0.36,
                             StarBoy => 0.97 + near * 0.15,
                             Abaraku | Bekonto => 0.81 + near * 0.23,
-                            Saya | Varek | Ghoul => 0.88 + near * 0.44,
-                            Scorch | Elder => 0.88 + near * 0.19,
+                            Saya | Varek | Ghoul | Boran => 0.88 + near * 0.44,
+                            Scorch | Elder | WindDancer => 0.88 + near * 0.19,
                         };
                         let power = u.hurt(damage * factor);
                         let p = u.p;
@@ -917,10 +923,10 @@ impl<const N: usize> Battlefield<N> {
         let rate = match attacker {
             None => 1.,
             Some((Kumbaba, _)) if self.pushing[id] => 1.75,
-            Some((Saya | Varek | Ghoul, _)) if self.pushing[id] => 1.40,
+            Some((Saya | Varek | Ghoul | Boran, _)) if self.pushing[id] => 1.40,
             Some((Colossus, _)) if self.pushing[id] => 2.22,
             Some(_) if self.pushing[id] => 1.,
-            Some((Kumbaba | Colossus | Saya | Varek | Ghoul, _)) => {
+            Some((Kumbaba | Colossus | Saya | Varek | Ghoul | Boran, _)) => {
                 if p.core() {
                     1.15
                 } else {
@@ -1024,6 +1030,9 @@ impl<const N: usize> Battlefield<N> {
         let q = |a: f32| (a * 16.).round() as i32 as u32;
         add(self.time);
         add(self.wave);
+        for kills in self.lane_takedowns {
+            add(kills);
+        }
         for i in 0..N {
             add(self.respawn[i]);
             add(self.respawn_total[i]);

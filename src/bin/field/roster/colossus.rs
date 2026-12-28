@@ -2,6 +2,7 @@
 use super::*;
 mod blocks;
 pub(super) use blocks::IceWall;
+mod fist_fx;
 mod permafrost;
 mod weather;
 mod winter_fx;
@@ -64,7 +65,6 @@ impl Drop {
     }
 }
 struct Slam {
-    pin: V,
     center: V,
     radius: f32,
 }
@@ -79,6 +79,7 @@ pub(super) struct Ice {
     next: usize,
     chain: f32,
     drive_scale: f32,
+    pub(super) frost_wave: Option<(V, f32, usize, f32)>,
     queued: bool,
     buffer: f32,
     bounce: f32,
@@ -105,8 +106,6 @@ const PUNCH: [&str; 3] = ["ice-jab", "ice-hook", "ice-finish"];
 // source ticks at 60 Hz, after the kit and segment rates cancel each other.
 const LINK: [f32; 3] = [27. / 60., 33. / 60., 76. / 60.];
 const LENGTH: [f32; 3] = [45. / 60., 51. / 60., 76. / 60.];
-pub(super) const MELEE_SCALE: f32 = 1.4;
-const LUNGE_SCALE: f32 = 1.15;
 const SLAM_FRAMES: [f32; 3] = [19., 32., 49.];
 const SHOULDER: f32 = tempo::court(3150.);
 const ROLL_SPEED: f32 = tempo::court(2240.);
@@ -138,7 +137,20 @@ fn steer_air(velocity: V, mv: V) -> V {
 // Extend the attack from the feet without enlarging either fighter's body.
 pub(super) const ARM_OFFSET: f32 = 22.;
 fn punch_reach(i: usize) -> f32 {
-    (ARM_OFFSET + [22., 23.5, 26.5][i]) * MELEE_SCALE
+    if i == 2 {
+        brawler::OFFSET + brawler::RADIUS
+    } else {
+        brawler::REACH[i]
+    }
+}
+
+fn strafe_velocity(a: &Arena) -> V {
+    let speed = if a.speed < 100. {
+        brawler::WALK_SPEED
+    } else {
+        brawler::RUN_SPEED
+    };
+    mul(a.mv, brawler::SPEED * speed / len(a.mv).max(1.))
 }
 
 impl Ice {
@@ -185,62 +197,28 @@ impl Ice {
         }
         a.face(self.axis);
     }
-    fn slam_area(&self, a: &Arena, beat: usize, when: f32) -> Slam {
-        // Project the last fraction of the stride and sample the actual
-        // impact pose so the warning and strike use the same extended pin.
+    fn slam_area(&self, a: &Arena, when: f32) -> Slam {
+        // Include both the authored step and held strafe in the forecast.
         let remaining =
             (Self::root(a, 2, when) - Self::root(a, 2, self.time)).max(0.) * self.drive_scale;
-        let feet = a
-            .walls
-            .move_circle(a.p, mul(self.axis, remaining), RADIUS, HEIGHT)
-            .pos;
-        let hand = |i| {
-            a.fx.socket(PUNCH[2], when / LENGTH[2], pt(feet, a.z), a.yaw, a.scale, i)
-        };
-        let contact = if beat == 2 {
-            mix3(hand(0), hand(1), 0.5)
-        } else {
-            hand(beat)
-        };
-        let radius = [15., 16.5, 21.][beat] * MELEE_SCALE;
-        let lateral = [4.4, -4.4, 0.][beat];
-        let fallback = offset(
-            offset(feet, self.axis, 11.7 + ARM_OFFSET),
-            side(self.axis),
-            lateral,
+        let travel = offset(
+            mul(self.axis, remaining),
+            strafe_velocity(a),
+            (when - self.time).max(0.),
         );
-        let pin = if dist(fallback, xy(contact)) < 18. {
-            xy(contact)
-        } else {
-            fallback
-        };
-        let pin = offset(feet, sub(pin, feet), MELEE_SCALE);
-        let center = a.reach(feet, towards(feet, pin), dist(feet, pin), 1.);
+        let feet = a.walls.move_circle(a.p, travel, RADIUS, HEIGHT).pos;
         Slam {
-            pin,
-            center,
-            radius,
+            center: offset(feet, self.axis, brawler::OFFSET),
+            radius: brawler::RADIUS,
         }
     }
     fn slam(&mut self, a: &mut Arena, beat: usize, area: Slam) {
-        let Slam {
-            pin,
-            center,
-            radius,
-        } = area;
+        let Slam { center, radius } = area;
         let last = beat == 2;
-        a.fx.shock(center, radius, SNOW, if last { 0.24 } else { 0.17 });
-        a.fx.flash(pt(center, 7.), if last { 29. } else { 16. }, ICE);
-        a.fx.debris(
-            "shard",
-            pt(center, 2.),
-            if last { 17 } else { 7 },
-            ICE,
-            if last { 123. } else { 72. },
-        );
+        fist_fx::slam(a, center, radius, last);
         for j in 0..a.foes.len() {
             let q = a.foes[j].p;
-            if dist(center, q) <= radius + 15. && a.clear(center, q) && a.clear(a.p, q) {
+            if !a.foes[j].ground_immune && brawler::includes(2, sub(q, a.p), self.axis, 1.) && a.clear(a.p, q) {
                 let knock = if last {
                     Strike::blow(self.axis, 1, 150., 950.)
                 } else {
@@ -254,31 +232,31 @@ impl Ice {
                 }
             }
         }
-        a.drive_breach(towards(a.p, pin), dist(a.p, pin), 3.);
+        a.drive_breach(self.axis, brawler::OFFSET, 3.);
     }
     fn root(a: &Arena, i: usize, time: f32) -> f32 {
-        // The intermediate track is in decimetres, not display pixels.
-        tempo::court(10. * a.fx.drive(PUNCH[i], time)) * LUNGE_SCALE
+        // Keep the original weight transfer, normalized to the shared stride.
+        brawler::ADVANCE[i] * a.fx.drive(PUNCH[i], time) / a.fx.drive(PUNCH[i], LENGTH[i]).max(0.01)
     }
     fn punch(&mut self, a: &mut Arena, i: usize) {
         let t = self.time;
         let id = PUNCH[i];
         a.set(id, t / LENGTH[i]);
         let delta = (Self::root(a, i, t) - Self::root(a, i, t - STEP)) * self.drive_scale;
+        let prev = a.p;
         if delta > 0. {
             a.drive_breach(self.axis, delta, RADIUS);
-            let prev = a.p;
-            a.move_by(mul(self.axis, delta));
-            if dist(a.p, prev) > 0.12 && pulse(t, 0.055) {
-                a.fx.debris("shard", a.feet(), 2, ICE, 34.);
-            }
+        }
+        a.move_by(offset(mul(self.axis, delta), strafe_velocity(a), STEP));
+        if delta > 0. && dist(a.p, prev) > 0.12 && pulse(t, 0.055) {
+            a.fx.debris("shard", a.feet(), 2, ICE, 34.);
         }
         if i == 2 {
             for (beat, frame) in SLAM_FRAMES.into_iter().enumerate() {
                 let when = frame / 60.;
                 let hit = cross_at(t, when);
                 if hit || (t + 0.12 >= when && t < when) {
-                    let area = self.slam_area(a, beat, when);
+                    let area = self.slam_area(a, when);
                     a.fx.ring(
                         area.center,
                         area.radius,
@@ -293,28 +271,18 @@ impl Ice {
         } else {
             let reach = punch_reach(i);
             let center = [15., 18.][i] / 60.;
-            let hand = a.socket(i);
             let phase = (t - center).abs();
-            if phase < 0.124 {
-                let sign = if i == 0 { 1. } else { -1. };
-                a.fx.piece(
-                    "sweep",
-                    raise(hand, -8.),
-                    0.44 * MELEE_SCALE,
-                    a.yaw + sign * t * 7.,
-                    ICE,
-                    0.84 * smooth((0.124 - phase) / 0.07),
-                );
-                a.fx.glow(hand, ICE, 0.6)
+            let contact = t - (center - 3. / 60.);
+            if cross_at(contact, 0.) {
+                self.frost_wave = Some((a.p, facing(self.axis), i, 0.));
             }
+            fist_fx::punch(a, i, self.axis, contact);
             if phase <= 3. / 60. + 0.00001 {
                 a.drive_breach(self.axis, reach, 4.);
-                let cosine = [82.0f32, 94.][i].to_radians().cos();
                 for j in 0..a.foes.len() {
                     let p = a.foes[j].p;
                     if self.mask & (1 << j) == 0
-                        && dot(towards(a.p, p), self.axis) >= cosine
-                        && dist(p, a.p) <= reach + 15.
+                        && brawler::includes(i, sub(p, a.p), self.axis, 1.)
                         && a.clear(a.p, p)
                     {
                         self.mask |= 1 << j;
@@ -538,7 +506,7 @@ impl Ice {
                 for i in 0..a.foes.len() {
                     let q = a.foes[i].p;
                     let distance = dist(a.p, q);
-                    if distance <= edge && a.clear(a.p, q) {
+                    if !a.foes[i].ground_immune && distance <= edge && a.clear(a.p, q) {
                         if a.hero_target(i)
                             && !a.foes[i].forced_motion
                             && drop.evaded(i, a.foes[i].z, distance, r)
@@ -825,6 +793,12 @@ impl Ice {
         self.landing_preview = None;
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        if let Some((_, _, _, age)) = self.frost_wave.as_mut() {
+            *age += STEP;
+            if *age >= 0.23 {
+                self.frost_wave = None;
+            }
+        }
         if a.tumbling() {
             self.effects(a);
             return;
@@ -960,21 +934,54 @@ mod tests {
     }
 
     #[test]
+    fn frost_fists_allow_the_same_strafe_and_forward_step_as_silver_storm() {
+        for i in 0..3 {
+            for (pace, speed) in [(RUN, 99.), (WALK, 30.6)] {
+                let (_, mut f) = setup();
+                let a = &mut f.roster.a;
+                let ice = &mut f.roster.ice;
+                a.aim = [0., 1.];
+                a.mv = [1., 0.];
+                a.speed = Colossus.move_speed(pace);
+                a.foes.clear();
+                let start = a.p;
+                ice.open_punch(a, i);
+                let ticks = (LINK[i] / STEP).round() as usize;
+                for tick in 1..=ticks {
+                    ice.time = tick as f32 * STEP;
+                    ice.punch(a, i);
+                }
+                let delta = sub(a.p, start);
+                assert!((delta[0] - speed * LINK[i]).abs() < 0.02, "{i} {delta:?}");
+                assert!((delta[1] - brawler::ADVANCE[i]).abs() < 0.02);
+            }
+        }
+    }
+
+    #[test]
     fn jab_and_hook_reach_the_new_edge_once_without_extending_behind_the_fighter() {
-        for (i, reach, damage) in [(0, 61.6, 13.), (1, 63.7, 16.)] {
+        for (i, reach, damage) in [(0, 151.2, 13.), (1, 158.4, 16.)] {
             let (_, mut f) = setup();
             let a = &mut f.roster.a;
             let ice = &mut f.roster.ice;
             a.aim = [0., 1.];
             // Hold the feet in place to isolate the arc from root motion.
             ice.begin(a, Punch(i), L, LINK[i], "FROST FISTS");
-            let edge = reach + 15.;
-            a.foes = [[0., edge - 0.1], [0., edge + 0.1], [0., -48.], [56., 33.]]
-                .map(|offset| Dummy {
-                    p: add(a.p, offset),
-                    ..Default::default()
-                })
-                .to_vec();
+            let edge = reach;
+            let half = (brawler::ARC[i] * 0.5).to_radians();
+            a.foes = [
+                [0., edge - 0.1],
+                [0., edge + 0.1],
+                [0., -48.],
+                [56., 33.],
+                mul(polar(half - 0.01), 98.),
+                mul(polar(half + 0.01), 98.),
+            ]
+            .map(|offset| Dummy {
+                p: add(a.p, offset),
+                ..Default::default()
+            })
+            .to_vec();
             for n in 1..=48 {
                 ice.time = n as f32 * STEP;
                 ice.punch(a, i);
@@ -983,6 +990,8 @@ mod tests {
             assert_eq!(a.foes[1].hit_count, 0);
             assert_eq!(a.foes[2].hit_count, 0);
             assert_eq!(a.foes[3].damage, damage);
+            assert_eq!(a.foes[4].damage, damage);
+            assert_eq!(a.foes[5].hit_count, 0);
         }
     }
 
@@ -997,10 +1006,10 @@ mod tests {
             ice.drive_scale = 1.;
             let when = frame / 60.;
             ice.time = when - 12. * STEP;
-            let preview = ice.slam_area(a, beat, when);
-            let radius = [21., 23.1, 29.4][beat];
+            let preview = ice.slam_area(a, when);
+            let radius = 136.8;
             assert!((preview.radius - radius).abs() < 0.01);
-            a.foes = [radius + 14.9, radius + 15.1]
+            a.foes = [radius - 0.1, radius + 0.1]
                 .map(|range| Dummy {
                     p: add(preview.center, [range, 0.]),
                     ..Default::default()
@@ -1010,8 +1019,8 @@ mod tests {
                 ice.time += STEP;
                 ice.punch(a, 2);
             }
-            assert!(dist(ice.slam_area(a, beat, when).center, preview.center) < 0.01);
-            let forward = [47.18, 47.18, 60.725][beat];
+            assert!(dist(ice.slam_area(a, when).center, preview.center) < 0.01);
+            let forward = 48.;
             assert!((preview.center[1] - a.p[1] - forward).abs() < 0.02);
             assert_eq!(a.foes[0].damage, [6., 6., 11.][beat]);
             assert_eq!(a.foes[1].hit_count, 0);

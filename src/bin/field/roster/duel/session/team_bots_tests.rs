@@ -5,8 +5,9 @@ use crate::tests::{art, start};
 fn all_bot_drafts_keep_both_explicit_picks_and_unique_teammates() {
     for hero in HEROES {
         for rival in HEROES {
-            let lineup = Game::team_lineup(hero, rival);
+            let lineup = Game::team_lineup::<6>(hero, rival);
             assert_eq!(lineup[..2], [hero, rival]);
+            assert_eq!(Game::team_lineup::<4>(hero, rival), lineup[..4]);
             for i in 0..6 {
                 for j in (i + 2..6).step_by(2) {
                     assert_ne!(lineup[i], lineup[j]);
@@ -14,6 +15,66 @@ fn all_bot_drafts_keep_both_explicit_picks_and_unique_teammates() {
             }
         }
     }
+}
+
+#[test]
+fn solo_two_on_two_starts_three_active_bots_and_can_rematch_and_leave() {
+    let args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
+    let (mut scene, mut field) = start();
+    field.roster.picking = true;
+    let mut game = Game::new(field, art(), &args, &mut scene).unwrap();
+    game.twin = true;
+    game.bot_hero = Scorch;
+    game.solo.roster.cursor = Kumbaba;
+    let mut ui = Ui::default();
+    for (size, pointer) in [
+        ([320., 180.], [134., 168.]),
+        ([416., 234.], [174., 220.]),
+        ([800., 450.], [288., 430.]),
+    ] {
+        ui.clear(size);
+        game.ui(
+            &mut ui,
+            &UiInput {
+                pointer: Some(pointer),
+                click: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(std::mem::take(&mut game.action), BOTS_2V2);
+    }
+    game.action = BOTS_2V2;
+    let dt = 1. / 60.;
+    let idle = Keys::default();
+    game.update(&mut scene, art(), &idle, 0., dt);
+    assert!(game.room.as_ref().is_some_and(|r| r.offline && r.party.is_none() && r.quick_humans.is_none()));
+    assert!(game.battle.is_none() && game.six.is_none() && !game.options().online);
+    assert!(game.status().contains("2V2 BOTS"));
+    let m = game.four.as_ref().unwrap();
+    assert_eq!(m.local, 0);
+    let heroes = Game::team_lineup::<4>(Kumbaba, Scorch);
+    assert_eq!(m.view.players.each_ref().map(|p| p.roster.hero()), heroes);
+    let start = m.view.players.each_ref().map(|p| p.position);
+    for _ in 0..READY + 120 {
+        game.update(&mut scene, art(), &idle, 0., dt);
+    }
+    let d = &mut game.four.as_mut().unwrap().view;
+    assert!(d.siege.is_some() && matches!(d.phase, Phase::Live(_)));
+    assert!(dist(start[0], d.players[0].position) < 10.);
+    for i in 1..4 {
+        assert!(dist(start[i], d.players[i].position) > 80., "idle bot {i}");
+    }
+    d.phase = Phase::Won(0);
+    game.update(&mut scene, art(), &idle, 0., dt);
+    assert_eq!(game.four.as_ref().unwrap().view.votes, [false, true, true, true]);
+    let mut again = Keys::default();
+    again.hero.reset = true;
+    game.update(&mut scene, art(), &again, 0., dt);
+    assert_eq!(game.four.as_ref().unwrap().view.phase, Phase::Ready(READY));
+    let mut leave = Keys::default();
+    leave.hero.online = 3;
+    game.update(&mut scene, art(), &leave, 0., dt);
+    assert!(game.room.is_none() && !game.in_match() && game.solo.roster.picking);
 }
 
 #[test]
@@ -26,9 +87,9 @@ fn twin_gates_button_starts_five_bots_and_can_pause_rematch_and_leave() {
     game.bot_hero = Saya;
     let mut ui = Ui::default();
     for (size, pointer) in [
-        ([320., 180.], [160., 168.]),
-        ([416., 234.], [208., 220.]),
-        ([800., 450.], [334., 430.]),
+        ([320., 180.], [186., 168.]),
+        ([416., 234.], [242., 220.]),
+        ([800., 450.], [400., 430.]),
     ] {
         ui.clear(size);
         game.ui(&mut ui, &UiInput::default());
@@ -105,7 +166,7 @@ fn twin_gates_button_starts_five_bots_and_can_pause_rematch_and_leave() {
                 ..Default::default()
             },
         );
-        assert_eq!(game.action, TEAM_BOTS);
+        assert_eq!(game.action, BOTS_3V3);
         if size[0] != 800. {
             game.action = 0;
         }
@@ -121,7 +182,7 @@ fn twin_gates_button_starts_five_bots_and_can_pause_rematch_and_leave() {
     let m = game.six.as_ref().unwrap();
     assert_eq!(m.local, 0);
     assert!(m.view.siege.is_some());
-    let lineup = Game::team_lineup(Varek, Varek);
+    let lineup = Game::team_lineup::<6>(Varek, Varek);
     assert_eq!(m.view.players.each_ref().map(|p| p.roster.hero()), lineup);
     let start = m.view.players.each_ref().map(|p| p.position);
 
@@ -189,6 +250,11 @@ fn ghoul_three_on_three_preview_runs_with_six_controllers() {
 }
 
 #[test]
+fn liora_can_finish_a_three_on_three_match() {
+    finish_team_match(WindDancer);
+}
+
+#[test]
 fn six_bots_can_complete_a_twin_gates_match() {
     finish_team_match(Scorch);
 }
@@ -199,7 +265,7 @@ fn master_ghoul_can_finish_a_three_on_three_match() {
 }
 
 fn finish_team_match(hero: Hero) {
-    let heroes = Game::team_lineup(hero, Colossus);
+    let heroes = Game::team_lineup::<6>(hero, Colossus);
     let (mut d, mut stages) = Contest::new(art(), heroes).unwrap();
     d.set_siege();
     for _ in 0..60 * 60 * 20 {

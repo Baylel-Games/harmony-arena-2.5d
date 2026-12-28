@@ -39,22 +39,22 @@ enum Action {
     Rush,
     Cyclone,
     Blades,
-    Glass,
     Slash(u8),
     Recover(u8),
     Free,
 }
 use Action::*;
-const ACTIVE: [Action; 9] = [
-    Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades, Glass,
+const ACTIVE: [Action; 8] = [
+    Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades,
 ];
-const CD: [f32; 9] = [14., 6., 6., 10., 14., 8., 4., 2.5, 12.];
+const CD: [f32; 8] = [14., 6., 8., 10., 25., 8., 4., 2.5];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;
 const CLEAVE: f32 = 0.40;
+const SLASH_INTERVAL: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
-const NAMES: [&str; 9] = [
+const NAMES: [&str; 8] = [
     "SANDSTORM GUARD",
     "SANDWHIRL",
     "SAND ERUPTION",
@@ -63,7 +63,6 @@ const NAMES: [&str; 9] = [
     "RUSH",
     "SAND CYCLONE",
     "SAND BLADES",
-    "GLASS CATACLYSM",
 ];
 // Distances from AM_Kumbaba_FlurryCast. The five impacts use montage time.
 pub(crate) const FLURRY_RANGE: f32 = tempo::court(975.) * 1.30;
@@ -109,8 +108,9 @@ const WHIRL_START: f32 = 0.17 * WHIRL_DURATION;
 const WHIRL_END: f32 = 0.87 * WHIRL_DURATION;
 const WHIRL_SPEED: f32 = tempo::court(4020.);
 const WHIRL_RANGE: f32 = tempo::court(3250.);
-// The damage disk grows by 40% in area. Scale the sand by the same radius ratio.
-const WHIRL_RADIUS_SCALE: f32 = 1.183_216; // sqrt(1.40)
+// Widen the existing disk and its sand effects by 20% without extending travel.
+const WHIRL_RADIUS_SCALE: f32 = 1.183_216 * 1.20;
+const WHIRL_DAMAGE: f32 = 24.;
 const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
 const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
@@ -220,8 +220,8 @@ pub struct Ward {
     momentum: f32,
     slash_charge: Option<f32>,
     still: f32,
-    pub(crate) cooldown: [f32; 9],
-    casts: [u32; 9],
+    pub(crate) cooldown: [f32; 8],
+    casts: [u32; 8],
     swings: [u32; 3],
     reflects: u32,
     pub(super) received: f32,
@@ -294,8 +294,8 @@ impl Ward {
             momentum: 0.,
             slash_charge: None,
             still: 0.,
-            cooldown: [0.; 9],
-            casts: [0; 9],
+            cooldown: [0.; 8],
+            casts: [0; 8],
             swings: [0; 3],
             reflects: 0,
             received: 0.,
@@ -340,9 +340,6 @@ impl Ward {
             k.skills[1],
             k.secondary,
             k.hero.dash,
-            false,
-            false,
-            k.hero.harmony,
         ];
         if let Some(i) = actions.iter().position(|x| *x) {
             self.pending.clear();
@@ -406,7 +403,6 @@ impl Ward {
             Mirage => ("mirage", t, false),
             Flurry if t < 1.62 => ("flurry", t, false),
             Flurry => ("finish", t - 1.62, false),
-            Glass => ("glass", t, false),
             Free if self.air > 0. => ("jump", LEAP - self.air, false),
             Free => {
                 let key = ["idle", "walk", "run"][gait as usize];
@@ -465,9 +461,6 @@ impl Ward {
             self.air > 0. && self.act != Cyclone,
             self.reflects,
         )
-    }
-    pub(crate) fn harmony_cues(&self) -> (u32, bool) {
-        (self.casts[8], self.act == Glass && self.time >= 1.45)
     }
     pub(crate) fn flurry_active(&self) -> bool {
         self.act == Flurry
@@ -613,7 +606,8 @@ impl Ward {
                 Free | Rush => Some(0),
                 Whirl if free => Some(0),
                 Recover(i) if self.time < 0.24 => Some(i + 1),
-                Slash(i) if i < 2 && self.time >= 0.3999 => Some(i + 1),
+                // Chain through the longer third swing's recovery only on attack input.
+                Slash(i) if self.time + 0.0001 >= SLASH_INTERVAL => Some((i + 1) % 3),
                 _ => None,
             };
             if let Some(i) = next {
@@ -647,10 +641,10 @@ impl Ward {
     }
     // Resolve the swept leading edge, not the index of the first opponent in the
     // lobby. A large tick may intersect two heroes at slightly different times.
-    fn whirl_contact(&self, from: V, to: V) -> Option<(usize, f32)> {
+    fn whirl_contact(&self, from: V, to: V, ground_immune: HitMask) -> Option<(usize, f32)> {
         let span = len(sub(to, from));
         (0..self.targets.len())
-            .filter(|&i| self.hero_targets & (1 << i) != 0)
+            .filter(|&i| self.hero_targets & !ground_immune & (1 << i) != 0)
             .filter_map(|i| {
                 let t = self.targets[i];
                 let delta = sub(t, from);
@@ -705,7 +699,7 @@ impl Ward {
             self.slash_charge = Some(std::mem::take(&mut self.momentum));
         }
         self.struck |= hits;
-        let full = [12., 12., 18.][step as usize] * (1. + 0.60 * charge);
+        let full = [12., 12., 18.][step as usize] * (1. + charge);
         let strike = if step == 2 {
             Strike::blow(self.axis, 1, 100., 1120.)
         } else {
@@ -747,13 +741,7 @@ impl Ward {
                 self.struck |= 1 << i;
                 let amount = match self.act {
                     Rush => 10.,
-                    Whirl => {
-                        if dot(delta, side(self.axis)).abs() > 9.2 {
-                            14.
-                        } else {
-                            24.
-                        }
-                    }
+                    Whirl => WHIRL_DAMAGE,
                     Cyclone => 16.,
                     _ => unreachable!(),
                 };
@@ -1097,15 +1085,10 @@ impl Ward {
                 let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
                 let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
                 if active {
-                    if let Some((i, entry)) = self.whirl_contact(from, *p) {
+                    if let Some((i, entry)) = self.whirl_contact(from, *p, c.fire.ground_immune) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
-                        let power = if dot(delta, side(axis)).abs() > 9.2 {
-                            14.
-                        } else {
-                            24.
-                        };
-                        self.hit(c, i, power, Strike::blow(delta, 2, 112., 1140.));
+                        self.hit(c, i, WHIRL_DAMAGE, Strike::blow(delta, 2, 112., 1140.));
                         self.struck |= 1 << i;
                         // Go straight to recovery, retaining the protection of C.
                         self.time = WHIRL_END;
@@ -1200,12 +1183,6 @@ impl Ward {
                     self.finish()
                 }
             }
-            Glass => {
-                self.harmony(c, *p, t);
-                if t >= 1.85 {
-                    self.finish()
-                }
-            }
         }
         if self.spar {
             self.reload -= STEP;
@@ -1287,7 +1264,7 @@ impl Ward {
         self.cooldown[Self::cooldown_index(slot)] = time;
     }
     fn cooldown_index(slot: usize) -> usize {
-        [7, 0, 1, 2, 3, 4, 5, 6, 8][slot]
+        [7, 0, 1, 2, 3, 4, 5, 6][slot]
     }
     pub(super) fn recharge(&self, slot: usize) -> (f32, f32) {
         let i = Self::cooldown_index(slot);
@@ -1342,7 +1319,6 @@ impl Field {
         }
         k.hero.giant = n == 885;
         k.hero.dash = n == 939;
-        k.hero.harmony = n == 985;
         k
     }
 }

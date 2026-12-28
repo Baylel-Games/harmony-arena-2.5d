@@ -18,7 +18,8 @@ const AIM: u16 = 1 << 13;
 // keeps its meaning when recorded or replayed through the input stream.
 const FREE_POINT: [i16; 2] = [i16::MIN; 2];
 const VOTE: u16 = 1 << 14;
-const HARMONY: u16 = 1 << 15;
+// The former ninth skill bit is retired. Reject it on the wire.
+const RESERVED: u16 = 1 << 15;
 // Control commands are edge-triggered and share the tap byte.
 // The prediction path strips them on the next tick.
 const SWITCH: u16 = VOTE | (1 << 7);
@@ -78,8 +79,6 @@ impl Command {
             // Drinking uses the tap byte. Preserve aim and held buttons so
             // even a failed attempt cannot release a charged shot or jump.
             buttons = (buttons & !TAP_MASK) | INTERACT;
-        } else if k.hero.harmony {
-            buttons |= HARMONY
         }
         let point = sub(point.unwrap_or(HOME), HOME)
             .map(|d| (d * POINT_SCALE).round().clamp(-16000., 16000.) as i16);
@@ -120,7 +119,7 @@ impl Command {
     }
     pub fn hold(self) -> Self {
         Self {
-            buttons: self.buttons & !(TAP_MASK | VOTE | HARMONY),
+            buttons: self.buttons & !(TAP_MASK | VOTE),
             number: 0,
             ..self
         }
@@ -136,7 +135,7 @@ impl Command {
             self.mv = new.mv;
             return;
         }
-        let edges = self.buttons & (TAP_MASK | HARMONY);
+        let edges = self.buttons & TAP_MASK;
         let last = self.number;
         *self = new;
         self.buttons |= edges;
@@ -145,7 +144,7 @@ impl Command {
         }
     }
     fn interacts(self) -> bool {
-        self.buttons & (VOTE | TAP_MASK | HARMONY) == INTERACT
+        self.buttons & (VOTE | TAP_MASK) == INTERACT
     }
     fn keys(self) -> Keys {
         let interact = self.interacts();
@@ -170,7 +169,6 @@ impl Command {
             hero: app::HeroKeys {
                 interact,
                 giant: held(2),
-                harmony: held(15),
                 dash: held(6),
                 jump: held(7),
                 attack_held: held(8),
@@ -242,7 +240,7 @@ impl Command {
         {
             return Err("BAD REMATCH CHOICE");
         }
-        if c.mv.contains(&i8::MIN) {
+        if c.buttons & RESERVED != 0 || c.mv.contains(&i8::MIN) {
             return Err("BAD CONTROL");
         }
         for i in 0..2 {
@@ -311,6 +309,9 @@ pub struct Contest<const N: usize> {
     initial: Arc<[Box<Field>; N]>,
     pub phase: Phase,
     pub score: [u8; N],
+    // Arena round wins can come from timeouts. Keep actual eliminations
+    // across rounds, in the same rollback checkpoint as the fighters.
+    arena_kd: [(u32, u32); N],
     pub votes: [bool; N],
     next_heroes: [Hero; N],
     switches: [switch::PlayerSwitch; N],
@@ -366,6 +367,7 @@ impl<const N: usize> Contest<N> {
                 initial,
                 phase: Phase::Ready(READY),
                 score: [0; N],
+                arena_kd: [(0, 0); N],
                 votes: [false; N],
                 next_heroes: heroes,
                 switches: std::array::from_fn(|_| Default::default()),
@@ -378,6 +380,21 @@ impl<const N: usize> Contest<N> {
             Stages { boards },
         ))
     }
+    fn player_kd(&self, seat: usize) -> (u32, u32) {
+        match &self.siege {
+            Some(map) => (map.takedowns[seat], u32::from(map.deaths[seat])),
+            None => self.arena_kd[seat],
+        }
+    }
+
+    fn team_kd(&self, side: usize) -> (u32, u32) {
+        let Some(map) = &self.siege else {
+            // In a free-for-all each seat is its own side.
+            return self.player_kd(side);
+        };
+        (map.team_kills(side), map.team_deaths(side))
+    }
+
     fn set_siege(&mut self) {
         self.siege = Some(Box::default());
         for (i, p) in Arc::make_mut(&mut self.initial).iter_mut().enumerate() {
@@ -421,11 +438,12 @@ impl<const N: usize> Contest<N> {
     }
     pub fn step(&mut self, boards: &mut Stages<N>, assets: &Assets, cmd: [Command; N]) {
         self.frame += 1;
+        let choices = &HEROES;
         if let Phase::Won(_) = self.phase {
             for (i, c) in cmd.iter().enumerate() {
                 if !self.votes[i] && c.buttons & (SWITCH | LEARN | INTERACT) == VOTE {
                     let n = (c.buttons & TAP_MASK) as usize;
-                    if let Some(&hero) = n.checked_sub(1).and_then(|j| HEROES.get(j)) {
+                    if let Some(&hero) = n.checked_sub(1).and_then(|j| choices.get(j)) {
                         // Race for the same pick? In seat order, keep the
                         // later voter's previous hero without losing the vote.
                         if !self.teammate_has(i, hero) {
@@ -440,6 +458,7 @@ impl<const N: usize> Contest<N> {
                     self.choose_starter(i, self.next_heroes[i]);
                 }
                 self.score = [0; N];
+                self.arena_kd = [(0, 0); N];
                 // Siege has one round per match. A fresh epoch also rewinds
                 // the presentation cursors after a rematch over the same link.
                 if self.siege.is_none() {
@@ -473,7 +492,10 @@ impl<const N: usize> Contest<N> {
                         map.progress[i].learn_for(self.players[i].roster.hero(), slot);
                     }
                 }
-                if let Some(hero) = c.switch_to().filter(|_| !captured[i]) {
+                if let Some(hero) = c
+                    .switch_to()
+                    .filter(|h| !captured[i] && choices.contains(h))
+                {
                     self.switch_hero(i, hero);
                 }
             }
@@ -512,6 +534,13 @@ impl<const N: usize> Contest<N> {
                 keys.mv = O;
                 keys.hero.dash = false;
                 keys.hero.jump = false;
+                if f.roster.hero() == Ghoul {
+                    keys.skills[0] = false;
+                    f.roster.master.cancel_leap();
+                }
+                if f.roster.hero() == Boran {
+                    keys.hero.giant = false;
+                }
                 if f.roster.hero() == Colossus {
                     keys.secondary = false;
                 }
@@ -526,8 +555,7 @@ impl<const N: usize> Contest<N> {
                 // cannot activate an unlearned ability by sending raw keys.
                 map.progress[i].restrict(&mut keys, &mut f.roster.a);
                 // Movement and camera controls can leave spawn safely.
-                // Any deliberate attack, including Kumbaba's extra cast,
-                // immediately drops the brief protection after a respawn.
+                // Any deliberate attack immediately drops respawn protection.
                 if map.safe[i] > 0
                     && (keys.primary
                         || keys.secondary
@@ -535,7 +563,7 @@ impl<const N: usize> Contest<N> {
                         || keys.hero.giant
                         || keys.hero.attack_held
                         || keys.hero.guard_held
-                        || (keys.hero.harmony && f.roster.hero() == Kumbaba))
+                        || (keys.hero.dash && f.roster.hero() == Boran))
                 {
                     map.safe[i] = 0;
                 }
@@ -647,6 +675,9 @@ impl<const N: usize> Contest<N> {
                 add((v * 16.).round() as i32 as u32)
             }
             a.response.digest(&mut add);
+            if a.hero == WindDancer {
+                add(a.tempest_brace as u32);
+            }
             if a.hero == Colossus {
                 f.roster.ice.digest(a, &mut add);
             }
@@ -655,6 +686,7 @@ impl<const N: usize> Contest<N> {
                 f.roster.swallow.digest(&mut add);
             }
             if a.hero == Varek {
+                add(a.jump_used as u32);
                 f.roster.varek.digest(&mut add);
             } else if a.hero == Ghoul {
                 f.roster.master.digest(&mut add);
@@ -693,6 +725,11 @@ impl<const N: usize> Contest<N> {
         }
         if let Some(map) = &self.siege {
             map.digest(&mut add);
+        } else {
+            for (kills, deaths) in self.arena_kd {
+                add(kills);
+                add(deaths);
+            }
         }
         if N == 2 {
             add(self.score[0] as u32 * 4 + self.score[1] as u32);
@@ -741,9 +778,17 @@ mod switch;
 mod sync;
 pub(crate) use session::Game;
 #[cfg(test)]
+mod air_wave_tests;
+#[cfg(test)]
 mod four_tests;
 #[cfg(test)]
 mod grab_tests;
+#[cfg(test)]
+mod primal_grab_tests;
+#[cfg(test)]
+mod rampage_tests;
+#[cfg(test)]
+mod brace_tests;
 #[cfg(test)]
 mod grove_tests;
 #[cfg(test)]
@@ -755,6 +800,15 @@ mod reach_tests;
 #[cfg(test)]
 mod saya_tests;
 #[cfg(test)]
+mod jete_tests;
+#[cfg(test)]
+mod sphere_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod winter_tests;
+
+#[cfg(test)]
+mod queue_tests;
+#[cfg(test)]
+mod score_tests;

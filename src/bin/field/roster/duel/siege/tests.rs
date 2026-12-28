@@ -1,6 +1,8 @@
 use super::*;
 use crate::tests::art;
 mod wells;
+#[cfg(not(target_arch = "wasm32"))]
+mod boran_gates;
 fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
     let (mut d, b) = Duel::new(art(), heroes).unwrap();
     d.set_siege();
@@ -18,6 +20,36 @@ fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
         .progress
         .fill(Progress::complete());
     (d, b)
+}
+
+#[test]
+fn ghoul_swarm_damages_a_lane_unit_and_the_tower_behind_it_over_time() {
+    let (mut d, mut b) = full_kits([Ghoul, Scorch]);
+    let post = post_id(1, 0, 0);
+    let p = d.siege.as_ref().unwrap().posts[post].p;
+    d.stage([add(p, [-292., 0.]), base(1)]);
+    let m = d.siege.as_mut().unwrap();
+    m.spawn(0);
+    let tower_hp = m.posts[post].hp;
+    let minion = &mut m.units[TROOPS];
+    minion.p = add(p, [-113., 0.]);
+    minion.hp = 100.;
+    minion.held = 185;
+    let mut keys = Keys::default();
+    keys.skills[1] = true;
+    d.step(&mut b, art(), [Command::free_point(&keys, p), Command::default()]);
+    for _ in 1..60 {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    let first = (m.units[TROOPS].hp, m.posts[post].hp);
+    assert!(first.0 < 100. && first.1 < tower_hp, "{first:?}");
+    for _ in 0..82 {
+        d.step(&mut b, art(), [Command::default(); 2]);
+    }
+    let m = d.siege.as_ref().unwrap();
+    assert!(m.units[TROOPS].hp < first.0);
+    assert!(m.posts[post].hp < first.1);
 }
 
 #[test]
@@ -861,11 +893,17 @@ fn respawn_protection_survives_movement_and_ends_on_offensive_inputs() {
     let c = Command::from_keys(&jog, 0., Some([1., 0.]), None, false);
     d.step(&mut boards, art(), [c; 2]);
     assert_eq!(d.siege.as_ref().unwrap().safe, [SAFE - 1; 2]);
-    let mut glass = Keys::default();
-    glass.hero.harmony = true;
+    let mut tab = Keys::default();
+    tab.hero.tab = true;
+    tab.hero.tab_held = true;
+    let look = Command::from_keys(&tab, 0., None, None, false);
+    assert_eq!(look.buttons, 0);
+    d.step(&mut boards, art(), [look; 2]);
+    assert_eq!(d.siege.as_ref().unwrap().safe, [SAFE - 2; 2]);
+    let flurry = Keys { secondary: true, ..Default::default() };
     let mut fire = Keys::default();
     fire.hero.attack_held = true;
-    let cmd = [glass, fire].map(|k| Command::from_keys(&k, 0., None, None, false));
+    let cmd = [flurry, fire].map(|k| Command::from_keys(&k, 0., None, None, false));
     d.step(&mut boards, art(), cmd);
     assert_eq!(d.siege.as_ref().unwrap().safe, [0; 2]);
 }
@@ -879,7 +917,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             f.roster.a.total[R] = 45.;
             f.roster.a.cd[C] = 3.;
             f.combat.skills.cooldown[2] = 25.;
-            f.ward.cooldown[4] = 14.;
+            f.ward.inherit_recharge(R, f.ward.recharge(R).1);
             f.roster.a.hp = 0.;
             f.roster.check_impact(f.position, 0.);
         }
@@ -900,7 +938,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             assert_eq!(a.cd[C], 0.);
             assert_eq!(a.total[R], 45.);
             assert!((a.cd[R] - 33.).abs() < 0.05, "{:?}: {}", a.hero, a.cd[R]);
-            assert!((f.ward.cooldown[4] - 2.).abs() < 0.05);
+            assert!((f.ward.recharge(R).0 - 13.).abs() < 0.05);
             assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
             assert_eq!(f.action_counts(), [0; 8]);
         }
@@ -913,8 +951,8 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
         let (solo, core, wave) = match hero {
             Kumbaba => (0.86, 1.15, 1.75),
             Colossus => (0.86, 1.15, 2.22),
-            Saya | Varek | Ghoul => (0.86, 1.15, 1.40),
-            Scorch | Abaraku | Bekonto | StarBoy | Elder => (0.34, 0.72, 1.),
+            Saya | Varek | Ghoul | Boran => (0.86, 1.15, 1.40),
+            Scorch | Abaraku | Bekonto | StarBoy | Elder | WindDancer => (0.34, 0.72, 1.),
         };
         for supported in [false, true] {
             let mut m = Siege::default();
@@ -937,16 +975,16 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
 #[test]
 fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
     // At 173 the lane falloff is halfway between its two endpoints.
-    // The target's body radius must not turn a 292-unit miss into a hit.
+    // The target's body radius must not turn a 336-unit miss into a hit.
     for side in [0, 1] {
         let foe = 1 - side;
         let (initial, mut boards) = match_with([Varek; 2]);
         let target = at(0., -ROAD);
         for (range, expected) in [
-            (110., 15. * 1.32),
-            (173., 15. * 1.10),
-            (291., 15. * 0.88),
-            (292., 0.),
+            (110., 14. * 1.32),
+            (173., 14. * 1.10),
+            (335., 14. * 0.88),
+            (336., 0.),
         ] {
             let mut d = initial.clone();
             let mut start = [base(0), base(1)];
@@ -972,6 +1010,38 @@ fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
             );
             assert_eq!(d.players[side].action_counts()[L], 1);
         }
+    }
+}
+
+#[test]
+fn varek_bot_saves_whipnado_for_a_wave_and_hits_both_sides_of_the_lane() {
+    let (mut d, mut boards) = full_kits([Varek, Scorch]);
+    let p = at(0., -ROAD);
+    d.stage([p, base(1)]);
+    d.siege.as_mut().unwrap().units[TROOPS] = Unit {
+        team: 1,
+        lane: 0,
+        hp: MAX_SWORD_HP,
+        held: u8::MAX,
+        p: add(p, [94., 0.]),
+        ..Default::default()
+    };
+    assert!(!d.siege.as_ref().unwrap().bot(&d, 0).keys().skills[2]);
+    let map = d.siege.as_mut().unwrap();
+    map.units[TROOPS + 1] = Unit {
+        p: add(p, [-98., 0.]),
+        ..map.units[TROOPS]
+    };
+    for frame in 0..45 {
+        let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
+        let k = cmd.keys();
+        assert_eq!(k.skills[2], frame == 0);
+        assert!(!k.hero.dash && !k.primary && !k.hero.attack_held);
+        d.step(&mut boards, art(), [cmd, Command::default()]);
+    }
+    assert_eq!(d.players[0].roster.a.uses[B], 1);
+    for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 2] {
+        assert!((MAX_SWORD_HP - soldier.hp - 2. * 11. * 1.32).abs() < 0.0001);
     }
 }
 
@@ -1844,7 +1914,8 @@ fn kumbaba_bot_closes_on_distant_soldiers_and_attacks_from_the_new_range() {
     for (hero, gap, attack) in [
         (Kumbaba, 113., false),
         (Kumbaba, 112.5, true),
-        (Colossus, 150., false),
+        (Colossus, 150., true),
+        (Colossus, 152., false),
     ] {
         let (mut d, mut boards) = full_kits([hero, Scorch]);
         let p = at(-80., -ROAD);
@@ -1858,9 +1929,10 @@ fn kumbaba_bot_closes_on_distant_soldiers_and_attacks_from_the_new_range() {
         };
         let cmd = d.siege.as_ref().unwrap().bot(&d, 0);
         assert_eq!(cmd.keys().hero.attack_held, attack);
-        assert_eq!(cmd.mv[0] > 0, !attack);
+        // A mobile Colossus can keep advancing during the first swing.
+        assert_eq!(cmd.mv[0] > 0, hero == Colossus || !attack);
         if attack {
-            for _ in 0..12 {
+            for _ in 0..16 {
                 let bot = d.siege.as_ref().unwrap().bot(&d, 0);
                 d.step(&mut boards, art(), [bot, Command::default()]);
             }
@@ -2448,3 +2520,6 @@ fn permafrost_reaches_past_front_minions_and_draws_in_both_lane_and_neutral_targ
         );
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+mod gates_qa;

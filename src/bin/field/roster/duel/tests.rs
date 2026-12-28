@@ -155,8 +155,89 @@ fn cannon_needs_a_lead_to_hit_a_strafing_hero_directly() {
         }
         assert_eq!(game.players[0].action_counts()[B], 1);
         let damage = Scorch.hp() - game.players[1].roster.a.hp;
-        assert_eq!(damage, if lead { 35. } else { 15. }, "lead={lead}");
+        let expected = if lead { 25. } else { 25. * 15. / 35. };
+        assert!(
+            (damage - expected).abs() < 0.001,
+            "lead={lead} damage={damage}"
+        );
+        assert!(!game.players[1].roster.tumbling());
     }
+}
+
+#[test]
+fn star_cannon_needs_two_charges_to_launch_or_prevent_an_immediate_escape() {
+    // At 60 Hz the launch becomes available at exactly frame 72.
+    for (held, damage) in [
+        (0, 25.),
+        (36, 35.),
+        (71, 35.),
+        (72, 47.),
+        (108, 53.),
+        (144, 60.),
+    ] {
+        let (mut game, mut boards) = fight([StarBoy, Saya], 300.);
+        let start = game.players[1].position;
+        for frame in 0..held + 20 {
+            let mut keys = Keys::default();
+            keys.skills[2] = frame == 0;
+            keys.hero.guard_held = frame < held;
+            game.step(
+                &mut boards,
+                art(),
+                [Command::free_point(&keys, start), IDLE],
+            );
+            if game.players[0].action_counts()[B] == 1 {
+                break;
+            }
+        }
+        let launch = held >= 72;
+        assert_eq!(game.players[0].recharge(B).1, 2.);
+        assert_eq!(
+            game.players[1].roster.a.hp,
+            Saya.hp() - damage,
+            "held={held}"
+        );
+        assert_eq!(game.players[1].roster.tumbling(), launch, "held={held}");
+
+        // Try a dash on the next frame, then replay without player movement
+        // to measure the shove or flight separately.
+        let mut escape = game.clone();
+        escape.step(&mut boards, art(), [IDLE, attack(SHIFT)]);
+        assert_eq!(
+            escape.players[1].action_counts()[SHIFT],
+            if launch { 0 } else { 1 }
+        );
+        for _ in 0..37 {
+            game.step(&mut boards, art(), [IDLE; 2]);
+        }
+        let dx = game.players[1].position[0] - start[0];
+        if launch {
+            // 270 units of flight plus the first tick of skid.
+            assert!((269.0..275.0).contains(&dx), "held={held} dx={dx}");
+        } else {
+            assert!((dx - 36.).abs() < 0.2, "held={held} dx={dx}");
+        }
+    }
+}
+
+#[test]
+fn parrying_a_tapped_star_cannon_blocks_the_shove_and_damage() {
+    let (mut game, mut boards) = fight([StarBoy, Saya], 300.);
+    let start = game.players[1].position;
+    for frame in 0..42 {
+        let shot = if frame == 0 {
+            attack(B)
+        } else {
+            attack(B).hold()
+        };
+        let guard = if frame == 14 { attack(E) } else { IDLE };
+        game.step(&mut boards, art(), [shot, guard]);
+    }
+    assert_eq!(game.players[1].roster.swallow.parries, 1);
+    assert_eq!(game.players[1].roster.a.hp, Saya.hp());
+    assert!(!game.players[1].roster.tumbling());
+    // A leaked shove would shorten Saya's 150-unit counter.
+    assert!((start[0] - game.players[1].position[0] - 150.).abs() < 0.1);
 }
 
 #[test]
@@ -182,20 +263,20 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
     assert_eq!(f.combat.skills.casts[0], 1);
     assert_eq!(f.combat.skills.landed, 4);
     assert_eq!(
-        changes.iter().filter(|(_, dmg)| *dmg == 9.).count(),
+        changes.iter().filter(|(_, dmg)| *dmg == 11.).count(),
         4,
         "{changes:?}"
     );
     let ticks: Vec<_> = changes
         .iter()
-        .filter_map(|&(frame, damage)| (damage == 2.).then_some(frame))
+        .filter_map(|&(frame, damage)| (damage == 3.).then_some(frame))
         .collect();
     assert_eq!(ticks.len(), 4, "{changes:?}");
     assert!(
         ticks.windows(2).all(|pair| pair[1] - pair[0] == 27),
         "{ticks:?}"
     );
-    assert_eq!(hp, Bekonto.hp() - 36. - 8.);
+    assert_eq!(hp, Bekonto.hp() - 44. - 12.);
     for _ in 0..8 {
         d.step(&mut b, art(), [IDLE; 2]);
     }
@@ -205,6 +286,7 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
 
 #[test]
 fn scorch_damaging_skills_burn_but_normal_attacks_and_movement_do_not() {
+    assert_eq!(Scorch.hp(), 220.);
     for slot in [L, B, C, E, R, SHIFT, JUMP] {
         let (mut d, mut b) = fight([Scorch, Bekonto], 155.);
         let mut ticks = 0;
@@ -212,13 +294,16 @@ fn scorch_damaging_skills_burn_but_normal_attacks_and_movement_do_not() {
             let cmd = if frame == 0 { attack(slot) } else { IDLE };
             let before = d.players[1].roster.a.hp;
             d.step(&mut b, art(), [cmd, IDLE]);
-            if before - d.players[1].roster.a.hp == 2. {
+            if before - d.players[1].roster.a.hp == 3. {
                 ticks += 1;
                 assert_eq!(d.labels[1].sound, HitSound::BurnTick);
             }
         }
         let expected = if matches!(slot, B | C | E | R) { 3 } else { 0 };
         assert_eq!(ticks, expected, "slot {slot}");
+        if slot == L {
+            assert_eq!(d.players[1].roster.a.hp, Bekonto.hp() - 16.);
+        }
     }
 }
 
@@ -230,13 +315,18 @@ fn only_the_meteor_that_breaks_void_shield_starts_a_burn() {
         d.step(&mut b, art(), [IDLE; 2]);
         let hits = d.players[0].combat.hits[0];
         let burn = d.players[0].roster.a.foes[0].burn.signature();
-        if hits == 4 {
+        if hits < 3 {
+            assert_eq!(burn, 0);
+            assert_eq!(d.players[1].roster.a.shield, 30. - 11. * hits as f32);
+        } else {
             assert_ne!(burn, 0);
-            assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 6.);
-            return;
+            assert_eq!(d.players[1].roster.a.shield, 0.);
+            let damage = 11. * hits as f32 - 30.;
+            assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - damage);
+            if hits == 4 {
+                return;
+            }
         }
-        assert_eq!(burn, 0);
-        assert_eq!(d.players[1].roster.a.shield, 30. - 9. * hits as f32);
     }
     panic!("expected four meteor hits");
 }
@@ -250,7 +340,7 @@ fn a_giant_fireball_overflows_void_shield_and_applies_burn() {
     }
     assert_eq!(d.players[0].combat.hits[0], 1);
     assert_eq!(d.players[1].roster.a.shield, 0.);
-    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 2. - 3. * 2.);
+    assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 2. - 3. * 3.);
 }
 
 #[test]
@@ -339,6 +429,9 @@ fn wire_round_trip_and_bad_controls() {
     let mut bytes = c.encode(16, 12, 421);
     assert_eq!(Command::decode(bytes, 16).unwrap(), (c, 12, 421));
     assert!(Command::decode(bytes, 15).is_err());
+    let mut retired = bytes;
+    retired[13] |= 0x80;
+    assert!(Command::decode(retired, 16).is_err());
     bytes[14] = 128;
     assert!(Command::decode(bytes, 16).is_err());
     let mut merged = IDLE;
@@ -902,7 +995,8 @@ fn live_choices_are_one_shot_and_cannot_vote_or_turn_into_attacks() {
         SWITCH,
         SWITCH | (HEROES.len() as u16 + 1),
         SWITCH | 0x100 | 2,
-        SWITCH | HARMONY | 1,
+        RESERVED,
+        SWITCH | RESERVED | 1,
     ] {
         assert!(Command::decode(Command { buttons: n, ..IDLE }.encode(1, 0, 0), 1).is_err());
     }
@@ -994,13 +1088,12 @@ fn abaraku_cannot_refresh_phase_by_switching_in_the_air_or_on_landing() {
 }
 
 #[test]
-fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
+fn switching_back_does_not_refill_spent_rolls_or_detonations() {
     let (mut d, mut boards) = fight([Bekonto, Abaraku], 300.);
     d.players[0].roster.hunter.rolls = 1;
     d.players[0].roster.hunter.refill = 0.5;
     d.players[1].roster.voids.renew = vec![0.5, 2., 4.];
     d.step(&mut boards, art(), [pick_live(Kumbaba); 2]);
-    d.players[0].ward.cooldown[8] = 7.;
     d.step(&mut boards, art(), [pick_live(Scorch); 2]);
     for _ in 0..60 {
         d.step(&mut boards, art(), [IDLE; 2]);
@@ -1010,7 +1103,7 @@ fn switching_back_does_not_refill_spent_rolls_detonations_or_glass() {
     assert!((4.3..4.6).contains(&d.players[0].roster.hunter.refill));
     assert_eq!(d.players[1].roster.voids.renew.len(), 2);
     d.step(&mut boards, art(), [pick_live(Kumbaba), IDLE]);
-    assert!((5.8..6.1).contains(&d.players[0].ward.recharge(8).0));
+    assert_eq!(d.players[0].roster.hero(), Kumbaba);
 }
 
 #[test]
@@ -1175,4 +1268,66 @@ fn mirage_rush_stays_hidden_to_rivals_until_the_original_expiry() {
             assert!(!d.players[1].roster.a.foes[0].hidden);
         }
     }
+}
+
+#[test]
+fn wind_tether_snaps_on_separation_in_a_three_hero_match() {
+    let (mut game, mut boards) = Contest::new(art(), [WindDancer, StarBoy, Scorch]).unwrap();
+    let at = add(HOME, [0., -200.]);
+    let other = add(HOME, [330., 0.]);
+    game.stage([at, HOME, other]);
+    game.phase = Phase::Live(LIMIT);
+    let mut k = Keys::default();
+    k.hero.giant = true;
+    let cast = Command::from_keys(&k, 0., Some([0., 1.]), Some(HOME), true);
+    game.step(&mut boards, art(), [cast, IDLE, IDLE]);
+    assert_eq!(game.players[0].action_counts()[C], 1);
+    let run = Command::from_keys(
+        &Keys {
+            mv: [1., 0.],
+            ..Default::default()
+        },
+        0.,
+        None,
+        None,
+        false,
+    );
+    for _ in 0..50 {
+        game.step(&mut boards, art(), [IDLE, IDLE, run]);
+    }
+    for i in [1, 2] {
+        let a = &game.players[i].roster.a;
+        assert_eq!(a.hp, a.hero.hp() - 24.);
+    }
+}
+
+#[test]
+fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
+    let (mut game, mut boards) = fight([WindDancer, StarBoy], 342.);
+    let start = game.players[1].position;
+    let mut lifted = false;
+    let mut snapped = false;
+    for tick in 0..220 {
+        let mut k = Keys::default();
+        k.hero.giant = tick == 0;
+        k.skills[1] = tick == 4;
+        k.secondary = tick == 8;
+        let cmd = Command::from_keys(&k, 0., Some([1., 0.]), Some(start), true);
+        game.step(&mut boards, art(), [cmd, IDLE]);
+        lifted |= game.players[1].roster.a.z > 72.;
+        snapped |= game.players[0].roster.a.foes[0].tag == "SNAP";
+    }
+    let target = &game.players[1];
+    for i in [C, E, R] {
+        assert_eq!(game.players[0].action_counts()[i], 1);
+    }
+    assert!(lifted);
+    assert!(
+        snapped,
+        "movement {}, hp {}",
+        dist(start, target.position),
+        target.roster.a.hp
+    );
+    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 24. - 110.);
+    assert!(dist(start, target.position) > 500.);
 }

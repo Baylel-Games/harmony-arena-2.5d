@@ -196,6 +196,8 @@ pub struct Globals {
     pub tiles2: [f32; 4],
     /// Shadows on the ground: px either side of a shadow's edge that are dithered (0: a hard edge), unused.
     pub shadow: [f32; 4],
+    /// Optional per-player inputs to the game's light pass, independent of wind and map markers.
+    pub player_fx: [[[f32; 4]; 7]; 6],
 }
 
 /// When in a frame a game's own pass is asked for (`Renderer::draw_with`).
@@ -500,8 +502,10 @@ impl Renderer {
         lighting: &str,
     ) -> Result<Self, String> {
         let max_size = device.limits().max_texture_dimension_2d;
-        if assets.atlas_h > max_size || crate::assets::ATLAS_W > max_size {
-            return Err(format!("the atlas is {} x {} px, this adapter allows {max_size}", crate::assets::ATLAS_W, assets.atlas_h));
+        let layers = assets.atlas_layers();
+        let rows = assets.atlas_h / layers;
+        if rows > max_size || ATLAS_W > max_size {
+            return Err(format!("each atlas layer is {ATLAS_W} x {rows} px, this adapter allows {max_size}"));
         }
         let set = &assets.sprites;
         if set.atlas_w > max_size || set.atlas_h > max_size {
@@ -510,7 +514,12 @@ impl Renderer {
         let float = wgpu::TextureSampleType::Float { filterable: false };
         let uint = wgpu::TextureSampleType::Uint;
         let bgl = |label: &str, entries: &[wgpu::BindGroupLayoutEntry]| device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some(label), entries });
-        let slices_layout = bgl("slices", &[uniform_entry(), tex_entry(1, float)]);
+        let mut pages = tex_entry(1, float);
+        pages.ty = wgpu::BindingType::Texture {
+            sample_type: float, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false,
+        };
+        let slices_layout = bgl("slices", &[uniform_entry(), pages]);
+        let sprites_layout = bgl("sprites", &[uniform_entry(), tex_entry(1, float)]);
         let lamps_layout = bgl("lamps", &[tex_entry(2, uint), tex_entry(5, float)]);
         let spread_layout = bgl("spread", &[tex_entry(3, uint)]);
         // 6 and 7 are the see-through things' colour and info, which only the see-through light pipelines read
@@ -579,8 +588,10 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
-        // Flat sprites share the slices' bind group layout (globals + an atlas) and differ in what they write:
-        // solid ones colour, info and depth like a slice; effects two blended pictures, reading depth only.
+        // Flat sprites keep their own single-layer sheet.
+        let sprite_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("sprites"), bind_group_layouts: &[Some(&sprites_layout)], immediate_size: 0,
+        });
         let sprites_module = device.create_shader_module(wgpu::include_wgsl!("shaders/sprites.wgsl"));
         let sprite_attributes = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4, 2 => Uint16x4, 3 => Sint16x4, 4 => Unorm8x4, 5 => Unorm8x4];
         let blended = |blend| Some(wgpu::ColorTargetState { format: COLOUR, blend: Some(blend), write_mask: wgpu::ColorWrites::ALL });
@@ -588,7 +599,7 @@ impl Renderer {
         let sprite_pipeline = |label: &str, entry: &str, write_depth: bool, targets: &[Option<wgpu::ColorTargetState>]| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(label),
-                layout: Some(&pl),
+                layout: Some(&sprite_pl),
                 vertex: wgpu::VertexState {
                     module: &sprites_module,
                     entry_point: Some("vs"),
@@ -648,7 +659,7 @@ impl Renderer {
             &queue,
             &wgpu::TextureDescriptor {
                 label: Some("atlas"),
-                size: wgpu::Extent3d { width: ATLAS_W, height: assets.atlas_h, depth_or_array_layers: 1 },
+                size: wgpu::Extent3d { width: ATLAS_W, height: rows, depth_or_array_layers: layers },
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -666,12 +677,16 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let atlas_view = atlas.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
         let slices_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("slices"),
             layout: &slices_layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas.create_view(&Default::default())) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&atlas_view) },
             ],
         });
         let sprite_atlas = device.create_texture_with_data(
@@ -692,7 +707,7 @@ impl Renderer {
         );
         let sprites_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sprites"),
-            layout: &slices_layout,
+            layout: &sprites_layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&sprite_atlas.create_view(&Default::default())) },

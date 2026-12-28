@@ -10,6 +10,16 @@ pub(super) const COOL: Colour = [157, 185, 208, 255];
 pub(super) const CYAN: Colour = [103, 234, 216, 255];
 pub(super) const ROSE: Colour = [255, 133, 110, 255];
 
+// Keep the raw ground cursor during the second jump and the throw.
+// Neither move should be retargeted to a hovered hero, minion or tower.
+fn free_storm_cursor(r: &Roster) -> bool {
+    if r.hero() == Boran {
+        return r.height() > 0. || r.boran.carried().is_some();
+    }
+    let _ = r;
+    false
+}
+
 fn network_label(route: crate::net::Route) -> (String, Colour) {
     let path = if route.direct {
         "DIRECT".to_owned()
@@ -74,11 +84,12 @@ pub(super) fn button(
 }
 impl Game {
     pub(super) fn entry_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        if cfg!(target_arch = "wasm32") { return; }
         let [w, h] = ui.size;
         let x = (w * 0.5).floor();
         if self.solo.roster.picking {
             let trailer = w >= 488.;
-            let n = 4. + trailer as u8 as f32 + self.twin as u8 as f32;
+            let n = 4. + trailer as u8 as f32 + if self.twin { 2. } else { 0. };
             let bw = ((w - 10.) / n).floor().min(143.) - 4.;
             let bh = if h < 315. { 15. } else { 21. };
             let y = h - bh - if h < 315. { 5. } else { 9. };
@@ -95,15 +106,15 @@ impl Game {
                 if self.twin {
                     "1V1 BOT"
                 } else if self.opponent().is_some() {
-                    if tight {
-                        "1-9/N BOT"
+                    if bw >= 88. {
+                        "1-9/N/B/L BOT"
                     } else {
-                        "1-9/N VS BOT"
+                        "ENTER BOT"
                     }
-                } else if tight {
-                    "ENTER TRAIN"
+                } else if bw >= 52. {
+                    "PRACTICE"
                 } else {
-                    "1-9/N PRACTICE"
+                    "1-9/N/B/L TRAIN"
                 },
             ) {
                 self.solo.roster.queued = Some(self.solo.roster.cursor);
@@ -113,16 +124,33 @@ impl Game {
                 Some(rival) => format!("Y  BOT  {}", rival.name()),
                 None => "Y  BOT OFF".to_owned(),
             };
-            let bot_label = if width(&text, 1.) + 6. <= bw { &text } else { "Y BOT" };
+            let short = self.opponent().map(|h| {
+                if h == Boran && width("Y STORM", 1.) + 6. <= bw {
+                    "Y STORM".to_owned()
+                } else {
+                    format!("Y {}", h.shortcut())
+                }
+            });
+            let bot_label = if width(&text, 1.) + 6. <= bw {
+                &text
+            } else {
+                short.as_deref().unwrap_or("Y BOT")
+            };
             if button(ui, input, first + dx, y, [bw, bh], ROSE, bot_label) {
                 self.cycle_bot();
             }
             let mut host = first + dx * 2.;
             if self.twin {
-                if button(ui, input, host, y, [bw, bh], GOLDEN, "3V3 BOTS") {
-                    self.action = session::TEAM_BOTS;
+                for (action, label, compact) in [
+                    (session::BOTS_2V2, "2V2 BOTS", "2V2"),
+                    (session::BOTS_3V3, "3V3 BOTS", "3V3"),
+                ] {
+                    let text = if width(label, 1.) + 6. <= bw { label } else { compact };
+                    if button(ui, input, host, y, [bw, bh], GOLDEN, text) {
+                        self.action = action;
+                    }
+                    host += dx;
                 }
-                host += dx;
             }
             if button(
                 ui,
@@ -172,6 +200,7 @@ impl Game {
         }
     }
     pub(super) fn room_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) { return; }
         if self.room.as_ref().is_some_and(|r| r.party.is_some()) {
             self.lobby_ui(ui, input);
             return;
@@ -199,11 +228,7 @@ impl Game {
                 "AFOR   /   ONLINE  1V1"
             },
         );
-        ui.image(
-            [x - 21., y - 62., 42., 42.],
-            [r.hero as u8 as f32 * 144., 232., 40., 40.],
-            [255; 4],
-        );
+        r.hero.portrait(ui, [x - 21., y - 62., 42., 42.]);
         label(ui, x, y - 15., 1., accent, r.hero.name());
         let title = r.error.unwrap_or(r.note);
         label(
@@ -257,6 +282,7 @@ impl Game {
         }
     }
     pub(super) fn battle_ui(&mut self, ui: &mut Ui, input: &UiInput) {
+        let choices = self.available_heroes();
         let m = self.battle.as_mut().unwrap();
         let local = m.local;
         let waiting = m.stalled_for > 0.1;
@@ -312,12 +338,13 @@ impl Game {
             }
             self.aim.heading = me.combat.aim;
             self.aim.point = me.combat.skills.ground;
-            self.aim.lock = me.combat.target == Some(0) && !hidden;
-            if hidden {
+            let free = free_storm_cursor(&me.roster);
+            self.aim.lock = me.combat.target == Some(0) && !hidden && !free;
+            if hidden || free {
                 me.combat.target = None
             }
             if let Some(map) = &d.siege {
-                if !self.aim.lock {
+                if !self.aim.lock && !free {
                     if let Some(p) = map.hover(ui, input.pointer, local) {
                         self.aim.point = Some(p);
                         self.aim.heading = Some(towards(me.position, p));
@@ -369,14 +396,14 @@ impl Game {
                 ui.rect(left, l, bw, bh, INK);
                 let portrait = if bw > 140. { bh } else { 0. };
                 if portrait > 0. {
-                    ui.image(
-                        [w - l - bh + 2., l + 2., bh - 4., bh - 4.],
-                        [enemy.hero as u8 as f32 * 144., 232., 40., 40.],
-                        [255; 4],
-                    );
+                    enemy
+                        .hero
+                        .portrait(ui, [w - l - bh + 2., l + 2., bh - 4., bh - 4.]);
                 }
                 let hp = format!("{} HP", enemy.hp.ceil() as u32);
-                ui.text(left + 6., l + 5., 1., c, enemy.hero.name());
+                let name = enemy.hero.name();
+                let size = ((bw - portrait - 16. - width(&hp, 1.)) / width(name, 1.)).min(1.);
+                ui.text(left + 6., l + 5., size, c, name);
                 ui.text(
                     w - l - portrait - 6. - width(&hp, 1.),
                     l + 5.,
@@ -397,12 +424,15 @@ impl Game {
                     ui.rect(
                         left + 5.,
                         l + 15.,
-                        (bw - portrait - 10.) * enemy.shield_fraction(),
+                        (bw - portrait - 10.) * them.roster.shield_fraction(),
                         2.,
                         [232, 204, 255, 255],
                     );
                 }
-                let (info, color) = if self.preview {
+                let practice = self.room.as_ref().is_some_and(|r| r.wind_trial);
+                let (info, color) = if practice {
+                    ("PRACTICE BOT".into(), GOLDEN)
+                } else if self.preview {
                     ("DUEL PREVIEW".to_string(), COOL)
                 } else if self.room.as_ref().is_some_and(|r| r.offline) {
                     ("VS BOT".to_owned(), GOLDEN)
@@ -447,10 +477,38 @@ impl Game {
                     BONE,
                     &score,
                 );
-                if w >= 530. {
+                if practice {
+                    let hint = if d.frame == 0 {
+                        "MOVE OR CAST TO START"
+                    } else {
+                        "BACKSPACE  RESET"
+                    };
+                    let top = sy + if w < 530. { 19. } else { 30. };
+                    let span = width(hint, 1.) + 12.;
+                    ui.rect(sx - span * 0.5, top, span, 15., INK);
+                    label(ui, sx, top + 4., 1., GOLDEN, hint);
+                } else if w >= 530. {
                     label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
                 }
-                for (p, index, color) in [(&**me, local, CYAN), (&**them, 1 - local, ROSE)] {
+                if !hidden && me.combat.target == Some(0) {
+                    me.combat.highlight(ui, marks);
+                }
+                if !hidden && enemy.hurt > 0. && !tight {
+                    let [px, py] = over;
+                    ui.rect(
+                        px - 16.,
+                        py - 49.,
+                        32. * sat(enemy.hp / enemy.hero.hp()),
+                        2.,
+                        ROSE,
+                    );
+                }
+                // Read the actual timers on the other player's target. A grab
+                // alone should not show a stun badge.
+                for (p, index, color, status) in [
+                    (&**me, local, CYAN, &enemy.foes[0]),
+                    (&**them, 1 - local, ROSE, &me.roster.a.foes[0]),
+                ] {
                     if (index != local && p.ward.concealed())
                         || p.ward.phasing()
                         || p.roster.knocked_out()
@@ -473,10 +531,31 @@ impl Game {
                     } else {
                         l + 45.
                     };
-                    let py = py.max(top + 5.);
+                    let badge = if status.stun > 0. {
+                        "STUNNED"
+                    } else {
+                        "ROOTED"
+                    };
+                    let badge_half = width(badge, 1.) * 0.5 + 4.;
+                    let show_badge = matches!(d.phase, Phase::Live(_))
+                        && (status.stun > 0. || status.net > 0.)
+                        && a.hp > 0.
+                        && (0.0..=w).contains(&px);
+                    let top = if show_badge {
+                        // On compact screens the score sits below both panels.
+                        top.max(if w < 421. { sy + 20. } else { l + bh + 17. })
+                    } else {
+                        top
+                    };
+                    let py = py.max(top + if show_badge { 19. } else { 5. });
                     for i in 0..4 {
                         let n = i as f32;
                         ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                    }
+                    let badge_x = px.clamp(badge_half, (w - badge_half).max(badge_half));
+                    if show_badge {
+                        ui.rect(badge_x - badge_half, py - 19., badge_half * 2., 12., INK);
+                        label(ui, badge_x, py - 17., 1., GOLDEN, badge);
                     }
                     let hit = d.labels[index];
                     let age = d.frame.saturating_sub(hit.at);
@@ -503,9 +582,20 @@ impl Game {
                         tint[3] = (255. * sat((34 - age) as f32 / 10.)) as u8;
                         let sz = if tight || msg.len() > 5 { 1. } else { 2. };
                         let len = width(&msg, sz);
-                        let ox = if index == local { -1. } else { 1. } * 12.;
-                        let x = (px + ox - len / 2.).clamp(2., (w - len - 2.).max(2.));
-                        let y = (py - 9. - sz * 7. - age as f32 * 0.48).max(top);
+                        let mut cx = px + if index == local { -12. } else { 12. };
+                        let mut y = py - 9. - sz * 7. - age as f32 * 0.48;
+                        if show_badge {
+                            // Reserve the first row for control. In a tight
+                            // crop let damage float beside the badge instead.
+                            y -= 14.;
+                            if top + sz * 7. + 6. > py - 19. {
+                                let side = if badge_x < w * 0.5 { 1. } else { -1. };
+                                cx = badge_x + side * (badge_half + len * 0.5 + 6.);
+                            }
+                            y = y.max(top + 2.);
+                        }
+                        let x = (cx - len / 2.).clamp(3., (w - len - 3.).max(3.));
+                        let y = y.max(top);
                         ui.rect(
                             x.round() - 3.,
                             y.round() - 2.,
@@ -531,19 +621,6 @@ impl Game {
                     ui.rect(l, l + bh + 2., len, 13., INK);
                     label(ui, l + len * 0.5, l + bh + 5., 1., ROSE, cc);
                 }
-                if !hidden && me.combat.target == Some(0) {
-                    me.combat.highlight(ui, marks);
-                }
-                if !hidden && enemy.hurt > 0. && !tight {
-                    let [px, py] = over;
-                    ui.rect(
-                        px - 16.,
-                        py - 49.,
-                        32. * sat(enemy.hp / enemy.hero.hp()),
-                        2.,
-                        ROSE,
-                    );
-                }
                 if w > 665. {
                     ui.label(w - 82., h - 21., 1., COOL, "F9  LEAVE");
                 }
@@ -555,13 +632,13 @@ impl Game {
             && matches!(d.phase, Phase::Ready(_) | Phase::Live(_))
         {
             ui.label(17., h - 20., 1., COOL, "ESC  MENU");
-            if w > 730. && self.room.as_ref().is_some_and(|r| r.hosting_match()) {
+            if w > 730. && self.room.as_ref().is_some_and(|r| r.quick_humans.is_none() && r.hosting_match()) {
                 ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
             } else if w > 750. {
                 let keys = if w >= 850. {
-                    "F1-F6/7-9/N  HERO"
+                    "F1-F6/7-9/N/B/L  HERO"
                 } else {
-                    "F1-F6/7-9/N"
+                    "F1-F6/7-9/N/B/L"
                 };
                 ui.label(88., h - 20., 1., BONE, keys);
             }
@@ -569,7 +646,7 @@ impl Game {
         ui.zoom = saved;
         if let Some(room) = self.room.as_mut().filter(|r| r.await_start) {
             let title = format!("{}  VS  {}", me.roster.hero().name(), enemy.hero.name());
-            let size = if w < 390. { 1. } else { 2. };
+            let size = if w < 390. || width(&title, 2.) + 36. > w { 1. } else { 2. };
             let quick = Self::bot_scene(&self.solo.demo);
             let bw = (width(&title, size) + 32.).max(if quick { 252. } else { 216. });
             let top = (h * 0.21)
@@ -607,11 +684,7 @@ impl Game {
                     top + 56.,
                     [half, 20.],
                     GOLDEN,
-                    if room.siege {
-                        "TAB   ARENA"
-                    } else {
-                        "TAB   TWIN GATES"
-                    },
+                    if room.siege { "TAB   ARENA" } else { "TAB   TWIN GATES" },
                 ) {
                     room.start_choice = Some(session::StartChoice::Map);
                 }
@@ -696,7 +769,7 @@ impl Game {
                     "DEFEAT"
                 };
                 let tight = w < 440. || h < 266.;
-                let count = HEROES.len() as f32;
+                let count = choices.len() as f32;
                 let preferred = if tight { 39. } else { 48. };
                 let ww = (count * preferred + 36.).min(w - 6.);
                 let step = ((ww - 36.) / count).floor();
@@ -755,8 +828,8 @@ impl Game {
                         "{:02}:{:02}   {}-{} KO   {} CS   {} TOWERS",
                         seconds / 60,
                         seconds % 60,
-                        map.deaths[1 - local],
-                        map.deaths[local],
+                        map.team_kills(local),
+                        map.team_deaths(local),
                         map.kills[local],
                         structures
                     );
@@ -769,7 +842,7 @@ impl Game {
                 } else {
                     self.rematch.unwrap_or(me.roster.hero())
                 };
-                for (i, &hero) in HEROES.iter().enumerate() {
+                for (i, &hero) in choices.iter().enumerate() {
                     let left = first + i as f32 * step;
                     let hover = !ready
                         && input.pointer.is_some_and(|p| {

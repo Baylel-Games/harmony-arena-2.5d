@@ -103,7 +103,8 @@ impl Hunter {
             return;
         };
         bell.f += DF;
-        if bell.f > 128. || a.hp <= 0. {
+        // Keep the seal and impact effects alive for the same 32 frames after judgment.
+        if bell.f > BELL_STRIKE + 32. || a.hp <= 0. {
             return;
         }
         if bell.f <= BELL_LOCK {

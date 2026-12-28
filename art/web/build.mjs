@@ -30,7 +30,14 @@ flags.push("--remap-path-prefix=" + os.homedir() + "=home", "--remap-path-prefix
 env.CARGO_ENCODED_RUSTFLAGS = flags.join("\x1f");
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", env });
 
-run("cargo", ["build", "--release", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "field"]);
+const build = execFileSync("cargo", [
+  "build", "--release", "--locked", "--target", "wasm32-unknown-unknown",
+  "--bin", "field", "--message-format=json-render-diagnostics",
+], { cwd: root, env, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+const artifact = build.trim().split("\n").map(line => JSON.parse(line))
+  .find(item => item.reason === "build-script-executed" && item.out_dir &&
+    fs.existsSync(path.join(item.out_dir, "field.pack")));
+if (!artifact) throw new Error("Missing browser asset pack");
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(pkg, { recursive: true });
 const target = process.env.CARGO_TARGET_DIR || path.join(root, "target");
@@ -40,17 +47,34 @@ const wasm = path.join(pkg, "field_bg.wasm");
 const bytes = fs.readFileSync(wasm);
 if (bytes.includes(Buffer.from(os.homedir() + path.sep))) throw new Error("Unmapped home directory in build");
 fs.rmSync(wasm);
-const parts = [];
-for (let at = 0; at < bytes.length; at += PART) {
-  const chunk = bytes.subarray(at, at + PART);
-  const hash = createHash("sha256").update(chunk).digest("hex").slice(0, 16);
-  const name = `field.${parts.length}.${hash}.bin`;
-  fs.writeFileSync(path.join(pkg, name), chunk);
-  parts.push(name);
+function split(bytes, kind) {
+  const names = [];
+  for (let at = 0; at < bytes.length; at += PART) {
+    const chunk = bytes.subarray(at, at + PART);
+    const hash = createHash("sha256").update(chunk).digest("hex").slice(0, 16);
+    const name = `${kind}.${names.length}.${hash}.bin`;
+    fs.writeFileSync(path.join(pkg, name), chunk);
+    names.push(name);
+  }
+  return names;
 }
+const parts = split(bytes, "field");
+const pack = fs.readFileSync(path.join(artifact.out_dir, "field.pack"));
+const art = { size: pack.length, parts: split(pack, "art") };
+// wasm-bindgen reuses inline0.js when exports change. A returning player
+// must fetch the snippets that match the entry module, even on a same-version release.
+const loader = path.join(pkg, "field.js");
+fs.writeFileSync(loader, fs.readFileSync(loader, "utf8").replace(
+  /(from ['"]\.\/snippets\/[^'"]+\.js)(['"])/g, "$1?v=" + parts[0] + "$2",
+));
 const version = /^version = "(.+)"$/m.exec(fs.readFileSync(path.join(root, "Cargo.toml"), "utf8"))[1];
-fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: bytes.length, parts }));
+fs.writeFileSync(path.join(pkg, "parts.json"), JSON.stringify({ version, size: bytes.length, parts, art }));
 for (const file of ["index.html", "favicon.svg"]) {
   fs.copyFileSync(path.join(here, file), path.join(out, file));
 }
-console.log(`built out/web: ${(bytes.length / 1048576).toFixed(1)} MiB in ${parts.length} parts`);
+fs.cpSync(path.join(here, "menu"), path.join(out, "menu"), { recursive: true });
+fs.copyFileSync(path.join(root, "services/matchmaking/client/baylel-id.js"), path.join(out, "menu/baylel-id.js"));
+for (const hero of ["saya", "varek", "ghoul", "boran", "liora"]) {
+  fs.copyFileSync(path.join(here, "..", hero + "_ui.png"), path.join(out, "menu", hero + ".png"));
+}
+console.log(`built out/web: ${((bytes.length + art.size) / 1048576).toFixed(1)} MiB in ${parts.length + art.parts.length} parts`);

@@ -52,6 +52,7 @@ impl Wall {
 #[derive(Clone)]
 pub(super) struct Seed {
     origin: V,
+    range: f32,
     from: Point,
     to: Point,
     age: f32,
@@ -271,7 +272,11 @@ impl Grove {
         } else {
             tempo::court(3442.5)
         };
-        let range = tempo::RANGED_REACH;
+        let range = if spear {
+            tempo::SKILL_REACH
+        } else {
+            tempo::RANGED_REACH
+        };
         let radius = if spear { 9. } else { 11.25 };
         let aim = a.first(a.p, a.aim, range, radius);
         let mut from = if a.clear(a.p, xy(hand)) && a.free(xy(hand), radius) {
@@ -292,6 +297,7 @@ impl Grove {
         let time = dist(xy(from), xy(to)).hypot(from[2] - to[2]).max(4.) / speed;
         self.shots.push(Seed {
             origin: a.p,
+            range,
             from,
             to,
             age: 0.,
@@ -311,7 +317,8 @@ impl Grove {
             let intended = mix3(s.from, s.to, sat(s.age / s.time));
             let k = s.kind;
             let radius = if k == 3 { 9. } else { 11.25 };
-            let (p, hit, blocked) = a.trace_toward(prev, intended, radius, None, Some(s.origin));
+            let (p, hit, blocked) =
+                a.trace_toward(prev, intended, radius, None, Some((s.origin, s.range)));
             let tint = COLORS[k];
             let angle = facing(sub(xy(s.to), xy(s.from)));
             if let Some(i) = hit {
@@ -351,7 +358,7 @@ impl Grove {
 }
 
 #[test]
-fn faster_spear_travel_preserves_reach_and_basic_throw_velocity() {
+fn basic_throws_and_branch_spears_keep_their_own_reach_and_speed() {
     use crate::tests::{art, start};
     let (mut scene, mut f) = start();
     f.select(&mut scene, art(), Elder, true);
@@ -359,16 +366,16 @@ fn faster_spear_travel_preserves_reach_and_basic_throw_velocity() {
     a.aim = [0., -1.];
     a.aimed();
     a.foes.clear();
-    for (kind, expected) in [
-        (0, tempo::court(3442.5)),
-        (1, tempo::court(3442.5)),
-        (2, tempo::court(3442.5)),
-        (3, 1269.),
+    for (kind, expected, range) in [
+        (0, tempo::court(3442.5), 450.),
+        (1, tempo::court(3442.5), 450.),
+        (2, tempo::court(3442.5), 450.),
+        (3, 1269., 675.),
     ] {
         f.roster.grove.launch(a, kind);
         let shot = f.roster.grove.shots.pop().unwrap();
         let length = dist(xy(shot.from), xy(shot.to)).hypot(shot.from[2] - shot.to[2]);
         assert!((length / shot.time - expected).abs() < 0.01);
-        assert!((dist(a.p, xy(shot.to)) - 450.).abs() < 0.01);
+        assert!((dist(a.p, xy(shot.to)) - range).abs() < 0.01);
     }
 }

@@ -42,15 +42,15 @@ fn saya_ground_combo_fan_and_timed_sweep() {
     let (mut d, mut b) = game([Saya, Scorch], false, [[-95., 0.], [0., 0.]]);
     let at_enemy = at(L, HOME);
     play(&mut d, &mut b, 0, at_enemy, 25);
-    assert_eq!(d.players[1].roster.a.hp, 186.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 14.);
     play(&mut d, &mut b, 0, at_enemy, 33);
-    assert_eq!(d.players[1].roster.a.hp, 168.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 32.);
     play(&mut d, &mut b, 0, at(B, HOME), 20);
-    assert_eq!(d.players[1].roster.a.hp, 144.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
     play(&mut d, &mut b, 0, at(C, HOME), 14);
     assert_eq!(d.control(1).slow, 0.);
     play(&mut d, &mut b, 0, Command::default(), 2);
-    assert_eq!(d.players[1].roster.a.hp, 126.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 74.);
     assert_eq!(d.control(1).slow, 0.30);
     play(&mut d, &mut b, 0, Command::default(), 61);
     assert_eq!(d.control(1).slow, 0.);
@@ -106,13 +106,13 @@ fn saya_two_distinct_rebounds_then_land_even_on_a_third_hero() {
 fn saya_knee_allows_an_immediate_dive_but_one_body_only_gives_one_rebound() {
     let (mut d, mut b) = game([Saya, Scorch], false, [[-105., 0.], [0., 0.]]);
     play(&mut d, &mut b, 0, at(Q, HOME), 14);
-    assert_eq!(d.players[1].roster.a.hp, 181.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 19.);
     assert!(d.players[0].roster.a.z > 0.);
     play(&mut d, &mut b, 0, at(L, HOME), 16);
-    assert_eq!(d.players[1].roster.a.hp, 165.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 35.);
     assert_eq!(d.players[0].roster.swallow.rebounds, 1);
     play(&mut d, &mut b, 0, at(L, HOME), 16);
-    assert_eq!(d.players[1].roster.a.hp, 149.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 51.);
     assert_eq!(d.players[0].roster.a.z, 0.);
     assert_eq!(d.players[0].roster.swallow.rebounds, 1);
 }
@@ -227,7 +227,7 @@ fn saya_bicycle_kick_needs_a_victim_and_obeys_real_wall_contact() {
     assert_eq!(miss.players[0].roster.a.uses[R], 0);
     play(&mut d, &mut b, 0, at(R, q), 12);
     assert!(d.captured(1));
-    assert_eq!(d.players[1].roster.a.hp, 200.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     let mut wall = d.clone();
     let mut walls = wall.players[1].roster.a.walls.colliders.clone();
     walls.push(Collider::new(
@@ -239,10 +239,10 @@ fn saya_bicycle_kick_needs_a_victim_and_obeys_real_wall_contact() {
         123,
     ));
     wall.players[1].roster.a.walls = World::new(walls);
-    for (battle, health) in [(&mut d, 150.), (&mut wall, 126.)] {
+    for (battle, damage) in [(&mut d, 50.), (&mut wall, 74.)] {
         play(battle, &mut b, 0, at(R, q).hold(), 80);
         assert!(!battle.captured(1));
-        assert_eq!(battle.players[1].roster.a.hp, health);
+        assert_eq!(battle.players[1].roster.a.hp, Scorch.hp() - damage);
         assert_eq!(battle.players[0].roster.swallow.releases, 1);
     }
     assert!(dist(d.players[1].position, add(HOME, [205., 0.])) < 0.6);
@@ -258,7 +258,7 @@ fn saya_reaim_hits_a_second_enemy_only_once_and_never_hits_an_ally() {
     let [_, p, q] = d.players.each_ref().map(|f| f.position);
     play(&mut d, &mut b, 0, at(R, p), 11);
     play(&mut d, &mut b, 0, at(R, q).hold(), 96);
-    assert_eq!(d.players[1].roster.a.hp, 126.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 74.);
     assert_eq!(d.players[2].roster.a.hp, 185.);
     let (mut d, mut b) = game(
         [Saya, Scorch, Elder, StarBoy],

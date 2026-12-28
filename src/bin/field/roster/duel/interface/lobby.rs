@@ -168,12 +168,14 @@ pub(super) fn choose_hero(
     teammate_has: impl Fn(Hero) -> bool,
 ) -> Option<u8> {
     let [x, y, w, h] = rect;
-    let step = ((w + 4.) / HEROES.len() as f32).floor().min(95.);
-    let start = x + (w - HEROES.len() as f32 * step + 4.) * 0.5;
+    // At 320px the rematch strip fits eleven 20px portraits with 2px gaps.
+    let gap = if w / (HEROES.len() as f32) < 28. { 2. } else { 4. };
+    let step = ((w + gap) / HEROES.len() as f32).floor().min(95.);
+    let start = x + (w - HEROES.len() as f32 * step + gap) * 0.5;
     let mut pick = None;
     for (i, &option) in HEROES.iter().enumerate() {
         let left = (start + i as f32 * step).round();
-        let bw = step - 4.;
+        let bw = step - gap;
         let taken = teammate_has(option);
         let selected = !taken && option == hero;
         let hover = !taken && hot(input, [left, y, bw, h]);
@@ -195,7 +197,7 @@ pub(super) fn choose_hero(
         // Keep all faces readable even in the group rematch
         // strip. Narrow tiles put the shortcut beneath the active face.
         let narrow = bw < 44.;
-        let d = (h - 4.).min(bw - if narrow { 4. } else { 23. }).min(40.);
+        let d = (h - 4.).min(bw - if narrow { 2. } else { 23. }).min(40.);
         let face_x = if narrow {
             left + ((bw - d) * 0.5).floor()
         } else {
@@ -691,7 +693,7 @@ impl Game {
         // The extra shortcut must fit between the two lobby buttons,
         // including on a narrow browser canvas with a long hero name.
         let available = inner - back_width - bw;
-        let full = format!("F1-F6 / 7-9 / N    {}", r.hero.name());
+        let full = format!("F1-F6 / 7-9 / N / B    {}", r.hero.name());
         let details = if width(&full, 1.) + 12. <= available {
             &full
         } else {
@@ -701,7 +703,7 @@ impl Game {
             ui,
             l + back_width + available * 0.5,
             foot + ((height - 7.) * 0.5).floor(),
-            1.,
+            ((available - 4.) / width(details, 1.)).clamp(0.5, 1.),
             BONE,
             details,
         );

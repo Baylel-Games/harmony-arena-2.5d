@@ -45,6 +45,33 @@ fn three_swings_and_single_hit_per_cut() {
 }
 
 #[test]
+fn ground_combo_loops_at_the_same_pace_on_hold_and_buffered_clicks() {
+    for hz in [30, 60, 120] {
+        let interval = 2 * hz / 5; // 0.4 seconds between swing starts
+        for hold in [true, false] {
+            let (mut scene, mut f) = practice();
+            f.position = along(TARGETS[1], [-1., 0.], 58.);
+            for frame in 0..6 * interval {
+                let mut keys = Keys::default();
+                keys.hero.attack_held = hold;
+                // Queue each subsequent cut 0.1 seconds before it can start.
+                keys.primary = frame == 0
+                    || (!hold && frame < 5 * interval && frame % interval == 3 * interval / 4);
+                step(&mut f, &mut scene, keys, hz);
+                assert_eq!(
+                    f.ward.swings.iter().sum::<u32>(),
+                    1 + frame / interval,
+                    "hz {hz}, hold {hold}, frame {frame}"
+                );
+            }
+            step(&mut f, &mut scene, Keys::default(), hz);
+            assert_eq!(f.ward.swings, [2, 2, 2]);
+            assert_eq!(f.combat.hits, [0, 6]);
+        }
+    }
+}
+
+#[test]
 fn next_slash_radius_tracks_the_combo_window_and_momentum() {
     let (_, mut f) = practice();
     let w = &mut f.ward;
@@ -122,7 +149,7 @@ fn ground_slash_spends_momentum_once_on_nearest_unit_and_cleaves_late_arrivals()
                 0.
             };
             assert!(
-                (contact.damage - base * 1.6 * fraction).abs() < 0.001,
+                (contact.damage - base * 2. * fraction).abs() < 0.001,
                 "step {step} slot {i}"
             );
         }
@@ -196,13 +223,13 @@ fn single_eruption_and_locked_five_strike_flurry() {
 }
 
 #[test]
-fn sand_eruption_recharges_in_six_seconds() {
+fn sand_eruption_recharges_in_eight_seconds() {
     let (mut scene, mut f) = practice();
     let mut keys = Keys::default();
     keys.skills[0] = true;
     step(&mut f, &mut scene, keys, 120);
-    assert_eq!(f.ward.recharge(3), (6., 6.));
-    for _ in 0..690 {
+    assert_eq!(f.ward.recharge(3), (8., 8.));
+    for _ in 0..(8 * 120 - 30) {
         step(&mut f, &mut scene, Keys::default(), 120);
     }
     step(&mut f, &mut scene, keys, 120);
@@ -222,6 +249,7 @@ fn flurry_in_practice_ignores_swaps_and_does_not_buffer_a_late_dash() {
         ..Default::default()
     };
     step(&mut f, &mut scene, keys, 120);
+    assert_eq!(f.ward.recharge(5), (25., 25.));
     keys.secondary = false;
     keys.hero.choose = Hero::Bekonto as u8 + 1;
     keys.hero.dash = true;
@@ -547,7 +575,7 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
     }
     assert!(f.ward.vanish > 2.);
     assert!(s.objects[f.hero].opacity < 0.5);
-    let order: [(Hero, &str); crate::roster::HEROES.len()] = [
+    let order = [
         (Hero::Scorch, "scorch-idle"),
         (Hero::Abaraku, "shadow-idle"),
         (Hero::Colossus, "ice-idle"),
@@ -557,8 +585,11 @@ fn swap_removes_mirage_and_projectiles_without_growing_pool() {
         (Hero::Saya, "saya-idle"),
         (Hero::Varek, "varek-idle"),
         (Hero::Ghoul, "gh-idle"),
+        (Hero::Boran, "boran-idle"),
+        (Hero::WindDancer, "wind-idle"),
         (Hero::Kumbaba, "kum-idle"),
     ];
+    assert_eq!(order.len(), crate::roster::arena_heroes().len());
     for (expected, idle) in order {
         let mut k = Keys::default();
         k.hero.change = true;
@@ -745,9 +776,9 @@ fn sandwhirl_contacts_nearer_hero_even_if_both_enter_in_the_same_tick() {
 }
 
 #[test]
-fn sandwhirl_grows_the_damage_area_by_forty_percent_for_heroes_and_troops() {
+fn sandwhirl_widens_the_hitbox_by_twenty_percent_for_heroes_and_troops() {
     let start = add(HOME, [-300., 200.]);
-    let radius = tempo::court(204.) * 1.4_f32.sqrt();
+    let radius = tempo::court(204.) * 1.4_f32.sqrt() * 1.20;
     for heroes in [false, true] {
         let (mut s, mut f) = practice();
         f.position = start;

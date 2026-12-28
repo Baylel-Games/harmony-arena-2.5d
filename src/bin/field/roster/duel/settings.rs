@@ -92,7 +92,7 @@ pub(super) struct Settings {
     dirty: bool,
     failed: bool,
     muted: bool,
-    toggle_mute: bool,
+    pub(super) toggle_mute: bool,
     test: bool,
     focus: usize,
     drag: Option<usize>,

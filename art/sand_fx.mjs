@@ -51,12 +51,6 @@ asset('spike',62,64,55,({loft,rod})=>{
     rod([x-w*.88,y+w,4],[x+a,y+b,h-2],1.7,.7,amber)
   }
 })
-asset('prism',36,38,47,({loft,rod})=>{
-  loft([[0,0,0,7,6],[24,1,2,11,10],[51,-1,6,7,7],[68,-5,9,.5,.5]],
-     (x,y,z,nx,ny)=>z>51?glass.slice(3):nx>0?glass.slice(0,4):glass,6)
-  rod([-6,6,0],[-10,11,34],1,1,glass[4])
-  rod([-10,11,34],[-5,9,67],1,1,glass[5])
-})
 asset('ring',104,104,5,({chain})=>{
   for(let j=0;j<6;j++){
     const p=[]
@@ -89,28 +83,5 @@ asset('sweep',128,128,10,({chain})=>{
     chain(p,[white,amber,sun,sand][j])
   }
 })
-// Glass Cataclysm's firebird uses two hinged wings so the wing tips
-// rise above the glass wave and sweep down during the dive.
-const fire=swatch('ab2020 f2420d ff7216 ffbd26 fff586 ffffd9')
-asset('phoenix',44,124,26,({chain,ball,rod})=>{
-  chain([[0,-46,9,1],[0,-24,13,6],[0,-3,16,10],[0,16,19,6],[0,26,23,6]],fire)
-  for(const s of [-1,1]){
-    chain([[s*15,-53,18,1],[s*7,-26,15,4],[s*4,-6,16,6]],fire)
-    chain([[s*12,-8,32,1],[s*4,11,26,3],[s*3,24,24,4]],sun)
-    ball(5*s,26,24,2.4,2.7,2,0x651d26)
-  }
-  rod([0,28,21],[0,39,19],4,0.8,white)
-  chain([[0,-52,17,0.7],[0,-8,24,4],[0,18,24,3]],white)
-},[...fire,...sun,white])
-for(const s of [-1,1])asset(s>0?'wing-r':'wing-l',176,90,25,({chain,rod})=>{
-  chain([[s*3,3,14,7],[s*24,9,19,9],[s*42,13,21,6],[s*68,6,25,2]],fire)
-  for(let n=0;n<8;n++){
-    const x=s*(9+4*n),y=n*1.6,z=14+n
-    const end=[s*(18+9*n),-38+5*n,6+3*n]
-    rod([x,y,z],end,6.6,0.55,n%2?fire:sun)
-    rod([x,y,z+5],end,2.5,0.5,n%2?amber:white)
-  }
-  chain([[s*4,4,19,3],[s*26,11,26,4],[s*51,12,26,2],[s*68,6,25,0.8]],white)
-},[...fire,...sun,white,amber])
 moves(asset)
 writeFileSync(root+'objects.json',JSON.stringify({refs:[{"turn":35,"t":1.3},{"turn":200,"t":2.7},{"turn":0,"t":0}],background:[26,31,39],objects},null,1)+'\n')

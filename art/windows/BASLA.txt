@@ -59,6 +59,7 @@ tıklayarak sesini dinle. Tekrar tıklarsan farklı bir varyasyonu çalar.
                tıklayarak veya yön tuşlarıyla seçimini sabitle.
   1V1 BOT      Seçtiğin kahramanla oynamak için bu düğmeye veya
                Enter’a bas. 1–9 veya N doğrudan 1’e 1 maç başlatır.
+  2V2 BOTS     Takımına bir bot katılır, iki bota karşı oynarsın.
   3V3 BOTS     Bu düğmeyle yanına iki bot alıp üç rakiple maça gir.
 
 TWIN GATES   /   İKİ KORİDOR
@@ -72,9 +73,10 @@ TWIN GATES   /   İKİ KORİDOR
   harcayabilirsin. Alttaki + işaretli simgeye tıkla veya Ctrl ile
   birlikte istediğin yeteneğin tuşuna bas. Örneğin Ctrl+Q.
   Sağ tık, C, Q, E, Shift veya özel zıplamayla başlayabilirsin.
-  R’yi 4. seviyeden itibaren bir puanla aç. Kumbaba’nın Tab
-  yeteneği R ile açılır. Her seviye bir puan verir. Son seviye 7.
-  Varek’te Ctrl+Boşluk ile Vault’u aç. Normal zıplama ücretsiz.
+  R’yi 4. seviyeden itibaren bir puanla aç. Her seviye
+  bir puan verir. Son seviye 7.
+  Varek’te Ctrl+sağ tık ile Whipnado’yu, Ctrl+Boşluk ile Vault’u aç.
+  Normal zıplama ücretsiz.
   4. seviyeden itibaren Ctrl+R ile Kıyamet Çanı’nı açabilirsin.
 • XP kişiseldir. Saniyede 2 XP kazanırsın. Hayattayken 550 birim
   yakınında ölen her rakip minyondan 8 XP alırsın. Son vuruşu
@@ -115,10 +117,17 @@ WASD koşar, Ctrl yürür. Fareyle nişan al. Sol tık veya J normal
 saldırı yapar. Diğer yetenekler sağ tık, C, Q, E, R, Shift ve boşluk
 tuşunda. M sesi açar veya kapatır. Z ve X kamerayı döndürür.
 V kameranın eğimini değiştirir. Yakınlaştırma sabittir.
-Kameranın kahramanını takip etmesi için F’ye bir kez bas. Serbest
-kameraya dönmek için tekrar F’ye bas. Serbest kamerayı kaydırmak için
-imleci ekranın kenarına götür veya orta fare tuşuyla sürükle.
+Kamera başlangıçta kahramanını takip eder. F ile serbest kamera ve
+takip arasında geçiş yap. Serbest kamerada veya ölüyken imleci ekranın
+kenarına götür ya da orta fare tuşuyla sürükle. Yeniden doğduğunda
+kamera kahramanına döner ve seçtiğin modda devam eder.
+Maçta takım ve oyuncuların öldürme ve ölüm sayılarını görmek için
+Tab tuşunu basılı tut veya ekrandaki Tab düğmesine tıkla.
 Işık, yağmur ve sis otomatik değişir.
+
+Scorch, Abar’aku, Bekonto, Star Boy ve Elder’ın normal saldırıları
+450 birime ulaşır. Yeteneklerle atılan mermilerin, ışınların ve
+dalgaların menzili 675 birimdir.
 
 Esc ile ses menüsünü aç. MASTER ana sesi, MUSIC müziği, EFFECTS
 efektleri ayarlar. Çubukları sürükle veya yön tuşlarını kullan.
@@ -131,8 +140,11 @@ Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
 maç devam eder. Bot maçı ve antrenman duraklar.
 
 1  Kumbaba    Çift Boşluk ile yüksel. Havadayken sol tıkla altı kılıç
-              gönder. C ilk rakip kahramanda durur. Q daha geniş
-              vurur. E kopyası öndeki kahramana doğru kıvrılır.
+              gönder. Tam Momentum ilk isabetli kılıç darbesini ikiye katlar.
+              C tüm alanda 24 hasar verir ve ilk rakip kahramanda durur.
+              Q 28 hasar verir, 8 saniyede dolar. E kopyası ilk rakip
+              kahramana 20 hasar verir.
+              R ile beş kez vur. Bekleme süresi 25 saniye.
 2  Scorch     E ile lav dalgası, R ile alev yumruğu gönder.
 3  Abar’aku   Boşluğa doğru nişan alıp sağ tıkla patlat.
               R dönüşürken %50, sonrasında %30 hasar azaltır.
@@ -141,42 +153,61 @@ maç devam eder. Bot maçı ve antrenman duraklar.
               sıçramada sol tıkla hasarlı dalış yapabilirsin.
 5  Bekonto    C ile av köpeklerini 6,2 saniyeliğine yolla.
               Q ile ağ at. 1–3 oku değiştirir.
+              E ile merkez kapanı en fazla 277,875 birim uzağa kur.
+              Diğer altı kapan merkezden 126,4 birim uzağa yerleşir.
+              Her plakanın tetiklenme yarıçapı 30,8 birim.
+              Tellerin iki yanında da 13,8 birim temas payı var.
 6  Star Boy   Q ile yüksel. Havada kalmak için sağ tıkı basılı tut.
 7  Elder      Sağ tıkla duvar kur, basılı tutarak dalları at.
               Q ile 65’er canlı iki küçük Treant çağır. 550 birim içinde
               nişan aldığın hedefe saldırırlar. Uzaklaşınca koridoru iterler.
-              C ile bitki dik, R ile orman çağır. E ile sarmaşığı
+              C ile bitki dik, R ile orman çağır. Orman oluştuğunda içindeki
+              düşman kahramanlar 1,33 saniye köklenir. E ile sarmaşığı
               farenle yönlendir. Bir kahraman yakalarsan isabet noktasına
               gitmek için 1,5 saniye içinde tekrar E’ye bas.
 8  Saya       Q ile yüksel. Havada sol tıkla farklı rakiplerden sek.
               R ile yakala, fareyi duvara ya da ikinci rakibe çevir.
-9  Varek      Sağ tıkla 425 birim içindeki ilk rakibi zincirle yakala.
-              Rakip uzaktaysa aranızda 145 birim kalana kadar çekersin.
-              Sol tıkı basılı tutarak 291,87 birim menzilli kırbaçla vur.
+9  Varek      Sol tuşu basılı tutarak 335,65 birim menzilli kırbaçla vur.
               İlk iki savuruşta kırbacın ucu veya zincirin bir halkası
               önce kime değerse yalnız o rakip hasar alır.
               Üçüncü vuruş önündeki herkesi süpürür.
               Vururken normal hızının %45’iyle hareket edebilirsin.
-              C ile 396 birim içindeki rakibe doğru atıl. İsabet edersen
-              rakibi saldırı yönünde 50 birim itip 0,6 saniye sabitler
-              ve 160 birim geriye takla atarsın.
-              Iskalarsan takla atmazsın. Q ile hedefe kutsal haç indir.
+              Sağ tıkla Whipnado’yu başlat. Kırbacın 3 saniye boyunca
+              çevrende döner. 240 birim içindeki rakiplere ilk kez
+              0,25 saniye sonra, ardından her 0,5 saniyede bir vurursun.
+              Her vuruş 6,6125 hasar verir. Altı isabette toplam 39,675
+              hasar verirsin. Bu, saniyede ortalama 13,225 hasar eder.
+              Dönerken %10 yavaşlarsın. Erken bitirmek için
+              tekrar sağ tıkla veya atılma hakkın varsa Shift ile atıl.
+              Bekleme süresi 8 saniye.
+              C ile 396 birim içindeki rakibe nişan alıp ileri atıl.
+              Kazık hedefe kilitlenmez. Atılışta ve son vuruşta rakibin
+              merkezi nişan çizgisine en fazla 55 birim uzaklıkta olmalı.
+              Yalnızca ileri atılırken dokunulmazsın. İsabet edersen
+              rakibi saldırı yönünde 50 birim itip 0,8 saniye sersemletir
+              ve 160 birim geriye takla atarsın. Takla sırasında hasar
+              alabilirsin. Iskalarsan takla atmazsın.
+              Kazıkla yapı dışındaki bir hedefin canını azaltırsan
+              30 puanlık kalkan kazanırsın. Kalkan hasar aldıkça tükenir.
+              Yeni isabet kalkanı 30 puana yeniler. Puanlar birikmez.
+              Q ile hedefe kutsal haç indir.
               Yerde veya havada E ile üç şişe fırlat. Orta şişe imlecin
-              olduğu noktaya, en fazla 338 birim uzağa düşer. Yerdeki
-              kutsal su rakibi yavaşlatır.
+              olduğu noktaya, en fazla 486,72 birim uzağa düşer. Yerdeki
+              kutsal su 3 saniye boyunca rakibi %40 yavaşlatır ve
+              toplam 45 hasar verir.
               Şişeler havadayken LMB SHATTER yazısını görür görmez
-              yeniden sol tıkla. Alev dalgası 30 hasar verir.
+              yeniden sol tıkla. Alev dalgası 36 hasar verir.
               R ile Kıyamet Çanı’nı çal. İlk çan önündeki 480 birimlik
               yarım dairede 20 hasar verir ve düşmanları işaretler.
-              İkinci çanda işaretler yere sabitlenir. Yarım saniye sonra
+              İkinci çanda işaretler yere sabitlenir. 0,35 saniye sonra
               her işarete kutsal ışık iner ve 55 hasar verir. Çakışan
-              alanlar aynı rakibe bir kez vurur. Bekleme süresi 42 saniye.
-              Shift ile yerde veya havada 210 birim atıl. WASD ile yön ver.
+              alanlar aynı rakibe bir kez vurur. Bekleme süresi 35 saniye.
+              Shift ile yerde veya havada 262,5 birim atıl. WASD ile yön ver.
               Tuşa basmıyorsan nişan aldığın yöne gidersin. İki hakkın
-              var. Her 5 saniyede bir hak dolar. Kırbaç serisi korunur.
-              Boşluk ile zıpla. Havada tekrar basıp kırbacını aşağı savur.
-              Rakibe isabet edersen üzerinden yükselirsin. Yere inene
-              kadar bunu bir kez yapabilirsin.
+              var. Her 4,5 saniyede bir hak dolar. Kırbaç serisi korunur.
+              Boşluk ile zıpla. Havada tekrar basınca kırbacını yere
+              vurup dikey sıçrarsın. İkinci sıçrama hedef gerektirmez.
+              Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin.
 
 N  Ghoul      Sağ tıkla Frostbone’u çağır. C ile hedefini işaretle.
               Q rakipleri sabitler. E ile on Voidbone çağırırsın.

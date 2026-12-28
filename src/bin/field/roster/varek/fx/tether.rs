@@ -1,11 +1,7 @@
 //! The actual end of the chain drives the light, not a second projectile.
 //! Timings here are in authored frames, including intermediate half steps.
-use super::super::grip::SNARE_GAP;
 use super::*;
-use susuki::scene::SLICE_THICK;
 
-const WINE: Tint = [184, 34, 68];
-const BRASS: Tint = [255, 187, 67];
 const WIND: Tint = [131, 173, 255];
 
 // Draw a short, tapered wake along the mace's actual path. Never sample
@@ -37,11 +33,8 @@ fn tip_wake(a: &mut Arena, c: &Cast, start: f32, span: f32, strength: f32, edge:
 
 pub(super) fn vault(a: &mut Arena, c: &Cast) {
     let f = c.f;
-    if f >= 8. && !c.hit {
-        if f == 8. {
-            dust(&mut a.fx, xy(model::vault_tip(c, f)), c.axis, 0.52);
-        }
-        return;
+    if f == 8. {
+        dust(&mut a.fx, c.goal, c.axis, 0.85);
     }
     if f < 10. {
         // Let the downward stroke fade at the contact point for two
@@ -100,131 +93,6 @@ pub(super) fn vault(a: &mut Arena, c: &Cast) {
         }
         let t = sat((age - if sign > 0. { 1. } else { 4. }) / 10.);
         a.fx.star(wake(t), 6., SNOW, lift * (t * PI).sin());
-    }
-}
-
-pub(super) fn snare(a: &mut Arena, c: &Cast) {
-    let f = c.f;
-    let tip = model::tether(a, c, f);
-    if f <= 14. {
-        let alpha = smooth((f - 1.) / 5.);
-        tip_wake(a, c, 0., 3.2, alpha, BRASS);
-        a.fx.star(raise(tip, 4.), 7. + 5. * alpha, WAX, alpha);
-    }
-    if c.hit && (14. ..=34.).contains(&f) {
-        if f < 19. {
-            tip_wake(a, c, 14., 1.8, smooth((19. - f) / 2.), CRIMSON);
-        }
-        cuff(a, c, tip);
-    }
-    let release = if c.hit { 34. } else { 14. };
-    if f > release {
-        // A miss retracts cleanly with no false impact or target marker.
-        let fade = gate(f - release, 0., 3., 10., 17.);
-        tip_wake(a, c, release, 2.5, 0.62 * fade, STEEL);
-    }
-}
-
-fn cuff(a: &mut Arena, c: &Cast, tip: Point) {
-    let f = c.f;
-    // At frame 34 the grip has already released its target slot. The mace
-    // still marks the final height for the last glints on the opening cuff.
-    let z = c
-        .target
-        .and_then(|i| a.foes.get(i))
-        .map_or(tip[2], |t| t.z + 42.);
-    let centre = pt(c.goal, z);
-    let wind = smooth((f - 14.) / 4.);
-    let closing = gate(f, 14., 18., 19., 24.);
-    let fade = smooth((35. - f) / 3.);
-    // At point-blank range the mace turns a tighter circle. Follow its
-    // true radius while winding, then seat the band outside the torso.
-    let orbit = dist(xy(tip), c.goal);
-    let r = orbit + (20. - orbit) * smooth((f - 18.) / 2.);
-    let yaw = facing(c.axis);
-    let fx = &mut a.fx;
-    fx.glow(tip, BRASS, 0.58 + 0.72 * closing);
-    // Start on the near side and lay down each link in the mace's wake,
-    // with the same local Z axis and pivot as the links on the weapon.
-    let at = |t: f32| {
-        let angle = t * TAU;
-        let base = offset(c.goal, polar(yaw + PI + angle), r);
-        pt(base, z + 4. * angle.sin())
-    };
-    const LINKS: usize = 16;
-    for i in 0..LINKS {
-        let amount = sat(wind * LINKS as f32 - i as f32);
-        if amount <= 0. {
-            break;
-        }
-        let p = at(i as f32 / LINKS as f32);
-        let q = at((i + 1) as f32 / LINKS as f32);
-        let delta = sub(xy(q), xy(p));
-        let mid = mix3(p, q, 0.5);
-        let scale = len(delta).hypot(q[2] - p[2]) / 8.6;
-        let mut link = fx.obj(
-            if i % 2 == 0 { "iron-0" } else { "iron-1" },
-            raise(mid, -2.5 * SLICE_THICK * scale),
-            scale,
-            facing(delta),
-            WHITE,
-            fade * amount,
-        );
-        link.tilt_at = 2.5;
-        link.pitch = len(delta).atan2(q[2] - p[2]);
-        link.roll = 0.0001;
-        link.flash = 0.4 * closing;
-        fx.still.push(link);
-    }
-    let light = wind * fade;
-    if light > 0.02 {
-        fx.rim(centre, r + 4., yaw + PI * 0.5, 0.43, WINE, light);
-        fx.rim(
-            raise(centre, 2.),
-            r + 2.,
-            yaw + PI * 0.5,
-            -0.43,
-            BRASS,
-            light,
-        );
-        for i in 0..4 {
-            let p = at(i as f32 * 0.25);
-            fx.star(p, if i == 0 { 9. + 7. * closing } else { 6. }, WAX, light);
-        }
-    }
-    // Two short strokes drag behind the held body, vanishing as it comes
-    // to rest. A target already inside the catch distance has no drag.
-    let pull = gate(f, 18., 22., 29., 34.) * smooth((dist(c.goal, c.start) - SNARE_GAP) / 64.);
-    if pull > 0. {
-        for sign in [-1., 1.] {
-            let p = local(c.goal, c.axis, sign * r * 0.75, 4.);
-            let q = offset(p, c.axis, pull * 46.);
-            fx.streak(pt(p, z - 6.), pt(q, z - 9.), 4., CRIMSON, pull * 0.86);
-            fx.streak(pt(p, z - 2.), pt(q, z - 4.), 2., WAX, pull);
-        }
-    }
-    if f == 34. {
-        // Release particles keep their world positions on a follow-up cast.
-        for i in 0..8 {
-            let p = at(i as f32 / 8.);
-            let dir = towards(c.goal, xy(p));
-            let o = fx.obj(
-                "mote",
-                p,
-                0.89,
-                0.,
-                if i % 2 == 0 { BRASS } else { STEEL },
-                1.,
-            );
-            fx.fade(
-                o,
-                0.04,
-                pt(mul(dir, 64.), 34. + grain(i) * 58.),
-                462.,
-                0.,
-                0.19,
-            );
-        }
     }
 }
 

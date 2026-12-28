@@ -2,13 +2,23 @@
 
 [Kurulum](../README.md) · [Kaynak kodu](../src/bin/field/roster/duel) · [Darbe testleri](../src/bin/field/roster/duel/impact_tests.rs)
 
-## Kodu paylaş ve katıl
+## Tarayıcıda eşleştirme
 
-Arena ve Twin Gates’te birlikte oynamak için herkes aynı yerel sürümü kullansın. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’e basıp 12 karakterlik kodu yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Eski bir davet kodunuz varsa kurucu yeni bir lobi açıp kodunu paylaşmalı.
+1. **Party & profile** ile adını ve kahramanını seç. **Save** ile kaydet. Misafir olarak hemen oynayabilirsin. Misafir kaydın bu tarayıcıya bağlıdır. Başka bir cihazdan devam etmek için **Sign in with Discord** ile Baylel ID’ye giriş yap. İki kaydı inceleyip **Link progress** ile misafir kaydını kalıcı olarak taşı veya **Keep separate** ile ayrı tut. Mevcut hesabında adın ve kahramanın korunur, tamamlanmış maç sayıları toplanır. Bağlamayı daha sonra **Link guest progress** ile de yapabilirsin. **Sign out** ile bu tarayıcıda tekrar misafir olarak oynarsın.
+2. Arkadaşlarınla aynı takımda oynamak için **Create party** ile grup kur. **Copy code** ile aldığın 10 karakterlik kodu paylaş. Arkadaşların kodu girip **Join** ile katılsın. Grup üyeleri farklı kahramanlar seçmeli. Grup özel oda açmaz.
+3. Tek başınaysan veya grup lideriysen **Find match** ile aramayı başlat. Arena’da iki gerçek oyuncu karşılaşır. Twin Gates’te 2’ye 2 için en fazla iki, 3’e 3 için en fazla üç kişi aynı grupta olabilir. Grup üyelerinden biri aramayı iptal ederse tüm grup kuyruktan çıkar.
+4. Uyumluluk koşullarını sağlayan tam kadro hazırsa maç hemen başlar. Twin Gates’te en az iki gerçek oyuncu varsa ilk oyuncunun 20 saniyelik bekleme süresinin ardından eksikleri botlar tamamlar. Örneğin 2’ye 2 için üç, 3’e 3 için beş oyuncu varsa bir bot eklenir. İki arkadaş tek grup olarak beklerse karşı takımın tamamı bot olabilir.
+5. Maç sırasında **Players** ile takımları gör, **F9** ile ayrıl. Oyuncu seviyesi 1’den başlar. Tüm gerçek oyuncular aynı maç sonucunu doğruladığında herkes bir seviye kazanır. Erken ayrılma veya sonuçların uyuşmaması hâlinde seviye verilmez. Twin Gates’te kahraman seviyesi her maçta yeniden başlar.
+
+[Eşleştirme servisi](../services/matchmaking/README.md) grupları ve takımları yönetir. Oyun verisi iroh üzerinden iletilir. Aşağıdaki lobi ve davet adımları masaüstü sürümü içindir.
+
+## Masaüstünde kodu paylaş ve katıl
+
+Masaüstü oyuncuları aynı oyun sürümünü kullanarak Arena ve Twin Gates’te birlikte oynayabilir. Ana menüde kurucu **F7** ile lobi açar. **F7**’ye tekrar basıp kodu panoya alır. Misafirler **F8**’e basıp 12 karakterlik kodu yazar veya **Ctrl+V** ile yapıştırır. **Enter** bağlantıyı başlatır. Harita ve oyuncu sayısı kurucudan gelir. Eski bir davet kodunuz varsa kurucu yeni bir lobi açıp kodunu paylaşmalı.
 
 | Lobide | İşlem |
 |---|---|
-| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N** kullan. **YOU** kendi kartını işaretler. |
+| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N**, Silver Storm için **B** kullan. **YOU** kendi kartını işaretler. |
 | Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **2V2 / 3V3** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
@@ -24,9 +34,10 @@ Twin Gates’te [seviye, XP ve yetenek seçimi](twin-gates.md#kişisel-xp-ve-yet
 ## Bağlantı ve kopma
 
 - `CHECK YOUR CODE` veya `ENTER 12 CHARACTERS` görünürse kodu tekrar kopyala. Boşluklar ve tireler isteğe bağlıdır. 0, 1, I ve O kullanılmaz.
+- `OLD INVITE / UPDATE BOTH GAMES` uyarısında herkes oyunu güncelledikten sonra kurucu yeni bir lobi kodu paylaşmalı.
 - `LOBBY FULL` tüm yerlerin dolu olduğunu, `MATCH IN PROGRESS` kurucunun maçı başlatmış olduğunu gösterir. Kurucu **F8** ile lobiye dönebilir.
 - Bir misafir ayrılırsa maç sona erer ve kalanlar aynı kodla yeni bir maça hazırlanabilir. Boş yere tekrar girilebilir. Kurucu çıkarsa oda kapanır. Kurucunun tek başına beklediği lobi 30 dakika hareketsiz kalırsa kapanır.
-- `LOBBY NOT FOUND` veya `JOIN TIMEOUT` durumunda kurucunun lobiyi açık tuttuğundan, herkesin aynı paketi kullandığından ve iroh ağına erişebildiğinden emin ol.
+- `LOBBY NOT FOUND` veya `JOIN TIMEOUT` durumunda kurucunun lobiyi açık tuttuğundan, herkesin aynı sürümü kullandığından ve iroh ağına erişebildiğinden emin ol.
 - **DIRECT** kurucuyla doğrudan veri iletimini, **RELAY** iroh aktarmasını gösterir. **MS** tahmini gidiş dönüş süresidir. Kurucu en yüksek değeri, konuk kurucuyla arasındaki değeri görür.
 
 Kod bir özel davettir. Yalnızca katılmasını istediğin kişilerle paylaş. Bağlantı kodu, panodaki metin veya ağ kimliği test kayıtlarına yazılmaz. Oyunun arkadaş maçları için merkezi bir maç sunucusu, otomatik kurucu devri veya hile önleme servisi yoktur.
@@ -49,9 +60,9 @@ Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyunc
 
 Tahmin sınırı 1’e 1 için 20, üç, dört ve altı kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/34`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Lobi protokolü `baylel/harmony-arena/lobby/44`, geçici arama protokolü `baylel/harmony-arena/locator/2` adını kullanır.
 
-[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/34`. Uzun davetlerin başında Arena için `HA34-`, Twin Gates için `TG35-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
+[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/44`. Masaüstünde uzun davetlerin başında Arena için `HA44-`, Twin Gates için `TG45-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 

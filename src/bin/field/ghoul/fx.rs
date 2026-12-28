@@ -1,23 +1,32 @@
 use super::*;
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Kind {
+pub(crate) enum Kind {
     Hit,
     Punch,
     Blast,
-    Root,
+    Eruption,
     Voice,
     Summon,
     Dust,
     Fizzle,
 }
-pub(super) struct Burst {
+#[derive(Clone, Copy)]
+pub(crate) struct Burst {
     pub pos: V,
     pub z: f32,
     pub age: f32,
     pub kind: Kind,
 }
 impl Burst {
-    pub(super) fn light(&self) -> [f32; 4] {
+    pub(crate) fn new(pos: V, z: f32, kind: Kind) -> Self {
+        Self {
+            pos,
+            z,
+            age: 0.,
+            kind,
+        }
+    }
+    pub(crate) fn light(&self) -> [f32; 4] {
         // A full hit flash would hide the face during every exhalation.
         let gain = if self.kind == Kind::Voice { 0.24 } else { 1. };
         [
@@ -27,7 +36,7 @@ impl Burst {
             gain * (1. - smooth(0., 0.23, self.age)),
         ]
     }
-    pub(super) fn kick(&self) -> f32 {
+    pub(crate) fn kick(&self) -> f32 {
         let strength = match self.kind {
             Kind::Dust | Kind::Fizzle => 0.,
             Kind::Hit => 2.1,
@@ -38,7 +47,7 @@ impl Burst {
         strength * (1. - smooth(0., 0.18, self.age))
     }
 }
-pub(super) fn particle(
+pub(crate) fn particle(
     sc: &mut Scene,
     a: &Assets,
     name: &str,
@@ -61,16 +70,6 @@ pub(super) fn particle(
         ..Default::default()
     })
 }
-impl Practice {
-    pub(super) fn burst(&mut self, pos: V, z: f32, kind: Kind) {
-        self.fx.push(Burst {
-            pos,
-            z,
-            age: 0.,
-            kind,
-        })
-    }
-}
 const ICE: [u8; 3] = [148, 255, 245];
 const MINT: [u8; 3] = [51, 227, 201];
 const IRIS: [u8; 3] = [141, 95, 255];
@@ -85,7 +84,7 @@ fn mote(sc: &mut Scene, a: &Assets, p: V, z: f32, size: f32, tint: [u8; 3], alph
 }
 // Connect samples of the actual limb trajectory. Stop sampling at impact
 // so a returning arm cannot draw a second strike.
-pub(super) fn trail(
+pub(crate) fn trail(
     sc: &mut Scene,
     a: &Assets,
     t: f32,
@@ -132,10 +131,10 @@ impl Burst {
             Kind::Hit => (0.36, 56., 15),
             Kind::Summon => (0.64, 55., 18),
             Kind::Punch => (0.44, 77., 19),
-            Kind::Voice => (0.48, 180., 23),
+            Kind::Voice => (0.48, WAIL_RADIUS, 23),
             Kind::Blast => (0.49, 57., 15),
             Kind::Fizzle => (0.31, 19., 4),
-            Kind::Root => (0.51, 67., 17),
+            Kind::Eruption => (0.51, 67., 17),
         };
         let t = age / life;
         if t >= 1. {
@@ -156,7 +155,7 @@ impl Burst {
                 if d <= 0. {
                     continue;
                 }
-                let r = 0.15 + 2.28 * d;
+                let r = 0.15 + 2.28 * d * (WAIL_RADIUS / 180.);
                 particle(
                     sc,
                     a,
@@ -237,7 +236,7 @@ impl Burst {
             let height = match self.kind {
                 Kind::Voice => self.z * (1. - t) + t * 10. + 21. * (f * 3.1).cos(),
                 Kind::Fizzle => 9. + t * 55.,
-                Kind::Root | Kind::Summon => 6. + (47. + 51. * m) * t,
+                Kind::Eruption | Kind::Summon => 6. + (47. + 51. * m) * t,
                 Kind::Dust => self.z + 34. * t * (1. - t),
                 _ => self.z + (m * 2. - 0.65) * radius * t * 1.9 - 74. * t * t,
             };
@@ -283,13 +282,76 @@ impl Burst {
         }
     }
 }
-impl Practice {
-    pub(super) fn effects(&self, sc: &mut Scene, a: &Assets) {
+pub(crate) fn target(
+    sc: &mut Scene,
+    a: &Assets,
+    q: V,
+    root: f32,
+    stun: f32,
+    marked: bool,
+    now: f32,
+) {
+    if root > 0. {
+        let grip = smooth(0., 0.24, root) * (1. - smooth(0.85, 1.15, root));
+        for j in 0..5 {
+            let theta = TAU * j as f32 / 5. + 0.24;
+            particle(
+                sc,
+                a,
+                "gh-talon",
+                at(q, theta, 25. + 8. * (1. - grip)),
+                -42. * (1. - grip),
+                theta + PI,
+                0.65,
+                WHITE,
+                grip,
+            );
+            sc.objects.last_mut().unwrap().roll = 0.0001;
+        }
+        particle(sc, a, "fx-sweep", q, 17., now * 4., 0.58, MINT, grip)
+    }
+    if stun > 0. {
+        for j in 0..3 {
+            let theta = j as f32 * TAU / 3. + now * 4.;
+            let q = at(q, theta, 19.);
+            particle(
+                sc,
+                a,
+                "fx-nova",
+                q,
+                87. + 3. * theta.cos(),
+                theta,
+                0.27,
+                [255, 209, 111],
+                1.,
+            );
+        }
+    }
+    if marked {
+        particle(sc, a, "fx-seal", q, 0.6, now, 0.78, IRIS, 0.82);
+        particle(
+            sc,
+            a,
+            "fx-dart",
+            q,
+            107. + (now * 6.).cos() * 2.,
+            now,
+            0.63,
+            MINT,
+            1.,
+        );
+        sc.objects.last_mut().unwrap().pitch = PI / 2.;
+    }
+}
+
+impl Visuals<'_> {
+    pub(crate) fn effects(&self, sc: &mut Scene, a: &Assets) {
         let p = self.pos;
         let t = self.elapsed;
         let now = self.time;
-        let (clip, u, lo, z, yaw) = self.pose();
-        let bone = |index| self.socket(clip, u, lo, index, p, z, yaw);
+        self.rake(sc, a);
+        let (clip, u, lo, z, yaw) = self.pose;
+        let bone = |index| self.socket.joint(clip, u, lo, index, p, z, yaw);
         let power = if matches!(self.action, 6 | 9) {
             smooth(0., 0.55, t) * (1. - smooth(LENGTH[self.action] - 0.38, LENGTH[self.action], t))
         } else {
@@ -298,20 +360,22 @@ impl Practice {
         // Call sweeps up, Hunt points one claw and Grasp strikes down.
         let mut stroke = |finger, start, end| {
             trail(sc, a, t, start, end, |when| {
-                self.socket(clip, when / LENGTH[self.action], false, finger, p, z, yaw)
+                self.socket
+                    .joint(clip, when / LENGTH[self.action], false, finger, p, z, yaw)
             });
         };
         match self.action {
             3 => stroke(2, 0.16, 0.4),
             4 => stroke(1, 0.09, 0.27),
+            SWARM => stroke(1, 0.06, 0.24),
             5 => {
                 stroke(1, 0.30, 0.45);
                 stroke(2, 0.30, 0.45);
             }
             _ => {}
         }
-        let shadow = self.shadow();
-        let stride = self.stride_weight * if self.gait == 1 { 0.5 } else { 1. };
+        let shadow = self.shadow;
+        let stride = self.stride;
         // Curls of dark flame trail from the crest and both wrists. Separate motion
         // periods prevent a visible reset when the underlying breathing clip loops.
         if shadow < 1. {
@@ -437,69 +501,13 @@ impl Practice {
                 }
             }
         }
-        for (i, foe) in self.foes.iter().enumerate() {
-            if foe.hp <= 0. {
-                continue;
-            }
-            let q = foe.pos;
-            if foe.root > 0. {
-                let grip = smooth(0., 0.24, foe.root) * (1. - smooth(0.85, 1.15, foe.root));
-                for j in 0..5 {
-                    let theta = TAU * j as f32 / 5. + 0.24;
-                    particle(
-                        sc,
-                        a,
-                        "gh-talon",
-                        at(q, theta, 25. + 8. * (1. - grip)),
-                        -42. * (1. - grip),
-                        theta + PI,
-                        0.65,
-                        WHITE,
-                        grip,
-                    );
-                    sc.objects.last_mut().unwrap().roll = 0.0001;
-                }
-                particle(sc, a, "fx-sweep", q, 17., now * 4., 0.58, MINT, grip)
-            }
-            if foe.stun > 0. {
-                for j in 0..3 {
-                    let theta = j as f32 * TAU / 3. + now * 4.;
-                    let q = at(q, theta, 19.);
-                    particle(
-                        sc,
-                        a,
-                        "fx-nova",
-                        q,
-                        87. + 3. * theta.cos(),
-                        theta,
-                        0.27,
-                        [255, 209, 111],
-                        1.,
-                    );
-                }
-            }
-            if self.mark == Some(i) {
-                particle(sc, a, "fx-seal", q, 0.6, now, 0.78, IRIS, 0.82);
-                particle(
-                    sc,
-                    a,
-                    "fx-dart",
-                    q,
-                    107. + (now * 6.).cos() * 2.,
-                    now,
-                    0.63,
-                    MINT,
-                    1.,
-                );
-                sc.objects.last_mut().unwrap().pitch = PI / 2.;
-            }
-        }
         if self.action == 6 {
             // Each arm leaves a curved wake that loses height as it ages.
             for finger in [1, 2] {
                 let tip = |when| {
                     let (h, angle) = swarm_transform(self.yaw, when);
-                    self.socket(clip, when / LENGTH[6], false, finger, p, h, angle)
+                    self.socket
+                        .joint(clip, when / LENGTH[6], false, finger, p, h, angle)
                 };
                 trail(sc, a, t, 0.24, 1.97, tip);
                 for j in 0..19 {
@@ -528,7 +536,7 @@ impl Practice {
                     continue;
                 }
                 let (h, angle) = swarm_transform(self.yaw, past);
-                self.actor(sc, a, clip, past / LENGTH[6], false, p, h, angle);
+                actor(sc, a, clip, past / LENGTH[6], false, p, h, angle);
                 let ghost = sc.objects.last_mut().unwrap();
                 ghost.tint = if j < 3 { MINT } else { IRIS };
                 ghost.opacity = power * (0.41 - 0.08 * j as f32)
@@ -558,7 +566,7 @@ impl Practice {
             } else {
                 for i in 0..12 {
                     let theta = TAU * i as f32 / 12. + t * 0.78;
-                    let q = at(p, theta, 157. + 10. * pulse);
+                    let q = at(p, theta, WAIL_RADIUS - 23. + 10. * pulse);
                     particle(
                         sc,
                         a,
@@ -573,7 +581,7 @@ impl Practice {
                 }
             }
         }
-        for e in &self.fx {
+        for e in self.fx {
             e.draw(sc, a, self.pos)
         }
     }

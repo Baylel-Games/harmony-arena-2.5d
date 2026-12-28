@@ -9,7 +9,7 @@ mod chain;
 pub(in crate::roster) use chain::Chain;
 
 const EYE: usize = 0;
-const BALL: usize = 22;
+pub(super) const BALL: usize = 22;
 const PALM: usize = 23;
 const BLADE: usize = 24;
 const TOE: usize = 25;
@@ -117,7 +117,7 @@ fn clip(kind: Move) -> &'static str {
         Cut => "varek-water-cut",
         Stake => "varek-stake",
         Flip => PIN,
-        Snare => "varek-snare",
+        Whipnado => SWING,
         Pursuit => "varek-pursuit",
         Vault => "varek-vault",
         Bell => "varek-doom",
@@ -125,7 +125,6 @@ fn clip(kind: Move) -> &'static str {
 }
 fn performance(c: &Cast, f: f32) -> (&'static str, f32) {
     match c.kind {
-        Snare if !c.hit && f > 14. => ("varek-snare-miss", f - 14.),
         Lash1 if f > 32. => ("varek-rest1", f - 32.),
         Lash2 if f > 58. => ("varek-rest2", f - 58.),
         Lash2 if c.regrip && f < 43. => ("varek-lead2", f - 32.),
@@ -189,6 +188,9 @@ fn lash_point(c: &Cast, f: f32, joint: usize, water: Option<&Water>) -> Point {
     let envelope = smooth((f - start) / (reach - start)) * smooth((end - f) / (end - release));
     let amount = envelope * (joint as f32 / BALL as f32) * (dist(c.start, c.goal) / 188. - 1.);
     let tip = RIGS[id].sample(t, BALL);
+    // Keep the handle at shoulder height and let the striking end reach
+    // the ground during the active part of an airborne lash.
+    p[2] -= c.flight.feet[2] * envelope * joint as f32 / BALL as f32;
     p[1] += amount * tip[1];
     if c.kind == Lash3 {
         p[0] += amount * tip[0];
@@ -198,7 +200,12 @@ fn lash_point(c: &Cast, f: f32, joint: usize, water: Option<&Water>) -> Point {
 // The active weapon and its light trails share the 120 Hz sockets.
 // The render-only pendulum never decides a hit.
 pub(super) fn link(c: &Cast, f: f32, joint: usize) -> Point {
-    world(pt(c.start, 0.), c.axis, lash_point(c, f, joint, None), 1.)
+    world(
+        pt(c.start, c.flight.feet[2]),
+        c.axis,
+        lash_point(c, f, joint, None),
+        1.,
+    )
 }
 
 pub(super) fn strike_path(c: &Cast) -> [Point; BALL + 1] {
@@ -238,19 +245,15 @@ pub(super) fn link_contact(path: &[Point; BALL + 1], target: &Dummy) -> Option<P
 }
 
 pub(super) fn mace(c: &Cast, f: f32, water: Option<&Water>) -> Point {
-    let base = if c.kind == Cut {
-        c.flight.feet
-    } else {
-        pt(c.start, 0.)
-    };
+    let base = pt(c.start, c.flight.feet[2]);
     world(base, c.axis, lash_point(c, f, BALL, water), 1.)
 }
 
 pub(super) fn vault_tip(c: &Cast, f: f32) -> Point {
-    let contact = pt(c.goal, c.flight.strike_z);
+    let contact = pt(c.goal, 10.65);
     if f <= 8. {
         // Cock the wrist to the outside of the shoulder before committing.
-        // Most of the horizontal snap is in the last four frames.
+        // Snap straight down to the ground beneath the moving feet.
         let t = sat(f / 8.);
         let bend = (PI * t).sin();
         let p = mix3(c.flight.from, contact, smooth(t * t));
@@ -265,69 +268,26 @@ pub(super) fn vault_tip(c: &Cast, f: f32) -> Point {
     world(p, c.axis, [42., 26., 11.], bend)
 }
 
-// The tip crosses the target's near shoulder, makes one turn, then
-// maintains the same contact as the snared fighter is reeled in.
+// Hunter's Pursuit launches the mace at the landing point, then reels it back.
 pub(super) fn tether(a: &Arena, c: &Cast, f: f32) -> Point {
-    let rush = c.kind == Pursuit;
-    let base = if rush {
-        mix(c.start, c.goal, pursuit_phase(f))
-    } else {
-        c.start
-    };
+    let base = mix(c.start, c.goal, pursuit_phase(f));
     let elapsed = (c.f - f).max(0.) / 60.;
-    let z = if rush {
-        (a.z - a.vz * elapsed - 0.5 * G * elapsed * elapsed).max(0.)
-    } else {
-        0.
-    };
+    let z = (a.z - a.vz * elapsed - 0.5 * G * elapsed * elapsed).max(0.);
     let rest = chain::hanging(
         world(pt(base, z), c.axis, RIGS["varek-idle"].sample(0., EYE), 1.),
         c.axis,
     );
     let from = a.whip.as_ref().map_or(rest, |chain| chain.takeoff(c, rest));
-    let launch = if rush { 6. } else { 14. };
-    let u = smooth(f / launch);
-    let t = smooth((f - 14.) / 4.) * TAU;
-    let height = c.target.and_then(|i| a.foes.get(i)).map_or(0., |b| b.z);
-    let hook = if rush {
-        pt(c.goal, z + 49.)
-    } else {
-        let turn = if c.hit { t } else { 0. };
-        let radius = 20_f32.min(dist(c.goal, c.start) * 0.45);
-        world(
-            pt(c.goal, height),
-            c.axis,
-            [
-                radius * turn.sin(),
-                -radius * turn.cos(),
-                42. + 4. * turn.sin(),
-            ],
-            1.,
-        )
-    };
+    let u = smooth(f / 6.);
+    let hook = pt(c.goal, z + 49.);
     let arc = (PI * u).sin();
     let mut p = mix3(from, hook, u);
-    p = pt(
-        offset(xy(p), side(c.axis), -arc * if rush { 21. } else { 57. }),
-        p[2] + arc * if rush { 32. } else { 53. },
-    );
-    let (release, finish) = if rush {
-        (11.5, 26.)
-    } else if c.hit {
-        (34., 54.)
-    } else {
-        (14., 34.)
-    };
+    p = pt(offset(xy(p), side(c.axis), -arc * 21.), p[2] + arc * 32.);
+    let (release, finish) = (11.5, 26.);
     let back = smooth((f - release) / (finish - release));
     let swing = (back * PI).sin();
     let q = mix3(p, rest, back);
-    let drift = if rush { [-32., -82.] } else { [-63., -21.] };
-    let offset = world(
-        q,
-        c.axis,
-        [drift[0], drift[1], if rush { 10. } else { 29. }],
-        swing,
-    );
+    let offset = world(q, c.axis, [-32., -82., 10.], swing);
     [offset[0], offset[1], offset[2].max(10.3)]
 }
 pub(super) fn hand(c: &Cast, f: f32) -> Point {
@@ -371,7 +331,12 @@ pub(super) fn stake(c: &Cast, f: f32, victim: Option<&Dummy>) -> Point {
         return world(lodged(c, t, f), c.axis, blade, 1.);
     }
     let at = mix(c.start, c.goal, stake_phase(f));
-    world(pt(at, 0.), c.axis, RIGS[clip(c.kind)].sample(f, TIP), 1.)
+    world(
+        pt(at, dive_height(c, f)),
+        c.axis,
+        RIGS[clip(c.kind)].sample(f, TIP),
+        1.,
+    )
 }
 pub(super) fn flask(w: &Water, i: usize, f: f32) -> Point {
     let v = i as f32 - 1.;
@@ -410,7 +375,9 @@ fn piece(fx: &Effects, id: &str, at: Point, pivot: f32, size: f32, turn: f32, ti
 
 impl Hunter {
     pub(super) fn pose(&self, a: &mut Arena) {
-        if let Some(c) = &self.cast {
+        if let Some(c) = self.cast.as_ref().filter(|c| c.kind == Whipnado) {
+            whipnado::pose(a, c);
+        } else if let Some(c) = &self.cast {
             let (id, t) = performance(c, c.f);
             let rig = &RIGS[id];
             let j = rig.index(t);

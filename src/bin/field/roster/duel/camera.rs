@@ -8,7 +8,9 @@ pub(super) struct FreeCamera {
     pub input: UiInput,
     center: Option<V>,
     drag: Option<V>,
-    following: bool,
+    // F changes the player's preference. Death temporarily permits panning
+    // without changing that preference for the next life.
+    manual: bool,
     down: bool,
     round: u16,
 }
@@ -36,10 +38,11 @@ impl FreeCamera {
     pub fn place(&mut self, view: &mut View, size: V, player: &Field, twin: bool, round: u16) {
         let input = std::mem::take(&mut self.input);
         if input.toggle_follow {
-            self.following = !self.following;
+            self.manual = !self.manual;
         }
         let down = player.roster.a.hp <= 0.;
-        let reset = self.following || round != self.round || (self.down && !down);
+        // Recenter once on respawn even in manual mode, then honor F again.
+        let reset = round != self.round || (!down && (self.down || !self.manual));
         self.round = round;
         self.down = down;
         view.viewport = size;
@@ -304,6 +307,8 @@ impl View {
             let src = &mut boards.boards[i];
             p.tilt = self.tilt;
             p.paint(src, assets);
+            let pool_len = src.objects.len();
+            p.draw_carried(src, assets);
             p.reveal_fighters(src, self.angle);
             p.reveal_grove(src, assets, self.angle, &subjects);
             p.tilt = TILT;
@@ -313,7 +318,7 @@ impl View {
                     viewer != i && (duel.siege.is_none() || (viewer ^ i) & 1 != 0)
                 });
             for (slot, obj) in src.objects.iter().enumerate() {
-                if hidden && slot <= p.hero + POOL {
+                if hidden && (slot <= p.hero + POOL || slot >= pool_len) {
                     continue;
                 }
                 if obj.opacity <= 0. {
@@ -328,6 +333,8 @@ impl View {
                 o.alt *= self.zoom;
                 scene.objects.push(o);
             }
+            // Temporary articulated head and weapon pieces are local to this view.
+            src.objects.truncate(pool_len);
             if vanished && !hidden {
                 if let Some(mut weapon) = p.ward.private_blade.clone() {
                     weapon.pos = mix(center, weapon.pos, self.zoom);
@@ -396,6 +403,19 @@ impl View {
                 ];
             }
         }
+        // Only visible casters contribute to the shared floor and air pass.
+        let mut count = 0;
+        for (i, p) in duel.players.iter().enumerate() {
+            if feet[i] != missing
+                && p.roster.hero() == Ghoul
+                && p.roster.a.hp > 0.
+                && duel.siege.as_ref().is_none_or(|map| !map.down(i))
+            {
+                g.player_fx[count] = p.roster.ghoul_lighting();
+                count += 1;
+            }
+        }
+        g.world[3] = count as f32;
         let packed = feet[1][0].round() + feet[1][1].round() * 2048.;
         g.ground2 = [feet[0][0], feet[0][1], -packed, 0.];
         if let Some(map) = &duel.siege {

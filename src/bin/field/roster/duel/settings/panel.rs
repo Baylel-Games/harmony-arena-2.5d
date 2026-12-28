@@ -271,16 +271,18 @@ impl Settings {
         input: &UiInput,
         l: Layout,
         current: Hero,
+        heroes: &[Hero],
         taken: &[bool; HEROES.len()],
     ) {
-        let span = ((l.w - l.margin * 2.) / HEROES.len() as f32).floor();
+        let span = ((l.w - l.margin * 2.) / heroes.len() as f32).floor();
         let card = (span - 6.).min(if l.small { 32. } else { 51. });
         let row = l.tools + if l.small { 21. } else { 51. };
         let mut selected = current;
-        for (i, &h) in HEROES.iter().enumerate() {
-            let center = l.w / 2. + (i as f32 - (HEROES.len() - 1) as f32 * 0.5) * span;
+        for (i, &h) in heroes.iter().enumerate() {
+            let unavailable = taken.get(i).copied().unwrap_or(false);
+            let center = l.w / 2. + (i as f32 - (heroes.len() - 1) as f32 * 0.5) * span;
             let x = (center - card * 0.5).round();
-            let hot = !taken[i] && inside(input, x - 3., row - 2., card + 6., card + 10.);
+            let hot = !unavailable && inside(input, x - 3., row - 2., card + 6., card + 10.);
             if hot {
                 selected = h;
                 if input.click {
@@ -298,7 +300,7 @@ impl Settings {
             ui.image(
                 [x, row, card, card],
                 [i as f32 * 144., 232., 40., 40.],
-                if taken[i] {
+                if unavailable {
                     [97, 113, 127, 255]
                 } else {
                     [255; 4]
@@ -308,7 +310,7 @@ impl Settings {
                 ui.rect(x, row, card, card, [6, 13, 26, 70]);
             }
             ui.frame(x - 1., row - 1., card + 2., card + 2., color);
-            let tag = if taken[i] { "ALLY" } else { h.shortcut() };
+            let tag = if unavailable { "ALLY" } else { h.shortcut() };
             let tag_w = (width(tag, 1.) + 2.).max(20.);
             ui.rect(center - tag_w * 0.5, row + card - 5., tag_w, 11., INK);
             label(
@@ -441,7 +443,7 @@ impl Settings {
             self.test = true;
         }
         if let Some(hero) = context.hero {
-            self.roster(ui, input, l, hero, &context.taken);
+            self.roster(ui, input, l, hero, &HEROES, &context.taken);
         }
         let bw = if l.small { 92. } else { 114. };
         let exit = if context.hosting {

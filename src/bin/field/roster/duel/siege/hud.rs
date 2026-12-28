@@ -142,6 +142,10 @@ fn portrait_pos(
 }
 
 impl<const N: usize> Battlefield<N> {
+    pub(in crate::roster::duel) fn team_kills(&self, team: usize) -> u32 {
+        self.lane_takedowns[team & 1]
+            + self.takedowns.iter().skip(team & 1).step_by(2).sum::<u32>()
+    }
     pub(in crate::roster::duel) fn team_deaths(&self, team: usize) -> u32 {
         self.deaths
             .iter()
@@ -387,11 +391,7 @@ impl<const N: usize> Battlefield<N> {
                 let photo = if small { 0. } else { 21. };
                 let left = if i & 1 == 0 { edge } else { edge - 15. };
                 if !small {
-                    ui.image(
-                        [left, base - 4., 15., 15.],
-                        [hero as u8 as f32 * 144., 232., 40., 40.],
-                        [255; 4],
-                    );
+                    hero.portrait(ui, [left, base - 4., 15., 15.]);
                 }
                 let lx = if i & 1 == 0 {
                     edge + photo
@@ -406,11 +406,7 @@ impl<const N: usize> Battlefield<N> {
                 let photo = if small { 0. } else { 36. };
                 let left = if i == 0 { edge } else { edge - photo };
                 if !small {
-                    ui.image(
-                        [left, top + 5., photo, photo],
-                        [hero as u8 as f32 * 144., 232., 40., 40.],
-                        [255; 4],
-                    );
+                    hero.portrait(ui, [left, top + 5., photo, photo]);
                     ui.frame(left, top + 5., photo, photo, c);
                 }
                 let hidden = !sight.heroes[i];
@@ -833,11 +829,7 @@ impl<const N: usize> Battlefield<N> {
                 let x = q[0] - r;
                 let y = q[1] - r;
                 ui.rect(x - 2., y - 2., 2. * r + 4., 2. * r + 4., DARK);
-                ui.image(
-                    [x, y, r * 2., r * 2.],
-                    [f.roster.hero() as u8 as f32 * 144., 232., 40., 40.],
-                    [255; 4],
-                );
+                f.roster.hero().portrait(ui, [x, y, r * 2., r * 2.]);
                 ui.frame(x - 1., y - 1., 2. * r + 2., 2. * r + 2., c);
                 if i == local {
                     diamond(ui, [q[0], y - 5.], 2, PAPER);
@@ -917,7 +909,7 @@ impl<const N: usize> Battlefield<N> {
             }
         }
         if !small {
-            let kills = self.team_deaths(1 - (local & 1));
+            let kills = self.team_kills(local);
             let deaths = self.team_deaths(local);
             let mode = match N {
                 6 => "3V3",
@@ -925,9 +917,9 @@ impl<const N: usize> Battlefield<N> {
                 _ => "TWIN GATES",
             };
             let mut stats = if wide {
-                format!("{mode}   /   {kills} - {deaths}")
+                format!("{mode}   /   {kills} K  {deaths} D")
             } else {
-                format!("{kills} - {deaths}")
+                format!("{kills}K {deaths}D")
             };
             if !net.is_empty() {
                 stats.push_str("   /   ");
@@ -1115,7 +1107,8 @@ impl<const N: usize> Battlefield<N> {
             if !visible(ui, p) {
                 continue;
             }
-            if N > 2 {
+            let cc = contacts::control(&players, i, true);
+            if N > 2 || cc.stun > 0. {
                 p = bar_position(ui.size, p, small, &occupied);
             }
             occupied[i] = Some(p);
@@ -1141,7 +1134,7 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(
                     p[0] - w / 2.,
                     p[1] - 2.,
-                    w * a.shield_fraction(),
+                    w * f.roster.shield_fraction(),
                     2.,
                     [197, 162, 251, 255],
                 );
@@ -1152,15 +1145,14 @@ impl<const N: usize> Battlefield<N> {
                     ui.rect(p[0] - 4. + j, p[1] + 7. + j, 9. - 2. * j, 1., tone);
                 }
             }
-            let cc = contacts::control(&players, i, true);
             let name = if self.safe[i] > 0 {
                 "SAFE"
-            } else if cc.net > 0. {
-                "NETTED"
             } else if cc.freeze > 0. {
                 "FROZEN"
             } else if cc.stun > 0. {
-                "STUN"
+                "STUNNED"
+            } else if cc.net > 0. {
+                "ROOTED"
             } else if i != local {
                 a.hero.name()
             } else {
@@ -1168,7 +1160,10 @@ impl<const N: usize> Battlefield<N> {
             };
             if !name.is_empty() {
                 let tag;
-                let name = if N > 2 && i != local {
+                // Compact lanes reserve 56 px per bar. Omit the player
+                // number only when the full status would exceed that width.
+                let crowded = small && width(name, 1.) + width("P1 ", 1.) + 8. > 56.;
+                let name = if N > 2 && i != local && !(crowded && cc.held()) {
                     tag = if small && !cc.held() && self.safe[i] == 0 {
                         format!("P{}", ids[i] + 1)
                     } else {

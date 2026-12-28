@@ -2,7 +2,7 @@
 //! on the simulation clock. Rendering never advances a throw.
 use super::*;
 
-pub(super) const DOWN: [&str; HEROES.len()] = [
+pub(super) const DOWN: [&str; STOCK_HEROES.len()] = [
     "sand-knock",
     "fire-knock",
     "shadow-knock",
@@ -13,8 +13,9 @@ pub(super) const DOWN: [&str; HEROES.len()] = [
     "saya-knock",
     "varek-knock",
     "gh-sink",
+    "wind-knock",
 ];
-const RISE: [&str; HEROES.len()] = [
+const RISE: [&str; STOCK_HEROES.len()] = [
     "sand-getup",
     "fire-getup",
     "shadow-getup",
@@ -25,6 +26,7 @@ const RISE: [&str; HEROES.len()] = [
     "saya-getup",
     "varek-getup",
     "gh-rise",
+    "wind-getup",
 ];
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];
@@ -136,6 +138,7 @@ impl Flight {
         }
         if land >= 0. {
             if land < STEP {
+                a.finish_vault();
                 a.z = 0.;
                 a.vz = 0.;
                 // The kick's landing marker is the end of its travel.
@@ -166,9 +169,20 @@ impl Flight {
         false
     }
 
-    pub fn draw(&self, a: &Arena, tilt: f32) -> Object {
-        let i = a.hero as usize;
+    pub fn draw(&self, a: &Arena, o: &mut Object, tilt: f32) {
         let land = self.landed();
+        if a.hero == Boran {
+            let lift = smooth(sat((self.age - self.hold) / self.duration));
+            let stand = smooth(sat((land - self.rest()) / STAND));
+            let weight = lift * (1. - stand);
+            let front = polar(a.yaw);
+            o.pitch = -1.29 * dot(self.along, front) * weight;
+            o.roll = 0.0001 + 1.29 * dot(self.along, side(front)) * weight;
+            o.alt = a.z * tilt.to_radians().cos();
+            o.flash = (0.73 * (1. - sat(self.age / 0.12))).max(a.hurt * 1.85);
+            return;
+        }
+        let i = a.hero.stock_index();
         let (key, u) = if land >= self.rest() {
             (RISE[i], sat((land - self.rest()) / STAND))
         } else if land >= 0. {
@@ -179,9 +193,8 @@ impl Flight {
             let t = sat((self.age - self.hold) / self.duration);
             (DOWN[i], 0.09 + 0.36 * t)
         };
-        let mut o = a.fx.pose(key, u, a.feet(), a.yaw, a.scale);
+        *o = a.fx.pose(key, u, a.feet(), a.yaw, a.scale);
         o.alt *= tilt.to_radians().cos();
         o.flash = (0.73 * (1. - sat(self.age / 0.12))).max(a.hurt * 1.85);
-        o
     }
 }

@@ -6,29 +6,193 @@
 <title>AFOR — Ancient Fighters of The Realm · Baylel Games</title>
 <meta name="description" content="Play AFOR — Ancient Fighters of The Realm online with friends in Arena and Twin Gates.">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
-<style>
-  html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
-  canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
-  #status:not(:empty) { position: fixed; left: 50%; top: 3%; transform: translateX(-50%); padding: 8px 16px; background: #0d0b14; color: #fff; font: 16px/1.4 system-ui, sans-serif; pointer-events: none; }
-  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; justify-items: center; color: #e9e2d0; font: 16px system-ui, sans-serif; background: #0d0b14; text-align: center; }
-  #load h1 { margin: 0; font: 900 clamp(4rem,10vw,8rem)/1 system-ui, sans-serif; letter-spacing: .04em; color: #ffcd73; }
-  #load p { margin: 0 0 20px; font-size: clamp(1rem, 3vw, 1.5rem); }
-  #what { max-width: min(56ch, 86vw); text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
-  #bar { width: min(80vw, 360px); height: 8px; border: 1px solid #6b5f4a; }
-  #retry { font: inherit; color: #ffd396; background: transparent; padding: 8px 20px; border: 1px solid; cursor: pointer; }
-  #fill { width: 0; height: 100%; background: #e0a84a; }
-</style>
+<link rel="preload" href="./menu/castles.webp" as="image">
+<link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./menu/menu.css?v=solo2">
+<link rel="stylesheet" href="./menu/queue.css?v=solo2">
+<link rel="stylesheet" href="./menu/scores.css?v=score44">
 </head>
 <body>
-<canvas id="game" tabindex="0" aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
-<div id="load"><h1>AFOR</h1><p>Ancient Fighters of The Realm</p><div id="what" role="status">Checking WebGPU</div><div id="bar"><div id="fill"></div></div><button hidden id="retry">Try again</button></div>
+<canvas id="game" tabindex="0" inert aria-label="AFOR — Ancient Fighters of The Realm"></canvas>
+<main id="menu" tabindex="-1" aria-label="AFOR">
+
+<section class="stage modes" aria-label="Choose mode" data-key="modes" hidden>
+  <div class="art"></div>
+  <button class="launch return" data-go="start"><i class="arr"></i>Title</button>
+  <h1 class="between">Choose mode</h1>
+  <button class="launch audio" data-action="audio">Audio<i class="arr"></i></button>
+  <div class="maps">
+    <div class="map arena" role="group" aria-label="Arena">
+      <button data-path="online">
+        <span class="landscape"><strong>Arena</strong><span>1v1</span></span>
+        <span class="path">Find match</span>
+      </button>
+      <button data-path="solo" class="path">Practice</button>
+    </div>
+    <div class="map siege" role="group" aria-label="Twin Gates">
+      <button data-path="online">
+        <span class="landscape"><strong>Twin Gates</strong><span>2v2 <i class="sigil"></i> 3v3</span></span>
+        <span class="path">Find match</span>
+      </button>
+      <button data-path="solo" class="path">Solo vs bots</button>
+    </div>
+  </div>
+  <button class="launch join" id="party-menu"><i class="sigil"></i>Party &amp; profile</button>
+</section>
+<section class="stage hall" aria-label="Fighter selection" data-key="hall" hidden>
+  <div class="art"></div>
+  <div class="roster-tabs" role="tablist" aria-label="Fighter information">
+    <button role="tab" id="fighters-tab" aria-selected="true" aria-controls="fighters-panel">Fighters</button>
+    <button role="tab" id="abilities-tab" aria-selected="false" aria-controls="abilities-panel" tabindex="-1">Abilities</button>
+    <kbd aria-hidden="true">Tab</kbd>
+  </div>
+  <div class="tools">
+    <button id="mode" title="Choose mode">Arena</button>
+    <button id="more" aria-haspopup="dialog"><i class="bars"></i> Menu</button>
+    <button id="bot" hidden title="Change opponent (Y)"></button>
+  </div>
+  <div id="fighters-panel" role="tabpanel" aria-labelledby="fighters-tab">
+    <div class="crest"><div class="wordmark" role="img" aria-label="AFOR"></div><span>Choose your fighter</span></div>
+    <div class="stone" aria-hidden="true">
+      <div class="column"></div><div class="aura"></div><div class="star"></div><div class="spirit"></div><div class="actor"></div>
+    </div>
+    <div class="statues"></div>
+    <div class="identity" aria-live="polite">
+      <div class="between hero"></div>
+      <div class="profile"><span class="element"></span><i class="sigil"></i><span class="hp"></span></div>
+    </div>
+  </div>
+  <div id="abilities-panel" role="tabpanel" aria-labelledby="abilities-tab" hidden>
+    <h2 class="guide-hero" aria-live="polite"></h2>
+    <div class="guide" tabindex="0" role="region" aria-label="Attacks and abilities"></div>
+  </div>
+  <div class="faces" role="group" aria-label="Fighters"></div>
+  <div class="bot-sizes" role="group" aria-label="Solo Twin Gates" hidden>
+    <button type="button" data-action="play" title="Play against one bot">1v1 bot<i class="arr"></i></button>
+    <button type="button" data-action="team2" title="One bot ally and two bot rivals">2v2 bots<i class="arr"></i></button>
+    <button type="button" class="team" data-action="team" title="Two bot allies and three bot rivals">3v3 bots<i class="arr"></i></button>
+  </div>
+  <button type="button" class="launch return" data-go="modes"><i class="arr"></i>Modes</button>
+  <button type="button" class="launch forward"><span>Practice</span><i class="arr"></i></button>
+</section>
+<section class="stage start" aria-label="Title screen" data-key="start">
+  <div class="art"><div class="torches" aria-hidden="true"></div></div>
+  <div class="mast">
+    <div class="wordmark" role="img" aria-label="AFOR"></div>
+    <div class="sub">Ancient Fighters of the Realm</div>
+    <div class="between"><i class="sigil"></i></div>
+  </div>
+  <div id="load">
+    <div id="what" role="status">Checking WebGPU</div>
+    <div id="bar" role="progressbar" aria-label="Game download"><div id="fill"></div></div>
+    <button hidden id="retry">Try again</button>
+  </div>
+  <button type="button" class="launch" hidden data-go="modes"><i class="sigil"></i>Start Game<i class="sigil"></i></button>
+  <div class="brand studio">A game by<div><img src="./menu/baylel.webp" alt="Baylel Games"></div></div>
+  <div class="brand engine">Powered by<div><img class="susuki" src="./menu/susuki.svg" alt="Susuki"></div></div>
+</section>
+<template id="ability">
+  <article class="skill">
+    <img alt="" width="480" height="270">
+    <div>
+      <h3><kbd class="binding"></kbd><span class="name"></span></h3>
+      <p class="desc"></p>
+    </div>
+  </article>
+</template>
+  <dialog id="options" aria-label="Game menu">
+    <button id="close" aria-label="Close menu">×</button>
+    <div class="between">AFOR</div>
+    <button id="switch"><span>Modes</span><span id="map"></span></button>
+    <button id="party-options">Party &amp; profile</button>
+    <button data-action="trailer">Trailer <kbd>F10</kbd></button>
+    <button data-action="audio">Audio settings <i class="arr"></i></button>
+  </dialog>
+</main>
+<dialog id="quick" aria-labelledby="queue-title">
+  <header><span>AFOR &nbsp; / &nbsp; Online</span><button id="q-close" aria-label="Close matchmaking">×</button></header>
+  <h2 id="queue-title">Find a match</h2>
+  <div id="q-setup">
+    <div id="q-identity">
+      <div><b>Baylel ID</b><span id="q-who"></span></div>
+      <button id="q-signin" aria-describedby="q-who" disabled>Sign in with Discord</button>
+      <button id="q-cancel-login" hidden>Cancel sign-in</button>
+      <button id="q-review" hidden>Link guest progress</button>
+      <button id="q-signout" hidden>Sign out</button>
+    </div>
+    <div class="q-profile">
+      <label>Player name<input id="q-name" minlength="2" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+      <label>Fighter<select id="q-hero"></select></label>
+      <strong id="q-level">Lv 1</strong>
+      <button id="q-save" aria-label="Save profile">Save</button>
+    </div>
+    <div class="q-modes" role="group" aria-label="Match type">
+      <button data-queue="arena">Arena <b>1v1</b></button>
+      <button data-queue="gates2">Twin Gates <b>2v2</b></button>
+      <button data-queue="gates3">Twin Gates <b>3v3</b></button>
+    </div>
+    <div id="q-party">
+      <button id="q-create">Create party</button><input id="q-code" maxlength="10" aria-label="Party code" placeholder="Party code" autocomplete="off" spellcheck="false"><button id="q-join">Join</button>
+    </div>
+  </div>
+  <div id="q-group" hidden>
+    <button id="q-copy" title="Copy party code"></button><button id="q-leave">Leave party</button>
+  </div>
+  <div id="q-members"></div>
+  <p id="q-hint"></p>
+  <p id="q-status" role="status"></p>
+  <button id="q-action">Find match</button>
+  <button id="q-solo" hidden></button>
+</dialog>
+<dialog id="q-transfer" aria-labelledby="q-transfer-title">
+  <h2 id="q-transfer-title">Link guest progress?</h2>
+  <div>Guest on this browser<strong id="q-source"></strong></div>
+  <div>Baylel ID via Discord<strong id="q-target"></strong></div>
+  <p id="q-result"></p>
+  <footer>
+    <button id="q-later" autofocus>Keep separate</button>
+    <button id="q-confirm">Link progress</button>
+  </footer>
+</dialog>
+<button id="q-toggle" hidden aria-controls="scores" aria-expanded="false" title="Hold Tab or click to pin the scoreboard">
+  <kbd>Tab</kbd> Scores
+</button>
+<section id="scores" hidden aria-label="Scoreboard"></section>
+<section id="q-overlay" hidden aria-label="Match roster">
+  <div id="q-panel">
+    <h2 id="q-title"></h2>
+    <div id="q-roster"></div>
+    <p id="q-message" role="status"></p>
+    <button id="q-return">Cancel</button>
+  </div>
+</section>
 <div id="status" role="status"></div>
 <script type="module">
+  import { menu } from "./menu/menu.js?v=solo2";
+  window.aforMenu = menu;
   const load = document.getElementById("load"), what = document.getElementById("what");
   const canvas = document.getElementById("game");
+  // Right drag aims charged abilities. Keep the native menu off the court.
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
   const retry = document.getElementById("retry");
   retry.onclick = () => location.reload();
-  const fail = (text) => { load.style.display = "grid"; document.getElementById("bar").style.display = "none"; what.textContent = text; retry.hidden = false; };
+  const bar = document.getElementById("bar");
+  const fail = (text) => {
+    menu.failed();
+    bar.hidden = true;
+    what.textContent = text;
+    retry.hidden = false;
+    retry.focus();
+  };
+  // Susuki reports adapter and pipeline errors on the status element before
+  // the first frame. Invite notifications after startup are transient.
+  const status = document.getElementById("status");
+  new MutationObserver(() => {
+    if (!load.hidden && status.textContent) {
+      fail(status.textContent);
+      status.textContent = "";
+    }
+  }).observe(status, { childList: true });
   // Keep the browser from opening Help, search or caret browsing during play.
   canvas.addEventListener("keydown", event => {
     if (!event.metaKey && !event.altKey && !event.ctrlKey && /^(F[1-9]|F10|Tab|Space)$/.test(event.code)) event.preventDefault();
@@ -38,7 +202,16 @@
     if (event.button === 1) event.preventDefault();
   });
   // Never interpret marketing query parameters as Susuki command-line flags.
-  if (location.search) history.replaceState(null, "", location.pathname + location.hash);
+  if (location.search) {
+    const options = new URLSearchParams(location.search);
+    const flags = [];
+    const scene = options.get("scene");
+    if (["wind-dancer", "wind-duel", "liora", "liora-bot", "liora-gates", "siege-3v3-liora"].includes(scene)) {
+      flags.push("scene=" + scene);
+    }
+    if (options.has("mute")) flags.push("mute");
+    history.replaceState(null, "", location.pathname + (flags.length ? "?" + flags.join("&") : "") + location.hash);
+  }
 
   // Having WebGPU is not enough: the browser must also offer a graphics card for it.
   async function gpuProblem() {
@@ -49,9 +222,9 @@
   }
 
   // The parts are listed by the build. Each is fetched with one shared progress bar.
-  async function download(parts, total) {
+  async function download(parts, total, offset, combined) {
     const bytes = new Uint8Array(total);
-    let at = 0;
+    let at = 0, previous = -1;
     for (const part of parts) {
       const response = await fetch(part);
       if (!response.ok) throw new Error("could not download the game (" + response.status + ")");
@@ -61,9 +234,13 @@
         if (done) break;
         bytes.set(value, at);
         at += value.length;
-        const progress = Math.floor(at / total * 100) + "%";
-        document.getElementById("fill").style.width = progress;
-        what.textContent = "Loading game · " + progress;
+        const percent = Math.floor((at + offset) / combined * 100);
+        if (percent !== previous) {
+          previous = percent;
+          bar.setAttribute("aria-valuenow", percent);
+          document.getElementById("fill").style.width = percent + "%";
+          what.textContent = "Loading game · " + percent + "%";
+        }
       }
     }
     if (at !== total) throw new Error("the download is incomplete");
@@ -79,9 +256,12 @@
       const response = await fetch("./pkg/parts.json", { cache: "no-cache" });
       if (!response.ok) throw new Error("Could not load the game manifest.");
       const list = await response.json();
-      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size);
+      menu.warmup();
+      const total = list.size + list.art.size;
+      const bytes = await download(list.parts.map((p) => "./pkg/" + p), list.size, 0, total);
+      const pack = await download(list.art.parts.map((p) => "./pkg/" + p), list.art.size, list.size, total);
       what.textContent = "Starting";
-      const { default: init } = await import("./pkg/field.js?v=" + list.version);
+      const { default: init, start_arena } = await import("./pkg/field.js?v=" + list.parts[0]);
       // A Rust panic in a task reaches the page only as an error event.
       const onError = (e) => {
         const text = String(e.reason ?? e.error ?? e.message ?? "");
@@ -89,15 +269,15 @@
       };
       addEventListener("error", onError);
       addEventListener("unhandledrejection", onError);
-      addEventListener("click", () => canvas.focus());
+      canvas.addEventListener("pointerdown", () => canvas.focus({preventScroll:true}));
       try {
         await init({ module_or_path: bytes });
+        start_arena(pack);
       } catch (e) {
         // the window library leaves its start by throwing on purpose; anything else is a real error
         if (!String(e).includes("Using exceptions for control flow")) throw e;
       }
-      load.style.display = "none";
-      canvas.focus();
+      // The menu becomes interactive on the first game frame, after GPU setup.
     } catch (e) {
       fail(String(e.message || e));
     }
