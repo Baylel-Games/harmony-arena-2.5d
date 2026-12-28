@@ -44,7 +44,7 @@ fn varek_vault_boosts_once_on_frame_eight_without_damage_or_pursuit_cost() {
         assert_eq!(actor.a.uses[SHIFT], 0);
         assert_eq!(actor.a.charges[SHIFT], Some(2));
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
-        play(&mut d, &mut b, 0, Command::default(), 60);
+        play(&mut d, &mut b, 0, Command::default(), 90);
         assert_eq!(d.players[0].roster.a.z, 0.);
         assert!(!d.players[0].roster.a.jump_used);
         play(&mut d, &mut b, 0, at(JUMP, enemy), 1);
@@ -54,73 +54,121 @@ fn varek_vault_boosts_once_on_frame_eight_without_damage_or_pursuit_cost() {
 }
 
 #[test]
-fn varek_vault_uses_the_front_corridor_or_the_ground_under_his_feet() {
-    for (delta, hit) in [
-        ([150., 0.], true),
-        ([151., 0.], false),
-        ([95., 52.], true),
-        ([95., -53.], false),
-        ([-51., 0.], true),
-        ([-53., 0.], false),
-    ] {
-        let (mut d, mut b) = game([Varek, Scorch], false, [O, delta]);
-        let aim = add(HOME, [240., 0.]);
-        play(&mut d, &mut b, 0, at(JUMP, aim), 24);
-        play(&mut d, &mut b, 0, at(JUMP, aim), 15);
+fn varek_vault_strikes_underfoot_and_rises_two_and_a_half_times_as_high() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Scorch], siege, [[-200., 0.], [200., 0.]]);
+        let [start, enemy] = d.players.each_ref().map(|p| p.position);
+        play(&mut d, &mut b, 0, at(JUMP, enemy), 20);
+        play(&mut d, &mut b, 0, at(JUMP, enemy), 8);
         let actor = &d.players[0].roster;
-        assert_eq!(actor.a.vz > 0., hit, "target at {delta:?}");
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
-    }
-}
-
-#[test]
-fn varek_vault_does_not_get_a_boost_from_empty_ground_or_through_a_wall() {
-    for wall in [false, true] {
-        let at_enemy = if wall { [130., 0.] } else { [308., 0.] };
-        let (mut d, mut b) = game([Varek, Scorch], false, [O, at_enemy]);
-        let enemy = d.players[1].position;
-        play(&mut d, &mut b, 0, at(JUMP, enemy), 24);
-        if wall {
-            let a = &mut d.players[0].roster.a;
-            let mut colliders = a.walls.colliders.clone();
-            colliders.push(Collider::new(
-                Solid::Round(21.),
-                add(HOME, [68., 0.]),
-                0.,
-                1.,
-                HEIGHT,
-                42,
-            ));
-            a.walls = World::new(colliders);
+        let c = actor.varek.cast.unwrap();
+        assert_eq!(c.goal, start);
+        assert!(c.hit && actor.a.vz > 500.);
+        let takeoff = actor.a.z - STEP * (actor.a.vz + 0.5 * G * STEP);
+        let mut apex = takeoff;
+        for _ in 0..55 {
+            play(&mut d, &mut b, 0, Command::default(), 1);
+            apex = apex.max(d.players[0].roster.a.z);
         }
-        let mut plain = d.clone();
-        play(&mut plain, &mut b, 0, Command::default(), 15);
-        play(&mut d, &mut b, 0, at(JUMP, enemy), 15);
-        let actor = &d.players[0].roster;
-        assert!(actor.a.z <= plain.players[0].roster.a.z + 0.02);
-        assert!(actor.a.vz < 0.);
-        assert!(actor.varek.cast.is_none_or(|c| !c.hit));
+        let old_rise = 340. * 340. / (2. * G);
+        assert!(((apex - takeoff) / old_rise - 2.5).abs() < 0.001);
+        assert_eq!(d.players[0].position, start);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     }
 }
 
 #[test]
-fn varek_vault_checks_the_live_target_on_contact_and_spends_even_a_missed_attempt() {
-    let (mut d, mut b) = game([Varek, Scorch], false, [[-110., 0.], O]);
-    let start = d.players[0].position;
-    play(&mut d, &mut b, 0, at(JUMP, HOME), 6);
-    play(&mut d, &mut b, 0, at(JUMP, HOME), 7);
-    d.stage([start, add(HOME, [0., 95.])]);
-    play(&mut d, &mut b, 0, Command::default(), 1);
-    assert!(!d.players[0].roster.varek.cast.unwrap().hit);
-    d.stage([start, HOME]);
-    play(&mut d, &mut b, 0, Command::default(), 18);
-    assert!(d.players[0].roster.a.jump_used);
-    play(&mut d, &mut b, 0, at(JUMP, HOME), 9);
+fn varek_vault_tracks_the_moving_feet_even_when_the_aim_is_blocked() {
+    let (mut d, mut b) = game([Varek, Scorch], false, [O, [130., 0.]]);
+    let [start, enemy] = d.players.each_ref().map(|p| p.position);
+    play(&mut d, &mut b, 0, at(JUMP, enemy), 20);
+    let a = &mut d.players[0].roster.a;
+    let mut colliders = a.walls.colliders.clone();
+    colliders.push(Collider::new(
+        Solid::Round(21.),
+        add(start, [68., 0.]),
+        0.,
+        1.,
+        HEIGHT,
+        42,
+    ));
+    a.walls = World::new(colliders);
+    let mut keys = Keys::default();
+    keys.hero.jump = true;
+    keys.mv = [0., 1.];
+    play(&mut d, &mut b, 0, Command::free_point(&keys, enemy), 8);
     let actor = &d.players[0].roster;
-    assert!(actor.a.z > 0. && actor.a.vz < 0.);
-    assert_eq!(actor.a.uses[JUMP], 2);
+    assert!(dist(start, actor.a.p) > 1.);
+    assert_eq!(actor.varek.cast.unwrap().goal, actor.a.p);
+    assert!(actor.a.vz > 500.);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
+}
+
+#[test]
+fn varek_vault_commits_even_on_a_late_press_and_cannot_chain_a_third_jump() {
+    let (mut d, mut b) = game([Varek, Scorch], false, [[-110., 0.], O]);
+    play(&mut d, &mut b, 0, at(JUMP, HOME), 46);
+    assert!(d.players[0].roster.a.z > 0.);
+    play(&mut d, &mut b, 0, at(JUMP, HOME), 15);
+    assert!(d.players[0].roster.a.vz > 0.);
+    play(&mut d, &mut b, 0, at(JUMP, HOME), 12);
+    let actor = &d.players[0].roster;
+    assert!(actor.a.jump_used && actor.a.z > 0.);
+    assert_eq!(actor.a.uses[JUMP], 2);
+}
+
+#[test]
+fn varek_can_attack_spin_cast_judgment_stake_and_ring_the_bell_in_flight() {
+    for siege in [false, true] {
+        for (slot, frames, damage) in [
+            (L, 25, 15.),
+            (B, 15, 6.6125),
+            (Q, 29, 40.),
+            (C, 22, 34.),
+            (R, 30, 20.),
+        ] {
+            let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], O]);
+            let target = d.players[1].position;
+            play(&mut d, &mut b, 0, at(JUMP, target), 20);
+            play(&mut d, &mut b, 0, at(JUMP, target), 23);
+            assert!(d.players[0].roster.a.z > 150.);
+            play(&mut d, &mut b, 0, at(slot, target), 1);
+            assert_eq!(d.players[0].roster.a.uses[slot], 1, "slot {slot}");
+            assert!(d.players[0].roster.a.z > 150.);
+            play(&mut d, &mut b, 0, Command::default(), frames - 1);
+            let a = &d.players[0].roster.a;
+            assert!(
+                (d.players[1].roster.a.hp - Scorch.hp() + damage).abs() < 0.001,
+                "slot {slot}"
+            );
+            if slot == C {
+                assert_eq!(a.z, 0.);
+                assert_eq!(a.shield, 30.);
+                play(&mut d, &mut b, 0, Command::default(), 46);
+                assert_eq!(d.players[0].roster.a.z, 0.);
+            } else {
+                assert!(a.z > 200.);
+            }
+        }
+    }
+}
+
+#[test]
+fn varek_can_finish_a_held_three_hit_combo_before_touchdown() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Scorch], siege, [[-225., 0.], O]);
+        let target = d.players[1].position;
+        play(&mut d, &mut b, 0, at(JUMP, target), 20);
+        play(&mut d, &mut b, 0, at(JUMP, target), 11);
+        let mut keys = Keys::default();
+        keys.hero.attack_held = true;
+        let attack = Command::free_point(&keys, target);
+        play(&mut d, &mut b, 0, attack, 80);
+        let actor = &d.players[0].roster;
+        assert!(actor.a.z > 0.);
+        assert_eq!(actor.a.uses[L], 3);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 56.);
+    }
 }
 
 #[test]
@@ -147,9 +195,6 @@ fn varek_airborne_movement_returns_as_soon_as_pursuit_toss_or_cut_recovers() {
                 gate - 1,
             );
         } else if kind == varek::Move::Cut {
-            // A normal Vault lands just before the cut ends. Give the
-            // fixture more altitude to isolate recovery from landing.
-            d.players[0].roster.a.z += 70.;
             play(&mut d, &mut b, 0, at(E, HOME), 22);
             play(&mut d, &mut b, 0, at(L, HOME), gate - 1 - 22);
         } else {
@@ -182,7 +227,7 @@ fn varek_vault_can_chain_into_pursuit_or_place_and_cut_water_while_airborne() {
         play(&mut dash, &mut b, 0, at(SHIFT, add(start, [-240., 0.])), 17);
         let actor = &dash.players[0].roster;
         assert!(actor.a.z > 0.);
-        assert!((dist(start, actor.a.p) - 210.).abs() < 0.05);
+        assert!((dist(start, actor.a.p) - 262.5).abs() < 0.05);
         assert_eq!(actor.a.charges[SHIFT], Some(1));
         assert_eq!(actor.a.uses[JUMP], 2);
 
@@ -198,11 +243,11 @@ fn varek_vault_can_chain_into_pursuit_or_place_and_cut_water_while_airborne() {
         assert!(cut.players[0].roster.a.z > 0.);
         assert!(cut.players[0].roster.varek.water.unwrap().cut);
         play(&mut cut, &mut b, 0, Command::default(), 76);
-        assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 30.);
+        assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 36.);
         assert_eq!(cut.control(1).slow, 0.);
         assert_eq!(cut.players[0].roster.a.uses[L], 1);
         play(&mut d, &mut b, 0, Command::default(), 44);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 8.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 9.);
         assert_eq!(d.control(1).slow, 0.4);
     }
 }

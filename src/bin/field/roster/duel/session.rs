@@ -3308,7 +3308,7 @@ mod menu_tests {
 
     #[test]
     fn forest_root_is_visible_above_the_victim_from_both_seats() {
-        check_control_badge(Elder, R, 30, "ROOTED", 60);
+        check_control_badge(Elder, R, 30, "ROOTED", 80);
     }
 
     fn check_control_badge(hero: Hero, slot: usize, windup: usize, text: &str, duration: usize) {

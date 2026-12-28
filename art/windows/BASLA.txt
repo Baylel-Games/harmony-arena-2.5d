@@ -136,8 +136,10 @@ Yeniden doğmayı beklerken de seçebilirsin. Menü açıkken çevrim içi
 maç devam eder. Bot maçı ve antrenman duraklar.
 
 1  Kumbaba    Çift Boşluk ile yüksel. Havadayken sol tıkla altı kılıç
-              gönder. C ilk rakip kahramanda durur. Q daha geniş
-              vurur. E kopyası öndeki kahramana doğru kıvrılır.
+              gönder. Tam Momentum ilk isabetli kılıç darbesini ikiye katlar.
+              C tüm alanda 24 hasar verir ve ilk rakip kahramanda durur.
+              Q 28 hasar verir, 8 saniyede dolar. E kopyası ilk rakip
+              kahramana 20 hasar verir.
               R ile beş kez vur. Bekleme süresi 25 saniye.
 2  Scorch     E ile lav dalgası, R ile alev yumruğu gönder.
 3  Abar’aku   Boşluğa doğru nişan alıp sağ tıkla patlat.
@@ -156,7 +158,7 @@ maç devam eder. Bot maçı ve antrenman duraklar.
               Q ile 65’er canlı iki küçük Treant çağır. 550 birim içinde
               nişan aldığın hedefe saldırırlar. Uzaklaşınca koridoru iterler.
               C ile bitki dik, R ile orman çağır. Orman oluştuğunda içindeki
-              düşman kahramanlar 1 saniye köklenir. E ile sarmaşığı
+              düşman kahramanlar 1,33 saniye köklenir. E ile sarmaşığı
               farenle yönlendir. Bir kahraman yakalarsan isabet noktasına
               gitmek için 1,5 saniye içinde tekrar E’ye bas.
 8  Saya       Q ile yüksel. Havada sol tıkla farklı rakiplerden sek.
@@ -186,21 +188,22 @@ maç devam eder. Bot maçı ve antrenman duraklar.
               Yeni isabet kalkanı 30 puana yeniler. Puanlar birikmez.
               Q ile hedefe kutsal haç indir.
               Yerde veya havada E ile üç şişe fırlat. Orta şişe imlecin
-              olduğu noktaya, en fazla 405,6 birim uzağa düşer. Yerdeki
-              kutsal su rakibi yavaşlatır.
+              olduğu noktaya, en fazla 486,72 birim uzağa düşer. Yerdeki
+              kutsal su 3 saniye boyunca rakibi %40 yavaşlatır ve
+              toplam 45 hasar verir.
               Şişeler havadayken LMB SHATTER yazısını görür görmez
-              yeniden sol tıkla. Alev dalgası 30 hasar verir.
+              yeniden sol tıkla. Alev dalgası 36 hasar verir.
               R ile Kıyamet Çanı’nı çal. İlk çan önündeki 480 birimlik
               yarım dairede 20 hasar verir ve düşmanları işaretler.
               İkinci çanda işaretler yere sabitlenir. 0,35 saniye sonra
               her işarete kutsal ışık iner ve 55 hasar verir. Çakışan
               alanlar aynı rakibe bir kez vurur. Bekleme süresi 35 saniye.
-              Shift ile yerde veya havada 210 birim atıl. WASD ile yön ver.
+              Shift ile yerde veya havada 262,5 birim atıl. WASD ile yön ver.
               Tuşa basmıyorsan nişan aldığın yöne gidersin. İki hakkın
               var. Her 4,5 saniyede bir hak dolar. Kırbaç serisi korunur.
-              Boşluk ile zıpla. Havada tekrar basıp kırbacını aşağı savur.
-              Rakibe isabet edersen üzerinden yükselirsin. Yere inene
-              kadar bunu bir kez yapabilirsin.
+              Boşluk ile zıpla. Havada tekrar basınca kırbacını yere
+              vurup dikey sıçrarsın. İkinci sıçrama hedef gerektirmez.
+              Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin.
 
 N  Ghoul      Sağ tıkla Frostbone’u çağır. C ile hedefini işaretle.
               Q rakipleri sabitler. E ile on Voidbone çağırırsın.

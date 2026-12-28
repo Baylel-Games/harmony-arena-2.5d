@@ -1015,7 +1015,8 @@ impl Fight {
                             let end = offset(p, axis, varek::STAKE_REACH);
                             let landing = offset(p, axis, varek::PURSUIT_REACH);
                             let rival = kind == Focus::Rival;
-                            let close = rival && d <= varek::VAULT_REACH;
+                            // Prefer a vertical escape when a rival closes to melee.
+                            let close = rival && d <= 150.;
                             let vault = close
                                 && !f.roster.varek.mobility_blocked
                                 && has(JUMP)
@@ -1024,7 +1025,7 @@ impl Fight {
                                 && a.ready(JUMP)
                                 && !danger
                                 && !screened;
-                            let water = !danger && d <= 476. && has(E) && a.ready(E);
+                            let water = !danger && d <= varek::WATER_REACH && has(E) && a.ready(E);
                             let pursue = rival
                                 && !in_reach
                                 && !low
@@ -1092,7 +1093,7 @@ impl Fight {
                             } else if water {
                                 keys.primary = false;
                                 keys.hero.attack_held = false;
-                                // Occasionally jump off an opponent in melee. Never
+                                // Occasionally vault during melee. Never
                                 // interrupt an ongoing lash or wait for a jump to land.
                                 keys.hero.jump = vault
                                     && f.roster.varek.cast.is_none()
@@ -1673,7 +1674,10 @@ fn varek_bot_cuts_against_a_rival_and_leaves_a_pool_over_a_formation() {
         (Focus::Soldier, 226., false),
         (Focus::Soldier, 338., false),
         (Focus::Soldier, 442., false),
-        (Focus::Soldier, 475., true),
+        (Focus::Soldier, 475., false),
+        (Focus::Rival, 475., true),
+        (Focus::Rival, 486., false),
+        (Focus::Soldier, 486., false),
     ] {
         let (mut d, mut boards) = Duel::new(art, [Varek, Scorch]).unwrap();
         let p = add(HOME, [-range * 0.5, 0.]);

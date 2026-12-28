@@ -247,6 +247,11 @@ fn varek_cut_intersects_all_glasses_on_near_far_and_airborne_tosses() {
                 if n > 20 {
                     let c = f.roster.varek.cast.unwrap();
                     assert_eq!(c.kind, Vault);
+                    if n == 28 {
+                        let head = f.roster.a.whip.as_ref().unwrap().head();
+                        assert!(dist(xy(head), f.roster.a.p) < 0.05);
+                        assert!((head[2] - 10.65).abs() < 0.05);
+                    }
                     assert!(
                         distance(f.roster.a.whip.as_ref().unwrap().head(), vault_tip(&c, c.f))
                             < 0.05

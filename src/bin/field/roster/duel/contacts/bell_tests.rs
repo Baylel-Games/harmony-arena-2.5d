@@ -144,12 +144,23 @@ fn varek_bell_hits_new_arrivals_and_checks_cover_from_the_locked_seal() {
 }
 
 #[test]
-fn varek_bell_is_grounded_and_allows_movement_stake_whipnado_or_pursuit_from_frame_40() {
+fn varek_bell_works_midair_and_allows_movement_stake_whipnado_or_pursuit_from_frame_40() {
     let (mut d, mut b) = game([Varek, Scorch], false, [[-246., 0.], O]);
     let mut airborne = d.clone();
     play(&mut airborne, &mut b, 0, at(JUMP, HOME), 4);
-    play(&mut airborne, &mut b, 0, at(R, HOME), 58);
-    assert_eq!(airborne.players[0].roster.a.uses[R], 0);
+    play(&mut airborne, &mut b, 0, at(R, HOME), 30);
+    assert_eq!(airborne.players[0].roster.a.uses[R], 1);
+    assert!(airborne.players[0].roster.a.z > 0.);
+    assert_eq!(airborne.players[1].roster.a.hp, Scorch.hp() - 20.);
+    play(
+        &mut airborne,
+        &mut b,
+        0,
+        Command::default(),
+        STRIKE_FRAME - 30,
+    );
+    assert_eq!(airborne.players[0].roster.a.z, 0.);
+    assert_eq!(airborne.players[1].roster.a.hp, Scorch.hp() - 75.);
     play(&mut d, &mut b, 0, at(R, HOME), 39);
     let mut keys = Keys::default();
     keys.mv = [0., 1.];

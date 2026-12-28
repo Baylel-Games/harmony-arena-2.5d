@@ -55,6 +55,32 @@ pub(super) fn play<const N: usize>(
 }
 
 #[test]
+fn sand_eruption_deals_28_once_per_target_on_both_maps() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Kumbaba, Saya], siege, [[-150., 0.], O]);
+        let target = d.players[1].position;
+        play(&mut d, &mut b, 0, at(Q, target), 120);
+        assert_eq!(d.players[1].roster.a.hp, Saya.hp() - 28., "siege={siege}");
+    }
+}
+
+#[test]
+fn sandwhirl_hits_center_and_outer_edge_equally_and_mirage_hits_once() {
+    for siege in [false, true] {
+        for (slot, offset, damage) in [(C, 0., 24.), (C, 63., 24.), (C, 68., 0.), (E, 0., 20.)] {
+            let (mut d, mut b) = game([Kumbaba, Saya], siege, [[-150., 0.], [0., offset]]);
+            let aim = add(d.players[0].position, [200., 0.]);
+            play(&mut d, &mut b, 0, at(slot, aim), 120);
+            assert_eq!(
+                d.players[1].roster.a.hp,
+                Saya.hp() - damage,
+                "siege={siege} slot={slot} offset={offset}"
+            );
+        }
+    }
+}
+
+#[test]
 fn twin_pulse_afterglow_never_hits_a_guard_or_shield_twice() {
     for siege in [false, true] {
         let (mut d, mut b) = game([StarBoy, Saya], siege, [[-205., 0.], O]);

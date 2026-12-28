@@ -268,8 +268,16 @@ fn passing_on_the_vine_releases_the_target_and_leaves_a_replayable_ground_mark()
     }
 }
 
+// All five blooms have spawned 0.8 s after release. Isolate the forest's
+// own root, slow and air snare from the blooms' bites and the Treant's slam.
+fn clear_forest_summons(d: &mut Contest<2>) {
+    for slot in 2..elder::SAPLING {
+        d.players[0].roster.grove.hurt_pet(slot, 1000.);
+    }
+}
+
 #[test]
-fn forest_roots_at_release_for_one_second_but_allows_attacks() {
+fn forest_roots_for_1330_ms_at_release_but_allows_attacks() {
     let (mut d, mut b) = game([Elder, Abaraku], false, [[-144., 0.], [144., 0.]]);
     let [caster, victim] = d.players.each_ref().map(|p| p.position);
     // Keep the new Treant out of the return beam's path.
@@ -277,7 +285,7 @@ fn forest_roots_at_release_for_one_second_but_allows_attacks() {
     d.substep(&mut b, true);
     assert!(!d.control(1).held());
     d.substep(&mut b, true); // 60th physics tick, exactly 0.50 seconds.
-    assert_eq!(d.control(1).net, 1.);
+    assert_eq!(d.control(1).net, 1.33);
     assert_eq!(d.control(1).stun, 0.);
     assert_eq!(d.players[1].roster.a.hp, Abaraku.hp());
 
@@ -288,11 +296,15 @@ fn forest_roots_at_release_for_one_second_but_allows_attacks() {
     assert!(d.players[0].roster.a.hp < Elder.hp());
     let mut run = at(JUMP, caster);
     run.mv = attack.mv;
-    play(&mut d, &mut b, 1, run, 58);
+    play(&mut d, &mut b, 1, run, 47);
+    clear_forest_summons(&mut d);
+    play(&mut d, &mut b, 1, run.hold(), 31);
     assert_eq!(d.players[1].roster.a.uses[JUMP], 0);
     assert_eq!(d.players[1].position, victim);
-    assert!((d.control(1).net - 2. * STEP).abs() < 0.00001);
-    play(&mut d, &mut b, 1, run.hold(), 1);
+    // At 120 Hz, 1.33 s expires between physics ticks 159 and 160.
+    d.substep(&mut b, true);
+    assert!((d.control(1).net - (1.33 - 159. * STEP)).abs() < 0.00001);
+    d.substep(&mut b, true);
     assert_eq!(d.control(1).net, 0.);
     assert_eq!(d.control(1).slow, 0.2);
     play(&mut d, &mut b, 1, run.hold(), 3);
@@ -331,7 +343,7 @@ fn forest_roots_all_three_enemy_heroes_but_neither_ally_in_twin_gates() {
     play(&mut d, &mut b, 0, at(R, siege::at(0., -siege::ROAD)), 30);
     for seat in 0..6 {
         let cc = d.control(seat);
-        assert_eq!(cc.net, if seat % 2 == 1 { 1. } else { 0. }, "seat {seat}");
+        assert_eq!(cc.net, if seat % 2 == 1 { 1.33 } else { 0. }, "seat {seat}");
         assert_eq!(cc.stun, 0.);
     }
 }
@@ -340,7 +352,9 @@ fn forest_roots_all_three_enemy_heroes_but_neither_ally_in_twin_gates() {
 fn forest_only_grounds_a_jumping_hero_after_the_warning() {
     let (mut d, mut b) = game([Elder, StarBoy], false, [[-154., 0.], [131., 0.]]);
     let [me, them] = d.players.each_ref().map(|p| p.position);
-    play(&mut d, &mut b, 0, at(R, me), 90);
+    play(&mut d, &mut b, 0, at(R, me), 30 + 48);
+    clear_forest_summons(&mut d);
+    play(&mut d, &mut b, 0, Command::default(), 32);
     assert_eq!(d.control(1).net, 0.);
     assert_eq!(d.players[1].roster.a.hp, StarBoy.hp());
     assert!(d.control(1).slow >= 0.19);
@@ -791,7 +805,7 @@ fn forest_boundary_includes_the_extra_ten_percent_without_extending_beyond_it() 
     let center = d.players[0].position;
     assert_eq!(dist(center, d.players[1].position), 369.6);
     play(&mut d, &mut b, 0, at(R, center), 30);
-    assert_eq!(d.control(1).net, 1.);
+    assert_eq!(d.control(1).net, 1.33);
     assert_eq!(d.control(2).net, 0.);
     play(&mut d, &mut b, 0, Command::default(), 6);
     assert_eq!(d.control(1).slow, 0.2);

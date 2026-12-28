@@ -182,7 +182,7 @@ fn varek_strafes_through_a_released_lash_but_cannot_walk_through_cover() {
 #[test]
 fn varek_water_centres_on_the_cursor_from_underfoot_to_maximum_in_both_maps() {
     for siege in [false, true] {
-        for offset_to_cursor in [O, [2., 0.], [75., 100.], [405., 0.], [406., 0.], [520., 0.]] {
+        for offset_to_cursor in [O, [2., 0.], [75., 100.], [486., 0.], [487., 0.], [520., 0.]] {
             let (mut d, mut b) = game([Varek, Scorch], siege, [[-190., 0.], [260., 0.]]);
             let start = d.players[0].position;
             let mut keys = Keys::default();
@@ -192,8 +192,8 @@ fn varek_water_centres_on_the_cursor_from_underfoot_to_maximum_in_both_maps() {
             let command = Command::from_keys(&keys, 0., Some([0., -1.]), Some(cursor), false);
             play(&mut d, &mut b, 0, command, 1);
             let w = d.players[0].roster.varek.water.unwrap();
-            let gap = len(offset_to_cursor).min(405.6);
-            let middle = limited(start, cursor, 405.6);
+            let gap = len(offset_to_cursor).min(486.72);
+            let middle = limited(start, cursor, 486.72);
             near(dist(w.centres[1], middle), 0.);
             near(len(w.axis), 1.);
             for (i, lateral) in [(0, -130.), (2, 130.)] {
@@ -239,7 +239,7 @@ fn varek_water_snapshots_a_locked_body_and_lands_at_its_original_feet() {
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
         d.stage([start, victim]);
         play(&mut d, &mut b, 0, Command::default(), 1);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 8.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 9.);
         near(d.control(1).slow, 0.4);
     }
 }
@@ -259,7 +259,7 @@ fn varek_water_checks_late_cover_per_flask_and_keeps_the_other_two_landings() {
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     d.stage([start, actual[2]]);
     play(&mut d, &mut b, 0, Command::default(), 1);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 8.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 9.);
 }
 
 #[test]
@@ -269,12 +269,12 @@ fn varek_cutting_a_short_toss_keeps_the_full_wave_and_leaves_no_pool() {
         let start = d.players[0].position;
         play(&mut d, &mut b, 0, at(E, add(start, [12., 0.])), 39);
         play(&mut d, &mut b, 0, at(L, add(start, [0., 120.])), 33);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 30.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 36.);
         d.stage([start, add(start, [50., 0.])]);
         play(&mut d, &mut b, 0, Command::default(), 30);
         assert!(d.players[0].roster.varek.water.is_none());
         assert_eq!(d.control(1).slow, 0.);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 30.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 36.);
     }
 }
 
@@ -296,30 +296,35 @@ fn varek_water_is_one_field_and_requires_a_new_attack_for_the_wave() {
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
     play(&mut d, &mut b, 0, Command::default(), 1);
     assert_eq!(d.control(1).slow, 0.4);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 8.);
-    play(&mut d, &mut b, 0, Command::default(), 180);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 9.);
+    for pulse in 0..9 {
+        let total = 9. + 4.5 * pulse as f32;
+        play(&mut d, &mut b, 0, Command::default(), 19);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - total);
+        play(&mut d, &mut b, 0, Command::default(), 1);
+    }
     assert_eq!(d.control(1).slow, 0.);
-    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 40.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 45.);
     assert!(d.players[0].roster.varek.water.is_none());
     play(&mut cut, &mut b, 0, at(L, HOME), 45);
-    assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 30.);
+    assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 36.);
     play(&mut cut, &mut b, 0, Command::default(), 185);
-    assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 30.);
+    assert_eq!(cut.players[1].roster.a.hp, Scorch.hp() - 36.);
     assert_eq!(cut.players[0].roster.a.uses[L], 1);
     assert_eq!(cut.control(1).slow, 0.);
 }
 
 #[test]
-fn varek_water_hits_late_arrivals_immediately_without_exceeding_forty() {
+fn varek_water_hits_late_arrivals_immediately_without_exceeding_forty_five() {
     let (initial, mut b) = game([Varek, Scorch], false, [[-338., 0.], [100., 0.]]);
     let start = initial.players[0].position;
-    for (enter, total) in [(67, 40.), (227, 8.)] {
+    for (enter, total) in [(67, 45.), (126, 31.5), (227, 9.)] {
         let mut d = initial.clone();
         play(&mut d, &mut b, 0, at(E, HOME), enter);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp());
         d.stage([start, HOME]);
         play(&mut d, &mut b, 0, Command::default(), 1);
-        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 8.);
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 9.);
         assert_eq!(d.control(1).slow, 0.4);
         play(&mut d, &mut b, 0, Command::default(), 246 - enter);
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - total);
@@ -524,7 +529,7 @@ fn varek_control_interrupts_throw_until_release_and_blocks_new_lunges() {
         d.players[1].roster.a.foes[0].stun = 0.1;
         play(&mut d, &mut b, 0, Command::default(), 66 - release);
         assert!(d.players[0].roster.varek.cast.is_none());
-        let damage = if release == 22 { 8. } else { 0. };
+        let damage = if release == 22 { 9. } else { 0. };
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - damage);
         d.players[1].roster.a.foes[0].net = 0.6;
         play(&mut d, &mut b, 0, at(C, HOME), 26);
@@ -580,7 +585,7 @@ fn varek_twin_gates_wave_and_pools_cover_both_enemies_but_spare_the_ally() {
     let mut cut = d.clone();
     play(&mut cut, &mut b, 0, at(L, center), 56);
     play(&mut d, &mut b, 0, Command::default(), 56);
-    for (state, damage, slow) in [(&d, 8., 0.4), (&cut, 30., 0.)] {
+    for (state, damage, slow) in [(&d, 9., 0.4), (&cut, 36., 0.)] {
         assert_eq!(state.players[2].roster.a.hp, Saya.hp());
         assert_eq!(state.control(2).slow, 0.);
         for victim in [1, 3] {

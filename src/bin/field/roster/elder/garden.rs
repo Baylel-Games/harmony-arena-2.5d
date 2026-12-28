@@ -7,7 +7,7 @@ pub(in crate::roster) use sapling::LaneOrder;
 pub(super) use sapling::CAST_RANGE;
 pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.) * 1.10;
 const FOREST_TIME: f32 = 15.;
-const FOREST_ROOT: f32 = 1.;
+const FOREST_ROOT: f32 = 1.33;
 const SNARE_WINDUP: f32 = 0.26;
 // C owns the first two slots, then R's five blooms and giant, then Q's pair.
 const SITES: [V; 5] = [

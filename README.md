@@ -94,9 +94,9 @@ Seçim ekranında kartların altındaki **yetenek simgelerine tıkla**. Maç aç
   - **C** ile 396 birim içindeki rakibe nişan alıp ileri atıl. Gümüş Kazık hedefe kilitlenmez. Rakibin merkezi nişan çizgisinin en fazla 55 birim sağında veya solunda olmalı. Kazık rakibi saldırı yönünde 50 birim iter ve **0,8 saniye sersemletir**. Yalnızca ileri atılırken dokunulmazsın. İsabetten sonraki geri taklada hasar alabilirsin.
     - Kazıkla yapı dışındaki bir hedefin canını azaltırsan **30 puanlık kalkan** kazanırsın. Kalkan hasar aldıkça tükenir. Yeni isabet kalkanı 30 puana yeniler, kalan puanlar birikmez.
   - **Q** ile hedefe kutsal haç indir.
-  - Yerde veya havada **E** ile üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla 405,6 birim uzağa düşer. Şişeler havaya çıktığında **yeniden sol tıkla** ve ileriye 30 hasar veren bir alev dalgası gönder.
+  - Yerde veya havada **E** ile üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla 486,72 birim uzağa düşer. Yerdeki su 3 saniyede toplam 45 hasar verir ve rakibi %40 yavaşlatır. Şişeler havaya çıktığında **yeniden sol tıkla** ve ileriye 36 hasar veren bir alev dalgası gönder.
   - **R** ile Kıyamet Çanı’nı çal. İlk vuruş düşmanları işaretler. İkinci çanda işaretler yere sabitlenir. 0,35 saniye sonra o noktalara kutsal ışık iner.
-  - **Boşluk** ile zıpla. Havadayken tekrar basıp rakibe kırbaçla vurursan üzerinden yükselirsin. **Shift** ile yerde veya havada atıl. İki hakkın var. Her 4,5 saniyede bir hak geri gelir.
+  - **Boşluk** ile zıpla. Havada tekrar basınca kırbacını ayaklarının altına vurup dikey sıçrarsın. Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin. **Shift** ile yerde veya havada 262,5 birim atıl. İki hakkın var. Her 4,5 saniyede bir hak geri gelir.
 
 ![Bekonto’nun av köpekleri ve Abar’aku’nun etrafında kapanan ağ](preview/Harmony-Arena-Bekonto.png)
 

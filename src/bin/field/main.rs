@@ -60,8 +60,8 @@ F10 plays the trailer. Space skips it. --scene trailer records a 40 second seque
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
 Varek uses LMB for three lashes (335.65 reach, 45% movement speed). Each of the first two hits the first foe touched by any link during the swing. The third sweeps.
 RMB starts Whipnado. Spin for 3s at 90% speed, dealing 6.6125 damage every 0.5s within 240 units. Tap RMB again or dash to stop. C makes Varek invulnerable during the forward leap (396 reach). On hit he gains 30 shield, stuns for 0.8s, pushes the foe 50 units and flips back 160. Q casts Divine Judgment.
-E throws three Holy Water flasks from the ground or air. Aim the middle flask at the cursor up to 405.6 units away. Click LMB again when LMB SHATTER appears to send a flame wave for 30 damage.
-Shift dashes on the ground or in the air. Use movement keys or aim. Two charges refill one at a time every 4.5 seconds. Press Space to jump, then again in the air to lash down and vault off an enemy. Vault resets on landing.
+E throws three Holy Water flasks from the ground or air. Aim the middle flask at the cursor up to 486.72 units away. Pools deal 45 damage over 3s and slow by 40%. Click LMB again when LMB SHATTER appears to send a flame wave for 36 damage instead.
+Shift dashes on the ground or in the air. Use movement keys or aim. Two charges refill one at a time every 4.5 seconds. Press Space to jump, then again to strike the ground below and vault straight up. Use any attack or skill in midair. Vault resets on landing.
 R rings Doom Bell in a 480-unit semicircle for 20 damage. Marks follow enemies until the second toll, then strike the ground for 55 damage after 0.35 seconds. Overlapping marks hit once.
 Bekonto uses 1/2/3 for venom, frost or blast. E places seven linked traps up to 277.875 units away, with 126.4 from the center to the outer plates. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.

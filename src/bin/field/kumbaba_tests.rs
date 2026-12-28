@@ -149,7 +149,7 @@ fn ground_slash_spends_momentum_once_on_nearest_unit_and_cleaves_late_arrivals()
                 0.
             };
             assert!(
-                (contact.damage - base * 1.6 * fraction).abs() < 0.001,
+                (contact.damage - base * 2. * fraction).abs() < 0.001,
                 "step {step} slot {i}"
             );
         }
@@ -223,13 +223,13 @@ fn single_eruption_and_locked_five_strike_flurry() {
 }
 
 #[test]
-fn sand_eruption_recharges_in_six_seconds() {
+fn sand_eruption_recharges_in_eight_seconds() {
     let (mut scene, mut f) = practice();
     let mut keys = Keys::default();
     keys.skills[0] = true;
     step(&mut f, &mut scene, keys, 120);
-    assert_eq!(f.ward.recharge(3), (6., 6.));
-    for _ in 0..690 {
+    assert_eq!(f.ward.recharge(3), (8., 8.));
+    for _ in 0..(8 * 120 - 30) {
         step(&mut f, &mut scene, Keys::default(), 120);
     }
     step(&mut f, &mut scene, keys, 120);
@@ -773,9 +773,9 @@ fn sandwhirl_contacts_nearer_hero_even_if_both_enter_in_the_same_tick() {
 }
 
 #[test]
-fn sandwhirl_grows_the_damage_area_by_forty_percent_for_heroes_and_troops() {
+fn sandwhirl_widens_the_hitbox_by_twenty_percent_for_heroes_and_troops() {
     let start = add(HOME, [-300., 200.]);
-    let radius = tempo::court(204.) * 1.4_f32.sqrt();
+    let radius = tempo::court(204.) * 1.4_f32.sqrt() * 1.20;
     for heroes in [false, true] {
         let (mut s, mut f) = practice();
         f.position = start;

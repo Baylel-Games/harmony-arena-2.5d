@@ -449,8 +449,8 @@ fn larger_forest_and_all_five_flowers_stay_in_bounds_against_a_wall() {
     tick(&mut s, &mut f, Keys::default(), 1);
     let inside = f.roster.a.foes[0];
     assert_eq!(inside.tag, "ROOTED");
-    assert_eq!(inside.tag_left, 1.);
-    assert_eq!(inside.net, 1.);
+    assert_eq!(inside.tag_left, 1.33);
+    assert_eq!(inside.net, 1.33);
     assert_eq!(f.roster.a.foes[1].net, 0.);
     tick(&mut s, &mut f, Keys::default(), 98);
     let a = &f.roster.a;

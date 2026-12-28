@@ -27,9 +27,8 @@ pub(super) const WHIPNADO_RADIUS: f32 = 240.;
 pub(super) const WHIPNADO_PERIOD: f32 = 30.;
 const WHIPNADO_FRAMES: f32 = 180.;
 const WHIPNADO_DAMAGE: f32 = 5.75 * 1.15;
-pub(super) const PURSUIT_REACH: f32 = 210.;
+pub(super) const PURSUIT_REACH: f32 = 262.5;
 pub(super) const PURSUIT_REFILL: f32 = 4.5;
-pub(super) const VAULT_REACH: f32 = 150.;
 pub(super) const VAULT_RECOVER: f32 = 11.;
 pub(super) const STAKE_REACH: f32 = 396.;
 const STAKE_PUSH: f32 = 50.;
@@ -42,6 +41,16 @@ const SEAL_CORE: f32 = 48.;
 
 fn stake_phase(f: f32) -> f32 {
     smooth(sat((f - 10.) / 12.))
+}
+
+// Sample the same ballistic descent for the blade and its trailing effects.
+fn dive_height(c: &Cast, f: f32) -> f32 {
+    if c.flight.dive_height <= 0. {
+        return c.flight.feet[2];
+    }
+    let duration = (22. - 10. + DF) / 60.;
+    let t = ((f - 10. + DF) / 60.).clamp(0., duration);
+    (duration - t) * (c.flight.dive_height / duration + 0.5 * G * t)
 }
 
 fn stake_push_phase(f: f32) -> f32 {
@@ -373,19 +382,13 @@ impl Hunter {
             self.begin_pursuit(a);
             return;
         }
-        let airborne = a.z > 0.;
-        if airborne && !a.want(E) {
-            if a.buttons.tap[JUMP] && !a.jump_used && !a.basic_jump_only && !self.mobility_blocked {
-                self.begin_vault(a);
-            } else if a.mv != O
-                && self
-                    .cast
-                    .is_some_and(|c| matches!(c.kind, Pursuit | Toss | Cut))
-            {
-                // The recovery gate has opened. Release movement in the air
-                // too, without removing the independently simulated flasks.
-                self.cast = None;
-            }
+        if a.z > 0.
+            && a.buttons.tap[JUMP]
+            && !a.jump_used
+            && !a.basic_jump_only
+            && !self.mobility_blocked
+        {
+            self.begin_vault(a);
             return;
         }
         let mut c = Cast {
@@ -399,11 +402,11 @@ impl Hunter {
             regrip: false,
             flight: Default::default(),
         };
-        if !airborne && a.want(C) && !self.mobility_blocked {
+        if a.want(C) && !self.mobility_blocked {
             c.kind = Stake;
             c.goal = Self::stake_goal(a, c.axis);
             a.start(C, 7., "SILVER STAKE");
-        } else if !airborne && a.want(Q) {
+        } else if a.want(Q) {
             c.kind = Judgment;
             c.goal = limited(a.p, a.goal, 420.);
             if !a.clear(a.p, c.goal) {
@@ -418,14 +421,14 @@ impl Hunter {
             c.goal = water.centres[1];
             self.water = Some(water);
             a.start(E, 8., "HOLY WATER");
-        } else if !airborne && a.want(R) {
+        } else if a.want(R) {
             c.kind = Bell;
             c.goal = offset(c.start, c.axis, BELL_REACH);
             a.start(R, BELL_CD, "DOOM BELL");
         } else if a.want(B) {
             c.kind = Whipnado;
             a.start(B, 8., "WHIPNADO");
-        } else if a.buttons.tap[JUMP] && !self.mobility_blocked {
+        } else if a.z <= 0. && a.buttons.tap[JUMP] && !self.mobility_blocked {
             self.cast = None;
             self.next = 0;
             self.buffered = 0.;
@@ -474,6 +477,7 @@ impl Hunter {
         if matches!(c.kind, Lash1 | Lash2 | Lash3) {
             // Match Scorch's attack footwork. Strafing and retreating move
             // the origin without turning the strike away from the reticle.
+            c.flight.feet = a.feet();
             a.vel = mul(a.mv, 0.45 * a.speed);
             a.move_by(mul(a.vel, STEP));
             // Follow only the current aim while winding up, never search
@@ -565,6 +569,13 @@ impl Hunter {
                     // Refresh distance at takeoff, keeping the original aim.
                     c.start = a.p;
                     c.goal = Self::stake_goal(a, c.axis);
+                    if a.z > 0. {
+                        // Dive to ground level by the stake contact, then use
+                        // the normal hit, miss and backflip rules.
+                        c.flight.dive_height = a.z;
+                        let duration = (22. - 10. + DF) / 60.;
+                        a.vz = 0.5 * G * duration - a.z / duration;
+                    }
                 }
                 if c.f > 10. && c.f <= 22. {
                     // Only the forward leap is protected. The wind-up and flip are open.
@@ -576,6 +587,9 @@ impl Hunter {
                     a.move_by(mul(c.axis, travel));
                 }
                 if c.f == 22. {
+                    if a.z > 0. {
+                        a.land_now();
+                    }
                     c.goal = a.p;
                     self.stake(a, &mut c);
                 }
@@ -600,7 +614,7 @@ impl Hunter {
             a.fall(G);
         }
         c.flight.feet = a.feet();
-        if c.f < end && !(c.kind == Vault && a.z <= 0.) {
+        if c.f < end {
             self.cast = Some(c);
         }
     }

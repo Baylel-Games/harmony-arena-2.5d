@@ -210,7 +210,7 @@ fn lunge(fx: &mut Effects, c: &Cast, feet: V) {
     }
     let reach = dist(c.start, c.goal);
     let power = smooth(reach / 225.);
-    if f == 10. {
+    if f == 10. && c.flight.dive_height == 0. {
         dust(fx, feet, mul(c.axis, -1.), 0.42 + 0.77 * power);
     }
     if f == 22. && power > 0.5 {
@@ -225,7 +225,10 @@ fn lunge(fx: &mut Effects, c: &Cast, feet: V) {
     let travel = dist(c.start, feet);
     let path = |age: f32, lateral: f32, height: f32| {
         let d = reach * stake_phase(f - age);
-        pt(local(c.start, c.axis, lateral, d.min(travel)), height)
+        pt(
+            local(c.start, c.axis, lateral, d.min(travel)),
+            height + dive_height(c, f - age),
+        )
     };
     const WINE: Tint = [185, 31, 65];
     let mut hem = path(0., 8., 26.);

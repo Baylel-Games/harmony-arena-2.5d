@@ -188,6 +188,9 @@ fn lash_point(c: &Cast, f: f32, joint: usize, water: Option<&Water>) -> Point {
     let envelope = smooth((f - start) / (reach - start)) * smooth((end - f) / (end - release));
     let amount = envelope * (joint as f32 / BALL as f32) * (dist(c.start, c.goal) / 188. - 1.);
     let tip = RIGS[id].sample(t, BALL);
+    // Keep the handle at shoulder height and let the striking end reach
+    // the ground during the active part of an airborne lash.
+    p[2] -= c.flight.feet[2] * envelope * joint as f32 / BALL as f32;
     p[1] += amount * tip[1];
     if c.kind == Lash3 {
         p[0] += amount * tip[0];
@@ -197,7 +200,12 @@ fn lash_point(c: &Cast, f: f32, joint: usize, water: Option<&Water>) -> Point {
 // The active weapon and its light trails share the 120 Hz sockets.
 // The render-only pendulum never decides a hit.
 pub(super) fn link(c: &Cast, f: f32, joint: usize) -> Point {
-    world(pt(c.start, 0.), c.axis, lash_point(c, f, joint, None), 1.)
+    world(
+        pt(c.start, c.flight.feet[2]),
+        c.axis,
+        lash_point(c, f, joint, None),
+        1.,
+    )
 }
 
 pub(super) fn strike_path(c: &Cast) -> [Point; BALL + 1] {
@@ -237,19 +245,15 @@ pub(super) fn link_contact(path: &[Point; BALL + 1], target: &Dummy) -> Option<P
 }
 
 pub(super) fn mace(c: &Cast, f: f32, water: Option<&Water>) -> Point {
-    let base = if c.kind == Cut {
-        c.flight.feet
-    } else {
-        pt(c.start, 0.)
-    };
+    let base = pt(c.start, c.flight.feet[2]);
     world(base, c.axis, lash_point(c, f, BALL, water), 1.)
 }
 
 pub(super) fn vault_tip(c: &Cast, f: f32) -> Point {
-    let contact = pt(c.goal, c.flight.strike_z);
+    let contact = pt(c.goal, 10.65);
     if f <= 8. {
         // Cock the wrist to the outside of the shoulder before committing.
-        // Most of the horizontal snap is in the last four frames.
+        // Snap straight down to the ground beneath the moving feet.
         let t = sat(f / 8.);
         let bend = (PI * t).sin();
         let p = mix3(c.flight.from, contact, smooth(t * t));
@@ -327,7 +331,12 @@ pub(super) fn stake(c: &Cast, f: f32, victim: Option<&Dummy>) -> Point {
         return world(lodged(c, t, f), c.axis, blade, 1.);
     }
     let at = mix(c.start, c.goal, stake_phase(f));
-    world(pt(at, 0.), c.axis, RIGS[clip(c.kind)].sample(f, TIP), 1.)
+    world(
+        pt(at, dive_height(c, f)),
+        c.axis,
+        RIGS[clip(c.kind)].sample(f, TIP),
+        1.,
+    )
 }
 pub(super) fn flask(w: &Water, i: usize, f: f32) -> Point {
     let v = i as f32 - 1.;

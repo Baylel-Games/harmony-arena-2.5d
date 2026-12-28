@@ -160,7 +160,7 @@ fn varek_pursuit_can_bridge_lash_two_to_three_with_one_or_two_dashes() {
         play(&mut d, &mut b, 0, whip(false, O), count * 17 - 2);
         near(
             dist(start, d.players[0].position),
-            if count == 2 { 0. } else { 210. },
+            if count == 2 { 0. } else { 262.5 },
         );
         assert_eq!(d.players[0].roster.a.uses[SHIFT], count as u32);
         assert_eq!(d.players[0].roster.a.uses[L], 2);
@@ -261,7 +261,7 @@ fn varek_pursuit_crosses_the_target_and_can_cleave_back_without_shoving() {
         assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 32.);
         play(&mut d, &mut b, 0, strike(true, [1., 0.]), 1);
         play(&mut d, &mut b, 0, strike(false, O), 16);
-        near(d.players[0].position[0], start[0] + 210.);
+        near(d.players[0].position[0], start[0] + 262.5);
         near(dist(victim, d.players[1].position), 0.);
         assert!(!d.players[0].roster.a.immune);
         assert!(!d.players[0].roster.a.crossing);

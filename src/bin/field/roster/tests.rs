@@ -116,6 +116,8 @@ fn varek_training_accepts_one_vault_per_jump() {
     repeat(&mut scene, &mut f, press(JUMP), 4);
     assert_eq!(f.roster.a.uses[JUMP], 2);
     idle(&mut scene, &mut f, 160);
+    assert!(f.roster.a.z > 0. && f.roster.a.jump_used);
+    idle(&mut scene, &mut f, 48);
     assert!(!f.roster.a.jump_used);
     assert_eq!(f.roster.a.z, 0.);
     f.combat.target = Some(1);

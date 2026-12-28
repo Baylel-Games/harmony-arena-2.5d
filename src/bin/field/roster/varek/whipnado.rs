@@ -55,10 +55,8 @@ impl Orbit {
         let t = phase(f);
         let radial = polar(self.yaw + t);
         let height = 37. - 16. * t.cos() + 8. * t.sin();
-        let end = pt(
-            offset(xy(self.feet), radial, WHIPNADO_RADIUS),
-            self.feet[2] + height,
-        );
+        // The airborne handle still sweeps the same targets on the floor.
+        let end = pt(offset(xy(self.feet), radial, WHIPNADO_RADIUS), height);
         let mut rest = self.hand;
         rest[2] = (rest[2] - 18.).max(10.45);
         mix3(rest, end, extension(f))

@@ -2,7 +2,7 @@
 //! field, and a target may be struck only once by the moving flame front.
 use super::*;
 
-pub(in crate::roster) const TOSS_REACH: f32 = 338. * 1.20;
+pub(in crate::roster) const TOSS_REACH: f32 = 405.6 * 1.20;
 pub(super) const TOSS_SPACING: f32 = 130.;
 pub(super) const TOSS_STAGGER: f32 = 6.;
 pub(super) const LAND: f32 = 66.;
@@ -110,9 +110,9 @@ impl Hunter {
             let first = w.tagged & (1 << i) == 0;
             if first || pulse {
                 let (amount, sound) = if first {
-                    (8., HitSound::Glass)
+                    (9., HitSound::Glass)
                 } else {
-                    (4., HitSound::PoisonTick)
+                    (4.5, HitSound::PoisonTick)
                 };
                 self.hit(a, i, Toss, from, amount, sound);
                 w.tagged |= 1 << i;
@@ -133,7 +133,7 @@ impl Hunter {
                 && (y - wave_depth(w.f, x)).abs() <= WAVE_RADIUS
                 && a.clear(w.start, t.p)
             {
-                self.hit(a, i, Cut, w.start, 30., HitSound::Lava);
+                self.hit(a, i, Cut, w.start, 36., HitSound::Lava);
                 w.tagged |= 1 << i;
             }
         }

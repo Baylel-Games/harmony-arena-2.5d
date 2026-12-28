@@ -33,11 +33,8 @@ fn tip_wake(a: &mut Arena, c: &Cast, start: f32, span: f32, strength: f32, edge:
 
 pub(super) fn vault(a: &mut Arena, c: &Cast) {
     let f = c.f;
-    if f >= 8. && !c.hit {
-        if f == 8. {
-            dust(&mut a.fx, xy(model::vault_tip(c, f)), c.axis, 0.52);
-        }
-        return;
+    if f == 8. {
+        dust(&mut a.fx, c.goal, c.axis, 0.85);
     }
     if f < 10. {
         // Let the downward stroke fade at the contact point for two

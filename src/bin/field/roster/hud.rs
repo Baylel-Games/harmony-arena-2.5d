@@ -237,11 +237,11 @@ impl Hero {
                 "Press Space again in the air for a second jump.",
             ],
             Kumbaba => [
-                "Nearest unit takes full damage. Cleave deals 40%. Air throws six blades.",
+                "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
                 "Hold to reflect shots back to their source.",
-                "Invulnerable. Pass troops and stop at the first hero.",
-                "Raise a line of sand pillars toward the cursor.",
-                "Vanish. Your double curves toward heroes ahead and ignores troops.",
+                "Invulnerable. Deal 24 across the whirl. Stop at the first hero.",
+                "Sand pillars deal 28 once per target. 8s cooldown.",
+                "Vanish. Your double ignores troops and hits the first hero for 20.",
                 "Lock onto the nearest hero. Five cuts deal 62.1 damage to heroes only.",
                 "Keeps Mirage stealth. Steer with WASD. Attack or jump to exit.",
                 "Jump again to rise. Hold a direction to surge.",
@@ -292,7 +292,7 @@ impl Hero {
                 "Plant two biting blooms. Both recharge together.",
                 "Two Treants, 65 HP each. Follow your aim within 550 or push.",
                 "Catch a hero. Press E again within 1.5s to burrow.",
-                "Summon a giant Treant and five blooms. Root heroes inside for 1s at release.",
+                "Summon a giant Treant and five blooms. Root heroes inside for 1.33s.",
                 "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
                 "Jump again to spring up. Add WASD to rush forward.",
             ],
@@ -321,10 +321,10 @@ impl Hero {
                 "Spin for 3s. Radius 240, 13.225 DPS, -10% speed. RMB or dash to stop.",
                 "Invulnerable leap. Hit for 34, stun for 0.8s and gain 30 shield.",
                 "Call down a holy cross. Hits enemies within 105 of your aim.",
-                "Aim up to 405.6. Slow 40% for 3s or click in flight for a wave dealing 30.",
+                "Range 486.72. 45 damage and 40% slow over 3s or click midair for 36.",
                 "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.35s.",
-                "Dash 210 with WASD or aim, even in air. Two charges, 4.5s each.",
-                "Press Space in air. Bounce off a foe within 150 and cast E.",
+                "Dash 262.5 with WASD or aim, even in air. Two charges, 4.5s each.",
+                "Press Space again to whip the ground and rise. All attacks work in air.",
             ],
         })[slot]
     }
@@ -339,10 +339,10 @@ impl Hero {
             "Spin 3s, 13.225 DPS, -10% speed. RMB to stop.",
             "Invulnerable leap. Stun 0.8s, gain 30 shield.",
             "Strike within 105 of your aim.",
-            "Slow 40% for 3s or click midair for 30 damage.",
+            "45 over 3s, 40% slow or shatter for 36.",
             "Mark foes within 480 for 20. Seals hit for 55.",
-            "Dash 210 with WASD or aim. Two charges.",
-            "Press again in air to bounce off a foe.",
+            "Dash 262.5 with WASD or aim. Two charges.",
+            "Press again to whip the ground and rise.",
         ][slot]
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
@@ -1398,7 +1398,7 @@ impl Field {
                     advice = Some("Burst for 10-25 damage. Freeze at three Frost stacks.");
                     "Winter Shatter"
                 } else if wave {
-                    advice = Some("Click now for a flame wave that deals 30 damage.");
+                    advice = Some("Click now for a flame wave that deals 36 damage.");
                     "Holy Wave"
                 } else if pop && hero == Saya {
                     advice = Some(

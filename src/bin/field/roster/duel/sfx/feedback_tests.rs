@@ -126,8 +126,8 @@ fn varek_whipnado_sounds_each_turn_once_and_stops_on_cancel() {
 }
 
 #[test]
-fn varek_vault_sounds_the_rebound_only_on_the_confirmed_contact() {
-    for (range, rebound) in [(85., true), (200., false)] {
+fn varek_vault_sounds_the_ground_strike_once_at_any_target_distance() {
+    for range in [85., 200.] {
         let (mut d, mut b) = stage(Varek, range);
         let mut bus = Bus::default();
         let mut heard = Vec::new();
@@ -155,10 +155,7 @@ fn varek_vault_sounds_the_rebound_only_on_the_confirmed_contact() {
                 });
             }
         }
-        let mut expected = vec![DustLeap, VaultCast, VaultLash];
-        if rebound {
-            expected.push(VaultRise);
-        }
+        let expected = vec![DustLeap, VaultCast, VaultLash, VaultRise];
         assert_eq!(heard, expected, "range {range}");
     }
 }
