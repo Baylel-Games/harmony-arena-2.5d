@@ -297,6 +297,7 @@ fn bind<const N: usize>(
         target.pass_through = b.pass_through;
         let minion = !structure && b.hero.is_none();
         target.lane_unit = !pet && minion && slot <= siege::PER_SIDE + siege::TROOPS;
+        target.camp_unit = !pet && minion && !target.lane_unit;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;

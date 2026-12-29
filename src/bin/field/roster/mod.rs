@@ -319,6 +319,7 @@ struct Dummy {
     snare_blocked: bool,
     structure: bool,
     lane_unit: bool,
+    camp_unit: bool,
     pass_through: bool,
     parasite: elder::Parasite,
     seed_hit: bool,

@@ -268,10 +268,15 @@ fn point_blank_hit_is_swept_and_a_sidestep_evades_the_chain() {
 fn ricochets_fall_off_and_skip_hidden_or_blocked_targets() {
     let (_, mut f) = court();
     let a = &mut f.roster.a;
+    // Minion -> hero -> minion. Neither the hero nor the final bounce
+    // gets the first-ricochet bonus.
     a.foes[0].p = add(HOME, [110., 0.]);
+    a.foes[0].lane_unit = true;
     a.foes[1].p = add(HOME, [120., 155.]);
+    a.foes[1].form = Some(StarBoy);
     a.foes.push(Dummy {
         p: add(HOME, [260., 190.]),
+        lane_unit: true,
         ..Default::default()
     });
     a.foes.push(Dummy {
@@ -397,7 +402,7 @@ fn tether_needs_a_hero_and_prefers_an_exposed_partner_then_keeps_the_pair() {
     let mut shot = Blast::new(HOME, towards(HOME, a.goal), pt(HOME, 42.));
     shot.fly(a, &mut Surface::default(), 360., link);
     assert_eq!(a.foes[1].damage, 10.);
-    assert_eq!(a.foes[3].damage, 4.);
+    assert_eq!(a.foes[3].damage, 7.);
     assert_eq!(a.foes[0].damage, 0.);
     a.foes[3].hidden = true;
     a.foes[3].p = duel::ABSENT;

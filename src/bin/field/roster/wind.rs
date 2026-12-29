@@ -22,6 +22,7 @@ const RADIUS: f32 = 22.;
 pub(super) const BLAST_SPEED: f32 = 1980.;
 const CHAIN_RANGE: f32 = 450.;
 const DAMAGE: [f32; 3] = [10., 4., 2.];
+const TROOP_RICOCHET: f32 = 7.;
 const HEIGHT: f32 = 42.;
 const FOLLOW_UP: u8 = 66;
 const RETURN: u8 = 24;
@@ -419,7 +420,15 @@ impl Blast {
                     }
                     continue;
                 };
-                let damage = DAMAGE[self.hit.count_ones() as usize];
+                // Only the receiving unit gets the bonus. A shot that
+                // bounces off a minion onto a hero keeps its normal damage.
+                let tier = self.hit.count_ones() as usize;
+                let target = &a.foes[i];
+                let damage = if tier == 1 && (target.lane_unit || target.camp_unit) {
+                    TROOP_RICOCHET
+                } else {
+                    DAMAGE[tier]
+                };
                 if a.deflections.intercept(i, damage, self.p) {
                     return false;
                 }
