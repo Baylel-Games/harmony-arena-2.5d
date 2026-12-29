@@ -319,7 +319,7 @@ impl Hero {
                 "Fire a wide gust. Lift enemies in its path for 0.8s.",
                 "Steer for 3s at 40% speed. Q braces. Space cancels and hops.",
                 "Evade on ascent. Aim for 0.5s. Land and push foes away.",
-                "Hop freely. Every 6s dodge for 0.15s and gain +30% speed.",
+                "Hop freely. Every 6s dash to cursor, evade and gain +30% speed.",
             ],
             Kumbaba => [
                 "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
@@ -1235,18 +1235,20 @@ impl Field {
                 let footwork = &r.wind.footwork;
                 if r.wind.jete.aiming() {
                     "AIM LANDING".into()
-                } else if footwork.turning() && a.immune {
+                } else if footwork.empowered() && a.immune {
                     "WIND DODGE".into()
                 } else if r.wind.guard.active() {
                     "DEFLECTING".into()
-                } else if footwork.turning() {
+                } else if footwork.empowered() {
                     "PIROUETTE".into()
+                } else if footwork.turning() {
+                    "HOP".into()
                 } else if r.wind.jete.active() {
                     "LANDING LOCKED".into()
                 } else if footwork.haste() > 0. {
                     "TAILWIND   +30%".into()
                 } else if footwork.ready_in() > 0. {
-                    format!("TAILWIND IN {:.1}S", footwork.ready_in().max(0.1))
+                    format!("DASH IN {:.1}S", footwork.ready_in().max(0.1))
                 } else if a.spar && a.ready(Q) {
                     "Q   DEFLECT".into()
                 } else if a.ready(B) {
@@ -1737,11 +1739,11 @@ impl Field {
                 a.charges.get(i).copied().flatten()
             };
             if hero == WindDancer && i == JUMP && !a.basic_jump_only {
-                let wait = r.wind.footwork.dodge_in();
+                let wait = r.wind.footwork.ready_in();
                 let label = if wait > 0. {
                     format!("{:.0}", wait.ceil())
                 } else {
-                    "EVADE".to_string()
+                    "DASH".to_string()
                 };
                 let tint = if wait > 0. { PALE } else { SAND };
                 let w = width(&label, 1.) + 4.;

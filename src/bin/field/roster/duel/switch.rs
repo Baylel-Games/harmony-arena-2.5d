@@ -16,12 +16,17 @@ pub(super) struct PlayerSwitch {
     pursuit: [u32; 2],
     flickers: [u32; 3],
     detonations: [u32; 3],
+    // Pirouette can start on either 120 Hz substep. Keep that precision.
+    pirouette: u32,
 }
 
 impl PlayerSwitch {
     pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
         add(self.at);
         add(self.fuel);
+        if self.pirouette != 0 {
+            add(self.pirouette);
+        }
         add(self.blooms.0 as u32);
         add(self.blooms.1);
         if let Some((tip, ammo, swap, reload)) = self.bolts {
@@ -56,6 +61,14 @@ impl PlayerSwitch {
             })
         };
         match old.roster.hero() {
+            WindDancer => {
+                let ticks = old.roster.wind.footwork.recharge;
+                self.pirouette = if ticks == 0 {
+                    0
+                } else {
+                    frame * 2 + u32::from(ticks)
+                };
+            }
             Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
             Saya => self.scissors = old.roster.swallow.refills.map(deadline),
             Varek => self.pursuit = old.roster.varek.refills.map(deadline),
@@ -78,6 +91,10 @@ impl PlayerSwitch {
         }
         let hero = next.roster.hero();
         match hero {
+            WindDancer => {
+                next.roster.wind.footwork.recharge =
+                    self.pirouette.saturating_sub(frame * 2) as u16;
+            }
             Scorch => next.combat.skills.refuel_in(left(self.fuel)),
             Saya => next.roster.swallow.refills = self.scissors.map(left),
             Varek => next.roster.varek.refills = self.pursuit.map(left),

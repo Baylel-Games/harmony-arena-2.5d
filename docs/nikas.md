@@ -11,7 +11,7 @@
 | E | Air Wave | Pembe hava dalgasıyla düşmanlara 12 hasar ver ve onları 0,8 saniyeliğine havaya kaldır. |
 | R | Breath of the Tempest | Üç saniye boyunca fareyle yönlendirdiğin hava akımı düşmanları iter. Tam isabet 110 hasar verir. Savrulmadan hemen önce Q kullanırsan 0,35 saniye içinde bir savrulmayı engellersin. Hasar almaya devam edersin. |
 | Shift | Grand Jeté | İlk 0,3 saniyede hedef alınamazsın. İlk 0,5 saniye içinde pembe halkayı fareyle yönlendir. Son 0,3 saniyede iniş noktası sabittir. İnerken yakındaki düşmanları hasar vermeden itersin. |
-| Space | Pirouette | İmlece doğru dönerek sıçra. Art arda kullanılabilir. Altı saniyede bir, kalkışta 0,15 saniye saldırılardan kaçınır ve inişte 1,5 saniye boyunca %30 hız kazanırsın. |
+| Space | Pirouette | WASD ile istediğin sıklıkta zıpla. Altı saniyede bir imlece doğru dönerek sıçrar, kalkışta 0,15 saniye saldırılardan kaçınır, inişe kadar yerdeki tuzaklardan korunur ve inişte 1,5 saniye boyunca %30 hız kazanırsın. |
 
 Twin Gates’te başlangıçta normal sıçrama açıktır. Space’e puan verince yönlü sıçrama, kaçınma ve hız artışı açılır. R için dördüncü seviyeye ulaşman gerekir.
 

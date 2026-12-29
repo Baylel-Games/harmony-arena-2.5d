@@ -80,7 +80,7 @@ Press R for Breath of the Tempest. Steer the 3s torrent with the cursor and move
 Tap Q during R up to 0.35s before a launch to resist it once. You still take damage.
 --scene wind-duel opens a practice duel with Star Boy. Move or cast to begin. Backspace restarts.
 Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor for half a second, then push nearby enemies outward on impact.
-Tap Space to hop and spin toward the cursor. Chain spins freely. Evade for 0.15 seconds at takeoff once every 6 seconds. Tailwind grants +30% movement speed for 1.5 seconds on landing, once every 6 seconds.
+Tap Space to hop with WASD. Every 6 seconds, Space spins toward the cursor instead, evades for 0.15 seconds and clears ground hazards until landing. Tailwind then grants +30% movement speed for 1.5 seconds.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 --scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.

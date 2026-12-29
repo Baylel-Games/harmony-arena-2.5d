@@ -142,6 +142,68 @@ fn wind_dodge_crosses_a_close_hero_without_shoving_them() {
 }
 
 #[test]
+fn steel_trap_catches_a_plain_hop_but_not_pirouette_at_the_same_height() {
+    for spent in [false, true] {
+        let (mut game, mut boards) = Contest::new(art(), [WindDancer, Bekonto]).unwrap();
+        let safe = add(HOME, [0., 260.]);
+        let foe = add(HOME, [-165., 0.]);
+        game.stage([safe, foe]);
+        game.phase = Phase::Live(LIMIT);
+        let mut k = Keys::default();
+        k.hero.jump = true;
+        let jump = Command::free_point(&k, safe);
+        let mut trap = Keys::default();
+        trap.skills[1] = true;
+        let first = if spent { jump } else { Command::default() };
+        game.step(
+            &mut boards,
+            art(),
+            [first, Command::free_point(&trap, HOME)],
+        );
+        for _ in 0..50 {
+            game.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        game.step(&mut boards, art(), [jump, Command::default()]);
+        for _ in 0..9 {
+            game.step(&mut boards, art(), [Command::default(); 2]);
+        }
+        // Put her over the armed plate near the apex, after the dodge ends.
+        assert!(game.players[0].roster.a.z > 60.);
+        assert!(!game.players[0].roster.a.immune);
+        game.stage([HOME, foe]);
+        game.step(&mut boards, art(), [Command::default(); 2]);
+        let damage = WindDancer.hp() - game.players[0].roster.a.hp;
+        assert_eq!(damage, if spent { 29. } else { 0. });
+        assert_eq!(game.control(0).stun > 0., spent);
+    }
+}
+
+#[test]
+fn pirouette_recharges_during_a_live_swap_without_refunding_the_dash() {
+    let (mut game, mut boards) = Contest::new(art(), [WindDancer, StarBoy]).unwrap();
+    game.stage([HOME, add(HOME, [400., 0.])]);
+    game.phase = Phase::Live(LIMIT);
+    let mut k = Keys::default();
+    k.hero.jump = true;
+    let jump = Command::from_keys(&k, 0., Some([0., 1.]), Some(add(HOME, [0., 400.])), false);
+    game.step(&mut boards, art(), [jump, Command::default()]);
+    assert!(game.players[0].roster.a.immune);
+    let remaining = game.players[0].roster.wind.footwork.recharge;
+    game.switch_hero(0, Elder);
+    for _ in 0..30 {
+        game.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    game.switch_hero(0, WindDancer);
+    let at = game.players[0].position;
+    game.step(&mut boards, art(), [jump, Command::default()]);
+    let f = &game.players[0];
+    assert_eq!(f.roster.wind.footwork.recharge, remaining - 31 * 2);
+    assert!(f.roster.a.z > 0.);
+    assert!(!f.roster.a.immune && !f.roster.a.crossing);
+    assert!(dist(at, f.position) < 0.01);
+}
+
+#[test]
 fn wind_dodge_evades_cannon_but_a_repeat_hop_cannot() {
     for (spent, expected) in [(false, 0.), (true, 35.)] {
         let (mut game, mut boards) = Contest::new(art(), [WindDancer, StarBoy]).unwrap();

@@ -1229,7 +1229,7 @@ impl Fight {
                                 keys.hero.dash = true;
                                 point = away;
                             } else if fighting && d < 155. && escape && has(JUMP)
-                                && dancer.footwork.dodge_in() <= 0. {
+                                && dancer.footwork.ready_in() <= 0. {
                                 keys.hero.jump = true;
                                 point = away;
                             } else if fighting && has(C) && a.ready(C) && !screened {

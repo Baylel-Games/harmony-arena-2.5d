@@ -69,7 +69,10 @@ fn boost_starts_on_landing_and_expires_even_if_space_is_held() {
         assert_eq!(f.recharge(JUMP), (0., 0.));
     }
     let landing = f.position;
-    assert!((f.roster.wind.footwork.ready_in() - 6.).abs() < 0.001);
+    assert_eq!(
+        f.roster.wind.footwork.recharge,
+        RECHARGE - (TURN as u16 - 1)
+    );
     for _ in 0..TAILWIND {
         k.hero.attack_held = true;
         f.update(&mut s, art(), &k, 0., STEP);
@@ -89,47 +92,71 @@ fn boost_starts_on_landing_and_expires_even_if_space_is_held() {
 }
 
 #[test]
-fn consecutive_turns_follow_the_new_cursor_and_never_extend_tailwind() {
+fn consecutive_hops_never_repeat_the_dash_or_extend_tailwind() {
     let (mut s, mut f) = court();
     let end = offset(HOME, [0., 1.], REACH);
-    // No idle tick between turns. Reverse direction on every fresh press.
+    // Try to dash back immediately after landing, with no WASD input.
     for turn in 0..7 {
-        let goal = if turn % 2 == 0 { end } else { HOME };
-        launch(&mut s, &mut f, goal);
+        launch(&mut s, &mut f, if turn == 0 { end } else { HOME });
         assert!(f.roster.wind.footwork.turning());
+        assert!(f.roster.a.z > 0.);
+        assert_eq!(f.roster.a.immune, turn == 0);
+        assert_eq!(f.roster.a.crossing, turn == 0);
         advance(&mut s, &mut f, TURN as usize - 1);
         assert_eq!(f.action_counts()[JUMP], turn + 1);
         assert_eq!(f.recharge(JUMP), (0., 0.));
-        assert!(dist(f.position, goal) < 0.01);
+        assert!(dist(f.position, end) < 0.01);
         let elapsed = turn as u16 * TURN as u16;
         let foot = &f.roster.wind.footwork;
         assert_eq!(foot.boost as u16, (TAILWIND as u16).saturating_sub(elapsed));
-        assert_eq!(foot.recharge, RECHARGE - elapsed);
+        assert_eq!(foot.recharge, RECHARGE - elapsed - (TURN as u16 - 1));
     }
 }
 
 #[test]
-fn only_a_landing_at_least_six_seconds_later_grants_speed_again() {
+fn only_a_hop_started_after_six_seconds_grants_the_dash_and_speed_again() {
     for ticks in [719, 720] {
         let (mut s, mut f) = court();
-        launch(&mut s, &mut f, offset(HOME, [0., 1.], REACH));
+        let end = offset(HOME, [0., 1.], REACH);
+        launch(&mut s, &mut f, end);
         advance(&mut s, &mut f, ticks - 1);
-        launch(&mut s, &mut f, HOME);
-        advance(&mut s, &mut f, TURN as usize - 2);
-        let mut k = Keys::default();
-        k.mv = [0., 1.];
+        f.combat.skills.ground = Some(HOME);
+        f.begin_action(&mut s, art(), &press());
         let granted = ticks == 720;
-        let speed = tempo::RUN * if granted { SPEED } else { 1. };
-        // Check both the velocity handed back on landing and ordinary
-        // movement once the six-second boundary has passed.
-        for _ in 0..5 {
-            f.update(&mut s, art(), &k, 0., STEP);
-            assert!((len(f.roster.a.vel) - speed).abs() < 0.01);
-            assert_eq!(f.roster.wind.footwork.haste() > 0., granted);
-            assert_eq!(f.recharge(JUMP), (0., 0.));
-        }
+        assert_eq!(f.roster.wind.footwork.clears_ground(&f.roster.a), granted);
+        f.tick(&mut s, &press());
+        assert_eq!(f.roster.a.immune, granted);
+        advance(&mut s, &mut f, TURN as usize - 1);
+        assert!(dist(f.position, if granted { HOME } else { end }) < 0.01);
+        assert_eq!(f.roster.wind.footwork.haste() > 0., granted);
+        assert_eq!(f.recharge(JUMP), (0., 0.));
         assert_eq!(f.action_counts()[JUMP], 2);
     }
+}
+
+#[test]
+fn plain_hop_uses_wasd_even_if_pirouette_is_learned_in_midair() {
+    let (mut s, mut f) = court();
+    f.roster.a.basic_jump_only = true;
+    f.combat.skills.ground = Some(add(HOME, [0., REACH]));
+    let mut k = press();
+    k.mv = [1., 0.];
+    for tick in 0..TURN {
+        f.begin_action(&mut s, art(), &k);
+        assert!(!f.roster.wind.footwork.clears_ground(&f.roster.a));
+        f.tick(&mut s, &k);
+        assert!(!f.roster.a.immune && !f.roster.a.crossing);
+        assert_eq!(f.roster.a.z > 0., tick + 1 < TURN);
+        assert!(len(f.roster.a.vel) <= tempo::RUN);
+        k.hero.jump = false;
+        f.roster.a.basic_jump_only = false;
+    }
+    assert!(f.position[0] > HOME[0] + 40.);
+    assert!((f.position[1] - HOME[1]).abs() < 0.01);
+    assert_eq!(f.roster.wind.footwork.haste(), 0.);
+    assert_eq!(f.roster.wind.footwork.ready_in(), 0.);
+    launch(&mut s, &mut f, HOME);
+    assert!(f.roster.a.immune);
 }
 
 #[test]
@@ -146,7 +173,7 @@ fn a_late_tap_chains_once() {
     assert!(dist(f.position, end) < 0.01);
     advance(&mut s, &mut f, TURN as usize + 12);
     assert_eq!(f.action_counts()[JUMP], 2);
-    assert!(dist(f.position, HOME) < 0.01);
+    assert!(dist(f.position, end) < 0.01);
     assert_eq!(f.roster.a.z, 0.);
 }
 
@@ -284,10 +311,7 @@ fn interrupt_and_reset_remove_the_turn_and_tailwind() {
         advance(&mut s, &mut f, 9);
         assert!(dist(f.position, at) < 0.01);
         assert_eq!(f.roster.wind.footwork.haste(), 0.);
-        assert_eq!(
-            f.roster.wind.footwork.ready_in() > 0.,
-            ticks > TURN as usize
-        );
+        assert!(f.roster.wind.footwork.ready_in() > 0.);
         assert_eq!(f.roster.a.speed, tempo::RUN);
         let mut k = Keys::default();
         k.hero.reset = true;
@@ -310,11 +334,11 @@ fn a_leap_can_replace_a_spin_without_refunding_the_dodge() {
     assert!(f.roster.a.z > before);
     assert!(f.roster.wind.jete.ascending());
     assert!(!f.roster.wind.footwork.turning());
-    assert!(f.roster.wind.footwork.dodge_in() > 5.);
+    assert!(f.roster.wind.footwork.ready_in() > 5.);
 }
 
 #[test]
-fn incoming_ground_check_matches_every_hop_frame_including_a_buffered_turn() {
+fn ground_protection_ends_on_landing_even_with_a_buffered_hop() {
     let (mut s, mut f) = court();
     for tick in 0..100 {
         let keys = if tick == 0 || tick == 38 {
@@ -325,7 +349,10 @@ fn incoming_ground_check_matches_every_hop_frame_including_a_buffered_turn() {
         f.begin_action(&mut s, art(), &keys);
         let airborne = f.roster.wind.footwork.clears_ground(&f.roster.a);
         f.tick(&mut s, &keys);
-        assert_eq!(airborne, f.roster.a.z > 0., "tick {tick}");
+        assert_eq!(airborne, tick < TURN - 1, "tick {tick}");
+        if tick == TURN {
+            assert!(f.roster.a.z > 0.);
+        }
     }
     assert_eq!(f.action_counts()[JUMP], 2);
 }
