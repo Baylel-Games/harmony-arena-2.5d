@@ -1,4 +1,4 @@
-//! Every Space hops. The dodge recharges from takeoff and Tailwind from landing.
+//! Every Space hops. Only a ready Pirouette spends the six-second charge at takeoff.
 use super::*;
 use susuki::scene::SLICE_THICK;
 
@@ -17,15 +17,14 @@ const RECHARGE: u16 = 720; // 6 seconds at 120 Hz
 pub(in crate::roster) struct Footwork {
     spin: Option<Spin>,
     boost: u8,
-    recharge: u16,
-    dodge_cd: u16,
+    pub(in crate::roster) recharge: u16,
 }
 
 #[derive(Clone)]
 struct Spin {
     axis: V,
     range: f32,
-    dodge: bool,
+    empowered: bool,
     age: u8,
     anchor: Point,
 }
@@ -35,8 +34,8 @@ impl Footwork {
         self.spin.is_some()
     }
 
-    pub(in crate::roster) fn dodge_in(&self) -> f32 {
-        self.dodge_cd as f32 * STEP
+    pub(in crate::roster) fn empowered(&self) -> bool {
+        self.spin.as_ref().is_some_and(|spin| spin.empowered)
     }
 
     // The final frame is a landing, even if another hop is buffered.
@@ -44,8 +43,9 @@ impl Footwork {
         !a.tumbling()
             && a.hp > 0.
             && match &self.spin {
-                Some(spin) => spin.age + 1 < TURN,
-                None => activating(a, JUMP),
+                Some(spin) => spin.empowered && spin.age + 1 < TURN,
+                // Contacts are sampled before tick() counts down this step.
+                None => !a.basic_jump_only && self.recharge <= 1 && activating(a, JUMP),
             }
     }
 
@@ -54,12 +54,11 @@ impl Footwork {
     }
 
     pub(in crate::roster) fn ready_in(&self) -> f32 {
-        self.recharge as f32 * STEP
+        self.recharge as f32 / 120.
     }
 
     pub(super) fn tick(&mut self) {
         self.recharge = self.recharge.saturating_sub(1);
-        self.dodge_cd = self.dodge_cd.saturating_sub(1);
     }
 
     pub(super) fn cancel(&mut self) {
@@ -70,18 +69,9 @@ impl Footwork {
 
     fn finish_turn(&mut self, a: &mut Arena) {
         self.spin = None;
-        if !a.basic_jump_only && self.recharge == 0 {
-            self.boost = TAILWIND;
-            self.recharge = RECHARGE;
-        }
-        // Stop at the cursor on release. With WASD held, hand control
-        // back at the current run speed, including any unspent Tailwind.
-        let speed = if self.boost > 0 && a.z <= 0. {
-            a.speed * SPEED
-        } else {
-            a.speed
-        };
-        a.vel = mul(a.mv, speed);
+        self.boost = TAILWIND;
+        // Stop at the cursor on release or resume running with Tailwind.
+        a.vel = mul(a.mv, a.speed * SPEED);
     }
 
     fn tailwind(&mut self, a: &mut Arena) {
@@ -113,9 +103,12 @@ impl Dancer {
             // the basic attack's target, or redirect the dash with WASD.
             let v = cursor.map_or(mul(a.aim, REACH), |p| sub(p, a.p));
             let axis = if len(v) > 0.1 { dir(v) } else { a.aim };
-            let dodge = !a.basic_jump_only && self.footwork.dodge_cd == 0;
-            if dodge {
-                self.footwork.dodge_cd = RECHARGE;
+            // Decide once. A plain hop cannot turn into a dash or grant
+            // Tailwind if the timer expires or Space is learned in midair.
+            let empowered = !a.basic_jump_only && self.footwork.recharge == 0;
+            if empowered {
+                self.footwork.recharge = RECHARGE;
+                a.vel = O;
                 let echo =
                     a.fx.pose("wind-pirouette", 0., a.feet(), facing(axis), a.scale);
                 a.fx.ghost(echo, ROSE, 0.58, 0.22);
@@ -123,13 +116,8 @@ impl Dancer {
             }
             self.footwork.spin = Some(Spin {
                 axis,
-                dodge,
-                // Twin Gates grants a plain hop until Space is learned.
-                range: if a.basic_jump_only {
-                    0.
-                } else {
-                    len(v).min(REACH)
-                },
+                empowered,
+                range: len(v).min(REACH),
                 age: 0,
                 anchor: a.feet(),
             });
@@ -145,8 +133,7 @@ impl Dancer {
             self.buffer = 0;
             self.returning = 0;
             self.tip = None;
-            a.vel = O;
-            a.start(JUMP, 0., if dodge { "WIND DODGE" } else { "PIROUETTE" });
+            a.start(JUMP, 0., if empowered { "WIND DODGE" } else { "HOP" });
         }
         let z = self.footwork.spin.as_ref().map_or(0., |spin| {
             let u = (spin.age + 1) as f32 / TURN as f32;
@@ -159,7 +146,9 @@ impl Dancer {
             a.z = z;
         } else if a.z > 0. {
             a.land_now();
-            a.fx.burst(a.feet(), 8, ROSE, 73.);
+            if self.footwork.empowered() {
+                a.fx.burst(a.feet(), 8, ROSE, 73.);
+            }
         }
         self.footwork.tailwind(a);
         let Some(spin) = &mut self.footwork.spin else {
@@ -168,6 +157,15 @@ impl Dancer {
         self.follow_up = self.follow_up.saturating_sub(1);
         if a.buttons.tap[L] && TURN - spin.age <= BUFFER {
             self.buffer = BUFFER;
+        }
+        if !spin.empowered {
+            spin.age += 1;
+            a.walk(1., true);
+            a.set("wind-jete", spin.age as f32 / TURN as f32);
+            if spin.age == TURN {
+                self.footwork.spin = None;
+            }
+            return true;
         }
         let u = spin.advance(a);
         let tip = a.socket(6);
@@ -201,7 +199,7 @@ impl Dancer {
 impl Spin {
     fn advance(&mut self, a: &mut Arena) -> f32 {
         let travel = |t: f32| t + 0.55 * t * (1. - t);
-        if self.dodge && self.age < DODGE_TICKS {
+        if self.age < DODGE_TICKS {
             a.immune = true;
             a.crossing = true;
             a.alpha = 0.48;

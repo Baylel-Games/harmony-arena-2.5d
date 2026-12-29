@@ -48,8 +48,8 @@ fn test_pack() -> &'static [u8] {
 }
 
 include!("../../field_dirs.rs");
-const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Liora in Arena, Twin Gates and practice. H cycles heroes.
-In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene liora opens Liora practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
+const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Nikas in Arena, Twin Gates and practice. H cycles heroes.
+In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene nikas opens Nikas practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT, 2V2 BOTS or 3V3 BOTS. Hold Tab for kills and deaths. U opens the tactical map in a match.
 The camera follows your hero by default. F toggles free camera. Pan at the edges or drag with the middle button in free mode or while dead.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
@@ -70,8 +70,8 @@ Bekonto uses 1/2/3 for venom, frost or blast. E places seven linked traps up to 
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
---scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB to chain four Kinetic Blasts at 90% movement speed. Each deals 13 damage, then 9 and 6 on ricochets.
-Tap RMB for Air Crescent. The backhand locks direction on press and deals 28 damage.
+--scene nikas opens practice. --scene nikas-bot and --scene nikas-gates open bot matches. --scene siege-3v3-nikas opens a team match. Hold LMB to chain four Kinetic Blasts in 2.1s at 90% movement speed. Each deals 10 damage, then 4 and 2 on ricochets. The first ricochet deals 7 to lane units and neutral monsters.
+Tap RMB for Air Crescent at 28 damage and 450 range. Hold to aim and charge up to 42 damage and 675 range in 0.9s. Release to lock direction and swing.
 Aim at a hero and press C to tether the nearest enemy hero or minion for 3s. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether deals 24 per enemy.
 In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.
 Tap Q to surround yourself with a Wind Sphere that returns incoming shots for 1.2s. Y toggles firing dummies.
@@ -80,7 +80,7 @@ Press R for Breath of the Tempest. Steer the 3s torrent with the cursor and move
 Tap Q during R up to 0.35s before a launch to resist it once. You still take damage.
 --scene wind-duel opens a practice duel with Star Boy. Move or cast to begin. Backspace restarts.
 Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor for half a second, then push nearby enemies outward on impact.
-Tap Space to hop and spin toward the cursor. Chain spins freely. Evade for 0.15 seconds at takeoff once every 6 seconds. Tailwind grants +30% movement speed for 1.5 seconds on landing, once every 6 seconds.
+Tap Space to hop with WASD. Every 6 seconds, Space spins toward the cursor instead, evades for 0.15 seconds and clears ground hazards until landing. Tailwind then grants +30% movement speed for 1.5 seconds.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 --scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.

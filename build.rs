@@ -61,7 +61,7 @@ fn arena_sheet() {
         .chunks_exact(shared.len() / HEIGHT)
         .zip(boran.chunks_exact(ROW))
     {
-        // The shared sheet ends in Liora. Silver Storm keeps roster ID 10.
+        // The shared sheet ends in Nikas. Silver Storm keeps roster ID 10.
         let (stock, wind) = row.split_at(10 * ROW);
         sheet.extend_from_slice(stock);
         sheet.extend_from_slice(extra);

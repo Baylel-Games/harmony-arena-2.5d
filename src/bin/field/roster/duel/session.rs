@@ -221,8 +221,8 @@ impl Game {
                 | "boran-grab"
                 | "boran-rampage"
                 | "boran-brace"
-                | "liora-bot"
-                | "liora-gates"
+                | "nikas-bot"
+                | "nikas-gates"
         )
     }
 
@@ -243,13 +243,13 @@ impl Game {
         let twin = siege
             || matches!(
                 stage,
-                "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates" | "boran-gates" | "liora-gates"
+                "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates" | "boran-gates" | "nikas-gates"
             );
         let team_hero = match stage {
             "siege-3v3" => Some(Scorch),
             "siege-3v3-ghoul" => Some(Ghoul),
             "siege-3v3-boran" => Some(Boran),
-            "siege-3v3-liora" => Some(WindDancer),
+            "siege-3v3-nikas" => Some(WindDancer),
             _ => None,
         };
         let preview = ((Self::bot_scene(stage) || team_hero.is_some())
@@ -1067,7 +1067,14 @@ fn sparring_star(duel: &Duel) -> Command {
     let edge = sub(HOME, p).map(|x| x.signum() * sat((x.abs() - 540.) / 110.) * 3.);
     let mut k = Keys::default();
     k.mv = dir(add(offset(mul(aim, radial), side(aim), strafe), edge));
-    if gap < 170. && t.is_multiple_of(39) {
+    // React after the stream has been visible for 0.3s. The usual short
+    // charge only shoves, so wait for two pips to threaten an interrupt.
+    let remaining = duel.players[0].roster.wind.storm.fraction();
+    let star = &duel.players[1].roster;
+    if remaining > 0. && remaining < 0.9 && gap <= tempo::SKILL_REACH && star.a.ready(B) {
+        let [_, pips, _] = star.light.action_detail();
+        k.hero.guard_held = pips < 2;
+    } else if gap < 170. && t.is_multiple_of(39) {
         k.hero.dash = true;
     } else if (134..191).contains(&(t % 310)) {
         k.hero.guard_held = true;
@@ -3684,28 +3691,17 @@ mod menu_tests {
     }
     #[test]
     fn tempest_brace_against_the_practice_bots_charged_cannon() {
-        // Start charging early to reach Star Boy's second pip (the first
-        // now only shoves). Release at the normal bot frame 191 and fire after
-        // its windup. Both Q timings still have a visible sphere at impact.
-        for (press, braced) in [(165, false), (193, true)] {
+        // Start at the normal spawn. The bot must react to a visible cast
+        // using its own movement, charge and release timing.
+        for (press, braced) in [(None, false), (Some(80), false), (Some(117), true)] {
             let (mut d, mut boards) = Duel::new(art(), [WindDancer, StarBoy]).unwrap();
             d.phase = Phase::Live(LIMIT);
-            // Isolate the interrupt from kiting and the opening volley. Keep
-            // the muzzle in range even as Tempest pushes Star Boy back.
-            d.stage([add(HOME, [-90., 0.]), add(HOME, [90., 0.])]);
-            d.frame = 110;
             let mut hit = false;
-            for frame in 110..225 {
-                let mut bot = sparring_star(&d);
-                if frame < 134 {
-                    let mut windup = Keys::default();
-                    windup.hero.guard_held = true;
-                    bot = Command::from_keys(&windup, 0., Some([-1., 0.]), Some(HOME), true);
-                }
-                bot.mv = [0, 0];
+            for frame in 0..160 {
+                let bot = sparring_star(&d);
                 let mut k = Keys::default();
-                k.secondary = frame == 134;
-                k.skills[0] = frame == press;
+                k.secondary = frame == 0;
+                k.skills[0] = Some(frame) == press;
                 let from = d.players[0].position;
                 let to = d.players[1].position;
                 let cmd = Command::from_keys(&k, 0., Some(towards(from, to)), Some(to), true);
@@ -3721,7 +3717,7 @@ mod menu_tests {
                 }
             }
             assert!(hit);
-            assert_eq!(d.players[0].action_counts()[Q], 1);
+            assert_eq!(d.players[0].action_counts()[Q], u32::from(press.is_some()));
             assert_eq!(d.players[0].action_counts()[R], 1);
             assert_eq!(d.players[0].roster.wind.storm.fraction() > 0., braced);
         }
@@ -3770,8 +3766,9 @@ mod menu_tests {
     }
 
     #[test]
-    fn liora_launches_into_practice_arena_and_both_twin_gates_sizes() {
-        for stage in ["liora", "liora-bot", "liora-gates", "siege-3v3-liora"] {
+    fn nikas_launches_into_practice_arena_and_both_twin_gates_sizes() {
+        assert_eq!(WindDancer.name(), "NIKAS");
+        for stage in ["nikas", "nikas-bot", "nikas-gates", "siege-3v3-nikas"] {
             let args = app::parse_with(
                 DIRS,
                 ["--scene", stage].into_iter().map(String::from),
@@ -3779,23 +3776,23 @@ mod menu_tests {
             ).unwrap();
             let (mut scene, field) = setup(art(), &args).unwrap();
             let game = Game::new(field, art(), &args, &mut scene).unwrap();
-            if stage == "liora" {
+            if stage == "nikas" {
                 assert_eq!(game.solo.roster.hero(), WindDancer);
                 assert!(!game.solo.roster.picking);
-            } else if stage == "siege-3v3-liora" {
+            } else if stage == "siege-3v3-nikas" {
                 let view = &game.six.as_ref().unwrap().view;
                 assert!(view.siege.is_some());
                 assert_eq!(view.players[0].roster.hero(), WindDancer);
             } else {
                 let view = &game.battle.as_ref().unwrap().view;
                 assert_eq!(view.players[0].roster.hero(), WindDancer);
-                assert_eq!(view.siege.is_some(), stage == "liora-gates");
+                assert_eq!(view.siege.is_some(), stage == "nikas-gates");
             }
         }
     }
 
     #[test]
-    fn liora_shortcut_opens_practice_and_keeps_her_selected() {
+    fn nikas_shortcut_opens_practice_and_keeps_her_selected() {
         let (mut g, mut scene) = start_game();
         let mut keys = Keys::default();
         keys.hero.choose = WindDancer as u8 + 1;

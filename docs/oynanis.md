@@ -55,7 +55,7 @@ Seçim ekranında **1–9**, **N**, **B** veya **L** tuşlarını kullan. Silver
 | 9 | [Varek](#varek) | 240 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sersemletip Hüküm alanında tut. |
 | N | [Master Ghoul](ghoul.md) | 235 | Sağ tıkla Frostbone’u çağır. C ile işaretlediğin rakibe ilk pençe darben 5 ek hasar verir. |
 | B | [Silver Storm](../art/boran/README.md) | 300 | Shift ile rakiplerin arasına dal. Q ile anında 30 kalkan ve yakındaki her rakip kahraman için 15 ek kalkan kazan. E ile yakaladığın rakibi sol tık veya E ile fırlat. |
-| L | [Liora](liora.md) | 200 | C ile rakibi bağla. Sol tıkla atışını rüzgâr çapasından sektir. |
+| L | [Nikas](nikas.md) | 200 | C ile rakibi bağla. Sol tıkla atışını rüzgâr çapasından sektir. |
 
 Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın. Aynı simgeye tekrar tıklayarak başka bir varyasyonunu dinleyebilirsin. İpuçları için seçim ekranında veya oyunda simgenin üzerine gel. Oyunda LMB sol tık, RMB sağ tık, Space boşluk tuşudur.
 
@@ -65,7 +65,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Fare | Hedefe veya zemindeki bir noktaya nişan al. Altın işaretler seçilen mankeni gösterir. |
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
-| F1–F6, 7–9, N, B, L, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B, Liora’yı L ile seç. H antrenmanda sıradakine geçer. |
+| F1–F6, 7–9, N, B, L, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B, Nikas’ı L ile seç. H antrenmanda sıradakine geçer. |
 | F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |

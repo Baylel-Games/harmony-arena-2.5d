@@ -6,12 +6,18 @@ const DRAW: u16 = 42;
 const CHANNEL: u16 = 360;
 const PERIOD: u16 = 12;
 const BRACE: u8 = 42; // 350 ms at 120 Hz
-const RANGE: f32 = 1350.;
+const RANGE: f32 = tempo::RANGED_REACH;
+const TICK_DAMAGE: f32 = 2.;
 const TURN: f32 = PI * 0.48 * STEP;
-const FORCE: f32 = 265.;
+// Opponents can walk into the wind and stay close enough to interrupt.
+const FORCE: f32 = 40.;
+const FINISH_CM: f32 = 600.;
+// Leave room for all three seconds of push when following a target.
+pub(in crate::roster) const TEMPEST_FOLLOW_RANGE: f32 = RANGE - FORCE * CHANNEL as f32 * STEP;
 
 fn width(distance: f32) -> f32 {
-    90. + 210. * distance / RANGE
+    // Keep the existing cone angle as the stream ends earlier.
+    90. + 70. * distance / RANGE
 }
 
 #[derive(Clone, Default)]
@@ -128,13 +134,13 @@ impl Storm {
                     i,
                     20.,
                     PEARL,
-                    Strike::blow(axis, 3, 0., 1600.).sounding(HitSound::Heavy),
+                    Strike::blow(axis, 3, 0., FINISH_CM).sounding(HitSound::Heavy),
                 );
                 a.fx.burst(at, 14, ROSE, 230.);
                 a.fx.flash(at, 26., PEARL);
                 a.foes[i].tag("TEMPEST", 0.42);
             } else if age.is_multiple_of(PERIOD) {
-                a.strike(i, 3., ROSE, Strike::touch(axis));
+                a.strike(i, TICK_DAMAGE, ROSE, Strike::touch(axis));
                 a.fx.flash(at, 11., ROSE);
             }
             // As with Wind Tether, move the proxy through the court's
@@ -145,7 +151,7 @@ impl Storm {
                 15.
             };
             let shove = if last && !a.dueling {
-                175.
+                tempo::court(FINISH_CM)
             } else {
                 FORCE * STEP
             };

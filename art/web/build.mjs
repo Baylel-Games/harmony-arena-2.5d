@@ -87,7 +87,7 @@ for (const file of ["index.html", "favicon.svg"]) {
 }
 fs.cpSync(path.join(here, "menu"), path.join(out, "menu"), { recursive: true });
 fs.copyFileSync(path.join(root, "services/matchmaking/client/baylel-id.js"), path.join(out, "menu/baylel-id.js"));
-for (const hero of ["saya", "varek", "ghoul", "boran", "liora"]) {
+for (const hero of ["saya", "varek", "ghoul", "boran", "nikas"]) {
   fs.copyFileSync(path.join(here, "..", hero + "_ui.png"), path.join(out, "menu", hero + ".png"));
 }
 console.log(`built out/web: ${((bytes.length + art.size) / 1048576).toFixed(1)} MiB in ${parts.length + art.parts.length} parts`);

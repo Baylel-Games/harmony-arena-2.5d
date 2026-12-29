@@ -1323,7 +1323,7 @@ fn wind_tether_snaps_on_separation_in_a_three_hero_match() {
 }
 
 #[test]
-fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
+fn tempest_after_lift_keeps_an_idle_star_boy_tethered() {
     let (mut game, mut boards) = fight([WindDancer, StarBoy], 342.);
     let start = game.players[1].position;
     let mut lifted = false;
@@ -1333,6 +1333,10 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         k.hero.giant = tick == 0;
         k.skills[1] = tick == 4;
         k.secondary = tick == 8;
+        // Follow the push to keep Star Boy in range of the finishing burst.
+        if tick >= 8 {
+            k.mv = [1., 0.];
+        }
         let cmd = Command::from_keys(&k, 0., Some([1., 0.]), Some(start), true);
         game.step(&mut boards, art(), [cmd, IDLE]);
         lifted |= game.players[1].roster.a.z > 72.;
@@ -1343,12 +1347,7 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         assert_eq!(game.players[0].action_counts()[i], 1);
     }
     assert!(lifted);
-    assert!(
-        snapped,
-        "movement {}, hp {}",
-        dist(start, target.position),
-        target.roster.a.hp
-    );
-    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 24. - 110.);
-    assert!(dist(start, target.position) > 500.);
+    assert!(!snapped);
+    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 80.);
+    assert!(dist(start, target.position) < 300.);
 }

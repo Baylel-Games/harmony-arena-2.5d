@@ -18,7 +18,7 @@ Masaüstü oyuncuları aynı oyun sürümünü kullanarak Arena ve Twin Gates’
 
 | Lobide | İşlem |
 |---|---|
-| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N**, Silver Storm için **B**, Liora için **L** kullan. **YOU** kendi kartını işaretler. |
+| Herkes | Kahramanını portreden seçebilirsin. İlk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, Master Ghoul için **N**, Silver Storm için **B**, Nikas için **L** kullan. **YOU** kendi kartını işaretler. |
 | Kurucu | **Tab** haritayı, **SET 1V1** iki kişilik modu açar. **3-4 FFA** ya da **2V2 / 3V3** ile grup moduna dönülür. Twin Gates’te bir **EAST** kartına tıklamak o oyuncuyla takım kurar. |
 | Misafirler | **Enter** ile hazır olur veya hazır onayını geri çeker. Kahraman değişince o kişinin, harita veya takım değişince herkesin onayı yenilenir. |
 | Maç | Kurucu oyuncular tamamlanıp hazır olunca **Enter**’a basar. **F8** veya kurucunun **Esc** menüsündeki **LOBBY** düğmesi herkesi lobiye döndürür. **F9** ayrılır. Sonuçta herkes **Backspace** ile onaylarsa rövanş başlar. |
@@ -80,7 +80,7 @@ Her misafir saniyede 60 komut üretir. Taşıma ek yükü hariç misafir başın
 | 16–19 | Alt 30 bit çeyrek birim duyarlıkta zemin noktasını, üst 2 bit Bekonto’nun mühimmat seçimini taşır. Yatayda ±5.600, dikeyde ±2.800 birimlik aralık haritanın tamamını kapsar. |
 | 20–23 | Nişan yönünün iki işaretli 16 bitlik bileşeni |
 
-Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. En düşük dört bit 1–12 aralığındaki kahraman numarasını taşır. Elder’ın seçim numarası 7, Saya’nınki 8, Varek’inki 9, Master Ghoul’unki 10, Silver Storm’unki 11, Liora’nınki 12’dir. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Çeşmeden içme komutunda 14. ve 5. bitler açıktır. Rövanş oylamasında 14. bit açık, 5–7. bitler kapalıdır. Bu komutlar tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
+Kahraman değiştirme komutunda 14. ve 7. bitler açıktır. En düşük dört bit 1–12 aralığındaki kahraman numarasını taşır. Elder’ın seçim numarası 7, Saya’nınki 8, Varek’inki 9, Master Ghoul’unki 10, Silver Storm’unki 11, Nikas’ınki 12’dir. Yetenek açma komutunda 14. ve 6. bitler açık, 7. bit kapalıdır. Alt bitler 1–7 arasında bir yetenek yuvası taşır. Çeşmeden içme komutunda 14. ve 5. bitler açıktır. Rövanş oylamasında 14. bit açık, 5–7. bitler kapalıdır. Bu komutlar tek kullanımlıktır. Seçim ve saldırı aynı karede toplanırsa seçim uygulanır.
 
 Çok baytlı alanlar little-endian sıralıdır. `Contest::signature` belirli alanlardan üretilen bir tutarlılık kontrolüdür. `STATE MISMATCH` alındığında ilk farklı onaylı kareyi ve iki derlemenin sürümünü karşılaştır.
 

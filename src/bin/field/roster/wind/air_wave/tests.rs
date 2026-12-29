@@ -194,8 +194,13 @@ fn held_attacks_resume_after_e_at_all_render_rates() {
             f.update(&mut s, art(), &k, 0., 1. / hz as f32);
         }
         assert_eq!(f.action_counts()[E], 1);
-        assert_eq!(f.action_counts()[L], 3);
+        // E interrupts the first swing. One more fits in the first second.
+        assert_eq!(f.action_counts()[L], 2, "{hz} Hz");
         assert!(f.roster.a.foes[1].lift.is_some());
+        let mut held = Keys::default();
+        held.hero.attack_held = true;
+        f.update(&mut s, art(), &held, 0., 1. / 30.);
+        assert_eq!(f.action_counts()[L], 3, "{hz} Hz");
     }
 }
 

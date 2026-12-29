@@ -211,7 +211,7 @@ fn a_parry_preserves_the_full_four_strokes_and_the_crescent_cast() {
         assert_eq!(f.roster.a.hp, 200.);
         if casting_rmb {
             assert_eq!(f.action_counts()[B], 1);
-            assert_eq!(f.roster.a.foes[1].damage, 28.);
+            assert_eq!(f.roster.a.foes[1].damage, 42.);
         } else {
             assert_eq!(f.action_counts()[L], 4);
             assert_eq!(f.roster.wind.beat, 3);

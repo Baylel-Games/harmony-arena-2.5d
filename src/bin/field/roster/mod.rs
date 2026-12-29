@@ -84,7 +84,7 @@ impl Hero {
             "colossus" | "colossus-bot" | "breach" => Colossus,
             "abaraku" => Abaraku,
             "bekonto" | "strafe" => Bekonto,
-            "liora" | "liora-bot" | "liora-gates" | "wind-dancer" | "wind-duel" => WindDancer,
+            "nikas" | "nikas-bot" | "nikas-gates" | "wind-dancer" | "wind-duel" => WindDancer,
             _ => Scorch,
         }
     }
@@ -104,7 +104,7 @@ impl Hero {
             Varek => "VAREK",
             Ghoul => "GHOUL",
             Boran => "SILVER STORM",
-            WindDancer => "LIORA",
+            WindDancer => "NIKAS",
         }
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {
@@ -319,6 +319,7 @@ struct Dummy {
     snare_blocked: bool,
     structure: bool,
     lane_unit: bool,
+    camp_unit: bool,
     pass_through: bool,
     parasite: elder::Parasite,
     seed_hit: bool,
@@ -619,7 +620,7 @@ impl Arena {
         // Holds and basic attacks have their own hero-specific clocks.
         // A release must never turn into a delayed shot or a second jump.
         self.dash_direction = O;
-        // Buffer another Pirouette before the current one lands.
+        // Buffer another hop before Nikas lands.
         let buffer_space = self.z <= 0. || self.hero == WindDancer;
         let mut attack_pressed = false;
         // Elder's initial wall press is a cast. Only subsequent throws use

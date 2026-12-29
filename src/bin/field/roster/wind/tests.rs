@@ -64,8 +64,8 @@ fn wand_only_strokes_draw_broad_blasts_without_a_persistent_barrier() {
     let gust = art().def("fx-wind-gust").unwrap();
     let stroke = art().def("fx-wind-stroke").unwrap();
     let mut k = Keys::default();
-    let mut n = 0;
-    for i in 0..239 {
+    let mut releases = Vec::new();
+    for i in 0..300 {
         k.hero.attack_held = i >= 10;
         k.mv = if i > 68 && i < 180 { [0., 1.] } else { O };
         f.update(&mut s, art(), &k, 0., STEP);
@@ -77,10 +77,10 @@ fn wand_only_strokes_draw_broad_blasts_without_a_persistent_barrier() {
         if f.roster.wind.age == Some(BEATS[f.roster.wind.beat].release + 1) {
             assert!(a.fx.still.iter().any(|o| o.def == gust && o.scale >= 0.9));
             assert!(s.objects.iter().any(|o| o.def == stroke && o.opacity > 0.6));
-            n += 1;
+            releases.push(i - 10);
         }
     }
-    assert_eq!(n, 5);
+    assert_eq!(releases, [26, 86, 153, 219, 278]);
 }
 
 #[test]
@@ -97,10 +97,10 @@ fn tap_releases_once_then_damages_the_second_dummy_after_travelling() {
     assert!((dist(origin, f.roster.wind.blasts[0].p) - 1980. * STEP).abs() < 0.01);
     advance(&mut s, &mut f, 13);
     assert_eq!(f.combat.hits, [0, 1]);
-    assert_eq!(f.roster.a.foes[1].damage, 13.);
+    assert_eq!(f.roster.a.foes[1].damage, 10.);
     advance(&mut s, &mut f, 31);
     assert_eq!(f.combat.hits, [1, 1]);
-    assert_eq!(f.roster.a.foes[0].damage, 9.);
+    assert_eq!(f.roster.a.foes[0].damage, 4.);
     assert_eq!(f.roster.a.foes[0].tag, "RICOCHET");
     advance(&mut s, &mut f, 154);
     assert_eq!(f.combat.hits, [1, 1]);
@@ -112,7 +112,7 @@ fn tap_releases_once_then_damages_the_second_dummy_after_travelling() {
 
 #[test]
 fn blast_grazes_a_body_at_37_units_but_misses_beyond() {
-    for (gap, damage) in [(37., 13.), (38., 0.)] {
+    for (gap, damage) in [(37., 10.), (38., 0.)] {
         let (_, mut f) = court();
         let a = &mut f.roster.a;
         a.foes[0].hidden = true;
@@ -165,9 +165,9 @@ fn held_chain_is_independent_of_render_rate_and_clears_on_reset() {
         for _ in 0..hz * 2 {
             f.update(&mut s, art(), &k, 0., 1. / hz as f32);
         }
-        assert_eq!(f.action_counts()[L], 5, "{hz} Hz");
+        assert_eq!(f.action_counts()[L], 4, "{hz} Hz");
         advance(&mut s, &mut f, 100);
-        assert_eq!(f.combat.hits, [5, 5]);
+        assert_eq!(f.combat.hits, [4, 4]);
         tap(&mut s, &mut f);
         advance(&mut s, &mut f, BEATS[0].release as usize + 4);
         assert!(!f.roster.wind.blasts.is_empty());
@@ -247,8 +247,8 @@ fn a_bank_still_deals_full_first_damage_then_chains_only_once() {
     assert!(shot.d[0] < 0. && shot.d[1] > 0.);
     assert_eq!(wall.count, 1);
     assert!(!shot.fly(a, &mut wall, 500., &tether::Tether::default()));
-    assert_eq!(a.foes[0].damage, 13.);
-    assert_eq!(a.foes[1].damage, 9.);
+    assert_eq!(a.foes[0].damage, 10.);
+    assert_eq!(a.foes[1].damage, 4.);
     assert_eq!(shot.bounces, 2);
 }
 
@@ -265,13 +265,18 @@ fn point_blank_hit_is_swept_and_a_sidestep_evades_the_chain() {
 }
 
 #[test]
-fn third_target_takes_six_and_hidden_or_blocked_targets_are_not_selected() {
+fn ricochets_fall_off_and_skip_hidden_or_blocked_targets() {
     let (_, mut f) = court();
     let a = &mut f.roster.a;
+    // Minion -> hero -> minion. Neither the hero nor the final bounce
+    // gets the first-ricochet bonus.
     a.foes[0].p = add(HOME, [110., 0.]);
+    a.foes[0].lane_unit = true;
     a.foes[1].p = add(HOME, [120., 155.]);
+    a.foes[1].form = Some(StarBoy);
     a.foes.push(Dummy {
         p: add(HOME, [260., 190.]),
+        lane_unit: true,
         ..Default::default()
     });
     a.foes.push(Dummy {
@@ -295,7 +300,7 @@ fn third_target_takes_six_and_hidden_or_blocked_targets_are_not_selected() {
     assert!(!shot.fly(a, &mut Surface::default(), 600., &tether::Tether::default()));
     assert_eq!(
         a.foes.iter().map(|f| f.damage).collect::<Vec<_>>(),
-        [13., 9., 6., 0., 0.]
+        [10., 4., 2., 0., 0.]
     );
     assert_eq!(shot.hit, 7);
 }
@@ -396,14 +401,14 @@ fn tether_needs_a_hero_and_prefers_an_exposed_partner_then_keeps_the_pair() {
     assert_eq!(link.pair(), Some([1, 3]));
     let mut shot = Blast::new(HOME, towards(HOME, a.goal), pt(HOME, 42.));
     shot.fly(a, &mut Surface::default(), 360., link);
-    assert_eq!(a.foes[1].damage, 13.);
-    assert_eq!(a.foes[3].damage, 9.);
+    assert_eq!(a.foes[1].damage, 10.);
+    assert_eq!(a.foes[3].damage, 7.);
     assert_eq!(a.foes[0].damage, 0.);
     a.foes[3].hidden = true;
     a.foes[3].p = duel::ABSENT;
     link.step(a);
     assert_eq!(link.pair(), None);
-    assert_eq!(a.foes[1].damage, 13.);
+    assert_eq!(a.foes[1].damage, 10.);
 }
 
 #[test]
@@ -498,13 +503,13 @@ fn tempest_solo_anchor_pulls_banks_once_then_snaps_once() {
     tap(&mut s, &mut f);
     advance(&mut s, &mut f, 104);
     let foe = &f.roster.a.foes[1];
-    assert_eq!(foe.damage, 22.);
+    assert_eq!(foe.damage, 14.);
     assert_eq!(foe.hit_count, 2);
     assert!(dist(knot, foe.p) < dist(knot, start));
     assert_eq!(f.roster.wind.tether.knot(), Some((id, knot)));
     f.roster.a.foes[1].p = add(knot, [0., 260.]);
     advance(&mut s, &mut f, 3);
-    assert_eq!(f.roster.a.foes[1].damage, 46.);
+    assert_eq!(f.roster.a.foes[1].damage, 38.);
     assert_eq!(f.roster.wind.tether.knot(), None);
 }
 
@@ -537,7 +542,7 @@ fn tempest_winds_up_steers_slowly_and_space_cancels_into_a_hop() {
     let stride = a.aimed_stride(a.current()).unwrap();
     assert_eq!(stride.legs.def, art().def("wind-walk-feet").unwrap());
     assert!((0.12..0.16).contains(&(f.roster.a.yaw - yaw)));
-    assert_eq!(f.roster.a.foes[1].damage, 3.);
+    assert_eq!(f.roster.a.foes[1].damage, 2.);
     let mut k = Keys::default();
     k.hero.jump = true;
     f.update(&mut s, art(), &k, 0., STEP);
@@ -545,7 +550,28 @@ fn tempest_winds_up_steers_slowly_and_space_cancels_into_a_hop() {
     assert_eq!(f.roster.a.current().id, "wind-pirouette");
     assert_eq!(f.roster.a.total[R], 40.);
     advance(&mut s, &mut f, 375);
-    assert_eq!(f.roster.a.foes[1].damage, 3.);
+    assert_eq!(f.roster.a.foes[1].damage, 2.);
+}
+
+#[test]
+fn tempest_stops_damage_and_push_at_basic_attack_range() {
+    let (mut s, mut f) = court();
+    f.combat.target = None;
+    f.combat.aim = Some([1., 0.]);
+    let a = &mut f.roster.a;
+    a.walls = World::new(vec![]);
+    let edge = add(HOME, [450., 0.]);
+    let beyond = add(HOME, [451., 0.]);
+    a.foes[0].p = edge;
+    a.foes[1].p = beyond;
+    tempest(&mut s, &mut f);
+    advance(&mut s, &mut f, 401);
+    let foes = &f.roster.a.foes;
+    // The first hit pushes the edge target out of reach for the rest of R.
+    assert_eq!(foes[0].damage, 2.);
+    assert!(foes[0].p[0] > edge[0]);
+    assert_eq!(foes[1].damage, 0.);
+    assert_eq!(foes[1].p, beyond);
 }
 
 #[test]
@@ -554,11 +580,11 @@ fn tempest_widens_at_distance_stops_at_cover_and_ends_in_a_burst() {
     f.combat.target = None;
     f.combat.aim = Some([1., 0.]);
     let a = &mut f.roster.a;
-    a.foes[0].p = add(HOME, [75., 165.]);
-    a.foes[1].p = add(HOME, [500., 165.]);
+    a.foes[0].p = add(HOME, [75., 145.]);
+    a.foes[1].p = add(HOME, [300., 145.]);
     a.walls = World::new(vec![Collider::new(
         Solid::Box([3., 290.]),
-        add(HOME, [735., 0.]),
+        add(HOME, [448., 0.]),
         0.,
         1.,
         [0., 100.],
@@ -568,12 +594,12 @@ fn tempest_widens_at_distance_stops_at_cover_and_ends_in_a_burst() {
     tempest(&mut s, &mut f);
     advance(&mut s, &mut f, 400);
     assert_eq!(f.roster.a.foes[0].damage, 0.);
-    assert_eq!(f.roster.a.foes[1].damage, 90.);
-    assert!(dist(start, f.roster.a.foes[1].p) > 205.);
+    assert_eq!(f.roster.a.foes[1].damage, 60.);
+    assert!((119. ..=120.).contains(&dist(start, f.roster.a.foes[1].p)));
     advance(&mut s, &mut f, 1);
-    assert_eq!(f.roster.a.foes[1].damage, 110.);
+    assert_eq!(f.roster.a.foes[1].damage, 80.);
     assert_eq!(f.roster.wind.storm.fraction(), 0.);
-    assert!(f.roster.a.foes[1].p[0] < HOME[0] + 735.);
+    assert!(f.roster.a.foes[1].p[0] < HOME[0] + 448.);
     let (mut s, mut f) = court();
     f.roster.a.walls = World::new(vec![Collider::new(
         Solid::Box([4., 200.]),

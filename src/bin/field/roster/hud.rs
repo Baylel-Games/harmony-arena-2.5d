@@ -14,7 +14,7 @@ const SAND: Colour = [248, 195, 112, 255];
 const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
 const THROW: Colour = [255, 91, 75, 255];
-const CRESCENT_HINT: &str = "RMB   AIR CRESCENT";
+const CRESCENT_HINT: &str = "HOLD RMB   CRESCENT";
 const KEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
 const ICON: [usize; 8] = [0, 1, 2, 4, 5, 6, 7, 3];
 
@@ -313,13 +313,13 @@ impl Hero {
             ],
             WindDancer => [
                 self.tip(),
-                "Tap for a wide backhand wave. Deals 28 damage.",
+                "Hold up to 0.9s. Release for 28-42 damage at 450-675 range.",
                 "Link foes or anchor one for 3s. Snap deals 24.",
                 "Reflect for 1.2s. During R, resist one launch for 0.35s.",
                 "Fire a wide gust. Lift enemies in its path for 0.8s.",
                 "Steer for 3s at 40% speed. Q braces. Space cancels and hops.",
                 "Evade on ascent. Aim for 0.5s. Land and push foes away.",
-                "Hop freely. Every 6s dodge for 0.15s and gain +30% speed.",
+                "Hop freely. Every 6s dash to cursor, evade and gain +30% speed.",
             ],
             Kumbaba => [
                 "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
@@ -1235,18 +1235,20 @@ impl Field {
                 let footwork = &r.wind.footwork;
                 if r.wind.jete.aiming() {
                     "AIM LANDING".into()
-                } else if footwork.turning() && a.immune {
+                } else if footwork.empowered() && a.immune {
                     "WIND DODGE".into()
                 } else if r.wind.guard.active() {
                     "DEFLECTING".into()
-                } else if footwork.turning() {
+                } else if footwork.empowered() {
                     "PIROUETTE".into()
+                } else if footwork.turning() {
+                    "HOP".into()
                 } else if r.wind.jete.active() {
                     "LANDING LOCKED".into()
                 } else if footwork.haste() > 0. {
                     "TAILWIND   +30%".into()
                 } else if footwork.ready_in() > 0. {
-                    format!("TAILWIND IN {:.1}S", footwork.ready_in().max(0.1))
+                    format!("DASH IN {:.1}S", footwork.ready_in().max(0.1))
                 } else if a.spar && a.ready(Q) {
                     "Q   DEFLECT".into()
                 } else if a.ready(B) {
@@ -1653,6 +1655,7 @@ impl Field {
             let transformed = i == R && boran.storm > 0.;
             let instant = duration <= 0.46 && remaining > 0.;
             let active = match (hero, i) {
+                (WindDancer, B) => r.wind.crescent_charge(),
                 (WindDancer, R) => self.roster.wind.storm.fraction(),
                 (WindDancer, C) => self.roster.wind.tether.fraction(),
                 (WindDancer, Q) => self.roster.wind.guard.fraction(),
@@ -1737,11 +1740,11 @@ impl Field {
                 a.charges.get(i).copied().flatten()
             };
             if hero == WindDancer && i == JUMP && !a.basic_jump_only {
-                let wait = r.wind.footwork.dodge_in();
+                let wait = r.wind.footwork.ready_in();
                 let label = if wait > 0. {
                     format!("{:.0}", wait.ceil())
                 } else {
-                    "EVADE".to_string()
+                    "DASH".to_string()
                 };
                 let tint = if wait > 0. { PALE } else { SAND };
                 let w = width(&label, 1.) + 4.;

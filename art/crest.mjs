@@ -7,7 +7,7 @@ import path from "node:path";
 if (!process.argv[2]) throw Error("Provide the path to the Unreal project");
 const source=path.resolve(process.argv[2],"Content/UI/Portraits");
 const heroes=["Kumbaba","Scorch","Abaraku","Colossus","Bekonto","RadiantStarcaster","Elder"];
-const local=["saya","varek","ghoul","liora"];
+const local=["saya","varek","ghoul","nikas"];
 const width=(heroes.length+local.length)*144,height=168+64+40;
 const atlas=Buffer.alloc(width*height*4);
 function stamp(x,y,w,h,px){
