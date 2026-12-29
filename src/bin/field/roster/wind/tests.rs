@@ -554,14 +554,14 @@ fn tempest_winds_up_steers_slowly_and_space_cancels_into_a_hop() {
 }
 
 #[test]
-fn tempest_stops_damage_and_push_at_nine_hundred_units() {
+fn tempest_stops_damage_and_push_at_basic_attack_range() {
     let (mut s, mut f) = court();
     f.combat.target = None;
     f.combat.aim = Some([1., 0.]);
     let a = &mut f.roster.a;
     a.walls = World::new(vec![]);
-    let edge = add(HOME, [900., 0.]);
-    let beyond = add(HOME, [901., 0.]);
+    let edge = add(HOME, [450., 0.]);
+    let beyond = add(HOME, [451., 0.]);
     a.foes[0].p = edge;
     a.foes[1].p = beyond;
     tempest(&mut s, &mut f);
@@ -580,11 +580,11 @@ fn tempest_widens_at_distance_stops_at_cover_and_ends_in_a_burst() {
     f.combat.target = None;
     f.combat.aim = Some([1., 0.]);
     let a = &mut f.roster.a;
-    a.foes[0].p = add(HOME, [75., 165.]);
-    a.foes[1].p = add(HOME, [500., 165.]);
+    a.foes[0].p = add(HOME, [75., 145.]);
+    a.foes[1].p = add(HOME, [300., 145.]);
     a.walls = World::new(vec![Collider::new(
         Solid::Box([3., 290.]),
-        add(HOME, [735., 0.]),
+        add(HOME, [448., 0.]),
         0.,
         1.,
         [0., 100.],
@@ -595,11 +595,11 @@ fn tempest_widens_at_distance_stops_at_cover_and_ends_in_a_burst() {
     advance(&mut s, &mut f, 400);
     assert_eq!(f.roster.a.foes[0].damage, 0.);
     assert_eq!(f.roster.a.foes[1].damage, 60.);
-    assert!(dist(start, f.roster.a.foes[1].p) > 205.);
+    assert!((119. ..=120.).contains(&dist(start, f.roster.a.foes[1].p)));
     advance(&mut s, &mut f, 1);
     assert_eq!(f.roster.a.foes[1].damage, 80.);
     assert_eq!(f.roster.wind.storm.fraction(), 0.);
-    assert!(f.roster.a.foes[1].p[0] < HOME[0] + 735.);
+    assert!(f.roster.a.foes[1].p[0] < HOME[0] + 448.);
     let (mut s, mut f) = court();
     f.roster.a.walls = World::new(vec![Collider::new(
         Solid::Box([4., 200.]),

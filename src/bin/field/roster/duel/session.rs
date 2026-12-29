@@ -1067,7 +1067,14 @@ fn sparring_star(duel: &Duel) -> Command {
     let edge = sub(HOME, p).map(|x| x.signum() * sat((x.abs() - 540.) / 110.) * 3.);
     let mut k = Keys::default();
     k.mv = dir(add(offset(mul(aim, radial), side(aim), strafe), edge));
-    if gap < 170. && t.is_multiple_of(39) {
+    // React after the stream has been visible for 0.3s. The usual short
+    // charge only shoves, so wait for two pips to threaten an interrupt.
+    let remaining = duel.players[0].roster.wind.storm.fraction();
+    let star = &duel.players[1].roster;
+    if remaining > 0. && remaining < 0.9 && gap <= tempo::SKILL_REACH && star.a.ready(B) {
+        let [_, pips, _] = star.light.action_detail();
+        k.hero.guard_held = pips < 2;
+    } else if gap < 170. && t.is_multiple_of(39) {
         k.hero.dash = true;
     } else if (134..191).contains(&(t % 310)) {
         k.hero.guard_held = true;
@@ -3684,28 +3691,17 @@ mod menu_tests {
     }
     #[test]
     fn tempest_brace_against_the_practice_bots_charged_cannon() {
-        // Start charging early to reach Star Boy's second pip (the first
-        // now only shoves). Release at the normal bot frame 191 and fire after
-        // its windup. Both Q timings still have a visible sphere at impact.
-        for (press, braced) in [(165, false), (193, true)] {
+        // Start at the normal spawn. The bot must react to a visible cast
+        // using its own movement, charge and release timing.
+        for (press, braced) in [(None, false), (Some(80), false), (Some(117), true)] {
             let (mut d, mut boards) = Duel::new(art(), [WindDancer, StarBoy]).unwrap();
             d.phase = Phase::Live(LIMIT);
-            // Isolate the interrupt from kiting and the opening volley. Keep
-            // the muzzle in range even as Tempest pushes Star Boy back.
-            d.stage([add(HOME, [-90., 0.]), add(HOME, [90., 0.])]);
-            d.frame = 110;
             let mut hit = false;
-            for frame in 110..225 {
-                let mut bot = sparring_star(&d);
-                if frame < 134 {
-                    let mut windup = Keys::default();
-                    windup.hero.guard_held = true;
-                    bot = Command::from_keys(&windup, 0., Some([-1., 0.]), Some(HOME), true);
-                }
-                bot.mv = [0, 0];
+            for frame in 0..160 {
+                let bot = sparring_star(&d);
                 let mut k = Keys::default();
-                k.secondary = frame == 134;
-                k.skills[0] = frame == press;
+                k.secondary = frame == 0;
+                k.skills[0] = Some(frame) == press;
                 let from = d.players[0].position;
                 let to = d.players[1].position;
                 let cmd = Command::from_keys(&k, 0., Some(towards(from, to)), Some(to), true);
@@ -3721,7 +3717,7 @@ mod menu_tests {
                 }
             }
             assert!(hit);
-            assert_eq!(d.players[0].action_counts()[Q], 1);
+            assert_eq!(d.players[0].action_counts()[Q], u32::from(press.is_some()));
             assert_eq!(d.players[0].action_counts()[R], 1);
             assert_eq!(d.players[0].roster.wind.storm.fraction() > 0., braced);
         }

@@ -11,6 +11,7 @@ mod sphere;
 mod storm;
 mod tether;
 pub(super) use sphere::{Sphere, INTERCEPT};
+pub(super) use storm::TEMPEST_FOLLOW_RANGE;
 #[cfg(test)]
 mod tests;
 
