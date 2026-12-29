@@ -221,8 +221,8 @@ impl Game {
                 | "boran-grab"
                 | "boran-rampage"
                 | "boran-brace"
-                | "liora-bot"
-                | "liora-gates"
+                | "nikas-bot"
+                | "nikas-gates"
         )
     }
 
@@ -243,13 +243,13 @@ impl Game {
         let twin = siege
             || matches!(
                 stage,
-                "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates" | "boran-gates" | "liora-gates"
+                "twin-gates" | "saya-gates" | "varek-gates" | "ghoul-gates" | "boran-gates" | "nikas-gates"
             );
         let team_hero = match stage {
             "siege-3v3" => Some(Scorch),
             "siege-3v3-ghoul" => Some(Ghoul),
             "siege-3v3-boran" => Some(Boran),
-            "siege-3v3-liora" => Some(WindDancer),
+            "siege-3v3-nikas" => Some(WindDancer),
             _ => None,
         };
         let preview = ((Self::bot_scene(stage) || team_hero.is_some())
@@ -3770,8 +3770,9 @@ mod menu_tests {
     }
 
     #[test]
-    fn liora_launches_into_practice_arena_and_both_twin_gates_sizes() {
-        for stage in ["liora", "liora-bot", "liora-gates", "siege-3v3-liora"] {
+    fn nikas_launches_into_practice_arena_and_both_twin_gates_sizes() {
+        assert_eq!(WindDancer.name(), "NIKAS");
+        for stage in ["nikas", "nikas-bot", "nikas-gates", "siege-3v3-nikas"] {
             let args = app::parse_with(
                 DIRS,
                 ["--scene", stage].into_iter().map(String::from),
@@ -3779,23 +3780,23 @@ mod menu_tests {
             ).unwrap();
             let (mut scene, field) = setup(art(), &args).unwrap();
             let game = Game::new(field, art(), &args, &mut scene).unwrap();
-            if stage == "liora" {
+            if stage == "nikas" {
                 assert_eq!(game.solo.roster.hero(), WindDancer);
                 assert!(!game.solo.roster.picking);
-            } else if stage == "siege-3v3-liora" {
+            } else if stage == "siege-3v3-nikas" {
                 let view = &game.six.as_ref().unwrap().view;
                 assert!(view.siege.is_some());
                 assert_eq!(view.players[0].roster.hero(), WindDancer);
             } else {
                 let view = &game.battle.as_ref().unwrap().view;
                 assert_eq!(view.players[0].roster.hero(), WindDancer);
-                assert_eq!(view.siege.is_some(), stage == "liora-gates");
+                assert_eq!(view.siege.is_some(), stage == "nikas-gates");
             }
         }
     }
 
     #[test]
-    fn liora_shortcut_opens_practice_and_keeps_her_selected() {
+    fn nikas_shortcut_opens_practice_and_keeps_her_selected() {
         let (mut g, mut scene) = start_game();
         let mut keys = Keys::default();
         keys.hero.choose = WindDancer as u8 + 1;

@@ -23,7 +23,7 @@ macro_rules! cues {
 }
 
 cues! {
-    // Liora. Short cloth and air transients leave room for the next beat.
+    // Nikas. Short cloth and air transients leave room for the next beat.
     WandFlick 310 { [WindBlade] 47 171 0; [LightAir] 34 173 26; }
     RoseCrescent 880 { [SteelSweep,ClothSurge] 39 140 0; [WindBlade] 63 113 170; }
     WindLink 680 { [Cord] 41 129 0; [Pluck] 39 164 35; [Shimmer] 33 159 82; }

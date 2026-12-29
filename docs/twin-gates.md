@@ -184,9 +184,9 @@ Görünmezlik botun hareket tahminini sıfırlar. Bekonto’nun Sky Volley oklar
 
 ## Denge kontrolü
 
-### Liora öncesi 11 kahramanla 1v1 · 9.300 × 4.150
+### Nikas öncesi 11 kahramanla 1v1 · 9.300 × 4.150
 
-Bu testte Liora eklenmeden önceki 11 kahramanın tüm eşleşmeleri her iki başlangıç koridorunda denendi. **242 bot maçının tamamı** core yıkımıyla sonuçlandı. Ortanca maç süresi **6 dakika 6 saniye** oldu. En kısa maç 2 dakika 26 saniye, en uzun maç 17 dakika 32 saniye sürdü.
+Bu testte Nikas eklenmeden önceki 11 kahramanın tüm eşleşmeleri her iki başlangıç koridorunda denendi. **242 bot maçının tamamı** core yıkımıyla sonuçlandı. Ortanca maç süresi **6 dakika 6 saniye** oldu. En kısa maç 2 dakika 26 saniye, en uzun maç 17 dakika 32 saniye sürdü.
 
 | Başlangıç koridoru | Batı galibiyeti | Doğu galibiyeti | Ortanca süre |
 |---|---:|---:|---:|
@@ -305,7 +305,7 @@ $env:LANE_TRACE = $null
 $env:LANE_RIVALS = $null
 $env:LANE_LIMIT = '5400'
 try {
-    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek','ghoul','boran-gates','liora-gates')) {
+    foreach ($rival in @('kumbaba','scorch','abaraku','colossus','bekonto','starboy','elder','saya','varek','ghoul','boran-gates','nikas-gates')) {
         $env:LANE_HERO = $rival
         $env:LANE_REMATCH = $null
         cargo test --release --locked --bin field lane_report -- --ignored --nocapture

@@ -1911,7 +1911,7 @@ fn sight_leads_motion_after_a_delay_and_forgets_concealed_heroes() {
 }
 
 #[test]
-fn arena_liora_matches_finish_from_either_seat_and_reset_on_rematch() {
+fn arena_nikas_matches_finish_from_either_seat_and_reset_on_rematch() {
     check_arena_matches(WindDancer);
 }
 

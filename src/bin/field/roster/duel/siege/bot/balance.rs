@@ -1,4 +1,4 @@
-//! Repeatable first-round comparison. Run with --ignored --nocapture liora_balance.
+//! Repeatable first-round comparison. Run with --ignored --nocapture nikas_balance.
 //! Keep both bots on normal controls and vary court position and starting seat.
 use super::*;
 
@@ -46,18 +46,18 @@ macro_rules! matchup {
     )*};
 }
 matchup!(
-    liora_balance_star => StarBoy, liora_balance_scorch => Scorch,
-    liora_balance_bekonto => Bekonto, liora_balance_kumbaba => Kumbaba,
-    liora_balance_elder => Elder, liora_balance_abaraku => Abaraku,
-    liora_balance_saya => Saya, liora_balance_varek => Varek,
-    liora_balance_colossus => Colossus, liora_balance_ghoul => Ghoul,
-    liora_balance_silver_storm => Boran
+    nikas_balance_star => StarBoy, nikas_balance_scorch => Scorch,
+    nikas_balance_bekonto => Bekonto, nikas_balance_kumbaba => Kumbaba,
+    nikas_balance_elder => Elder, nikas_balance_abaraku => Abaraku,
+    nikas_balance_saya => Saya, nikas_balance_varek => Varek,
+    nikas_balance_colossus => Colossus, nikas_balance_ghoul => Ghoul,
+    nikas_balance_silver_storm => Boran
 );
 
 #[test]
 #[ignore = "diagnostic, not a human win rate"]
 fn silver_storm_balance() {
-    // Liora's head-to-head above already exercises both seats.
+    // Nikas's head-to-head above already exercises both seats.
     for rival in HEROES {
         if !matches!(rival, Boran | WindDancer) {
             compare(Boran, rival);

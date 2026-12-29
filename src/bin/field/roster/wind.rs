@@ -1,4 +1,4 @@
-//! Liora, the Wind Dancer. The player steers until the wrist snaps.
+//! Nikas, the Wind Dancer. The player steers until the wrist snaps.
 //! Each blast then travels independently, including after a change of aim.
 use super::*;
 use crate::strike::Surface;

@@ -26,7 +26,7 @@ const atlases = [
   ["varek", "#ffb56e"],
   ["ghoul", "#79eaff"],
   ["boran", "#b28bff"],
-  ["liora", "#ff93a5"],
+  ["nikas", "#ff93a5"],
 ].map(([name, color]) => ({ url: new URL("./" + name + ".png", import.meta.url), color }));
 const letterKeys = ["N", "B", "L"];
 const glyphs = [0, 1, 2, 4, 5, 6, 7, 3];

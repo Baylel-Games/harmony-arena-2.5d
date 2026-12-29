@@ -48,8 +48,8 @@ fn test_pack() -> &'static [u8] {
 }
 
 include!("../../field_dirs.rs");
-const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Liora in Arena, Twin Gates and practice. H cycles heroes.
-In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene liora opens Liora practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
+const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Nikas in Arena, Twin Gates and practice. H cycles heroes.
+In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene nikas opens Nikas practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT, 2V2 BOTS or 3V3 BOTS. Hold Tab for kills and deaths. U opens the tactical map in a match.
 The camera follows your hero by default. F toggles free camera. Pan at the edges or drag with the middle button in free mode or while dead.
 F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Type or paste with Ctrl+V, then Enter. F9 leaves.
@@ -70,7 +70,7 @@ Bekonto uses 1/2/3 for venom, frost or blast. E places seven linked traps up to 
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
---scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB to chain four Kinetic Blasts at 90% movement speed. Each deals 13 damage, then 9 and 6 on ricochets.
+--scene nikas opens practice. --scene nikas-bot and --scene nikas-gates open bot matches. --scene siege-3v3-nikas opens a team match. Hold LMB to chain four Kinetic Blasts at 90% movement speed. Each deals 13 damage, then 9 and 6 on ricochets.
 Tap RMB for Air Crescent. The backhand locks direction on press and deals 28 damage.
 Aim at a hero and press C to tether the nearest enemy hero or minion for 3s. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether deals 24 per enemy.
 In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.

@@ -221,7 +221,7 @@ fn reflected_hits_use_only_the_reflectors_bonus() {
 }
 
 #[test]
-fn wind_sphere_returns_the_projectile_with_lioras_bonus_only() {
+fn wind_sphere_returns_the_projectile_with_only_the_nikas_bonus() {
     let (mut d, mut boards) = game([Scorch, WindDancer], true, [[-178., 0.], O]);
     let map = d.siege.as_mut().unwrap();
     map.progress[0].gain(0, 660);

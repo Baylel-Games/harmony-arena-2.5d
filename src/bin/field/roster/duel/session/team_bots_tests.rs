@@ -250,7 +250,7 @@ fn ghoul_three_on_three_preview_runs_with_six_controllers() {
 }
 
 #[test]
-fn liora_can_finish_a_three_on_three_match() {
+fn nikas_can_finish_a_three_on_three_match() {
     finish_team_match(WindDancer);
 }
 

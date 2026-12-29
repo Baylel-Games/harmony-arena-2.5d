@@ -1,4 +1,4 @@
-// Liora's 144 x 272 crest column. Coordinates follow the same card, eight
+// Nikas's 144 x 272 crest column. Coordinates follow the same card, eight
 // ability glyphs and face badge layout as the rest of the picker.
 import {sculpt} from '../volume.mjs'
 import {tiles} from './tiles.mjs'
@@ -84,6 +84,6 @@ export function card(model) {
       if(c)col[(168+32*Math.floor(i/4)+y)*w+32*(i%4)+x]=badge?c>>>8:0xffe6be
     }
   }
-  sculpt(w,h,1,{col,size:{w,h,count:1}}).png('art/liora_ui.png')
+  sculpt(w,h,1,{col,size:{w,h,count:1}}).png('art/nikas_ui.png')
   return col
 }

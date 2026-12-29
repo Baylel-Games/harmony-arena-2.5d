@@ -10,7 +10,7 @@ Antrenmanda ve maçlarda ışık, yağmur ve sis kendiliğinden değişir. Çevr
 
 ### Kahraman seçimi
 
-Seçim ekranında **1–9** tuşları sırasıyla Kumbaba, Scorch, Abar’aku, Colossus, Bekonto, Star Boy, Elder, [Saya](docs/saya.md) ve [Varek](docs/oynanis.md#varek) karakterlerini seçer. Lobide ve maçta ilk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, [Master Ghoul](docs/ghoul.md) için **N**, [Silver Storm](docs/oynanis.md#silver-storm) için **B**, [Liora](docs/liora.md) için **L** kullan.
+Seçim ekranında **1–9** tuşları sırasıyla Kumbaba, Scorch, Abar’aku, Colossus, Bekonto, Star Boy, Elder, [Saya](docs/saya.md) ve [Varek](docs/oynanis.md#varek) karakterlerini seçer. Lobide ve maçta ilk altı kahraman için **F1–F6**, Elder için **7**, Saya için **8**, Varek için **9**, [Master Ghoul](docs/ghoul.md) için **N**, [Silver Storm](docs/oynanis.md#silver-storm) için **B**, [Nikas](docs/nikas.md) için **L** kullan.
 
 Seçim ekranı **Varek** ile açılır. Antrenman için `--scene varek`, Arena’da Colossus’a karşı oynamak için `--scene varek-bot`, Twin Gates için `--scene varek-gates` kullan.
 
@@ -108,7 +108,7 @@ Seçim ekranında kartların altındaki **yetenek simgelerine tıkla**. Maç aç
   - Yerde veya havada **E** ile üç şişe fırlat. Orta şişe imlecin olduğu noktaya, en fazla 486,72 birim uzağa düşer. Yerdeki su 3 saniyede toplam 45 hasar verir ve rakibi %40 yavaşlatır. Şişeler havaya çıktığında **yeniden sol tıkla** ve ileriye 36 hasar veren bir alev dalgası gönder.
   - **R** ile Kıyamet Çanı’nı çal. İlk vuruş düşmanları işaretler. İkinci çanda işaretler yere sabitlenir. 0,35 saniye sonra o noktalara kutsal ışık iner.
   - **Boşluk** ile zıpla. Havada tekrar basınca Vault ile dikey sıçrarsın. Yere indiğinde Vault için **4 saniyelik** bekleme başlar. Bu sürede normal zıplayabilirsin. Havada normal saldırılarını ve tüm yeteneklerini kullanabilirsin. **Shift** ile yerde veya havada 262,5 birim atıl. İki hakkın var. Her 4,5 saniyede bir hak geri gelir.
-- **[Liora](docs/liora.md)** için **L**’ye bas. **C** ile hedefi bağla ve sol tıkla rüzgâr atışlarını sektir. **Shift** ile sıçrayıp ineceğin yeri fareyle seç.
+- **[Nikas](docs/nikas.md)** için **L**’ye bas. **C** ile hedefi bağla ve sol tıkla rüzgâr atışlarını sektir. **Shift** ile sıçrayıp ineceğin yeri fareyle seç.
 
 ![Bekonto’nun av köpekleri ve Abar’aku’nun etrafında kapanan ağ](preview/Harmony-Arena-Bekonto.png)
 

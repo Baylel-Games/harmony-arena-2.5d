@@ -1,6 +1,6 @@
-# Liora · Rüzgâr Dansçısı
+# Nikas · Rüzgâr Dansçısı
 
-**L** ile Liora’yı seç. 200 canı var. Koşu hızı saniyede 240 birim, sol tıkla saldırırken 216 birim. Dar alanlarda duvarlardan seken atışlarla rakibin kaçış yolunu kapatabilirsin.
+**L** ile Nikas’ı seç. 200 canı var. Koşu hızı saniyede 240 birim, sol tıkla saldırırken 216 birim. Dar alanlarda duvarlardan seken atışlarla rakibin kaçış yolunu kapatabilirsin.
 
 | Tuş | Yetenek | Kullanım |
 |---|---|---|
@@ -17,6 +17,6 @@ Twin Gates’te başlangıçta normal sıçrama açıktır. Space’e puan verin
 
 ## Antrenman
 
-- Mankenlerle çalışmak için `--scene liora` kullan. **U** ile siperleri, **Y** ile karşı ateşi aç.
+- Mankenlerle çalışmak için `--scene nikas` kullan. **U** ile siperleri, **Y** ile karşı ateşi aç.
 - Star Boy’a karşı `--scene wind-duel` ile başla. İlk hareketini veya saldırını bekler. **Backspace** düelloyu sıfırlar.
-- Arena için `--scene liora-bot`, Twin Gates için `--scene liora-gates` veya `--scene siege-3v3-liora` kullan.
+- Arena için `--scene nikas-bot`, Twin Gates için `--scene nikas-gates` veya `--scene siege-3v3-nikas` kullan.

@@ -84,7 +84,7 @@ impl Hero {
             "colossus" | "colossus-bot" | "breach" => Colossus,
             "abaraku" => Abaraku,
             "bekonto" | "strafe" => Bekonto,
-            "liora" | "liora-bot" | "liora-gates" | "wind-dancer" | "wind-duel" => WindDancer,
+            "nikas" | "nikas-bot" | "nikas-gates" | "wind-dancer" | "wind-duel" => WindDancer,
             _ => Scorch,
         }
     }
@@ -104,7 +104,7 @@ impl Hero {
             Varek => "VAREK",
             Ghoul => "GHOUL",
             Boran => "SILVER STORM",
-            WindDancer => "LIORA",
+            WindDancer => "NIKAS",
         }
     }
     pub(super) fn move_speed(self, base: f32) -> f32 {

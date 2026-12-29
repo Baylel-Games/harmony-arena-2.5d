@@ -14,7 +14,7 @@ Herkes aynı paketteki oyunu açsın. Lobi için internet gerekir.
    ardından Enter’a basarlar. Kod 12 karakterdir.
    Tireler ve büyük harfler isteğe bağlı.
 3. Lobide portreye tıkla. F1–F6 ilk altı kahramanı, 7 Elder’ı,
-   8 Saya’yı, 9 Varek’i, N Ghoul’u, B Silver Storm’u, L Liora’yı seçer.
+   8 Saya’yı, 9 Varek’i, N Ghoul’u, B Silver Storm’u, L Nikas’ı seçer.
    Herkes kendi kartında YOU işaretini görür. Kurucu P1’dir.
 4. Kurucu Tab ile haritayı değiştirebilir. Twin Gates’te EAST
    tarafındaki bir oyuncunun kartına tıklayıp onu yanına alabilir.
@@ -226,7 +226,7 @@ N  Ghoul      Sağ tıkla Frostbone’u çağır. C ile hedefini işaretle.
 
 B  Silver Storm   Shift’e bastığın anda imleç yönüne hücum edersin.
                   WASD tuşları hücum yönünü değiştirmez.
-L  Liora          C ile hedefi bağla. Shift ile sıçrayıp ineceğin
+L  Nikas          C ile hedefi bağla. Shift ile sıçrayıp ineceğin
                   yeri fareyle seç.
 
 F10 seçim ekranında ve antrenmanda tanıtımı açar. Boşlukla atla.

@@ -265,7 +265,7 @@
     const options = new URLSearchParams(location.search);
     const flags = [];
     const scene = options.get("scene");
-    if (["wind-dancer", "wind-duel", "liora", "liora-bot", "liora-gates", "siege-3v3-liora"].includes(scene)) {
+    if (["wind-dancer", "wind-duel", "nikas", "nikas-bot", "nikas-gates", "siege-3v3-nikas"].includes(scene)) {
       flags.push("scene=" + scene);
     }
     if (options.has("mute")) flags.push("mute");
