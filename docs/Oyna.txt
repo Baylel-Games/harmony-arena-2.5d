@@ -1,0 +1,44 @@
+AFOR RogueLike
+YANKI ALAYI  /  I. BÖLGE  /  ESKİ YOL
+
+AFOR RogueLike.exe dosyasını aç. Bir portreye tıkla ve Enter'a bas.
+İlk denemede Varek ile kırbacın ucunu hedefte tutabilir veya Scorch ile
+mesafeni koruyarak ateş edebilirsin. Ana menüdeki Düşmanlar düğmesi
+sekiz düşmanın hareketlerini ve onlara karşı ne yapacağını gösterir.
+
+KAHRAMAN SEÇİMİ
+  1  Kumbaba      2  Scorch         3  Abar'aku       4  Colossus
+  5  Bekonto      6  Star Boy       7  Elder          8  Saya
+  9  Varek        B  Silver Storm
+
+KONTROLLER
+  WASD              Hareket
+  Fare              Nişan
+  Sol ve sağ tık    Saldırılar
+  C, Q, E, R        Kahraman yetenekleri
+  Shift, Boşluk     Atılma ve sıçrama
+  1, 2, 3           Bölüm sonunda güç seçimi, Bekonto ile savaşta ok türü
+  G                 Çeşmeye yaklaştıktan sonra canını doldur
+  Tab basılı        Zamanı durdur ve kahramanının yeteneklerini incele
+  Esc               Duraklat, yeniden başlat veya kahraman değiştir
+  M                 Sesi aç veya kapat
+
+KOŞU
+  İlk dört bölümdeki düşmanlar saldırılarını yerde işaretler.
+  Her 10. düşman, azami canının %10'unu yenileyen yeşil bir küre düşürür.
+  Yakınındaki küre sana gelir. Bölüm kapanırken uzaktakiler de toplanır.
+  Küre sayacı bölüm geçişlerinde korunur.
+
+  5. bölümde Zilbaz'ın zillerinden yana kaç. Yarı cana düştüğünde ikinci
+  şeridi de izle. Kazanınca ortadaki çeşmeden içerek tam cana dön.
+  6-9. bölümlerde altın taçlı düşmanların özel saldırıları var.
+  10. bölümde Sada'nın ilk mührünü altın baklanın bir yanına bırak.
+  İkinci mührü karşı tarafa götür. İki mührün arasından hemen çık.
+  Bakla kırıldığında Sada 2,2 saniye çöker. Bu sırada %35 ek hasar alır.
+
+  Her geçişte üç seçenekten birini al. Çeşme dışında canın yeni bölüme
+  taşınır. Yeteneklerin tekrar hazır olur. Ölünce veya yeniden başlayınca
+  bölüm ilerlemen ve güçlendirmelerin sıfırlanır. Koşu diske kaydedilmez.
+
+Bu tek oyunculu sürüm çevrimdışı çalışır. Hızlı açılış için
+AFOR RogueLike.susuki klasörünü uygulamanın yanında tut.

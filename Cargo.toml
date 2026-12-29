@@ -1,6 +1,6 @@
 [package]
-name = "harmony-arena-25d"
-description = "Harmony Arena 2.5D by Baylel Games"
+name = "afor-roguelike"
+description = "AFOR RogueLike by Baylel Games"
 edition = "2021"
 version = "0.7.1"
 publish = false

@@ -108,7 +108,7 @@ impl ArenaLoader {
             return Err("The texture download is incomplete".into());
         }
         let _ = crate::HELP;
-        susuki::app::web_prepared(
+        susuki::app::web_assets(
             crate::DIRS,
             "AFOR — Ancient Fighters of The Realm",
             self.assets,

@@ -11,7 +11,8 @@ mod patches;
 #[allow(dead_code)]
 mod stems;
 use crate::roster::bekonto::Tip;
-use patches::{Fx, Mixer};
+pub(super) use patches::Fx;
+use patches::Mixer;
 use Fx::*;
 
 fn action(hero: Hero, slot: usize) -> Fx {
@@ -1080,6 +1081,10 @@ impl Bus {
             _ => action(hero, slot),
         };
         self.mixer.play(sound, cue, 0.59, 0., 1.);
+    }
+
+    pub(super) fn event(&mut self, sound: &Sound, fx: Fx, gain: f32, pan: f32, rate: f32) {
+        self.mixer.play(sound, fx, gain, pan, rate);
     }
 
     pub fn practice(&mut self, player: &mut Field, sound: &Sound) {

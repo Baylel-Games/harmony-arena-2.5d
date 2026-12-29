@@ -1002,6 +1002,15 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
     })
 }
 
+// The desktop product has a single route into a run. Keep the upstream
+// benchmark scenes available only to automated art and regression checks.
+fn expedition(args: &Args, assets: &Assets) -> Result<Setup, String> {
+    if args.bench && args.scene.as_deref().is_some_and(|s| !s.starts_with("echo")) {
+        return make(args,assets);
+    }
+    roster::duel::rogue::setup_run(args, assets)
+}
+
 fn main() {
     susuki::ui::install_sheet(
         roster::arena_heroes().len() as u32 * 144,
@@ -1022,9 +1031,11 @@ fn main() {
         let pack = test_pack();
         #[cfg(not(test))]
         let pack = PACK;
-        files::mount_static(pack).unwrap();
+        if !launch.as_ref().is_ok_and(|args|args.source_assets){
+            files::mount_static(pack).unwrap();
+        }
         // Resolve standalone scenes before Susuki builds the texture atlas.
-        if let Ok(args) = launch {
+        if let Some(args) = launch.ok().filter(|a| a.bench) {
             let scene = args.scene.as_deref();
             if matches!(scene, Some("boran-bot" | "boran-gates" | "boran-arena" | "boran-grab" | "boran-rampage" | "boran-brace"))
                 || (scene.is_none()
@@ -1051,6 +1062,6 @@ fn main() {
                 );
             }
         }
-        app::main_with(DIRS, "AFOR   /   Susuki", HELP, &|_| false, &make);
+        app::main_with(DIRS, "AFOR RogueLike   /   Yankı Alayı", roster::duel::rogue::GUIDE, &|_| false, &expedition);
     }
 }

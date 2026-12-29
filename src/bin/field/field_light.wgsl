@@ -28,7 +28,7 @@ fn fire_light(p:vec2<f32>, world:vec2<f32>, source:vec4<f32>)->vec3<f32> {
 fn exposure(p:vec2<f32>)->vec3<f32>{
   let hit=g.pushers[0];
   let spark=g.pushers[1];
-  let time=g.shadow.z;
+  let time=g.game_fx.y;
   var c=vec3<f32>(0.);
   if(hit.z>0.) {
     let v=(p-hit.xy)/hit.z;
@@ -79,16 +79,16 @@ fn field_shade(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   if(forest_canopy && (info.g & OBJECT)==0u){
       c *= 1.-canopy*.23*(1.-smoothstep(.34,.59,vnoise(w,48.)));
   }
-  if(g.shadow.y>0.) {
+  if(g.game_fx.x>0.) {
     // Cinematic exposure, entirely inside Susuki's picture pass. The
     // introduction spot and film grain use the same timeline as the cuts.
-    let v=u32(g.shadow.y);
+    let v=u32(g.game_fx.x);
     let tint=vec3<f32>(f32((v>>16u)&255u),f32((v>>8u)&255u),f32(v&255u))/255.;
     let screen=p/g.view.xy;
     let edge=smoothstep(.22,.71,length((screen-.5)*vec2<f32>(1.,.8)));
     let accent=1.-smoothstep(.0,.54,length((screen-vec2<f32>(.5,.51))*vec2<f32>(.69,1.)));
-    let texture=hash2(vec2<i32>(p)+vec2<i32>(i32(g.shadow.z*29.),0))-0.5;
-    let spot=g.shadow.w;
+    let texture=hash2(vec2<i32>(p)+vec2<i32>(i32(g.game_fx.y*29.),0))-0.5;
+    let spot=g.game_fx.z;
     if((info.g & OBJECT)==0u){
       c=c*(vec3<f32>(.46,.51,.58)+.23*tint)*(1.08-.69*edge)*(1.-spot*.48);
       c+=tint*(9.+accent*20.+spot*15.)+vec3<f32>(0.,0.,6.);

@@ -15,4 +15,5 @@ const DIRS: &[&str] = &[
     "assets/boran",
     "assets/boran_fists",
     "assets/wind",
+    "assets/echo",
 ];

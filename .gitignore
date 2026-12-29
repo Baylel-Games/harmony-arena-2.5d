@@ -1,13 +1,19 @@
 /target
 /out
+/.susuki-toolchain
+/AFOR RogueLike.exe
+/AFOR RogueLike.susuki/
+/Oynanış.mp4
 /silinecekler/
 /Karakter-Arsivi/
 /AFOR.exe
+/AFOR.susuki/
 /Scorch.exe
 /Scorch-Field.exe
 /Scorch-Field-Optimized.exe
 /Scorch-Field-Skills.exe
 /Harmony-Arena.exe
+/Harmony-Arena.susuki/
 /Harmony-Arena-Multiplayer.exe
 # Capture sources live in art. Videos and standalone builds go to Releases.
 /preview/*

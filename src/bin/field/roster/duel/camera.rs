@@ -420,8 +420,8 @@ impl View {
         g.ground2 = [feet[0][0], feet[0][1], -packed, 0.];
         if let Some(map) = &duel.siege {
             g.ground2 = [feet[0][0], feet[0][1], -4194304., 0.];
-            g.shadow[2] = map.time as f32 / 60.;
-            g.shadow[3] = (self.viewer.unwrap_or(0) & 1) as f32;
+            g.game_fx[1] = map.time as f32 / 60.;
+            g.game_fx[2] = (self.viewer.unwrap_or(0) & 1) as f32;
         }
         for f in &duel.players {
             let (mut glow, hue) = f.roster.glow();

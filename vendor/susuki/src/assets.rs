@@ -1,10 +1,10 @@
-//! Loads what `tools/export.js` writes: `objects.json` and the slice sheets, and packs every slice into one atlas.
+//! Loads the sheets and `objects.json` written by `tools/export.js` into a layered atlas.
 //!
 //! A sheet is one row of equal slices, ground slice on the left. Most of a slice is empty, so each slice is trimmed
 //! to the rectangle its pixels cover and only that rectangle goes into the atlas and, later, onto the screen.
 //!
-//! Where a slice lands in the atlas is `pack`'s business and changes nothing that is drawn. Several folders can be
-//! loaded as one set (`load_packs`): a game's own objects on top of the shared ones.
+//! Each paint uses an exact palette when it fits. The remaining RGBA cuts use the skyline packer.
+//! Read either representation through [`Assets::slice_pixel`]. Games can layer packs with [`load_packs`].
 //!
 //! The atlas alpha channel says what a pixel is: 0 empty, 255 plain, otherwise `2 + lamp + 2 * blink`, where `lamp` is 1
 //! for a colour that glows and `blink` is 1 + the index of the blinking lamp it belongs to (0 for none).
@@ -18,6 +18,11 @@ pub const ATLAS_W: u32 = 8192;
 // Cap a single RGBA page at 192 MiB, independent of the number of
 // animation frames loaded by the current game mode.
 const ATLAS_PAGE_ROWS: u32 = 192 * 1024 * 1024 / (4 * ATLAS_W);
+// Only indexed origins spend the high two row bits on their palette bank.
+// Allow up to 1 GiB overall so a large reference bake can span extra layers.
+const INDEX_ROWS: u32 = 1 << 14;
+const MAX_ROWS: u32 = 1 << 15;
+pub(crate) const MAX_PADDED_ROWS: u32 = MAX_ROWS.next_multiple_of(MAX_ROWS.div_ceil(ATLAS_PAGE_ROWS));
 pub const MAX_BLINKS: usize = 64;
 
 #[derive(Deserialize)]
@@ -41,7 +46,7 @@ pub struct RefView {
 #[serde(rename_all = "camelCase")]
 struct ObjectJson {
     #[serde(default)]
-    indexed: bool,
+    indexed: Option<bool>,
     #[serde(default, rename = "paletteBank")]
     palette_bank: Option<usize>,
     id: String,
@@ -120,7 +125,9 @@ struct BlinkJson {
     phase: f32,
 }
 
-/// Where one trimmed slice sits in the atlas. `w == 0` means the slice has no pixels.
+/// A trimmed slice. Pass x/y unchanged to the shader: compact slices carry an
+/// address and palette bank here. Use `Assets::slice_pixel` for CPU reads.
+/// An empty slice has `w == 0` and no pixels.
 #[derive(serde::Serialize, Deserialize, Clone, Copy, Default)]
 pub struct Slice {
     pub x: u16,
@@ -257,6 +264,30 @@ impl Assets {
         self.atlas_h.div_ceil(ATLAS_PAGE_ROWS)
     }
 
+    /// Read the original RGBA of a trimmed slice, including lamp/blink alpha codes.
+    /// The caller can use the same local coordinates for every atlas format.
+    pub fn slice_pixel(&self, s: &Slice, x: u16, y: u16) -> Option<[u8; 4]> {
+        if x >= s.w || y >= s.h { return None; }
+        let (u, v) = (s.x as usize, s.y as usize);
+        let (x, y) = (x as usize, y as usize);
+        let offset = if u & 0x8000 == 0 {
+            ((v + y) * ATLAS_W as usize + u + x) * 4
+        } else {
+            let bank = ((u >> 13) & 3) | ((v >> 12) & 12);
+            let base = ((v & 0x3fff) * ATLAS_W as usize + (u & 8191)) * 4;
+            let index = if base & 4 == 0 {
+                y * s.w as usize + x
+            } else {
+                let row = self.atlas.get(base + 4*y..)?.get(..4)?;
+                let start = row[0] as usize;
+                if !(start..start + row[1] as usize).contains(&x) { return Some([0; 4]); }
+                u16::from_le_bytes([row[2], row[3]]) as usize + x - start
+            };
+            (bank * 256 + *self.atlas.get(base + index)? as usize) * 4
+        };
+        self.atlas.get(offset..)?.get(..4)?.try_into().ok()
+    }
+
     pub fn def(&self, id: &str) -> Option<usize> {
         self.defs.iter().position(|d| d.id == id)
     }
@@ -278,7 +309,11 @@ impl Assets {
 }
 
 pub fn read_png(path: &Path) -> Result<(Vec<u8>, u32, u32), String> {
-    let mut reader = png::Decoder::new(Cursor::new(files::read(path)?)).read_info().map_err(|e| format!("{}: {e}", path.display()))?;
+    decode_png(path, files::read(path)?)
+}
+
+pub(crate) fn decode_png(path: &Path, bytes: Vec<u8>) -> Result<(Vec<u8>, u32, u32), String> {
+    let mut reader = png::Decoder::new(Cursor::new(bytes)).read_info().map_err(|e| format!("{}: {e}", path.display()))?;
     let (w, h) = (reader.info().width, reader.info().height);
     if reader.info().color_type != png::ColorType::Rgba || reader.info().bit_depth != png::BitDepth::Eight {
         return Err(format!("{}: expected an 8-bit RGBA sheet", path.display()));
@@ -353,13 +388,13 @@ struct Cut {
     w: u32,
     h: u32,
     from: usize,
+    bank: Option<usize>,
 }
 
 /// An object as its pack gives it, before the atlas is packed: its slices have no place yet (`cuts` are those with
 /// pixels, in the order `slices_of` walks them) and its paints
 /// no `blink_base` (`blinks` has each paint's lamps).
 struct Loaded {
-    bank: Option<usize>,
     def: ObjectDef,
     cuts: Vec<Cut>,
     blinks: Vec<Vec<Blink>>,
@@ -414,7 +449,7 @@ fn cut_sheet(cuts: &mut Vec<Cut>, out: &mut Vec<u8>, dir: &Path, name: &str, w: 
                 cut[d + 3] = if lamp == 0 && b == 0 { 255 } else { 2 + lamp + 2 * b };
             }
         }
-        cuts.push(Cut { w: bw, h: bh, from });
+        cuts.push(Cut { w: bw, h: bh, from, bank: None });
         for (cx, cy) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
             let (dx, dy) = (cx as f32 - hw as f32, cy as f32 - hh as f32);
             reach = reach.max((dx * dx + dy * dy).sqrt());
@@ -425,126 +460,139 @@ fn cut_sheet(cuts: &mut Vec<Cut>, out: &mut Vec<u8>, dir: &Path, name: &str, w: 
     Ok((Sheet { slices }, reach))
 }
 
-/// Reads one pack's `objects.json` and its sheets. `pack` is the folder's place in the list being loaded; the pixels
-/// of the trimmed slices are added to `px`.
-fn read_pack(dir: &Path, pack: usize, px: &mut Vec<u8>, indexed: &mut IndexedAtlas) -> Result<(ManifestJson, Vec<Loaded>), String> {
-    let text = files::read_text(&dir.join("objects.json"))
+fn read_manifest(dir: &Path) -> Result<ManifestJson, String> {
+    let path = dir.join("objects.json");
+    let text = files::read_text(&path)
         .map_err(|e| format!("{e}. The assets folder is rebuilt with tools/export.js and tools/make-sprites.js: see the README."))?;
-    let mut manifest: ManifestJson = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", dir.join("objects.json").display()))?;
-
-    let objects = std::mem::take(&mut manifest.objects);
-    let mut all = Vec::with_capacity(objects.len());
-    // Keep only one decoded animation in memory on both targets. The
-    // twelve-hero roster would otherwise retain gigabytes of RGBA planes.
-    let mut scratch = Vec::new();
-    for o in objects {
-        if o.indexed {
-            scratch.clear();
-            let mut item = read_object(dir, pack, o, &mut scratch)?;
-            indexed.append(&mut item, &scratch)?;
-            all.push(item);
-        } else {
-            all.push(read_object(dir, pack, o, px)?);
-        }
-    }
-    Ok((manifest, all))
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn read_object(dir: &Path, pack: usize, o: ObjectJson, px: &mut Vec<u8>) -> Result<Loaded, String> {
-    let mut cuts = Vec::new();
-    let mut blinks = Vec::new();
-    let mut paints = Vec::new();
-    let mut radius = 0f32;
-    for p in &o.paints {
-        blinks.push(p.blink.iter().map(|b| Blink { off: b.off, period: b.period, on: b.on, phase: b.phase }).collect());
-        let mut frames = Vec::new();
-        for name in &p.frames {
-            let (sheet, reach) = cut_sheet(&mut cuts, px, dir, name, o.w, o.h, o.count, &p.emissive, &p.blink)?;
-            radius = radius.max(reach);
-            frames.push(sheet);
-        }
-        let mut parts = Vec::new();
-        for (n, names) in p.parts.iter().enumerate() {
-            let part = o.parts.get(n).ok_or_else(|| format!("{}: paint has more part sheets than parts", o.id))?;
-            let mut sheets = Vec::new();
-            for name in names {
-                let (sheet, reach) = cut_sheet(&mut cuts, px, dir, name, part.w, part.h, part.count, &p.emissive, &p.blink)?;
-                // a part can sit anywhere its motion takes it: allow for the pivot offset plus a few px of travel
-                let (dx, dy) = (part.at[0] + 0.5 - (o.w / 2) as f32, part.at[1] + 0.5 - (o.h / 2) as f32);
-                radius = radius.max(reach + (dx * dx + dy * dy).sqrt() + 8.0);
-                sheets.push(sheet);
-            }
-            parts.push(sheets);
-        }
-        paints.push(Paint { frames, parts, blink_base: 0 });
+struct Source {
+    pack: usize,
+    object: ObjectJson,
+}
+
+impl Source {
+    fn of(&self) -> &str {
+        self.object.of.as_deref().unwrap_or(&self.object.id)
     }
-    let top = o.parts.iter().map(|p| (p.z + p.count as i32 + 1).max(0) as u32).max().unwrap_or(0).max(o.count);
-    let def = ObjectDef {
-        of: o.of.unwrap_or_else(|| o.id.clone()),
-        size: o.size.filter(|s| *s > 0.0 && s.is_finite()).unwrap_or(1.0),
-        id: o.id,
-        pack,
-        w: o.w,
-        h: o.h,
-        count: o.count,
-        view: o.view,
-        pos: o.pos,
-        shadow_slice: o.shadow_slice,
-        light_scale: o.light_scale.clamp(1, 3),
-        loop_secs: o.loop_secs.max(1e-3),
-        fps: o.fps,
-        rate: o.rate,
-        bob: o.bob,
-        sway: if o.sway.is_finite() { o.sway.clamp(0.0, 1.0) } else { 0.0 },
-        // a size that is not a positive number is no solid at all
-        solid: match o.solid {
-            Some(SolidJson::Round(r)) if r > 0.0 && r.is_finite() => Some(Solid::Round(r)),
-            Some(SolidJson::Box(b)) if b.iter().all(|v| *v > 0.0 && v.is_finite()) => Some(Solid::Box(b)),
-            _ => None,
-        },
-        parts: o
-            .parts
-            .into_iter()
-            .map(|p| Part { w: p.w, h: p.h, count: p.count, at: p.at, z: p.z, fps: p.fps, turn: p.turn, move_x: p.move_x, move_y: p.move_y, lift: p.lift })
-            .collect(),
-        paints,
-        radius: radius + 2.0,
-        top,
-    };
-    Ok(Loaded { def, cuts, blinks, bank: o.indexed.then_some(o.palette_bank.unwrap_or(pack)) })
+}
+
+/// Decode only the winning objects. A replacement keeps the old index without
+/// reserving space or palette entries for the original artwork.
+fn decode_objects(sources: Vec<Source>, dirs: &[&Path], px: &mut Vec<u8>, indexed: &mut IndexedAtlas, mode: AtlasMode) -> Result<Vec<Loaded>, String> {
+    let mut all = Vec::with_capacity(sources.len());
+    let mut scratch = Vec::new();
+    for Source { pack, object: o } in sources {
+        let dir = dirs[pack];
+        // Encode one paint at a time. Never keep a second, fully decoded copy of a roster.
+        let mut cuts = Vec::new();
+        let mut blinks = Vec::new();
+        let mut paints = Vec::new();
+        let mut radius = 0f32;
+        for p in &o.paints {
+            let begin = cuts.len();
+            scratch.clear();
+            blinks.push(p.blink.iter().map(|b| Blink { off: b.off, period: b.period, on: b.on, phase: b.phase }).collect());
+            let mut frames = Vec::new();
+            for name in &p.frames {
+                let (sheet, reach) = cut_sheet(&mut cuts, &mut scratch, dir, name, o.w, o.h, o.count, &p.emissive, &p.blink)?;
+                radius = radius.max(reach);
+                frames.push(sheet);
+            }
+            let mut parts = Vec::new();
+            for (n, names) in p.parts.iter().enumerate() {
+                let part = o.parts.get(n).ok_or_else(|| format!("{}: paint has more part sheets than parts", o.id))?;
+                let mut sheets = Vec::new();
+                for name in names {
+                    let (sheet, reach) = cut_sheet(&mut cuts, &mut scratch, dir, name, part.w, part.h, part.count, &p.emissive, &p.blink)?;
+                    // a part can sit anywhere its motion takes it: allow for the pivot offset plus a few px of travel
+                    let (dx, dy) = (part.at[0] + 0.5 - (o.w / 2) as f32, part.at[1] + 0.5 - (o.h / 2) as f32);
+                    radius = radius.max(reach + (dx * dx + dy * dy).sqrt() + 8.0);
+                    sheets.push(sheet);
+                }
+                parts.push(sheets);
+            }
+            let planes = &mut cuts[begin..];
+            if mode == AtlasMode::Rgba || o.indexed == Some(false)
+                || !indexed.append(planes, &scratch, o.palette_bank)? {
+                for plane in planes {
+                    plane.from += px.len();
+                }
+                px.extend_from_slice(&scratch);
+            }
+            paints.push(Paint { frames, parts, blink_base: 0 });
+        }
+        let top = o.parts.iter().map(|p| (p.z + p.count as i32 + 1).max(0) as u32).max().unwrap_or(0).max(o.count);
+        let def = ObjectDef {
+            of: o.of.unwrap_or_else(|| o.id.clone()),
+            size: o.size.filter(|s| *s > 0.0 && s.is_finite()).unwrap_or(1.0),
+            id: o.id,
+            pack,
+            w: o.w,
+            h: o.h,
+            count: o.count,
+            view: o.view,
+            pos: o.pos,
+            shadow_slice: o.shadow_slice,
+            light_scale: o.light_scale.clamp(1, 3),
+            loop_secs: o.loop_secs.max(1e-3),
+            fps: o.fps,
+            rate: o.rate,
+            bob: o.bob,
+            sway: if o.sway.is_finite() { o.sway.clamp(0.0, 1.0) } else { 0.0 },
+            // a size that is not a positive number is no solid at all
+            solid: match o.solid {
+                Some(SolidJson::Round(r)) if r > 0.0 && r.is_finite() => Some(Solid::Round(r)),
+                Some(SolidJson::Box(b)) if b.iter().all(|v| *v > 0.0 && v.is_finite()) => Some(Solid::Box(b)),
+                _ => None,
+            },
+            parts: o
+                .parts
+                .into_iter()
+                .map(|p| Part { w: p.w, h: p.h, count: p.count, at: p.at, z: p.z, fps: p.fps, turn: p.turn, move_x: p.move_x, move_y: p.move_y, lift: p.lift })
+                .collect(),
+            paints,
+            radius: radius + 2.0,
+            top,
+        };
+        all.push(Loaded { def, cuts, blinks });
+    }
+    Ok(all)
 }
 
 /// Puts the objects of a later pack (`more`, read from `dir`, which may `replace` the ids named) after those of the
 /// packs before it. An object that takes the place of an earlier one gets its index, so nothing else moves.
-fn add_pack(all: &mut Vec<Loaded>, more: Vec<Loaded>, replace: &[String], pack: usize, dirs: &[&Path]) -> Result<(), String> {
+fn add_pack(all: &mut Vec<Source>, more: Vec<ObjectJson>, replace: &[String], pack: usize, dirs: &[&Path]) -> Result<(), String> {
     let (before, dir) = (all.len(), dirs[pack]);
     let mut replaced = Vec::new();
-    for l in more {
-        match all[..before].iter().position(|e| e.def.id == l.def.id) {
-            Some(n) if replace.contains(&l.def.id) || replace.contains(&l.def.of) => {
-                replaced.push(l.def.of.clone());
+    for object in more {
+        let l = Source { pack, object };
+        match all[..before].iter().position(|e| e.object.id == l.object.id) {
+            Some(n) if replace.iter().any(|id| id == &l.object.id || id == l.of()) => {
+                replaced.push(l.of().to_owned());
                 all[n] = l;
             }
             Some(n) => {
                 return Err(format!(
                     "object {id} is in both {} and {}: an id may be in one pack only. Give the later one a new id. If it is meant to be drawn instead of the first one (a re-skin), export its pack with --replace {of}",
-                    dirs[all[n].def.pack].display(),
+                    dirs[all[n].pack].display(),
                     dir.display(),
-                    id = l.def.id,
-                    of = l.def.of,
+                    id = l.object.id,
+                    of = l.of(),
                 ))
             }
             None => all.push(l),
         }
     }
     // a re-skin has to bring every size of the object, or Assets::sized would hand out the old look at some sizes
-    if let Some(old) = all[..before].iter().find(|e| e.def.pack != pack && replaced.contains(&e.def.of)) {
+    if let Some(old) = all[..before].iter().find(|e| e.pack != pack && replaced.iter().any(|id| id == e.of())) {
         return Err(format!(
             "{} replaces {} but not {}, which {} has: give the object the same sizes in its page",
             dir.display(),
-            old.def.of,
-            old.def.id,
-            dirs[old.def.pack].display()
+            old.of(),
+            old.object.id,
+            dirs[old.pack].display()
         ));
     }
     Ok(())
@@ -582,7 +630,7 @@ impl Palette {
 }
 
 /// Many poses have a wide bounding box with only a hand or foot at either
-/// end. If trimming clear margins saves at least 15%, keep one RGBA texel
+/// end. If trimming clear margins saves at least 5%, keep one RGBA texel
 /// per row (first x, count, byte offset LE), then the original indices.
 /// Tiny and dense planes retain the single-index lookup. Transparent holes
 /// *inside* a span continue to refer to the palette's exact clear entry.
@@ -627,19 +675,47 @@ struct IndexedAtlas {
 }
 
 impl IndexedAtlas {
-    fn append(&mut self, loaded: &mut Loaded, pixels: &[u8]) -> Result<(), String> {
+    // Rank by the number of new colours, then fill the fullest fitting bank.
+    // Probe first so a paint with 257 colours cannot pollute the next paint's palette.
+    fn choose(&self, local: &Palette, preferred: Option<usize>) -> Option<usize> {
+        self.palettes.iter().enumerate().filter_map(|(id, p)| {
+            let extra = local.codes.keys().filter(|c| !p.codes.contains_key(*c)).count();
+            (p.codes.len() + extra <= 256).then_some((Some(id) != preferred, extra, 256 - p.codes.len(), id))
+        }).min().map(|rank| rank.3)
+    }
+
+    fn append(&mut self, cuts: &mut [Cut], pixels: &[u8], preferred: Option<usize>) -> Result<bool, String> {
         use std::hash::{Hash, Hasher};
-        let Some(bank) = loaded.bank else { return Ok(()) };
-        let palette = self.palettes.get_mut(bank).ok_or("indexed objects need a palette bank from 0 to 15")?;
-        let mut cache = [None; 1024];
+        // A texel plus one alignment texel is the most each four indices cost.
+        if cuts.is_empty() || cuts.iter().map(|c| ((c.w * c.h).div_ceil(4) as usize + 1) * 4).sum::<usize>() >= pixels.len() {
+            return Ok(false);
+        }
+        let mut local = Palette::default();
+        let mut indices = vec![0; pixels.len() / 4];
+        if local.encode(pixels, &mut indices, &mut [None; 1024]).is_err() {
+            return Ok(false);
+        }
+        let Some(bank) = self.choose(&local, preferred) else { return Ok(false) };
+        let palette = &mut self.palettes[bank];
+        let mut colours = [[0u8; 4]; 256];
+        for (&rgba, &code) in &local.codes {
+            colours[code as usize] = rgba;
+        }
+        // Assign in first occurrence order, independent of HashMap iteration.
+        let mut remap = [0; 256];
+        for (i, &rgba) in colours[..local.codes.len()].iter().enumerate() {
+            let next = palette.codes.len() as u8;
+            remap[i] = *palette.codes.entry(rgba).or_insert(next);
+        }
         let mut pending = Vec::new();
         let mut rows = Vec::new();
         let header = (ATLAS_W * 4) as usize;
-        for cut in &mut loaded.cuts {
-            let data = &pixels[cut.from..][..(cut.w * cut.h * 4) as usize];
+        for cut in cuts {
+            cut.bank = Some(bank);
+            let area = (cut.w * cut.h) as usize;
             pending.clear();
-            pending.resize((cut.w * cut.h).next_multiple_of(4) as usize, 0);
-            palette.encode(data, &mut pending, &mut cache)?;
+            pending.extend(indices[cut.from / 4..][..area].iter().map(|i| remap[*i as usize]));
+            pending.resize(area.next_multiple_of(4), 0);
             let compact = palette.codes.get(&[0; 4]).is_some_and(|&clear|
                 trim_index_rows(&pending, cut.w as usize, cut.h as usize, clear, &mut rows)
             );
@@ -665,14 +741,14 @@ impl IndexedAtlas {
             if (self.bytes.len() / 4) & 1 != usize::from(compact) {
                 self.bytes.extend_from_slice(&[0; 4]);
             }
-            if self.bytes.len() + payload.len() > header * 16384 {
+            if self.bytes.len() + payload.len() > header * INDEX_ROWS as usize {
                 return Err("indexed atlas overflow".into());
             }
             cut.from = (self.bytes.len() - header) / 4;
             self.shared.insert(key, cut.from as u32);
             self.bytes.extend_from_slice(payload);
         }
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -680,9 +756,7 @@ impl IndexedAtlas {
 fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Path], refs: Vec<RefView>, background: [u8; 3], sprites: SpriteSet) -> Result<Assets, String> {
     let mut sizes = Vec::new();
     for loaded in &all {
-        if loaded.bank.is_none() {
-            sizes.extend(loaded.cuts.iter().map(|cut| [cut.w, cut.h]));
-        }
+        sizes.extend(loaded.cuts.iter().filter(|cut| cut.bank.is_none()).map(|cut| [cut.w, cut.h]));
     }
     let IndexedAtlas { palettes, bytes: mut atlas, shared } = indexed;
     drop(shared);
@@ -690,9 +764,8 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Pat
     let (places, used) = pack(&sizes, ATLAS_W)?;
     let first_rgba = (atlas.len() as u32).div_ceil(ATLAS_W * 4);
     let atlas_h = (used + first_rgba).max(1);
-    // Indexed origins reserve the high two bits of the row for the bank.
-    if atlas_h > 16384 {
-        return Err(format!("the slices need {atlas_h} rows, exceeding the 14-bit row limit"));
+    if atlas_h > MAX_ROWS {
+        return Err(format!("the slices need {atlas_h} rows, exceeding the {MAX_ROWS} row limit"));
     }
     // Layer-major upload requires equal heights. Only pad the very end,
     // never between spans or across a slice that straddles the boundary.
@@ -708,7 +781,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Pat
     let mut slice_count = 0;
     let mut defs = Vec::with_capacity(all.len());
     let mut place = places.into_iter();
-    for Loaded { mut def, cuts, blinks: lamps, bank } in all.drain(..) {
+    for Loaded { mut def, cuts, blinks: lamps } in all.drain(..) {
         for (paint, lamps) in def.paints.iter_mut().zip(lamps) {
             paint.blink_base = blinks.len() as u32;
             blinks.extend(lamps);
@@ -720,7 +793,7 @@ fn finish(mut all: Vec<Loaded>, px: Vec<u8>, indexed: IndexedAtlas, dirs: &[&Pat
                 continue;
             }
             let cut = cuts.next().expect("a cut for every slice with pixels");
-            if let Some(bank) = bank {
+            if let Some(bank) = cut.bank {
                 let index = cut.from as u32;
                 slice.x = (index % ATLAS_W) as u16 | 0x8000 | (((bank as u16) & 3) << 13);
                 slice.y = (index / ATLAS_W + palette_rows) as u16 | (((bank as u16) & 12) << 12);
@@ -766,7 +839,21 @@ pub fn load(dir: &Path, sprites: Option<&Path>) -> Result<Assets, String> {
 /// - Flat sprites: with `sprites` named, that folder alone. Otherwise the `sprites` folder of every pack that has
 ///   one, in the same order and by the same rules (`sprites::load_packs`).
 pub fn load_packs(dirs: &[&Path], sprites: Option<&Path>) -> Result<Assets, String> {
-    let mut all: Vec<Loaded> = Vec::new();
+    load_packs_with(dirs, sprites, AtlasMode::Auto)
+}
+
+/// Storage for sprite stacks. Both modes use exactly the same source PNGs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AtlasMode {
+    /// Select lossless palettes per paint, falling back to plain RGBA when needed.
+    #[default]
+    Auto,
+    /// Use plain rectangles for every slice, useful for reference checks.
+    Rgba,
+}
+
+pub fn load_packs_with(dirs: &[&Path], sprites: Option<&Path>, mode: AtlasMode) -> Result<Assets, String> {
+    let mut sources = Vec::new();
     let mut px = Vec::new();
     let mut indexed = IndexedAtlas::default();
     let mut shared: Option<(Vec<RefView>, [u8; 3])> = None;
@@ -775,24 +862,38 @@ pub fn load_packs(dirs: &[&Path], sprites: Option<&Path>) -> Result<Assets, Stri
         if dirs[..n].contains(dir) {
             return Err(format!("the assets folder {} is named twice: each pack is loaded once", dir.display()));
         }
-        let (manifest, more) = read_pack(dir, n, &mut px, &mut indexed)?;
+        let manifest = read_manifest(dir)?;
         if let Some((refs, _)) = &shared {
             if *refs != manifest.refs {
                 return Err(format!("{} and {} have reference pictures from different views: export both with the same tools/export.js", dirs[0].display(), dir.display()));
             }
         }
         shared = Some((manifest.refs, manifest.background));
-        add_pack(&mut all, more, &manifest.replace, n, dirs)?;
+        add_pack(&mut sources, manifest.objects, &manifest.replace, n, dirs)?;
     }
     let (refs, background) = shared.ok_or("no assets folder was named")?;
-    let sprites = match sprites {
+    let all = decode_objects(sources, dirs, &mut px, &mut indexed, mode)?;
+    let has_palette = !indexed.bytes.is_empty();
+    let raw_area: u64 = all.iter().flat_map(|l| &l.cuts).map(|c| u64::from(c.w) * u64::from(c.h)).sum();
+    let flat = match sprites {
         Some(folder) => sprites::load(folder)?,
         None => {
             let folders: Vec<_> = dirs.iter().map(|d| d.join("sprites")).filter(|d| files::is_file(&d.join("sprites.json"))).collect();
             sprites::load_packs(&folders.iter().map(|d| d.as_path()).collect::<Vec<_>>())?
         }
     };
-    finish(all, px, indexed, dirs, refs, background, sprites)
+    let mut result = finish(all, px, indexed, dirs, refs, background, flat)?;
+    // A very small pack may lose more to the palette header and row padding
+    // than it saves on indices. Only try the skyline if the area can possibly fit.
+    if has_palette && raw_area < u64::from(ATLAS_W) * u64::from(result.atlas_h) {
+        let sizes: Vec<_> = result.defs.iter_mut().flat_map(slices_of)
+            .filter(|s| s.w > 0).map(|s| [u32::from(s.w), u32::from(s.h)]).collect();
+        if pack(&sizes, ATLAS_W).is_ok_and(|(_, h)| h < result.atlas_h) {
+            drop(result);
+            return load_packs_with(dirs, sprites, AtlasMode::Rgba);
+        }
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -919,14 +1020,95 @@ mod tests {
         for p in &a.defs[def].paints {
             for s in p.frames.iter().chain(p.parts.iter().flatten()).flat_map(|sheet| &sheet.slices) {
                 let mut px = Vec::new();
-                for y in 0..s.h as u32 {
-                    let from = (((s.y as u32 + y) * ATLAS_W + s.x as u32) * 4) as usize;
-                    px.extend_from_slice(&a.atlas[from..from + s.w as usize * 4]);
+                for y in 0..s.h {
+                    for x in 0..s.w {
+                        px.extend(a.slice_pixel(s, x, y).unwrap());
+                    }
                 }
                 out.push(px);
             }
         }
         out
+    }
+
+    #[test]
+    fn a_tiny_sheet_uses_one_rgba_row_when_a_palette_would_take_two() {
+        let dir = std::env::temp_dir().join(format!("susuki-tiny-palette-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let manifest = serde_json::json!({
+            "refs": [], "background": [0,0,0],
+            "objects": [{
+                "id": "line", "w": 16, "h": 1, "count": 1, "view": 16, "pos": [0,0],
+                "shadowSlice": 0, "lightScale": 1, "loop": 1, "fps": 1, "rate": 1, "parts": [],
+                "paints": [{"emissive":[],"blink":[],"frames":["line.png"],"parts":[]}]
+            }]
+        });
+        std::fs::write(dir.join("objects.json"), manifest.to_string()).unwrap();
+        let rgba = [12, 24, 36, 255].repeat(16);
+        crate::render::write_png(&dir.join("line.png"), &rgba, 16, 1).unwrap();
+        let a = load(&dir, None).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(a.atlas_h, 1);
+        assert_eq!(pixels(&a, 0), vec![rgba]);
+    }
+
+    #[test]
+    fn automatic_palettes_preserve_every_shared_stack_pixel() {
+        let auto = load(Path::new(SHARED), None).unwrap();
+        let raw = load_packs_with(&[Path::new(SHARED)], None, AtlasMode::Rgba).unwrap();
+        assert!(auto.atlas.len() < raw.atlas.len());
+        for (i, def) in auto.defs.iter().enumerate() {
+            assert!(pixels(&auto, i) == pixels(&raw, i), "{} changed colour", def.id);
+        }
+        let ship = &auto.defs[auto.def("breakwater").unwrap()];
+        for paint in &ship.paints {
+            assert!(paint.frames.iter().chain(paint.parts.iter().flatten())
+                .flat_map(|f| &f.slices).any(|s| s.x & 0x8000 != 0));
+        }
+    }
+
+    fn try_paint(atlas: &mut IndexedAtlas, pixels: &[u8], preferred: Option<usize>) -> Cut {
+        let mut cut = Cut { w: (pixels.len() / 4) as u32, h: 1, from: 0, bank: None };
+        let indexed = atlas.append(std::slice::from_mut(&mut cut), pixels, preferred).unwrap();
+        assert_eq!(indexed, cut.bank.is_some());
+        cut
+    }
+
+    #[test]
+    fn oversized_paints_and_full_banks_fall_back_without_changing_the_atlas() {
+        let mut atlas = IndexedAtlas::default();
+        let colours = |start: u32, count| (start..start + count).flat_map(u32::to_le_bytes).collect::<Vec<_>>();
+        assert!(try_paint(&mut atlas, &colours(0, 257), None).bank.is_none());
+        assert!(atlas.bytes.is_empty());
+        for i in 0..16 {
+            let cut = try_paint(&mut atlas, &colours(i * 256, 256), None);
+            assert_eq!(cut.bank, Some(i as usize));
+        }
+        let before = atlas.bytes.clone();
+        let fallback = try_paint(&mut atlas, &colours(4096, 12), Some(3));
+        assert!(fallback.bank.is_none() && fallback.from == 0);
+        assert!(atlas.bytes == before);
+        // A full bank can still serve an existing subset, even with a conflicting hint.
+        assert_eq!(try_paint(&mut atlas, &colours(512, 16), Some(3)).bank, Some(2));
+    }
+
+    #[test]
+    fn palettes_reuse_exact_colours_and_identical_dense_and_sparse_slices() {
+        let mut atlas = IndexedAtlas::default();
+        let dense = [23, 45, 67, 255].repeat(64);
+        let a = try_paint(&mut atlas, &dense, Some(7));
+        let b = try_paint(&mut atlas, &dense, None);
+        assert_eq!((a.bank, a.from % 2), (Some(7), 0));
+        assert_eq!((a.bank, a.from), (b.bank, b.from));
+        let mut sparse = vec![0; 192 * 4];
+        sparse[40..48].copy_from_slice(&[23, 45, 67, 255, 23, 45, 67, 3]);
+        let c = try_paint(&mut atlas, &sparse, None);
+        assert_eq!((c.bank, c.from % 2), (Some(7), 1));
+        assert_eq!(atlas.palettes[7].codes.len(), 3); // same RGB, distinct light codes
+        let d = try_paint(&mut atlas, &sparse, None);
+        assert_eq!(d.from, c.from);
+        sparse[47] = 255;
+        assert_ne!(try_paint(&mut atlas, &sparse, None).from, c.from);
     }
 
     #[test]
@@ -957,7 +1139,8 @@ mod tests {
         assert_eq!(both.sized(both.def("lantern").unwrap(), 1.0), first.def("lantern").unwrap());
         // the shared flat sprites come along, as they do alone
         assert!(both.sprites.sheets.iter().map(|s| &s.id).eq(first.sprites.sheets.iter().map(|s| &s.id)) && !both.sprites.sheets.is_empty());
-        // and in the atlas of both no two slices share a pixel
+        // The RGBA reference mode still places each rectangle separately.
+        let both = load_packs_with(&[Path::new(SHARED), Path::new(OWN)], None, AtlasMode::Rgba).unwrap();
         let mut taken = vec![false; (ATLAS_W * both.atlas_h) as usize];
         for d in &both.defs {
             for s in d.paints.iter().flat_map(|p| p.frames.iter().chain(p.parts.iter().flatten())).flat_map(|sheet| &sheet.slices) {
@@ -989,39 +1172,42 @@ mod tests {
     }
 
     /// An object with no pictures: one paint with `lamps` blinking lamps.
-    fn fake(id: &str, pack: usize, lamps: usize) -> Loaded {
-        let def = ObjectDef {
-            id: id.to_string(),
-            of: id.split('@').next().unwrap().to_string(),
-            size: 1.0,
-            pack,
-            w: 1,
-            h: 1,
-            count: 1,
-            view: 1,
-            pos: [0.0; 2],
-            shadow_slice: 0,
-            light_scale: 1,
-            loop_secs: 1.0,
-            fps: 8.0,
-            rate: 1.0,
-            bob: None,
-            sway: 0.0,
-            solid: None,
-            parts: Vec::new(),
-            paints: vec![Paint { frames: Vec::new(), parts: Vec::new(), blink_base: 0 }],
-            radius: 1.0,
-            top: 1,
-        };
-        Loaded { def, bank: None, cuts: Vec::new(), blinks: vec![vec![Blink { off: [0; 3], period: 1.0, on: 0.5, phase: 0.0 }; lamps]] }
+    fn fake(id: &str, lamps: usize) -> ObjectJson {
+        let blink = (0..lamps).map(|_| BlinkJson {
+            c: [1; 3], off: [0; 3], period: 1.0, on: 0.5, phase: 0.0,
+        }).collect();
+        ObjectJson {
+            id: id.into(), of: Some(id.split('@').next().unwrap().into()), size: None,
+            indexed: None, palette_bank: None, w: 1, h: 1, count: 1, view: 1, pos: [0.0; 2],
+            shadow_slice: 0, light_scale: 1, loop_secs: 1.0, fps: 8.0, rate: 1.0, bob: None,
+            sway: 0.0, solid: None, parts: Vec::new(),
+            paints: vec![PaintJson { frames: Vec::new(), parts: Vec::new(), blink, emissive: Vec::new() }],
+        }
     }
 
     fn two(first: &[(&str, usize)], second: &[(&str, usize)], replace: &[&str]) -> Result<Assets, String> {
         let dirs = [Path::new("a"), Path::new("b")];
-        let mut all: Vec<Loaded> = first.iter().map(|(id, lamps)| fake(id, 0, *lamps)).collect();
+        let mut sources = Vec::new();
+        add_pack(&mut sources, first.iter().map(|(id, lamps)| fake(id, *lamps)).collect(), &[], 0, &dirs)?;
         let replace: Vec<String> = replace.iter().map(|s| s.to_string()).collect();
-        add_pack(&mut all, second.iter().map(|(id, lamps)| fake(id, 1, *lamps)).collect(), &replace, 1, &dirs)?;
-        finish(all, Vec::new(), IndexedAtlas::default(), &dirs, Vec::new(), [0; 3], SpriteSet::empty())
+        add_pack(&mut sources, second.iter().map(|(id, lamps)| fake(id, *lamps)).collect(), &replace, 1, &dirs)?;
+        let mut indexed = IndexedAtlas::default();
+        let mut px = Vec::new();
+        let all = decode_objects(sources, &dirs, &mut px, &mut indexed, AtlasMode::Auto)?;
+        finish(all, px, indexed, &dirs, Vec::new(), [0; 3], SpriteSet::empty())
+    }
+
+    #[test]
+    fn replacements_do_not_require_the_original_sheets_or_use_their_palette() {
+        let dirs = [Path::new("a"), Path::new("b")];
+        let mut original = fake("lamp", 0);
+        original.paints[0].frames.push("unused.png".into());
+        let mut sources = vec![Source { pack: 0, object: original }];
+        add_pack(&mut sources, vec![fake("lamp", 0)], &["lamp".into()], 1, &dirs).unwrap();
+        let mut atlas = IndexedAtlas::default();
+        let all = decode_objects(sources, &dirs, &mut Vec::new(), &mut atlas, AtlasMode::Auto).unwrap();
+        assert_eq!(all[0].def.pack, 1);
+        assert!(atlas.bytes.is_empty());
     }
 
     #[test]
@@ -1082,7 +1268,8 @@ mod tests {
             }
             let start = std::time::Instant::now();
             let mut px = Vec::new();
-            let (_, all) = read_pack(dir, 0, &mut px, &mut IndexedAtlas::default()).unwrap();
+            let sources = read_manifest(dir).unwrap().objects.into_iter().map(|object| Source {pack: 0, object}).collect();
+            let all = decode_objects(sources, &[dir], &mut px, &mut IndexedAtlas::default(), AtlasMode::Rgba).unwrap();
             let read = start.elapsed().as_secs_f32() * 1e3;
             let sizes: Vec<[u32; 2]> = all.iter().flat_map(|l| l.cuts.iter().map(|c| [c.w, c.h])).collect();
             let area: u64 = sizes.iter().map(|s| (s[0] * s[1]) as u64).sum();

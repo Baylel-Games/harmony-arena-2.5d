@@ -12,7 +12,7 @@ fn group_markers(world:vec2<f32>, base:vec3<f32>) -> vec3<f32> {
     if(actor.z>0. && dot(d,d)<2116.) {
       let foot=length(d/vec2<f32>(23.,14.));
       if(foot<1.){ tile*=select(.72,.49,foot<.73); }
-      if(g.shadow.y<0.) {
+      if(g.game_fx.x<0.) {
         let own=actor.w>=8.;
         let id=u32(actor.w)&7u;
         var hue=select(vec3<f32>(103.,234.,216.),vec3<f32>(255.,133.,110.),id==1u);
@@ -110,14 +110,14 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
     let at=vec2<f32>(f32(second&2047u),f32(second>>11u));
     let f=length((world-at)/vec2<f32>(23.,14.));
     if(f<1.){colour*=select(.72,.49,f<.73);}
-    if(g.shadow.y<0.){
+    if(g.game_fx.x<0.){
       // A local floor marker stays visible underneath tall stacks,
       // including when both players have picked the same character.
       let first=world-g.ground2.xy;
       let other=world-at;
       let near=dot(first,first)<dot(other,other);
       let delta=select(other,first,near);
-      let own=near==(g.shadow.y> -1.5);
+      let own=near==(g.game_fx.x> -1.5);
       let hue=select(vec3<f32>(255.,92.,76.),vec3<f32>(76.,233.,213.),own);
       let rim=abs(length(delta)-25.)*g.view.w;
       if(rim<2.1){colour*=.54;}

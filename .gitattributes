@@ -6,6 +6,8 @@
 *.mp4 binary
 *.zip binary
 *.exe binary
+*.pdf binary
+assets/echo/** linguist-generated=true
 assets/ghoul/** linguist-generated=true
 assets/boran/** linguist-generated=true
 assets/boran_fists/** linguist-generated=true

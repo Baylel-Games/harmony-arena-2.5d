@@ -468,9 +468,9 @@ impl Reel {
         self.glow(frame);
         let tint = self.fight.players[0].roster.hero().color();
         let g = &mut frame.globals;
-        g.shadow[1] = u32::from_be_bytes([0, tint[0], tint[1], tint[2]]) as f32;
-        g.shadow[2] = self.frame as f32 / 60.;
-        g.shadow[3] = if (1..=6).contains(&self.cut) {
+        g.game_fx[0] = u32::from_be_bytes([0, tint[0], tint[1], tint[2]]) as f32;
+        g.game_fx[1] = self.frame as f32 / 60.;
+        g.game_fx[2] = if (1..=6).contains(&self.cut) {
             1. - smooth((self.relative() as f32 - 43.) / 24.)
         } else {
             0.

@@ -269,8 +269,16 @@ pub fn arena() -> Meadow {
 pub(super) const TARGET_RADIUS: f32 = 15.;
 
 pub(super) fn court_bounds(
+    solids: Vec<Collider>,
+    targets: impl IntoIterator<Item = V>,
+) -> World {
+    court_bounds_at(solids, targets, LIMIT)
+}
+
+pub(super) fn court_bounds_at(
     mut solids: Vec<Collider>,
     targets: impl IntoIterator<Item = V>,
+    edge: f32,
 ) -> World {
     for pos in targets {
         solids.push(Collider::new(
@@ -287,7 +295,7 @@ pub(super) fn court_bounds(
             let mut half = [1200., 1200.];
             let mut pos = HOME;
             half[axis] = 80.;
-            pos[axis] += s * (LIMIT + 80.);
+            pos[axis] += s * (edge + 80.);
             solids.push(Collider::new(
                 Solid::Box(half),
                 pos,

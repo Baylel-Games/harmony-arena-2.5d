@@ -1,0 +1,1305 @@
+{
+ "refs": [
+  {
+   "turn": 35,
+   "t": 1.3
+  },
+  {
+   "turn": 200,
+   "t": 2.7
+  },
+  {
+   "turn": 0,
+   "t": 0
+  }
+ ],
+ "background": [
+  26,
+  31,
+  39
+ ],
+ "objects": [
+  {
+   "id": "echo-ram",
+   "w": 74,
+   "h": 96,
+   "count": 44,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/ram-0.png",
+      "sheets/ram-1.png",
+      "sheets/ram-2.png",
+      "sheets/ram-3.png",
+      "sheets/ram-4.png",
+      "sheets/ram-5.png",
+      "sheets/ram-6.png",
+      "sheets/ram-7.png",
+      "sheets/ram-8.png",
+      "sheets/ram-9.png",
+      "sheets/ram-10.png",
+      "sheets/ram-11.png",
+      "sheets/ram-12.png",
+      "sheets/ram-13.png",
+      "sheets/ram-14.png",
+      "sheets/ram-15.png",
+      "sheets/ram-16.png",
+      "sheets/ram-17.png",
+      "sheets/ram-18.png",
+      "sheets/ram-19.png",
+      "sheets/ram-20.png",
+      "sheets/ram-21.png",
+      "sheets/ram-22.png",
+      "sheets/ram-23.png",
+      "sheets/ram-24.png",
+      "sheets/ram-25.png",
+      "sheets/ram-26.png",
+      "sheets/ram-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-ibis",
+   "w": 68,
+   "h": 114,
+   "count": 58,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/ibis-0.png",
+      "sheets/ibis-1.png",
+      "sheets/ibis-2.png",
+      "sheets/ibis-3.png",
+      "sheets/ibis-4.png",
+      "sheets/ibis-5.png",
+      "sheets/ibis-6.png",
+      "sheets/ibis-7.png",
+      "sheets/ibis-8.png",
+      "sheets/ibis-9.png",
+      "sheets/ibis-10.png",
+      "sheets/ibis-11.png",
+      "sheets/ibis-12.png",
+      "sheets/ibis-13.png",
+      "sheets/ibis-14.png",
+      "sheets/ibis-15.png",
+      "sheets/ibis-16.png",
+      "sheets/ibis-17.png",
+      "sheets/ibis-18.png",
+      "sheets/ibis-19.png",
+      "sheets/ibis-20.png",
+      "sheets/ibis-21.png",
+      "sheets/ibis-22.png",
+      "sheets/ibis-23.png",
+      "sheets/ibis-24.png",
+      "sheets/ibis-25.png",
+      "sheets/ibis-26.png",
+      "sheets/ibis-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-spider",
+   "w": 94,
+   "h": 90,
+   "count": 42,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/spider-0.png",
+      "sheets/spider-1.png",
+      "sheets/spider-2.png",
+      "sheets/spider-3.png",
+      "sheets/spider-4.png",
+      "sheets/spider-5.png",
+      "sheets/spider-6.png",
+      "sheets/spider-7.png",
+      "sheets/spider-8.png",
+      "sheets/spider-9.png",
+      "sheets/spider-10.png",
+      "sheets/spider-11.png",
+      "sheets/spider-12.png",
+      "sheets/spider-13.png",
+      "sheets/spider-14.png",
+      "sheets/spider-15.png",
+      "sheets/spider-16.png",
+      "sheets/spider-17.png",
+      "sheets/spider-18.png",
+      "sheets/spider-19.png",
+      "sheets/spider-20.png",
+      "sheets/spider-21.png",
+      "sheets/spider-22.png",
+      "sheets/spider-23.png",
+      "sheets/spider-24.png",
+      "sheets/spider-25.png",
+      "sheets/spider-26.png",
+      "sheets/spider-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-maul",
+   "w": 152,
+   "h": 152,
+   "count": 92,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/maul-0.png",
+      "sheets/maul-1.png",
+      "sheets/maul-2.png",
+      "sheets/maul-3.png",
+      "sheets/maul-4.png",
+      "sheets/maul-5.png",
+      "sheets/maul-6.png",
+      "sheets/maul-7.png",
+      "sheets/maul-8.png",
+      "sheets/maul-9.png",
+      "sheets/maul-10.png",
+      "sheets/maul-11.png",
+      "sheets/maul-12.png",
+      "sheets/maul-13.png",
+      "sheets/maul-14.png",
+      "sheets/maul-15.png",
+      "sheets/maul-16.png",
+      "sheets/maul-17.png",
+      "sheets/maul-18.png",
+      "sheets/maul-19.png",
+      "sheets/maul-20.png",
+      "sheets/maul-21.png",
+      "sheets/maul-22.png",
+      "sheets/maul-23.png",
+      "sheets/maul-24.png",
+      "sheets/maul-25.png",
+      "sheets/maul-26.png",
+      "sheets/maul-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-moth",
+   "w": 118,
+   "h": 92,
+   "count": 58,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/moth-0.png",
+      "sheets/moth-1.png",
+      "sheets/moth-2.png",
+      "sheets/moth-3.png",
+      "sheets/moth-4.png",
+      "sheets/moth-5.png",
+      "sheets/moth-6.png",
+      "sheets/moth-7.png",
+      "sheets/moth-8.png",
+      "sheets/moth-9.png",
+      "sheets/moth-10.png",
+      "sheets/moth-11.png",
+      "sheets/moth-12.png",
+      "sheets/moth-13.png",
+      "sheets/moth-14.png",
+      "sheets/moth-15.png",
+      "sheets/moth-16.png",
+      "sheets/moth-17.png",
+      "sheets/moth-18.png",
+      "sheets/moth-19.png",
+      "sheets/moth-20.png",
+      "sheets/moth-21.png",
+      "sheets/moth-22.png",
+      "sheets/moth-23.png",
+      "sheets/moth-24.png",
+      "sheets/moth-25.png",
+      "sheets/moth-26.png",
+      "sheets/moth-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-keeper",
+   "w": 90,
+   "h": 76,
+   "count": 62,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/keeper-0.png",
+      "sheets/keeper-1.png",
+      "sheets/keeper-2.png",
+      "sheets/keeper-3.png",
+      "sheets/keeper-4.png",
+      "sheets/keeper-5.png",
+      "sheets/keeper-6.png",
+      "sheets/keeper-7.png",
+      "sheets/keeper-8.png",
+      "sheets/keeper-9.png",
+      "sheets/keeper-10.png",
+      "sheets/keeper-11.png",
+      "sheets/keeper-12.png",
+      "sheets/keeper-13.png",
+      "sheets/keeper-14.png",
+      "sheets/keeper-15.png",
+      "sheets/keeper-16.png",
+      "sheets/keeper-17.png",
+      "sheets/keeper-18.png",
+      "sheets/keeper-19.png",
+      "sheets/keeper-20.png",
+      "sheets/keeper-21.png",
+      "sheets/keeper-22.png",
+      "sheets/keeper-23.png",
+      "sheets/keeper-24.png",
+      "sheets/keeper-25.png",
+      "sheets/keeper-26.png",
+      "sheets/keeper-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-dancer",
+   "w": 160,
+   "h": 138,
+   "count": 84,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/dancer-0.png",
+      "sheets/dancer-1.png",
+      "sheets/dancer-2.png",
+      "sheets/dancer-3.png",
+      "sheets/dancer-4.png",
+      "sheets/dancer-5.png",
+      "sheets/dancer-6.png",
+      "sheets/dancer-7.png",
+      "sheets/dancer-8.png",
+      "sheets/dancer-9.png",
+      "sheets/dancer-10.png",
+      "sheets/dancer-11.png",
+      "sheets/dancer-12.png",
+      "sheets/dancer-13.png",
+      "sheets/dancer-14.png",
+      "sheets/dancer-15.png",
+      "sheets/dancer-16.png",
+      "sheets/dancer-17.png",
+      "sheets/dancer-18.png",
+      "sheets/dancer-19.png",
+      "sheets/dancer-20.png",
+      "sheets/dancer-21.png",
+      "sheets/dancer-22.png",
+      "sheets/dancer-23.png",
+      "sheets/dancer-24.png",
+      "sheets/dancer-25.png",
+      "sheets/dancer-26.png",
+      "sheets/dancer-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-bell",
+   "w": 106,
+   "h": 106,
+   "count": 82,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/bell-0.png",
+      "sheets/bell-1.png",
+      "sheets/bell-2.png",
+      "sheets/bell-3.png",
+      "sheets/bell-4.png",
+      "sheets/bell-5.png",
+      "sheets/bell-6.png",
+      "sheets/bell-7.png",
+      "sheets/bell-8.png",
+      "sheets/bell-9.png",
+      "sheets/bell-10.png",
+      "sheets/bell-11.png",
+      "sheets/bell-12.png",
+      "sheets/bell-13.png",
+      "sheets/bell-14.png",
+      "sheets/bell-15.png",
+      "sheets/bell-16.png",
+      "sheets/bell-17.png",
+      "sheets/bell-18.png",
+      "sheets/bell-19.png",
+      "sheets/bell-20.png",
+      "sheets/bell-21.png",
+      "sheets/bell-22.png",
+      "sheets/bell-23.png",
+      "sheets/bell-24.png",
+      "sheets/bell-25.png",
+      "sheets/bell-26.png",
+      "sheets/bell-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-palm",
+   "w": 62,
+   "h": 64,
+   "count": 32,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 2.3333333333333335,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/palm-0.png",
+      "sheets/palm-1.png",
+      "sheets/palm-2.png",
+      "sheets/palm-3.png",
+      "sheets/palm-4.png",
+      "sheets/palm-5.png",
+      "sheets/palm-6.png",
+      "sheets/palm-7.png",
+      "sheets/palm-8.png",
+      "sheets/palm-9.png",
+      "sheets/palm-10.png",
+      "sheets/palm-11.png",
+      "sheets/palm-12.png",
+      "sheets/palm-13.png",
+      "sheets/palm-14.png",
+      "sheets/palm-15.png",
+      "sheets/palm-16.png",
+      "sheets/palm-17.png",
+      "sheets/palm-18.png",
+      "sheets/palm-19.png",
+      "sheets/palm-20.png",
+      "sheets/palm-21.png",
+      "sheets/palm-22.png",
+      "sheets/palm-23.png",
+      "sheets/palm-24.png",
+      "sheets/palm-25.png",
+      "sheets/palm-26.png",
+      "sheets/palm-27.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-needle",
+   "w": 16,
+   "h": 16,
+   "count": 21,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 0.08333333333333333,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/needle-0.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-link",
+   "w": 20,
+   "h": 30,
+   "count": 9,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 0.08333333333333333,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/link-0.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "echo-heart",
+   "w": 34,
+   "h": 34,
+   "count": 25,
+   "view": 192,
+   "pos": [
+    96,
+    143
+   ],
+   "indexed": true,
+   "paletteBank": 7,
+   "shadowSlice": 0,
+   "lightScale": 1,
+   "loop": 0.6666666666666666,
+   "fps": 12,
+   "rate": 120,
+   "solid": 0,
+   "parts": [],
+   "paints": [
+    {
+     "blink": [],
+     "parts": [],
+     "emissive": [
+      [
+       255,
+       249,
+       205
+      ],
+      [
+       255,
+       226,
+       107
+      ],
+      [
+       255,
+       160,
+       46
+      ],
+      [
+       255,
+       101,
+       66
+      ],
+      [
+       251,
+       165,
+       70
+      ],
+      [
+       255,
+       61,
+       85
+      ],
+      [
+       235,
+       131,
+       237
+      ],
+      [
+       85,
+       255,
+       204
+      ],
+      [
+       255,
+       166,
+       46
+      ],
+      [
+       255,
+       223,
+       108
+      ],
+      [
+       255,
+       251,
+       205
+      ]
+     ],
+     "frames": [
+      "sheets/heart-0.png",
+      "sheets/heart-1.png",
+      "sheets/heart-2.png",
+      "sheets/heart-3.png",
+      "sheets/heart-4.png",
+      "sheets/heart-5.png",
+      "sheets/heart-6.png",
+      "sheets/heart-7.png"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1091 @@
+//! Run screens. AFOR still owns its combat HUD and skill art. Layout is
+//! anchored to 960x540, then fitted to the actual Susuki picture.
+use super::paint::showcase;
+use super::*;
+use susuki::ui::{width, UiInput};
+const NIGHT: Colour = [9, 14, 24, 255];
+const PANEL: Colour = [17, 25, 37, 255];
+const HAIR: Colour = [70, 80, 89, 255];
+const BRASS: Colour = [255, 199, 112, 255];
+const BONE: Colour = [251, 235, 203, 255];
+const DIM: Colour = [168, 185, 194, 255];
+const MINT: Colour = [105, 235, 199, 255];
+const HOT: Colour = [255, 119, 90, 255];
+const SNOW: Colour = [255, 255, 255, 255];
+const HOTKEYS: [&str; 8] = ["SOL", "SAĞ", "C", "Q", "E", "R", "SHIFT", "SPACE"];
+type Rect = [f32; 4];
+fn rgba3([r, g, b]: Tint, alpha: u8) -> Colour {
+    [r, g, b, alpha]
+}
+fn inside([x, y, w, h]: Rect, p: Option<V>) -> bool {
+    p.is_some_and(|[a, b]| a >= x && a < x + w && b >= y && b < y + h)
+}
+fn label(ui: &mut Ui, x: f32, y: f32, s: f32, c: Colour, t: &str) {
+    ui.label((x - width(t, s) * 0.5).round(), y, s, c, t);
+}
+fn plain(ui: &mut Ui, x: f32, y: f32, s: f32, c: Colour, t: &str) {
+    ui.text((x - width(t, s) * 0.5).round(), y, s, c, t);
+}
+fn right(ui: &mut Ui, x: f32, y: f32, c: Colour, t: &str) {
+    ui.text(x - width(t, 1.), y, 1., c, t);
+}
+fn upper(t: &str) -> String {
+    t.replace('i', "İ").to_uppercase()
+}
+fn timer(seconds: f32) -> String {
+    let t = seconds as u32;
+    format!("{:02}:{:02}", t / 60, t % 60)
+}
+fn gem(ui: &mut Ui, x: f32, y: f32, r: i32, c: Colour) {
+    for i in -r..=r {
+        let d = (r - i.abs()) as f32;
+        ui.rect(x - d, y + i as f32, 2. * d + 1., 1., c);
+    }
+}
+fn edge(ui: &mut Ui, [x, y, w, h]: Rect, c: Colour, len: f32) {
+    for a in [0., 1.] {
+        for b in [0., 1.] {
+            let xx = x + a * (w - 1.);
+            let yy = y + b * (h - 1.);
+            ui.rect(xx - a * (len - 1.), yy, len, 1., c);
+            ui.rect(xx, yy - b * (len - 1.), 1., len, c);
+        }
+    }
+}
+fn sigil(ui: &mut Ui, x: f32, y: f32, c: Colour) {
+    ui.ring(x, y, 11., 1., c);
+    ui.ring(x, y, 8., 1., c);
+    gem(ui, x, y, 5, c);
+    gem(ui, x, y, 2, NIGHT);
+    for k in [-1., 1.] {
+        ui.rect(x - 1., y + k * 12. - 1., 3., 3., c);
+        ui.rect(x + k * 12. - 1., y - 1., 3., 3., c);
+    }
+}
+fn ribbon(ui: &mut Ui, x: f32, y: f32, r: f32) {
+    for s in [-1., 1.] {
+        ui.rect(
+            if s < 0. { x - r } else { x + 13. },
+            y,
+            r - 13.,
+            1.,
+            [129, 96, 60, 255],
+        );
+        gem(ui, x + s * (r + 3.), y, 2, BRASS);
+    }
+    gem(ui, x, y, 5, BRASS);
+    gem(ui, x, y, 2, NIGHT);
+}
+fn button(ui: &mut Ui, b: Rect, t: &str, sel: bool, hot: bool) {
+    let [x, y, w, h] = b;
+    let light = if hot { BONE } else { BRASS };
+    ui.rect(x, y + 3., w, h, [3, 7, 10, 205]);
+    ui.rect(x, y, w, h, if sel { light } else { PANEL });
+    ui.frame(
+        x + 2.,
+        y + 2.,
+        w - 4.,
+        h - 4.,
+        if sel { [155, 105, 58, 255] } else { HAIR },
+    );
+    edge(ui, b, light, 8.);
+    let s = if width(t, 2.) < w - 22. && h >= 32. {
+        2.
+    } else {
+        1.
+    };
+    let ink = if sel { NIGHT } else { BONE };
+    plain(ui, x + w * 0.5, y + (h - 7. * s) * 0.5, s, ink, t);
+    if width(t, s) < w - 44. && sel {
+        gem(ui, x + 13., y + h * 0.5, 2, ink);
+        gem(ui, x + w - 14., y + h * 0.5, 2, ink);
+    }
+}
+fn title(ui: &mut Ui, x: f32, y: f32) {
+    const WORD: [[u8; 9]; 4] = [
+        [0x1c, 0x3e, 0x77, 0x63, 0x7f, 0x7f, 0x63, 0x63, 0x63],
+        [0x7f, 0x7f, 0x60, 0x60, 0x7c, 0x7c, 0x60, 0x60, 0x60],
+        [0x3e, 0x7f, 0x63, 0x63, 0x63, 0x63, 0x63, 0x7f, 0x3e],
+        [0x7e, 0x7f, 0x63, 0x63, 0x7e, 0x7c, 0x66, 0x63, 0x63],
+    ];
+    for (n, rows) in WORD.iter().enumerate() {
+        for j in 0..9 {
+            let color = if j < 2 {
+                BONE
+            } else if j < 6 {
+                BRASS
+            } else {
+                [230, 149, 76, 255]
+            };
+            for i in 0..7 {
+                if rows[j] & (64 >> i) == 0 {
+                    continue;
+                }
+                let at = x + (n * 8 + i) as f32 * 6. + (8 - j) as f32;
+                ui.rect(at, y + j as f32 * 5., 6., 8., [113, 61, 46, 255]);
+                ui.rect(at, y + j as f32 * 5., 6., 5., color);
+            }
+        }
+    }
+    ui.text(x + 214., y + 8., 3., BONE, "ROGUELIKE");
+    ui.text(x + 216., y + 38., 1., MINT, "Y A N K I   A L A Y I");
+}
+fn portrait_box(i: usize) -> Rect {
+    [
+        46. + 94. * (i % 5) as f32,
+        151. + 140. * (i / 5) as f32,
+        86.,
+        126.,
+    ]
+}
+const BOOK: Rect = [141., 476., 125., 27.];
+const START: Rect = [612., 449., 230., 43.];
+const QUIT: Rect = [43., 476., 86., 27.];
+fn draw_portrait(ui: &mut Ui, i: usize, picked: bool, hot: bool) {
+    let h = ROSTER[i];
+    let [x, y, w, height] = portrait_box(i);
+    let y = y - if picked { 4. } else { 0. };
+    let accent = rgba3(h.color(), 255);
+    let frame = if picked {
+        BRASS
+    } else if hot {
+        BONE
+    } else {
+        HAIR
+    };
+    ui.rect(
+        x,
+        y,
+        w,
+        height,
+        if picked { BRASS } else { [22, 33, 45, 255] },
+    );
+    ui.frame(x, y, w, height, frame);
+    ui.image(
+        [x + 2., y + 2., w - 4., 97.],
+        [h as u8 as f32 * 144., 0., 144., 168.],
+        if hot || picked {
+            SNOW
+        } else {
+            [222, 225, 230, 255]
+        },
+    );
+    ui.rect(
+        x + 2.,
+        y + 98.,
+        w - 4.,
+        2.,
+        if picked { BONE } else { accent },
+    );
+    ui.rect(x + 3., y + 3., 16., 16., NIGHT);
+    plain(
+        ui,
+        x + 11.,
+        y + 7.,
+        1.,
+        if picked { BRASS } else { BONE },
+        KEYS[i],
+    );
+    plain(
+        ui,
+        x + w * 0.5,
+        y + 109.,
+        1.,
+        if picked { NIGHT } else { BONE },
+        h.name(),
+    );
+    if picked {
+        ui.frame(x - 2., y - 2., w + 4., height + 4., BRASS);
+        edge(ui, [x - 4., y - 4., w + 8., height + 8.], BONE, 12.);
+        gem(ui, x + w * 0.5, y - 3., 5, BRASS);
+        gem(ui, x + w * 0.5, y - 3., 2, NIGHT);
+    }
+}
+impl Run {
+    fn select_panel(&mut self, ui: &mut Ui, k: &UiInput) {
+        let old = self.roster_idx;
+        if k.left {
+            self.roster_idx = (old + 9) % 10;
+        }
+        if k.right {
+            self.roster_idx = (old + 1) % 10;
+        }
+        if k.up || k.down {
+            self.roster_idx = (old + 5) % 10;
+        }
+        if k.click {
+            for i in 0..10 {
+                if inside(portrait_box(i), k.pointer) {
+                    self.roster_idx = i;
+                }
+            }
+        }
+        if old != self.roster_idx {
+            self.sound_at(Cue::Nock, HOME, 0.21, 1.4);
+        }
+        let hero = self.hero();
+        let accent = rgba3(hero.color(), 255);
+        ui.rect(0., 0., 475., 540., [11, 16, 26, 249]);
+        ui.fade([475., 0., 140., 540.], [11, 16, 26, 249], 1., 0., false);
+        ui.fade([520., 0., 440., 126.], NIGHT, 0.9, 0., true);
+        ui.fade([490., 320., 470., 220.], NIGHT, 0., 1., true);
+        ui.rect(0., 0., 960., 4., [144, 98, 57, 255]);
+        ui.rect(0., 536., 960., 4., [144, 98, 57, 255]);
+        title(ui, 44., 36.);
+        ui.text(46., 111., 2., BONE, "KAHRAMANINI SEÇ");
+        ui.rect(242., 118., 263., 1., HAIR);
+        gem(ui, 506., 118., 3, BRASS);
+        for i in 0..10 {
+            draw_portrait(
+                ui,
+                i,
+                i == self.roster_idx,
+                inside(portrait_box(i), k.pointer),
+            );
+        }
+        ui.text(46., 438., 1., DIM, "FARE VEYA YÖN TUŞLARI İLE SEÇ");
+        right(ui, 505., 438., BRASS, "1 - 9   /   B");
+        ui.rect(46., 459., 459., 1., HAIR);
+        button(
+            ui,
+            QUIT,
+            "ÇIKIŞ",
+            inside(QUIT, k.pointer),
+            inside(QUIT, k.pointer),
+        );
+        button(
+            ui,
+            BOOK,
+            "DÜŞMANLAR",
+            inside(BOOK, k.pointer),
+            inside(BOOK, k.pointer),
+        );
+        right(ui, 505., 485., DIM, "05   ZİLBAZ     /     10   SADA");
+        if k.click && inside(BOOK, k.pointer) {
+            self.transition(Screen::Gallery);
+        }
+        let (role, first, second) = BIOS[self.roster_idx];
+        let x = 727.;
+        plain(ui, x, 30., 1., BRASS, "I    /    ESKİ YOL");
+        label(ui, x, 54., 3., BONE, hero.name());
+        label(
+            ui,
+            x,
+            89.,
+            1.,
+            accent,
+            &format!("{}   +   {} CAN", upper(role), hero.hp() as u32),
+        );
+        label(ui, x, 368., 1., BONE, first);
+        label(ui, x, 382., 1., BONE, second);
+        let slots = hero.slots();
+        for (i, &id) in slots.iter().enumerate() {
+            let a = x + (i as f32 - (slots.len() - 1) as f32 * 0.5) * 37.;
+            let b = [a - 16., 400., 32., 32.];
+            let hovered = inside(b, k.pointer);
+            ui.rect(a - 16., 400., 32., 32., NIGHT);
+            ui.frame(a - 16., 400., 32., 32., if hovered { BRASS } else { HAIR });
+            hero.mark(ui, id, a - 14., 402., 28., accent);
+            if hovered {
+                let note = format!(
+                    "{}   {}    /    {}",
+                    HOTKEYS[id],
+                    hero.moves()[id],
+                    SKILL_HELP[self.roster_idx][id]
+                );
+                let at = (width(&note, 1.) + 22.).max(306.);
+                let center = x.min(949. - at * 0.5);
+                ui.rect(center - at * 0.5, 362., at, 32., NIGHT);
+                plain(ui, center, 374., 1., BONE, &note);
+            }
+        }
+        let hot = inside(START, k.pointer);
+        button(ui, START, "KOŞUYA BAŞLA", true, hot);
+        plain(ui, x, 507., 1., DIM, "ENTER");
+        if k.accept || k.click && hot {
+            self.intent = Some(Action::Begin);
+        }
+        if k.click && inside(QUIT, k.pointer) {
+            self.quit = true;
+        }
+    }
+    fn offers_panel(&mut self, ui: &mut Ui, k: &UiInput) {
+        ui.rect(0., 0., 960., 540., [6, 10, 19, 225]);
+        ribbon(ui, 480., 43., 155.);
+        plain(
+            ui,
+            480.,
+            66.,
+            1.,
+            MINT,
+            &format!(
+                "BÖLÜM {:02}   /   {} TAMAMLANDI",
+                self.stage + 1,
+                upper(self.room().title)
+            ),
+        );
+        plain(ui, 480., 91., 3., BONE, "BİR YANKI SEÇ");
+        plain(
+            ui,
+            480.,
+            128.,
+            1.,
+            DIM,
+            &format!(
+                "{}     {} / {} CAN     +     {} DÜŞMAN",
+                self.hero().name(),
+                self.f.roster.a.hp.ceil(),
+                self.max_hp().ceil(),
+                self.kills
+            ),
+        );
+        if k.left {
+            self.choice = (self.choice + 2) % 3;
+        }
+        if k.right {
+            self.choice = (self.choice + 1) % 3;
+        }
+        for (i, &gift) in self.offers.iter().enumerate() {
+            let x = 101. + 257. * i as f32;
+            let mid = x + 122.;
+            let hot = inside([x, 164., 244., 224.], k.pointer);
+            if hot && (k.moved || k.click) {
+                self.choice = i;
+            }
+            let picked = self.choice == i;
+            let y = if picked { 157. } else { 166. };
+            let (title, line1, line2, c) = gift.info();
+            let ink = rgba3(c, 255);
+            ui.rect(x + 3., y + 5., 244., 222., NIGHT);
+            ui.rect(x, y, 244., 222., PANEL);
+            ui.fade(
+                [x + 1., y + 1., 242., 156.],
+                rgba3(c, if picked { 51 } else { 25 }),
+                1.,
+                0.,
+                true,
+            );
+            ui.frame(x, y, 244., 222., if picked { ink } else { HAIR });
+            edge(
+                ui,
+                [x - 2., y - 2., 248., 226.],
+                if picked { BONE } else { HAIR },
+                14.,
+            );
+            ui.rect(x + 11., y + 11., 20., 20., if picked { ink } else { NIGHT });
+            plain(
+                ui,
+                x + 21.,
+                y + 17.,
+                1.,
+                if picked { NIGHT } else { BONE },
+                KEYS[i],
+            );
+            let level = self.build.0[gift as usize] + 1;
+            if gift == Gift::Feast {
+                right(ui, x + 229., y + 17., ink, "ANLIK");
+            } else {
+                right(ui, x + 229., y + 17., ink, &format!("SEVİYE {level}"));
+            }
+            let cy = y + 67.;
+            ui.ring(mid, cy, 34., 1., rgba3(c, 148));
+            ui.disc(mid, cy, 30., NIGHT);
+            ui.ring(mid, cy, 30., 1., ink);
+            for j in 0..4 {
+                let [a, b] = offset([mid, cy], polar(self.clock * 0.54 + tau_step(j, 4)), 34.);
+                gem(ui, a, b, 2, ink);
+            }
+            gift_icon(ui, mid, cy, gift, ink, 3.);
+            plain(ui, mid, y + 120., 2., ink, &upper(title));
+            plain(ui, mid, y + 154., 1., BONE, line1);
+            plain(ui, mid, y + 168., 1., BONE, line2);
+            if picked {
+                gem(ui, mid, y + 202., 4, BRASS);
+            }
+            if hot && k.click && self.time > 0.16 {
+                self.intent = Some(Action::Take(i));
+            }
+        }
+        if k.accept && self.time > 0.16 {
+            self.intent = Some(Action::Take(self.choice));
+        }
+        plain(
+            ui,
+            480.,
+            414.,
+            1.,
+            DIM,
+            "1   /   2   /   3     VEYA     TIKLA",
+        );
+        let next = &ROOMS[self.stage + 1];
+        plain(
+            ui,
+            480.,
+            451.,
+            2.,
+            BRASS,
+            &format!("SIRADA    {:02}   {}", self.stage + 2, upper(next.title)),
+        );
+        plain(ui, 480., 482., 1., BONE, next.hint);
+    }
+    fn result_panel(&mut self, ui: &mut Ui, k: &UiInput) {
+        let win = self.state == Screen::Victory;
+        let ink = if win { MINT } else { HOT };
+        ui.rect(0., 0., 960., 540., [5, 9, 16, 219]);
+        ribbon(ui, 480., 61., 178.);
+        plain(ui, 480., 89., 1., BRASS, "Y A N K I    A L A Y I");
+        plain(
+            ui,
+            480.,
+            125.,
+            4.,
+            ink,
+            if win {
+                "ÇAN SUSTU"
+            } else {
+                "KOŞU SONA ERDİ"
+            },
+        );
+        let line = if win {
+            "Eski yol açıldı. On bölümün hepsini temizledin.".to_owned()
+        } else {
+            format!(
+                "{} seni bekliyor. Yeni bir koşuda tekrar dene.",
+                self.room().title
+            )
+        };
+        plain(ui, 480., 175., 1., BONE, &line);
+        let stats = [
+            ("KAHRAMAN", self.hero().name().into()),
+            ("BÖLÜM", format!("{:02} / 10", self.stage + 1)),
+            ("SÜRE", timer(self.elapsed)),
+            ("DÜŞMAN", self.kills.to_string()),
+            ("KÜRE", self.collected.to_string()),
+        ];
+        for (i, (k, v)) in stats.iter().enumerate() {
+            let x = 183. + i as f32 * 149.;
+            plain(ui, x, 233., 1., DIM, k);
+            plain(ui, x, 258., 2., BONE, v);
+        }
+        self.relics(ui, 480., 314.);
+        if k.left || k.right || k.up || k.down {
+            self.choice = 1 - self.choice;
+        }
+        for i in 0..2 {
+            let area = [247. + 239. * i as f32, 378., 225., 42.];
+            let hot = inside(area, k.pointer);
+            if hot && (k.moved || k.click) {
+                self.choice = i;
+            }
+            button(
+                ui,
+                area,
+                if i == 0 {
+                    "TEKRAR DENE"
+                } else {
+                    "KAHRAMAN SEÇ"
+                },
+                self.choice == i,
+                hot,
+            );
+            if self.time > 0.29 && (k.accept && self.choice == i || hot && k.click) {
+                self.intent = Some(if i == 0 { Action::Begin } else { Action::Menu });
+            }
+        }
+        plain(
+            ui,
+            480.,
+            459.,
+            1.,
+            DIM,
+            "ENTER   SEÇ     /     ESC   KAHRAMANLAR",
+        );
+    }
+    fn pause_panel(&mut self, ui: &mut Ui, k: &UiInput) {
+        ui.rect(0., 0., 960., 540., [6, 10, 18, 221]);
+        ribbon(ui, 480., 58., 182.);
+        plain(
+            ui,
+            480.,
+            89.,
+            3.,
+            BONE,
+            if self.state == Screen::Select {
+                "AFOR ROGUELIKE"
+            } else {
+                "DURAKLATILDI"
+            },
+        );
+        if self.state != Screen::Select {
+            self.relics(ui, 480., 145.);
+            plain(
+                ui,
+                480.,
+                177.,
+                1.,
+                BRASS,
+                &format!(
+                    "{}    /    {:02}    /    {}    /    {}",
+                    self.hero().name(),
+                    self.stage + 1,
+                    self.room().title,
+                    timer(self.elapsed)
+                ),
+            );
+        }
+        let items: &[&str] = if self.state == Screen::Select {
+            &["GERİ DÖN", "OYUNDAN ÇIK"]
+        } else {
+            &["DEVAM ET", "BAŞTAN BAŞLA", "KAHRAMAN SEÇ", "OYUNDAN ÇIK"]
+        };
+        if k.up {
+            self.pause_idx = (self.pause_idx + items.len() - 1) % items.len();
+        }
+        if k.down {
+            self.pause_idx = (self.pause_idx + 1) % items.len();
+        }
+        for (i, &name) in items.iter().enumerate() {
+            let b = [345., 208. + i as f32 * 48., 270., 38.];
+            let hot = inside(b, k.pointer);
+            if hot && (k.moved || k.click) {
+                self.pause_idx = i;
+            }
+            button(ui, b, name, i == self.pause_idx, hot);
+        }
+        plain(
+            ui,
+            480.,
+            439.,
+            1.,
+            DIM,
+            "WASD   HAREKET      FARE   NİŞAN      SOL / SAĞ TIK   SALDIRI",
+        );
+        plain(
+            ui,
+            480.,
+            459.,
+            1.,
+            DIM,
+            "C  Q  E  R   YETENEK      SHIFT   ATIL      SPACE   ZIPLA      G   ÇEŞME",
+        );
+        plain(
+            ui,
+            480.,
+            479.,
+            1.,
+            MINT,
+            "TAB   KOŞU BİLGİSİ      M   SES      ESC   GERİ DÖN",
+        );
+        let i = self.pause_idx;
+        if k.accept || k.click && inside([345., 208. + i as f32 * 48., 270., 38.], k.pointer) {
+            self.blocked = true;
+            if i == 0 {
+                self.pause = false;
+            } else if i + 1 == items.len() {
+                self.quit = true;
+            } else {
+                self.intent = Some(if i == 1 { Action::Begin } else { Action::Menu });
+            }
+        }
+    }
+    fn relics(&self, ui: &mut Ui, x: f32, y: f32) {
+        let total = self.build.0.iter().filter(|v| **v > 0).count();
+        let mut start = x - (total as f32 - 1.) * 22.;
+        for (i, &g) in GIFTS.iter().enumerate() {
+            let n = self.build.0[i];
+            if n == 0 {
+                continue;
+            }
+            let col = rgba3(g.info().3, 255);
+            ui.disc(start, y, 15., PANEL);
+            ui.ring(start, y, 15., 1., col);
+            gift_icon(ui, start, y, g, col, 1.);
+            if n > 1 {
+                label(ui, start + 12., y + 8., 1., BONE, &n.to_string());
+            }
+            start += 44.;
+        }
+    }
+    fn details(&self, ui: &mut Ui) {
+        ui.rect(0., 0., 960., 540., [5, 10, 17, 178]);
+        ui.rect(105., 82., 750., 377., [15, 21, 32, 247]);
+        ui.frame(105., 82., 750., 377., HAIR);
+        edge(ui, [102., 79., 756., 383.], BRASS, 16.);
+        plain(
+            ui,
+            480.,
+            107.,
+            2.,
+            BONE,
+            &format!("{:02}   /   {}", self.stage + 1, upper(self.room().title)),
+        );
+        plain(ui, 480., 140., 1., MINT, self.room().hint);
+        let hero = self.hero();
+        for (i, &id) in hero.slots().iter().enumerate() {
+            let y = 173. + i as f32 * 32.;
+            let ink = rgba3(hero.color(), 255);
+            hero.mark(ui, id, 125., y - 6., 23., ink);
+            ui.text(156., y + 2., 1., BRASS, HOTKEYS[id]);
+            ui.text(205., y + 2., 1., ink, hero.moves()[id]);
+            ui.text(341., y + 2., 1., BONE, SKILL_HELP[self.roster_idx][id]);
+        }
+        ui.rect(650., 166., 1., 250., HAIR);
+        ui.text(677., 175., 1., BRASS, "YANKILAR");
+        let mut y = 201.;
+        for (i, &g) in GIFTS.iter().enumerate() {
+            if self.build.0[i] == 0 {
+                continue;
+            }
+            let (name, _, _, tint) = g.info();
+            let c = rgba3(tint, 255);
+            gift_icon(ui, 680., y, g, c, 1.);
+            ui.text(699., y - 3., 1., c, name);
+            right(ui, 826., y - 3., BONE, &format!("x{}", self.build.0[i]));
+            y += 22.;
+        }
+        if y == 201. {
+            ui.text(677., 204., 1., DIM, "Henüz yankı yok.");
+        }
+        plain(
+            ui,
+            480.,
+            433.,
+            1.,
+            DIM,
+            "HER 10. DÜŞMANDA BİR KÜRE     +%10 CAN      /      ZİLBAZ SONRASI ÇEŞME     TAM CAN",
+        );
+    }
+    fn overhead(&self, ui: &mut Ui) {
+        let s = susuki::scene::SLICE_THICK;
+        let [w, h] = ui.size;
+        if self.state == Screen::Gallery {
+            for (i, k) in BESTIARY.into_iter().enumerate() {
+                let [x, y] = ui.over(showcase(i), 0.);
+                label(ui, x, y + 34., 2., rgba3(k.tint(), 255), k.name());
+                let note = [
+                    "HÜCUM",
+                    "ÇİFTE ISLIK",
+                    "KIZIL DİKİŞ",
+                    "BOŞ MERKEZ",
+                    "SON İZ",
+                    "CAN FİTİLİ",
+                    "MİNİ BOSS",
+                    "ANA BOSS",
+                ][i];
+                label(ui, x, y + 55., 1., BONE, note);
+            }
+            return;
+        }
+        for (i, m) in self.monsters.iter().enumerate() {
+            if !m.targetable() {
+                continue;
+            }
+            let col = rgba3(m.kind.tint(), 255);
+            let z = self.f.roster.a.foes[i].z + m.lift();
+            let [xx, yy] = ui.over(m.p, 0.);
+            let [x, y] = ui.over(m.p, (m.kind.height() + 11. + z) / s);
+            if xx < 12. || xx > w - 12. || yy < 18. || yy > h - 44. {
+                let [a, b] = [xx.clamp(18., w - 18.), yy.clamp(78., h - 62.)];
+                gem(ui, a, b, 7, NIGHT);
+                gem(ui, a, b, 5, col);
+                gem(ui, a, b, 2, NIGHT);
+                continue;
+            }
+            let chosen = self.hover == Some(i);
+            let active = m.cast.is_some();
+            let mut top = y;
+            if !m.kind.boss() {
+                let ww = if m.elite { 52. } else { 40. };
+                if chosen {
+                    ui.frame(x - ww * 0.5 - 2., y - 2., ww + 4., 9., BONE);
+                }
+                ui.bar(
+                    x - ww * 0.5,
+                    y,
+                    ww,
+                    5.,
+                    m.hp / m.cap,
+                    if m.hit > 0.10 {
+                        SNOW
+                    } else if m.elite {
+                        BRASS
+                    } else {
+                        HOT
+                    },
+                    NIGHT,
+                );
+                if m.elite {
+                    ui.rect(x - 4., y - 6., 9., 3., BRASS);
+                    for i in [-4., 0., 4.] {
+                        ui.rect(x + i - 1., y - 9., 2., 4., BRASS);
+                    }
+                    top -= 8.;
+                }
+                if chosen || self.round_time < 2.1 {
+                    label(ui, x, top - 12., 1., BONE, m.kind.name());
+                    top -= 10.;
+                }
+            }
+            if self.f.roster.a.foes[i].freeze > 0. {
+                label(ui, x, top - 12., 1., MINT, "DONDU");
+            } else if m.stagger > 0.3 && !m.kind.boss() {
+                label(ui, x, top - 12., 1., BRASS, "SERSEM");
+            }
+            if m.kind == Bell && !m.broken && m.cast.is_some_and(|c| c.act == Seal) {
+                let [a, b] = ui.over(m.link, 0.);
+                label(ui, a, b + 22., 1., BRASS, "BAKLA");
+                gem(ui, a, b, 5, NIGHT);
+                gem(ui, a, b, 3, BRASS);
+            }
+            if active && m.kind == Keeper && m.cast.is_some_and(|c| c.act == Kindle) {
+                label(ui, x, top - 13., 1., BRASS, "DİRİLTİYOR");
+            }
+            if let Some(c) = m.cast.filter(|c| c.act == Seal) {
+                let [a, b] = ui.over(c.from, 0.);
+                label(ui, a, b - 5., 2., BRASS, "A");
+                if c.age >= 1.2 {
+                    if dist(c.from, c.to) > 48. {
+                        let [a, b] = ui.over(c.to, 0.);
+                        label(ui, a, b - 5., 2., BRASS, "B");
+                    } else {
+                        label(ui, a, b + 13., 1., BONE, "A + B");
+                    }
+                }
+            }
+        }
+        for pop in &self.pops {
+            let [x, y] = ui.over(pop.p, (pop.z + (1. - pop.ttl / 0.8) * 38.) / s);
+            let size = if pop.text.chars().count() > 5 { 1. } else { 2. };
+            label(
+                ui,
+                x,
+                y - 23.,
+                size,
+                rgba3(pop.col, (255. * sat(pop.ttl * 4.)) as u8),
+                &pop.text,
+            );
+        }
+        if self.state == Screen::Spring {
+            let close = dist(WELL, self.f.position) < 108.;
+            let [x, y] = ui.over(WELL, 98. / s);
+            label(ui, x, y, 1., MINT, "CAN ÇEŞMESİ");
+            if close {
+                label(ui, x, y - 21., 2., BONE, "G   İÇ");
+            }
+        }
+    }
+    fn fight_hud(&mut self, ui: &mut Ui, k: &UiInput) {
+        let room = self.room();
+        let cleared = self.state == Screen::Clear;
+        let round = format!("{:02} / 10", self.stage + 1);
+        let x = 948.;
+        ui.rect(x - 184., 12., 184., 46., [10, 15, 24, 237]);
+        ui.text(x - 174., 19., 1., BRASS, &round);
+        right(ui, x - 10., 19., BONE, &upper(room.title));
+        let bars = room.waves.len();
+        for j in 0..10 {
+            ui.rect(
+                x - 174. + 16.6 * j as f32,
+                32.,
+                14.,
+                3.,
+                if self.stage > j {
+                    MINT
+                } else if self.stage == j {
+                    BRASS
+                } else {
+                    HAIR
+                },
+            );
+        }
+        ui.text(x - 174., 42., 1., DIM, &format!("DÜŞMAN  {}", self.kills));
+        right(
+            ui,
+            x - 10.,
+            42.,
+            MINT,
+            &format!("KÜRE  {} / 10", self.kills % 10),
+        );
+        if self.wards > 0 {
+            label(ui, 82., 70., 1., MINT, &format!("KORUMA  x{}", self.wards));
+        }
+        if let Some(b) = self.monsters.iter().find(|m| m.kind.boss() && m.alive()) {
+            let x = 480.;
+            let col = rgba3(b.kind.tint(), 255);
+            ui.rect(x - 180., 11., 360., 45., [8, 13, 22, 233]);
+            ui.rect(x - 180., 11., 360., 1., col);
+            let name = if b.kind == Bell {
+                "SADA    /    ÜÇÜNCÜ ÇAN"
+            } else {
+                "ZİLBAZ    /    KAPAN"
+            };
+            ui.text(x - 167., 19., 1., BONE, name);
+            right(
+                ui,
+                x + 167.,
+                19.,
+                col,
+                &format!("{}  /  {}", b.hp.ceil(), b.cap),
+            );
+            ui.bar(
+                x - 167.,
+                32.,
+                334.,
+                8.,
+                b.hp / b.cap,
+                col,
+                [47, 30, 39, 255],
+            );
+            ui.rect(x - 1., 30., 2., 12., PANEL);
+            if let Some(c) = b.cast {
+                let name = match c.act {
+                    Palm => "TAŞ AVUÇ",
+                    Clap if c.second => "AKSAK RİTİM",
+                    Clap => "KAPAN",
+                    Seal if c.age < 1.2 => "İLK MÜHÜR",
+                    Seal => "ÜÇÜNCÜ ÇAN",
+                    _ => "",
+                };
+                ui.rect(x - 167., 45., (334. * c.progress()).ceil(), 3., BRASS);
+                label(ui, x, 64., 1., BONE, name);
+            } else if b.stagger > 0.1 {
+                label(ui, x, 64., 1., MINT, "SERSEMLEDİ");
+            }
+            if b.guard > 0. {
+                ui.rect(x - 167., 51., 334. * sat(b.guard), 2., MINT);
+            }
+        } else if self.state == Screen::Fight {
+            ui.fade([324., 0., 312., 56.], NIGHT, 0.7, 0., true);
+            plain(
+                ui,
+                480.,
+                16.,
+                1.,
+                BONE,
+                &format!("DALGA    {} / {}", self.wave, bars),
+            );
+            for i in 0..bars {
+                let n = 480. + (i as f32 - (bars - 1) as f32 * 0.5) * 16.;
+                gem(ui, n, 35., 4, NIGHT);
+                gem(ui, n, 35., 2, if i < self.wave { BRASS } else { HAIR });
+            }
+        }
+        if self.state == Screen::Fight && self.round_time < 4.2 {
+            let a = ui.alpha;
+            ui.alpha = sat((4.2 - self.round_time) * 1.6);
+            let len = width(room.hint, 1.) + 34.;
+            ui.rect(480. - len * 0.5, 417., len, 20., [10, 14, 24, 215]);
+            plain(ui, 480., 423., 1., BONE, room.hint);
+            ui.alpha = a;
+        }
+        if self.state == Screen::Fight {
+            ui.label(14., 510., 1., DIM, "TAB   BİLGİ");
+            ui.label(14., 523., 1., DIM, "ESC   MENÜ");
+            right(ui, 942., 518., BONE, &timer(self.elapsed));
+        }
+        if cleared {
+            ui.fade([214., 107., 532., 83.], NIGHT, 0., 0.85, true);
+            ui.fade([214., 190., 532., 24.], NIGHT, 0.85, 0., true);
+            label(ui, 480., 149., 3., BRASS, "BÖLÜM TEMİZLENDİ");
+            label(
+                ui,
+                480.,
+                184.,
+                1.,
+                MINT,
+                if self.stage == 4 {
+                    "CAN ÇEŞMESİ AÇILDI"
+                } else if self.stage == 9 {
+                    "SADA YENİLDİ"
+                } else {
+                    "ESKİ YOL"
+                },
+            );
+        }
+        if self.state == Screen::Blessing {
+            label(ui, 480., 385., 2., MINT, "CANIN DOLDU");
+            label(
+                ui,
+                480.,
+                409.,
+                1.,
+                BONE,
+                &format!("{} / {}", self.f.roster.a.hp.ceil(), self.max_hp().ceil()),
+            );
+        }
+        if self.state == Screen::Spring {
+            let near = dist(self.f.position, WELL) < 108.;
+            let b = [309., 382., 342., 42.];
+            let hot = inside(b, k.pointer);
+            button(
+                ui,
+                b,
+                if near {
+                    "G   CANINI DOLDUR"
+                } else {
+                    "ÇEŞMEYE YAKLAŞ"
+                },
+                near,
+                near && hot,
+            );
+            if near && (k.accept || hot && k.click) {
+                self.intent = Some(Action::Drink);
+            }
+        }
+    }
+    pub(super) fn panels(&mut self, ui: &mut Ui, input: &UiInput) {
+        let scale = ui.zoom.max(0.01);
+        self.size = [ui.picture[2] / scale, ui.picture[3] / scale];
+        ui.font = self.font.clone();
+        if !self.scripted {
+            self.pointer = input
+                .pointer
+                .map(|v| {
+                    [
+                        (v[0] - ui.picture[0]) / scale,
+                        (v[1] - ui.picture[1]) / scale,
+                    ]
+                })
+                .filter(|v| inside([0., 0., self.size[0], self.size[1]], Some(*v)));
+        }
+        let [w, h] = ui.size;
+        let unit = (w / 960.).min(h / 540.);
+        if unit <= 0. {
+            return;
+        }
+        let org = [(w - 960. * unit) * 0.5, (h - 540. * unit) * 0.5];
+        let mut k = *input;
+        k.pointer = k.pointer.map(|v| mul(sub(v, org), 1. / unit));
+        if k.back {
+            if matches!(
+                self.state,
+                Screen::Victory | Screen::Defeat | Screen::Gallery
+            ) {
+                self.intent = Some(Action::Menu);
+            } else {
+                self.pause = !self.pause;
+                self.pause_idx = 0;
+                self.blocked = true;
+                k.click = false;
+                k.accept = false;
+            }
+        }
+        let live = matches!(
+            self.state,
+            Screen::Fight | Screen::Clear | Screen::Spring | Screen::Blessing | Screen::Down
+        );
+        if live || self.state == Screen::Gallery {
+            let old = ui.zoom;
+            ui.zoom *= self.zoom;
+            self.overhead(ui);
+            if live {
+                self.f.roster.hover = input.pointer;
+                self.f.roster_ui(ui);
+                if self.hero() == Elder {
+                    self.f.grove_bars(ui, true);
+                }
+            }
+            ui.zoom = old;
+        }
+        let start = ui.quads.len();
+        if self.pause {
+            self.pause_panel(ui, &k);
+        } else {
+            match self.state {
+                Screen::Select => self.select_panel(ui, &k),
+                Screen::Offer => self.offers_panel(ui, &k),
+                Screen::Victory | Screen::Defeat => self.result_panel(ui, &k),
+                Screen::Gallery => {
+                    ui.fade([0., 0., 960., 90.], NIGHT, 0.97, 0., true);
+                    sigil(ui, 319., 30., BRASS);
+                    sigil(ui, 641., 30., BRASS);
+                    label(ui, 480., 20., 2., BONE, "AFOR   /   YANKI ALAYI");
+                    label(ui, 480., 50., 1., MINT, "I    /    ESKİ YOL");
+                    if !self.scripted || self.bench.starts_with("echo-guide") {
+                        if k.left {
+                            self.choice = (self.choice + 7) % 8;
+                        }
+                        if k.right {
+                            self.choice = (self.choice + 1) % 8;
+                        }
+                        if k.up || k.down {
+                            self.choice = (self.choice + 4) % 8;
+                        }
+                        if k.click || k.moved {
+                            for i in 0..8 {
+                                let x = 480. + (i % 4) as f32 * 224.5 - 336.8;
+                                let y = if i < 4 { 76. } else { 263. };
+                                if inside([x - 103., y, 206., 182.], k.pointer) {
+                                    self.choice = i;
+                                }
+                            }
+                        }
+                        let i = self.choice;
+                        let kind = BESTIARY[i];
+                        let guide = &GUIDEBOOK[i];
+                        let ink = rgba3(kind.tint(), 255);
+                        let x = 480. + (i % 4) as f32 * 224.5 - 336.8;
+                        let y = if i < 4 { 76. } else { 263. };
+                        edge(ui, [x - 100., y, 200., 182.], BRASS, 16.);
+                        ui.rect(0., 458., 960., 82., NIGHT);
+                        ui.rect(0., 458., 960., 1., HAIR);
+                        ui.text(
+                            39.,
+                            471.,
+                            2.,
+                            ink,
+                            &format!("{}   /   {}", kind.name(), upper(guide.move_name)),
+                        );
+                        ui.text(39., 499., 1., BONE, guide.counter);
+                        ui.text(39., 517., 1., DIM, guide.variant);
+                        let back = [751., 481., 177., 36.];
+                        button(ui, back, "GERİ DÖN", true, inside(back, k.pointer));
+                        if k.accept || k.click && inside(back, k.pointer) {
+                            self.intent = Some(Action::Menu);
+                        }
+                        ui.text(33., 30., 1., BONE, "1 - 8   /   SEÇ");
+                        right(ui, 924., 30., DIM, "ESC   GERİ DÖN");
+                    }
+                }
+                _ => {
+                    self.fight_hud(ui, &k);
+                    if self.tab {
+                        self.details(ui);
+                    }
+                }
+            }
+        }
+        if unit != 1. || org != O {
+            for q in &mut ui.quads[start..] {
+                let [x, y, w, h] = q.rect;
+                q.rect = [x * unit + org[0], y * unit + org[1], w * unit, h * unit];
+            }
+        }
+    }
+}
+/// Eleven-pixel runes are also used as small stacked relic markers.
+fn gift_icon(ui: &mut Ui, x: f32, y: f32, g: Gift, ink: Colour, u: f32) {
+    let shape: [u16; 11] = match g {
+        Gift::Blade => [7, 15, 30, 60, 120, 240, 1504, 448, 480, 816, 1024],
+        Gift::Heart => [0, 396, 990, 2047, 2047, 1022, 508, 248, 112, 32, 0],
+        Gift::Mail => [1735, 2047, 1022, 886, 886, 1022, 762, 508, 248, 112, 32],
+        Gift::Storm => [28, 56, 112, 224, 504, 1022, 56, 112, 96, 192, 128],
+        Gift::Ash => [16, 24, 56, 316, 830, 2047, 1983, 1903, 974, 396, 0],
+        Gift::Ward => [32, 248, 910, 1567, 1539, 1635, 1907, 886, 444, 216, 32],
+        Gift::Thorn => [32, 112, 112, 1121, 1911, 2047, 1022, 1022, 0, 1022, 0],
+        Gift::Feast => [32, 112, 248, 508, 958, 1911, 1563, 1911, 990, 508, 248],
+    };
+    for (j, bits) in shape.into_iter().enumerate() {
+        for n in 0..11 {
+            if bits & (1 << (10 - n)) != 0 {
+                ui.rect(
+                    x + (n as f32 - 5.5) * u,
+                    y + (j as f32 - 5.5) * u,
+                    u,
+                    u,
+                    if j < 2 { BONE } else { ink },
+                );
+            }
+        }
+    }
+}

@@ -780,6 +780,7 @@ mod feed;
 use contacts::{arena_spawn, enemy_slot, Body};
 mod interface;
 mod reel;
+pub(crate) mod rogue;
 mod session;
 mod settings;
 mod sfx;

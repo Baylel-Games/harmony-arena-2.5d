@@ -175,7 +175,7 @@ impl Hero {
             WindDancer => "Hold LMB for four casts. Bank shots off walls or a C anchor.",
         }
     }
-    fn moves(self) -> [&'static str; 8] {
+    pub(super) fn moves(self) -> [&'static str; 8] {
         match self {
             WindDancer => [
                 "Kinetic Blast",
@@ -448,7 +448,7 @@ impl Hero {
             "Jump again in air. Vault ready 4s after landing.",
         ][slot]
     }
-    fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
+    pub(super) fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
         if self == Boran {
             storm_marks::skill(ui, i, x, y, d, c);
             return;
