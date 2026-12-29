@@ -1158,6 +1158,15 @@ impl Field {
         self.kit_ui(ui, None);
     }
     pub(super) fn kit_ui(&self, ui: &mut Ui, level: Option<(Progress, u32)>) {
+        self.kit_ui_with_tips(ui, level, None);
+    }
+
+    pub(super) fn kit_ui_with_tips(
+        &self,
+        ui: &mut Ui,
+        level: Option<(Progress, u32)>,
+        tips: Option<&[&'static str; 8]>,
+    ) {
         let [w, h] = ui.size;
         let r = &self.roster;
         let a = &r.a;
@@ -1565,12 +1574,14 @@ impl Field {
                     advice = Some("Click now for a flame wave that deals 36 damage.");
                     "Holy Wave"
                 } else if pop && hero == Saya {
-                    advice = Some(
-                        "Dive 360. Gold bounces, teal lands. Same hero takes 16, 16, then 11.",
-                    );
+                    advice = Some(if tips.is_some() {
+                        "Gold means a bounce. Teal means a landing."
+                    } else {
+                        "Dive 360. Gold bounces, teal lands. Same hero takes 16, 16, then 11."
+                    });
                     "Talon Dive"
                 } else {
-                    advice = Some(hero.advice_for_width(i, w));
+                    advice = Some(tips.map_or_else(|| hero.advice_for_width(i, w), |tips| tips[i]));
                     hero.moves()[i]
                 })
             }

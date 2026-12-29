@@ -498,7 +498,7 @@ impl Run {
                     {
                         k.stun(1.3);
                         let kp = k.p;
-                        self.pop(kp, 86., "FENER SÖNDÜ", AQUA);
+                        self.pop(kp, 86., "LANTERN OUT", AQUA);
                     }
                 }
                 if dist(c.to, player) <= DIVE_RADIUS && self.f.roster.height() < 94. {
@@ -522,7 +522,7 @@ impl Run {
                         k.last = None;
                         let kp = k.p;
                         self.flare(kp, 65., AMBER, 0.35);
-                        self.pop(kp, 82., "UYANDI", SUN);
+                        self.pop(kp, 82., "REVIVED", SUN);
                         self.sound_at(Cue::SaplingRise, kp, 0.4, 1.25);
                     }
                 }
@@ -592,7 +592,7 @@ impl Run {
                     m.stun(2.2);
                     m.rest = 0.;
                     self.flare(link, 125., AQUA, 0.63);
-                    self.pop(p, 180., "ZİNCİR KIRILDI", AQUA);
+                    self.pop(p, 180., "CHAIN BROKEN", AQUA);
                     self.sound_at(Cue::ChainSnap, p, 0.66, 0.85);
                 }
                 if ring {

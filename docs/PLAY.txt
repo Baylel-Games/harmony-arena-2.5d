@@ -1,0 +1,51 @@
+AFOR RogueLike
+ECHO LEGION  /  ZONE I  /  THE OLD ROAD
+
+Open AFOR RogueLike.exe, click a portrait and press Enter to start.
+For a first run, try Scorch if you like to fight from a distance, or
+Varek if you prefer a whip. Open the Bestiary to see all eight enemies
+in motion and learn how to counter their attacks.
+
+CHOOSE YOUR HERO
+  1  Kumbaba      2  Scorch         3  Abar'aku       4  Colossus
+  5  Bekonto      6  Star Boy       7  Elder          8  Saya
+  9  Varek        B  Silver Storm
+
+CONTROLS
+  WASD                 Move
+  Mouse                Aim
+  Left / right click   Primary / secondary attack
+  C, Q, E, R           Hero skills
+  Shift, Space         Dash and jump
+  1, 2, 3              Choose an Echo between rooms
+  1, 2, 3 in combat    Switch Bekonto's bolts to Venom, Frost or Blast
+  G                    Drink at the healing fountain
+  Hold Tab             Pause time and inspect skills and Echoes
+  Esc                  Pause, restart or return to hero selection
+  M                    Toggle sound
+
+THE OLD ROAD
+  Clear ten rooms in one run. Step out of marked attacks before they land.
+  A green globe drops every ten kills and restores 10% of your maximum HP.
+  Move close to collect it. When you clear a room, you automatically
+  collect any remaining globes. The globe counter carries over.
+
+  In Room 5, dodge across the Bell Dancer's marked strip. Watch for a
+  second strike at half health. After the fight, approach the fountain
+  in the center of the arena and press G to restore all your HP.
+
+  In Rooms 6-9, watch for gold crowns. These enemies have a follow-up
+  attack. Lure a charging ram into a thread or another enemy.
+
+  In Room 10, place Knell's first seal on one side of the gold link.
+  Run to the other side for the second seal, then dodge out of the strip.
+  Breaking the chain staggers Knell for 2.2 seconds. Deal 35% more
+  damage during that opening.
+
+  After each room, pick one of three Echoes. Your health carries over.
+  Your skills are ready at the start of each room. Death, restarting,
+  switching heroes or quitting ends the run and resets your Echoes.
+  There are no mid-run saves.
+
+This game runs offline. Keep the AFOR RogueLike.susuki folder next to
+the executable for faster startup.

@@ -25,6 +25,104 @@ fn tick_n(game: &mut Run, s: &mut Scene, n: usize) {
         game.tick(s, art(), &Keys::default());
     }
 }
+
+#[test]
+fn english_copy_fits_the_picker_skill_columns_cards_and_bestiary() {
+    let font = susuki::ui::BitmapFont::default();
+    let fits = |text: &str, size: f32, budget: f32| {
+        assert!(
+            !text.is_empty() && text.chars().all(|c| font.contains(c)),
+            "{text}"
+        );
+        assert!(susuki::ui::width(text, size) <= budget, "Too wide: {text}");
+    };
+    for (i, hero) in ROSTER.iter().enumerate() {
+        let (role, first, second) = BIOS[i];
+        fits(role, 1., 200.);
+        fits(first, 1., 410.);
+        fits(second, 1., 410.);
+        for (name, hint) in hero.moves().iter().zip(SKILL_HELP[i]) {
+            fits(name, 1., 130.);
+            fits(hint, 1., 300.);
+        }
+    }
+    for room in ROOMS {
+        fits(room.title, 1., 116.);
+        fits(room.hint, 1., 708.);
+    }
+    for gift in GIFTS {
+        let (name, a, b, _) = gift.info();
+        fits(name, 2., 218.);
+        fits(name, 1., 106.);
+        fits(a, 1., 218.);
+        fits(b, 1., 218.);
+    }
+    for (kind, guide) in BESTIARY.into_iter().zip(GUIDEBOOK.iter()) {
+        fits(kind.name(), 2., 190.);
+        fits(guide.move_name, 1., 190.);
+        fits(guide.counter, 1., 696.);
+        fits(guide.variant, 1., 696.);
+    }
+}
+
+#[test]
+fn run_screens_draw_english_prompts_with_the_default_font() {
+    let (mut g, mut s) = game();
+    let mut ui = Ui::default();
+    // Susuki emits one quad per visible glyph. Spaces advance the cursor.
+    let mut expect = |g: &mut Run, prompts: &[&str]| {
+        ui.clear([960., 540.]);
+        g.ui(&mut ui, &UiInput::default());
+        let text: String = ui
+            .quads
+            .iter()
+            .filter(|q| q.uv[1..] == [0., 5., 7.])
+            .map(|q| (b' ' + (q.uv[0] / susuki::ui::ADVANCE) as u8) as char)
+            .collect();
+        for prompt in prompts {
+            assert!(
+                text.contains(&prompt.replace(' ', "")),
+                "{:?} missing {prompt}: {text}",
+                g.state
+            );
+        }
+    };
+    assert_eq!(g.status(), "CHOOSE YOUR HERO");
+    expect(
+        &mut g,
+        &["CHOOSE YOUR HERO", "BESTIARY", "START RUN", "ECHO LEGION"],
+    );
+    g.transition(Screen::Gallery);
+    expect(
+        &mut g,
+        &["THE OLD ROAD", "BELL DANCER", "KNELL", "FINAL BOSS"],
+    );
+    g.begin(&mut s, art());
+    expect(&mut g, &["THE FIRST WHISTLE", "KILLS", "GLOBE", "WAVE"]);
+    g.tab = true;
+    expect(&mut g, &["ECHOES", "No echoes yet.", "FULL HEAL"]);
+    g.tab = false;
+    g.pause = true;
+    expect(&mut g, &["PAUSED", "RESUME", "RESTART RUN", "QUIT GAME"]);
+    g.pause = false;
+    g.transition(Screen::Offer);
+    expect(&mut g, &["CHOOSE AN ECHO", "NEXT"]);
+    g.stage = 4;
+    g.transition(Screen::Spring);
+    g.f.position = WELL;
+    expect(&mut g, &["HEALING FOUNTAIN", "G DRINK", "RESTORE FULL HP"]);
+    g.transition(Screen::Blessing);
+    expect(&mut g, &["FULL HEALTH"]);
+    g.transition(Screen::Defeat);
+    expect(&mut g, &["RUN OVER", "PLAY AGAIN", "CHOOSE HERO"]);
+    g.stage = 9;
+    g.transition(Screen::Victory);
+    expect(
+        &mut g,
+        &["THE BELL FALLS SILENT", "You cleared all ten rooms."],
+    );
+}
+
 #[test]
 fn roster_and_zone_are_closed_sets() {
     assert_eq!(ROSTER.len(), 10);

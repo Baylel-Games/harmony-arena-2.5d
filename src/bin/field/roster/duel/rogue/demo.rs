@@ -17,10 +17,15 @@ impl Run {
             self.load_actor(scene, assets);
         }
         match mode {
-            "gallery" | "guide" => self.transition(Screen::Gallery),
+            "gallery" | "guide" => {
+                self.transition(Screen::Gallery);
+                if let Ok(index @ 1..=8) = hero.parse::<usize>() {
+                    self.choice = index - 1;
+                }
+            }
             "menu" => {}
             "run" => self.begin(scene, assets),
-            "offer" | "spring" | "win" | "lose" | "pause" => {
+            "offer" | "spring" | "win" | "lose" | "pause" | "details" => {
                 let mode = mode.to_owned();
                 self.begin(scene, assets);
                 self.monsters.clear();
@@ -43,10 +48,10 @@ impl Run {
                         self.transition(Screen::Victory);
                     }
                     "lose" => self.transition(Screen::Defeat),
-                    "pause" => {
+                    "pause" | "details" => {
                         self.wave = 0;
                         self.spawn_wave();
-                        self.pause = true;
+                        self.pause = mode == "pause";
                     }
                     "offer" => self.offer(),
                     _ => {
@@ -70,6 +75,9 @@ impl Run {
     pub(super) fn pilot(&mut self) -> Keys {
         let mut k = Keys::default();
         self.autosteps += 1;
+        if self.bench.starts_with("echo-details") {
+            k.hero.tab_held = true;
+        }
         if !self.bench.starts_with("echo-run") {
             return k;
         }
@@ -279,15 +287,22 @@ impl Play for Run {
         }
     }
     fn status(&self) -> String {
-        if self.state == Screen::Select {
-            "KAHRAMAN SEÇ".into()
-        } else {
-            format!(
+        if self.pause {
+            return "PAUSED".into();
+        }
+        match self.state {
+            Screen::Select => "CHOOSE YOUR HERO".into(),
+            Screen::Gallery => format!("BESTIARY  /  {}", BESTIARY[self.choice].name()),
+            Screen::Offer => "CHOOSE AN ECHO".into(),
+            Screen::Victory => "VICTORY  /  THE OLD ROAD".into(),
+            Screen::Defeat => "RUN OVER".into(),
+            Screen::Spring | Screen::Blessing => "HEALING FOUNTAIN".into(),
+            _ => format!(
                 "{}  /  {:02}  {}",
                 self.hero().name(),
                 self.stage + 1,
                 self.room().title
-            )
+            ),
         }
     }
     fn stats(&self) -> String {

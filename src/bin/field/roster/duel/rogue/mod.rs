@@ -3,10 +3,7 @@
 use super::*;
 use content::*;
 use sfx::Fx as Cue;
-use susuki::{
-    scene::Light,
-    ui::{BitmapFont, Colour},
-};
+use susuki::{scene::Light, ui::Colour};
 use Kind::*;
 mod actors;
 mod contact;
@@ -18,7 +15,15 @@ mod panel;
 #[cfg(test)]
 mod tests;
 
-pub(crate) const GUIDE:&str="AFOR RogueLike / Yankı Alayı. 1-9 veya B ile kahraman seç. Enter ile başla. WASD, fare, sol ve sağ tık, C Q E R, Shift, Boşluk. Çeşme G, duraklat Esc. --bench --scene echo-1 ... echo-10, echo-gallery, echo-run.";
+pub(crate) const TITLE: &str = "AFOR RogueLike   /   Echo Legion";
+pub(crate) const GUIDE: &str = concat!(
+    "AFOR RogueLike / Echo Legion\n",
+    "Choose a hero with 1-9 or B and press Enter to start.\n",
+    "Move with WASD, aim with the mouse and attack with LMB or RMB.\n",
+    "Skills C Q E R, dash Shift, jump Space. Press G to drink at the fountain.\n",
+    "Hold Tab for run details. Esc pauses the game. M toggles sound.\n",
+    "Benchmark scenes: --bench --scene echo-1 through echo-10, echo-guide, echo-run."
+);
 const EDGE: f32 = 480.;
 const SLOTS: usize = 12;
 const TARGET_COUNT: usize = SLOTS * 3;
@@ -329,7 +334,6 @@ struct Run {
     feedback: Vec<(Cue, f32, f32, f32)>,
     audio: sfx::Bus,
     settings: settings::Settings,
-    font: BitmapFont,
     scripted: bool,
     bench: String,
     autosteps: u64,
@@ -350,10 +354,6 @@ fn off() -> Dummy {
 }
 impl Run {
     fn new(args: &Args, assets: &Assets, scene: &mut Scene, f: Field) -> Result<Self, String> {
-        let mut font = BitmapFont::default();
-        for (c, bits) in susuki::ui::TURKISH_GLYPHS {
-            font.insert(c, bits)?;
-        }
         for k in BESTIARY {
             if assets.def(&format!("echo-{}", k.id())).is_none() {
                 return Err(format!("Missing {}", k.id()));
@@ -415,7 +415,6 @@ impl Run {
             feedback: vec![],
             audio: Default::default(),
             settings: settings::Settings::new(args),
-            font,
             scripted,
             bench: args.scene.clone().unwrap_or_default(),
             autosteps: 0,

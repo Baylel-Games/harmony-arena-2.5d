@@ -12,7 +12,7 @@ const DIM: Colour = [168, 185, 194, 255];
 const MINT: Colour = [105, 235, 199, 255];
 const HOT: Colour = [255, 119, 90, 255];
 const SNOW: Colour = [255, 255, 255, 255];
-const HOTKEYS: [&str; 8] = ["SOL", "SAĞ", "C", "Q", "E", "R", "SHIFT", "SPACE"];
+const HOTKEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
 type Rect = [f32; 4];
 fn rgba3([r, g, b]: Tint, alpha: u8) -> Colour {
     [r, g, b, alpha]
@@ -30,7 +30,7 @@ fn right(ui: &mut Ui, x: f32, y: f32, c: Colour, t: &str) {
     ui.text(x - width(t, 1.), y, 1., c, t);
 }
 fn upper(t: &str) -> String {
-    t.replace('i', "İ").to_uppercase()
+    t.to_ascii_uppercase()
 }
 fn timer(seconds: f32) -> String {
     let t = seconds as u32;
@@ -128,7 +128,7 @@ fn title(ui: &mut Ui, x: f32, y: f32) {
         }
     }
     ui.text(x + 214., y + 8., 3., BONE, "ROGUELIKE");
-    ui.text(x + 216., y + 38., 1., MINT, "Y A N K I   A L A Y I");
+    ui.text(x + 216., y + 38., 1., MINT, "E C H O   L E G I O N");
 }
 fn portrait_box(i: usize) -> Rect {
     [
@@ -232,8 +232,8 @@ impl Run {
         ui.rect(0., 0., 960., 4., [144, 98, 57, 255]);
         ui.rect(0., 536., 960., 4., [144, 98, 57, 255]);
         title(ui, 44., 36.);
-        ui.text(46., 111., 2., BONE, "KAHRAMANINI SEÇ");
-        ui.rect(242., 118., 263., 1., HAIR);
+        ui.text(46., 111., 2., BONE, "CHOOSE YOUR HERO");
+        ui.rect(250., 118., 255., 1., HAIR);
         gem(ui, 506., 118., 3, BRASS);
         for i in 0..10 {
             draw_portrait(
@@ -243,30 +243,30 @@ impl Run {
                 inside(portrait_box(i), k.pointer),
             );
         }
-        ui.text(46., 438., 1., DIM, "FARE VEYA YÖN TUŞLARI İLE SEÇ");
+        ui.text(46., 438., 1., DIM, "USE THE MOUSE OR ARROW KEYS");
         right(ui, 505., 438., BRASS, "1 - 9   /   B");
         ui.rect(46., 459., 459., 1., HAIR);
         button(
             ui,
             QUIT,
-            "ÇIKIŞ",
+            "QUIT",
             inside(QUIT, k.pointer),
             inside(QUIT, k.pointer),
         );
         button(
             ui,
             BOOK,
-            "DÜŞMANLAR",
+            "BESTIARY",
             inside(BOOK, k.pointer),
             inside(BOOK, k.pointer),
         );
-        right(ui, 505., 485., DIM, "05   ZİLBAZ     /     10   SADA");
+        right(ui, 505., 485., DIM, "05  BELL DANCER    /    10  KNELL");
         if k.click && inside(BOOK, k.pointer) {
             self.transition(Screen::Gallery);
         }
         let (role, first, second) = BIOS[self.roster_idx];
         let x = 727.;
-        plain(ui, x, 30., 1., BRASS, "I    /    ESKİ YOL");
+        plain(ui, x, 30., 1., BRASS, "I    /    THE OLD ROAD");
         label(ui, x, 54., 3., BONE, hero.name());
         label(
             ui,
@@ -274,7 +274,7 @@ impl Run {
             89.,
             1.,
             accent,
-            &format!("{}   +   {} CAN", upper(role), hero.hp() as u32),
+            &format!("{}   /   {} HP", upper(role), hero.hp() as u32),
         );
         label(ui, x, 368., 1., BONE, first);
         label(ui, x, 382., 1., BONE, second);
@@ -300,7 +300,7 @@ impl Run {
             }
         }
         let hot = inside(START, k.pointer);
-        button(ui, START, "KOŞUYA BAŞLA", true, hot);
+        button(ui, START, "START RUN", true, hot);
         plain(ui, x, 507., 1., DIM, "ENTER");
         if k.accept || k.click && hot {
             self.intent = Some(Action::Begin);
@@ -319,12 +319,12 @@ impl Run {
             1.,
             MINT,
             &format!(
-                "BÖLÜM {:02}   /   {} TAMAMLANDI",
+                "ROOM {:02} CLEARED   /   {}",
                 self.stage + 1,
                 upper(self.room().title)
             ),
         );
-        plain(ui, 480., 91., 3., BONE, "BİR YANKI SEÇ");
+        plain(ui, 480., 91., 3., BONE, "CHOOSE AN ECHO");
         plain(
             ui,
             480.,
@@ -332,7 +332,7 @@ impl Run {
             1.,
             DIM,
             &format!(
-                "{}     {} / {} CAN     +     {} DÜŞMAN",
+                "{}     {} / {} HP     /     {} KILLS",
                 self.hero().name(),
                 self.f.roster.a.hp.ceil(),
                 self.max_hp().ceil(),
@@ -383,9 +383,9 @@ impl Run {
             );
             let level = self.build.0[gift as usize] + 1;
             if gift == Gift::Feast {
-                right(ui, x + 229., y + 17., ink, "ANLIK");
+                right(ui, x + 229., y + 17., ink, "INSTANT");
             } else {
-                right(ui, x + 229., y + 17., ink, &format!("SEVİYE {level}"));
+                right(ui, x + 229., y + 17., ink, &format!("LEVEL {level}"));
             }
             let cy = y + 67.;
             ui.ring(mid, cy, 34., 1., rgba3(c, 148));
@@ -415,7 +415,7 @@ impl Run {
             414.,
             1.,
             DIM,
-            "1   /   2   /   3     VEYA     TIKLA",
+            "PRESS 1, 2 OR 3    /    CLICK A CARD",
         );
         let next = &ROOMS[self.stage + 1];
         plain(
@@ -424,7 +424,7 @@ impl Run {
             451.,
             2.,
             BRASS,
-            &format!("SIRADA    {:02}   {}", self.stage + 2, upper(next.title)),
+            &format!("NEXT    {:02}   {}", self.stage + 2, upper(next.title)),
         );
         plain(ui, 480., 482., 1., BONE, next.hint);
     }
@@ -433,7 +433,7 @@ impl Run {
         let ink = if win { MINT } else { HOT };
         ui.rect(0., 0., 960., 540., [5, 9, 16, 219]);
         ribbon(ui, 480., 61., 178.);
-        plain(ui, 480., 89., 1., BRASS, "Y A N K I    A L A Y I");
+        plain(ui, 480., 89., 1., BRASS, "E C H O   L E G I O N");
         plain(
             ui,
             480.,
@@ -441,26 +441,23 @@ impl Run {
             4.,
             ink,
             if win {
-                "ÇAN SUSTU"
+                "THE BELL FALLS SILENT"
             } else {
-                "KOŞU SONA ERDİ"
+                "RUN OVER"
             },
         );
         let line = if win {
-            "Eski yol açıldı. On bölümün hepsini temizledin.".to_owned()
+            "The Old Road is open. You cleared all ten rooms.".to_owned()
         } else {
-            format!(
-                "{} seni bekliyor. Yeni bir koşuda tekrar dene.",
-                self.room().title
-            )
+            format!("Room {:02}   /   {}", self.stage + 1, self.room().title)
         };
         plain(ui, 480., 175., 1., BONE, &line);
         let stats = [
-            ("KAHRAMAN", self.hero().name().into()),
-            ("BÖLÜM", format!("{:02} / 10", self.stage + 1)),
-            ("SÜRE", timer(self.elapsed)),
-            ("DÜŞMAN", self.kills.to_string()),
-            ("KÜRE", self.collected.to_string()),
+            ("HERO", self.hero().name().into()),
+            ("ROOM", format!("{:02} / 10", self.stage + 1)),
+            ("TIME", timer(self.elapsed)),
+            ("KILLS", self.kills.to_string()),
+            ("GLOBES", self.collected.to_string()),
         ];
         for (i, (k, v)) in stats.iter().enumerate() {
             let x = 183. + i as f32 * 149.;
@@ -480,11 +477,7 @@ impl Run {
             button(
                 ui,
                 area,
-                if i == 0 {
-                    "TEKRAR DENE"
-                } else {
-                    "KAHRAMAN SEÇ"
-                },
+                if i == 0 { "PLAY AGAIN" } else { "CHOOSE HERO" },
                 self.choice == i,
                 hot,
             );
@@ -498,7 +491,7 @@ impl Run {
             459.,
             1.,
             DIM,
-            "ENTER   SEÇ     /     ESC   KAHRAMANLAR",
+            "ENTER   SELECT     /     ESC   HEROES",
         );
     }
     fn pause_panel(&mut self, ui: &mut Ui, k: &UiInput) {
@@ -513,7 +506,7 @@ impl Run {
             if self.state == Screen::Select {
                 "AFOR ROGUELIKE"
             } else {
-                "DURAKLATILDI"
+                "PAUSED"
             },
         );
         if self.state != Screen::Select {
@@ -534,9 +527,9 @@ impl Run {
             );
         }
         let items: &[&str] = if self.state == Screen::Select {
-            &["GERİ DÖN", "OYUNDAN ÇIK"]
+            &["BACK", "QUIT GAME"]
         } else {
-            &["DEVAM ET", "BAŞTAN BAŞLA", "KAHRAMAN SEÇ", "OYUNDAN ÇIK"]
+            &["RESUME", "RESTART RUN", "CHOOSE HERO", "QUIT GAME"]
         };
         if k.up {
             self.pause_idx = (self.pause_idx + items.len() - 1) % items.len();
@@ -558,7 +551,7 @@ impl Run {
             439.,
             1.,
             DIM,
-            "WASD   HAREKET      FARE   NİŞAN      SOL / SAĞ TIK   SALDIRI",
+            "WASD   MOVE      MOUSE   AIM      LMB / RMB   ATTACK",
         );
         plain(
             ui,
@@ -566,7 +559,7 @@ impl Run {
             459.,
             1.,
             DIM,
-            "C  Q  E  R   YETENEK      SHIFT   ATIL      SPACE   ZIPLA      G   ÇEŞME",
+            "C  Q  E  R   SKILLS      SHIFT   DASH      SPACE   JUMP      G   DRINK",
         );
         plain(
             ui,
@@ -574,7 +567,7 @@ impl Run {
             479.,
             1.,
             MINT,
-            "TAB   KOŞU BİLGİSİ      M   SES      ESC   GERİ DÖN",
+            "HOLD TAB   RUN DETAILS      M   TOGGLE SOUND      ESC   BACK",
         );
         let i = self.pause_idx;
         if k.accept || k.click && inside([345., 208. + i as f32 * 48., 270., 38.], k.pointer) {
@@ -630,7 +623,7 @@ impl Run {
             ui.text(341., y + 2., 1., BONE, SKILL_HELP[self.roster_idx][id]);
         }
         ui.rect(650., 166., 1., 250., HAIR);
-        ui.text(677., 175., 1., BRASS, "YANKILAR");
+        ui.text(677., 175., 1., BRASS, "ECHOES");
         let mut y = 201.;
         for (i, &g) in GIFTS.iter().enumerate() {
             if self.build.0[i] == 0 {
@@ -644,7 +637,7 @@ impl Run {
             y += 22.;
         }
         if y == 201. {
-            ui.text(677., 204., 1., DIM, "Henüz yankı yok.");
+            ui.text(677., 204., 1., DIM, "No echoes yet.");
         }
         plain(
             ui,
@@ -652,27 +645,32 @@ impl Run {
             433.,
             1.,
             DIM,
-            "HER 10. DÜŞMANDA BİR KÜRE     +%10 CAN      /      ZİLBAZ SONRASI ÇEŞME     TAM CAN",
+            "EVERY 10 KILLS   +10% HP GLOBE     /     AFTER THE BELL DANCER   FULL HEAL AT THE FOUNTAIN",
         );
     }
     fn overhead(&self, ui: &mut Ui) {
         let s = susuki::scene::SLICE_THICK;
         let [w, h] = ui.size;
         if self.state == Screen::Gallery {
+            // Keep both rows above the guide panel on small capture surfaces.
+            let unit = (w / 960.).min(h / 540.);
+            let name_scale = if unit < 0.8 { 1. } else { 2. };
             for (i, k) in BESTIARY.into_iter().enumerate() {
                 let [x, y] = ui.over(showcase(i), 0.);
-                label(ui, x, y + 34., 2., rgba3(k.tint(), 255), k.name());
-                let note = [
-                    "HÜCUM",
-                    "ÇİFTE ISLIK",
-                    "KIZIL DİKİŞ",
-                    "BOŞ MERKEZ",
-                    "SON İZ",
-                    "CAN FİTİLİ",
-                    "MİNİ BOSS",
-                    "ANA BOSS",
-                ][i];
-                label(ui, x, y + 55., 1., BONE, note);
+                label(
+                    ui,
+                    x,
+                    y + 34. * unit,
+                    name_scale,
+                    rgba3(k.tint(), 255),
+                    k.name(),
+                );
+                let note = match k {
+                    Dancer => "MINIBOSS".to_owned(),
+                    Bell => "FINAL BOSS".to_owned(),
+                    _ => upper(GUIDEBOOK[i].move_name),
+                };
+                label(ui, x, y + 55. * unit, 1., BONE, &note);
             }
             return;
         }
@@ -727,18 +725,18 @@ impl Run {
                 }
             }
             if self.f.roster.a.foes[i].freeze > 0. {
-                label(ui, x, top - 12., 1., MINT, "DONDU");
+                label(ui, x, top - 12., 1., MINT, "FROZEN");
             } else if m.stagger > 0.3 && !m.kind.boss() {
-                label(ui, x, top - 12., 1., BRASS, "SERSEM");
+                label(ui, x, top - 12., 1., BRASS, "STUNNED");
             }
             if m.kind == Bell && !m.broken && m.cast.is_some_and(|c| c.act == Seal) {
                 let [a, b] = ui.over(m.link, 0.);
-                label(ui, a, b + 22., 1., BRASS, "BAKLA");
+                label(ui, a, b + 22., 1., BRASS, "GOLD LINK");
                 gem(ui, a, b, 5, NIGHT);
                 gem(ui, a, b, 3, BRASS);
             }
             if active && m.kind == Keeper && m.cast.is_some_and(|c| c.act == Kindle) {
-                label(ui, x, top - 13., 1., BRASS, "DİRİLTİYOR");
+                label(ui, x, top - 13., 1., BRASS, "REVIVING");
             }
             if let Some(c) = m.cast.filter(|c| c.act == Seal) {
                 let [a, b] = ui.over(c.from, 0.);
@@ -768,9 +766,9 @@ impl Run {
         if self.state == Screen::Spring {
             let close = dist(WELL, self.f.position) < 108.;
             let [x, y] = ui.over(WELL, 98. / s);
-            label(ui, x, y, 1., MINT, "CAN ÇEŞMESİ");
+            label(ui, x, y, 1., MINT, "HEALING FOUNTAIN");
             if close {
-                label(ui, x, y - 21., 2., BONE, "G   İÇ");
+                label(ui, x, y - 21., 2., BONE, "G   DRINK");
             }
         }
     }
@@ -798,16 +796,16 @@ impl Run {
                 },
             );
         }
-        ui.text(x - 174., 42., 1., DIM, &format!("DÜŞMAN  {}", self.kills));
+        ui.text(x - 174., 42., 1., DIM, &format!("KILLS  {}", self.kills));
         right(
             ui,
             x - 10.,
             42.,
             MINT,
-            &format!("KÜRE  {} / 10", self.kills % 10),
+            &format!("GLOBE  {} / 10", self.kills % 10),
         );
         if self.wards > 0 {
-            label(ui, 82., 70., 1., MINT, &format!("KORUMA  x{}", self.wards));
+            label(ui, 82., 70., 1., MINT, &format!("WARD  x{}", self.wards));
         }
         if let Some(b) = self.monsters.iter().find(|m| m.kind.boss() && m.alive()) {
             let x = 480.;
@@ -815,9 +813,9 @@ impl Run {
             ui.rect(x - 180., 11., 360., 45., [8, 13, 22, 233]);
             ui.rect(x - 180., 11., 360., 1., col);
             let name = if b.kind == Bell {
-                "SADA    /    ÜÇÜNCÜ ÇAN"
+                "KNELL    /    THE THIRD BELL"
             } else {
-                "ZİLBAZ    /    KAPAN"
+                "BELL DANCER    /    BELL CLASH"
             };
             ui.text(x - 167., 19., 1., BONE, name);
             right(
@@ -839,17 +837,17 @@ impl Run {
             ui.rect(x - 1., 30., 2., 12., PANEL);
             if let Some(c) = b.cast {
                 let name = match c.act {
-                    Palm => "TAŞ AVUÇ",
-                    Clap if c.second => "AKSAK RİTİM",
-                    Clap => "KAPAN",
-                    Seal if c.age < 1.2 => "İLK MÜHÜR",
-                    Seal => "ÜÇÜNCÜ ÇAN",
+                    Palm => "STONE PALM",
+                    Clap if c.second => "OFFBEAT",
+                    Clap => "BELL CLASH",
+                    Seal if c.age < 1.2 => "FIRST SEAL",
+                    Seal => "THE THIRD BELL",
                     _ => "",
                 };
                 ui.rect(x - 167., 45., (334. * c.progress()).ceil(), 3., BRASS);
                 label(ui, x, 64., 1., BONE, name);
             } else if b.stagger > 0.1 {
-                label(ui, x, 64., 1., MINT, "SERSEMLEDİ");
+                label(ui, x, 64., 1., MINT, "STAGGERED");
             }
             if b.guard > 0. {
                 ui.rect(x - 167., 51., 334. * sat(b.guard), 2., MINT);
@@ -862,7 +860,7 @@ impl Run {
                 16.,
                 1.,
                 BONE,
-                &format!("DALGA    {} / {}", self.wave, bars),
+                &format!("WAVE    {} / {}", self.wave, bars),
             );
             for i in 0..bars {
                 let n = 480. + (i as f32 - (bars - 1) as f32 * 0.5) * 16.;
@@ -879,14 +877,14 @@ impl Run {
             ui.alpha = a;
         }
         if self.state == Screen::Fight {
-            ui.label(14., 510., 1., DIM, "TAB   BİLGİ");
-            ui.label(14., 523., 1., DIM, "ESC   MENÜ");
+            ui.label(14., 510., 1., DIM, "TAB   DETAILS");
+            ui.label(14., 523., 1., DIM, "ESC   MENU");
             right(ui, 942., 518., BONE, &timer(self.elapsed));
         }
         if cleared {
             ui.fade([214., 107., 532., 83.], NIGHT, 0., 0.85, true);
             ui.fade([214., 190., 532., 24.], NIGHT, 0.85, 0., true);
-            label(ui, 480., 149., 3., BRASS, "BÖLÜM TEMİZLENDİ");
+            label(ui, 480., 149., 3., BRASS, "ROOM CLEARED");
             label(
                 ui,
                 480.,
@@ -894,16 +892,16 @@ impl Run {
                 1.,
                 MINT,
                 if self.stage == 4 {
-                    "CAN ÇEŞMESİ AÇILDI"
+                    "THE HEALING FOUNTAIN IS READY"
                 } else if self.stage == 9 {
-                    "SADA YENİLDİ"
+                    "KNELL DEFEATED"
                 } else {
-                    "ESKİ YOL"
+                    "THE OLD ROAD"
                 },
             );
         }
         if self.state == Screen::Blessing {
-            label(ui, 480., 385., 2., MINT, "CANIN DOLDU");
+            label(ui, 480., 385., 2., MINT, "FULL HEALTH");
             label(
                 ui,
                 480.,
@@ -921,9 +919,9 @@ impl Run {
                 ui,
                 b,
                 if near {
-                    "G   CANINI DOLDUR"
+                    "G   RESTORE FULL HP"
                 } else {
-                    "ÇEŞMEYE YAKLAŞ"
+                    "APPROACH THE FOUNTAIN"
                 },
                 near,
                 near && hot,
@@ -936,7 +934,6 @@ impl Run {
     pub(super) fn panels(&mut self, ui: &mut Ui, input: &UiInput) {
         let scale = ui.zoom.max(0.01);
         self.size = [ui.picture[2] / scale, ui.picture[3] / scale];
-        ui.font = self.font.clone();
         if !self.scripted {
             self.pointer = input
                 .pointer
@@ -980,7 +977,8 @@ impl Run {
             self.overhead(ui);
             if live {
                 self.f.roster.hover = input.pointer;
-                self.f.roster_ui(ui);
+                self.f
+                    .kit_ui_with_tips(ui, None, Some(&SKILL_HELP[self.roster_idx]));
                 if self.hero() == Elder {
                     self.f.grove_bars(ui, true);
                 }
@@ -999,8 +997,8 @@ impl Run {
                     ui.fade([0., 0., 960., 90.], NIGHT, 0.97, 0., true);
                     sigil(ui, 319., 30., BRASS);
                     sigil(ui, 641., 30., BRASS);
-                    label(ui, 480., 20., 2., BONE, "AFOR   /   YANKI ALAYI");
-                    label(ui, 480., 50., 1., MINT, "I    /    ESKİ YOL");
+                    label(ui, 480., 20., 2., BONE, "AFOR   /   ECHO LEGION");
+                    label(ui, 480., 50., 1., MINT, "I    /    THE OLD ROAD");
                     if !self.scripted || self.bench.starts_with("echo-guide") {
                         if k.left {
                             self.choice = (self.choice + 7) % 8;
@@ -1039,12 +1037,12 @@ impl Run {
                         ui.text(39., 499., 1., BONE, guide.counter);
                         ui.text(39., 517., 1., DIM, guide.variant);
                         let back = [751., 481., 177., 36.];
-                        button(ui, back, "GERİ DÖN", true, inside(back, k.pointer));
+                        button(ui, back, "BACK", true, inside(back, k.pointer));
                         if k.accept || k.click && inside(back, k.pointer) {
                             self.intent = Some(Action::Menu);
                         }
-                        ui.text(33., 30., 1., BONE, "1 - 8   /   SEÇ");
-                        right(ui, 924., 30., DIM, "ESC   GERİ DÖN");
+                        ui.text(33., 30., 1., BONE, "1 - 8   /   SELECT");
+                        right(ui, 924., 30., DIM, "ESC   BACK");
                     }
                 }
                 _ => {

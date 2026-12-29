@@ -310,10 +310,10 @@ impl Run {
             }
         }
         if disrupted {
-            self.pop(p, 95., "FENER SÖNDÜ", AQUA);
+            self.pop(p, 95., "LANTERN OUT", AQUA);
         }
         if phase {
-            self.pop(p, kind.height() + 26., "İKİNCİ EVRE", SUN);
+            self.pop(p, kind.height() + 26., "PHASE TWO", SUN);
             self.flare(p, 155., kind.tint(), 0.65);
             self.sound_at(Cue::BellLock, p, 0.55, 0.72);
         }
@@ -426,16 +426,7 @@ impl Run {
             if !guard && !parry {
                 self.wards -= 1;
             }
-            self.pop(
-                p,
-                91.,
-                if guard || parry {
-                    "SAVUŞTUR"
-                } else {
-                    "KORUMA"
-                },
-                ICE,
-            );
+            self.pop(p, 91., if guard || parry { "PARRIED" } else { "WARD" }, ICE);
             self.sound_at(Cue::Parried, p, 0.43, 1.);
             self.flare(p, 56., ICE, 0.35);
             if guard && projectile {
@@ -474,7 +465,7 @@ impl Run {
             if hp > 0. {
                 format!("-{:0.0}", hp)
             } else {
-                "KALKAN".to_string()
+                "SHIELDED".to_string()
             },
             if hp > 0. { PINK } else { ICE },
         );

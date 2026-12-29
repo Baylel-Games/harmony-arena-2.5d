@@ -1062,6 +1062,12 @@ fn main() {
                 );
             }
         }
-        app::main_with(DIRS, "AFOR RogueLike   /   Yankı Alayı", roster::duel::rogue::GUIDE, &|_| false, &expedition);
+        app::main_with(
+            DIRS,
+            roster::duel::rogue::TITLE,
+            roster::duel::rogue::GUIDE,
+            &|_| false,
+            &expedition,
+        );
     }
 }

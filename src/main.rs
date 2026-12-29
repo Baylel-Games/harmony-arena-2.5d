@@ -160,7 +160,7 @@ impl Play for Studio {
     }
 
     fn status(&self) -> String {
-        String::from("A/D döndür   W/S eğim   Space tur   C açı   J duraklat   F zemin")
+        String::from("A/D rotate   W/S tilt   Space orbit   C view   J pause   F floor")
     }
 }
 

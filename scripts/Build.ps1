@@ -72,7 +72,7 @@ try {
         [IO.Directory]::Delete($staging,$false)
     }
     Copy-Item -LiteralPath $game -Destination $exe
-    Copy-Item -LiteralPath (Join-Path $root 'docs\Oyna.txt') -Destination $dist
+    Copy-Item -LiteralPath (Join-Path $root 'docs\PLAY.txt') -Destination $dist
     $smoke = Start-Process -FilePath $exe -WorkingDirectory $dist -WindowStyle Hidden -ArgumentList '--hidden --frames 60' -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'release-smoke.log') -RedirectStandardError (Join-Path $work 'release-smoke.err')
     if ($smoke.ExitCode -ne 0) { throw 'Window startup failed. See out/release-smoke.err.' }
     Write-Output "Ready: $exe"

@@ -1,4 +1,4 @@
-// Yankı Alayı. All poses are sampled from articulated, world-space volumes.
+// Echo Legion. All poses are sampled from articulated, world-space volumes.
 // +Y is the actor's forward axis. Node 22+, no packages required.
 // 0..7 stride, 8..15 anticipation, 16..23 attack and return, 24..27 idle.
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -313,7 +313,7 @@ clip('dancer',160,138,84,(v,{t,s,c,run,wind:w,impact:h,breath})=>{
   }
   v.chain([[0,0,z+40,4],[2,-4,z+52,4.5],[0,-16,z+55,4],[-7,-23,z+48,3.4],[-11+6*s,-22,z+43,.6]],silk)
 })
-// Sada is three independent stacks. Chains follow the hands at runtime.
+// Knell is three independent stacks. Chains follow the hands at runtime.
 clip('bell',106,106,82,(v,{t,wind:w,impact:h,breath})=>{
   const z=22+breath*2+9*w-12*h
   lathe(v,0,0,z,[[0,36],[6,34],[15,31],[37,25],[50,24],[55,18],[59,10]],patina)
