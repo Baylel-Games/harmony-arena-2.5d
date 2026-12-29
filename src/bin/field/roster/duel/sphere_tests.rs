@@ -70,7 +70,7 @@ fn a_catch_prevents_venom_nets_knockback_and_burst_effects() {
         (Bekonto, L, 11.492),
         (Bekonto, Q, 9.),
         (Colossus, L, 36.),
-        (WindDancer, L, 13.),
+        (WindDancer, L, 10.),
         (WindDancer, B, 28.),
         (WindDancer, E, 12.),
     ] {
