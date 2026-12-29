@@ -542,7 +542,7 @@ fn tempest_winds_up_steers_slowly_and_space_cancels_into_a_hop() {
     let stride = a.aimed_stride(a.current()).unwrap();
     assert_eq!(stride.legs.def, art().def("wind-walk-feet").unwrap());
     assert!((0.12..0.16).contains(&(f.roster.a.yaw - yaw)));
-    assert_eq!(f.roster.a.foes[1].damage, 3.);
+    assert_eq!(f.roster.a.foes[1].damage, 2.);
     let mut k = Keys::default();
     k.hero.jump = true;
     f.update(&mut s, art(), &k, 0., STEP);
@@ -550,7 +550,28 @@ fn tempest_winds_up_steers_slowly_and_space_cancels_into_a_hop() {
     assert_eq!(f.roster.a.current().id, "wind-pirouette");
     assert_eq!(f.roster.a.total[R], 40.);
     advance(&mut s, &mut f, 375);
-    assert_eq!(f.roster.a.foes[1].damage, 3.);
+    assert_eq!(f.roster.a.foes[1].damage, 2.);
+}
+
+#[test]
+fn tempest_stops_damage_and_push_at_nine_hundred_units() {
+    let (mut s, mut f) = court();
+    f.combat.target = None;
+    f.combat.aim = Some([1., 0.]);
+    let a = &mut f.roster.a;
+    a.walls = World::new(vec![]);
+    let edge = add(HOME, [900., 0.]);
+    let beyond = add(HOME, [901., 0.]);
+    a.foes[0].p = edge;
+    a.foes[1].p = beyond;
+    tempest(&mut s, &mut f);
+    advance(&mut s, &mut f, 401);
+    let foes = &f.roster.a.foes;
+    // The first hit pushes the edge target out of reach for the rest of R.
+    assert_eq!(foes[0].damage, 2.);
+    assert!(foes[0].p[0] > edge[0]);
+    assert_eq!(foes[1].damage, 0.);
+    assert_eq!(foes[1].p, beyond);
 }
 
 #[test]
@@ -573,10 +594,10 @@ fn tempest_widens_at_distance_stops_at_cover_and_ends_in_a_burst() {
     tempest(&mut s, &mut f);
     advance(&mut s, &mut f, 400);
     assert_eq!(f.roster.a.foes[0].damage, 0.);
-    assert_eq!(f.roster.a.foes[1].damage, 90.);
+    assert_eq!(f.roster.a.foes[1].damage, 60.);
     assert!(dist(start, f.roster.a.foes[1].p) > 205.);
     advance(&mut s, &mut f, 1);
-    assert_eq!(f.roster.a.foes[1].damage, 110.);
+    assert_eq!(f.roster.a.foes[1].damage, 80.);
     assert_eq!(f.roster.wind.storm.fraction(), 0.);
     assert!(f.roster.a.foes[1].p[0] < HOME[0] + 735.);
     let (mut s, mut f) = court();

@@ -6,12 +6,14 @@ const DRAW: u16 = 42;
 const CHANNEL: u16 = 360;
 const PERIOD: u16 = 12;
 const BRACE: u8 = 42; // 350 ms at 120 Hz
-const RANGE: f32 = 1350.;
+const RANGE: f32 = 2. * tempo::RANGED_REACH;
+const TICK_DAMAGE: f32 = 2.;
 const TURN: f32 = PI * 0.48 * STEP;
 const FORCE: f32 = 265.;
 
 fn width(distance: f32) -> f32 {
-    90. + 210. * distance / RANGE
+    // Keep the existing cone angle as the stream ends earlier.
+    90. + 140. * distance / RANGE
 }
 
 #[derive(Clone, Default)]
@@ -134,7 +136,7 @@ impl Storm {
                 a.fx.flash(at, 26., PEARL);
                 a.foes[i].tag("TEMPEST", 0.42);
             } else if age.is_multiple_of(PERIOD) {
-                a.strike(i, 3., ROSE, Strike::touch(axis));
+                a.strike(i, TICK_DAMAGE, ROSE, Strike::touch(axis));
                 a.fx.flash(at, 11., ROSE);
             }
             // As with Wind Tether, move the proxy through the court's
