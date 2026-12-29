@@ -14,7 +14,7 @@ const SAND: Colour = [248, 195, 112, 255];
 const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
 const THROW: Colour = [255, 91, 75, 255];
-const CRESCENT_HINT: &str = "RMB   AIR CRESCENT";
+const CRESCENT_HINT: &str = "HOLD RMB   CRESCENT";
 const KEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
 const ICON: [usize; 8] = [0, 1, 2, 4, 5, 6, 7, 3];
 
@@ -313,7 +313,7 @@ impl Hero {
             ],
             WindDancer => [
                 self.tip(),
-                "Tap for a wide backhand wave. Deals 28 damage.",
+                "Hold up to 0.9s. Release for 28-42 damage at 450-675 range.",
                 "Link foes or anchor one for 3s. Snap deals 24.",
                 "Reflect for 1.2s. During R, resist one launch for 0.35s.",
                 "Fire a wide gust. Lift enemies in its path for 0.8s.",
@@ -1655,6 +1655,7 @@ impl Field {
             let transformed = i == R && boran.storm > 0.;
             let instant = duration <= 0.46 && remaining > 0.;
             let active = match (hero, i) {
+                (WindDancer, B) => r.wind.crescent_charge(),
                 (WindDancer, R) => self.roster.wind.storm.fraction(),
                 (WindDancer, C) => self.roster.wind.tether.fraction(),
                 (WindDancer, Q) => self.roster.wind.guard.fraction(),

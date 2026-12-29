@@ -1,10 +1,13 @@
-//! Air Crescent. A single press commits the backhand and its direction.
+//! Air Crescent. Hold to gather wind, then commit the backhand and its aim on release.
 use super::*;
 
 #[cfg(test)]
 mod tests;
 
 const DAMAGE: f32 = 28.;
+const FULL_DAMAGE: f32 = 42.;
+const FULL: u16 = 108; // 0.9 seconds at 120 Hz
+const GATHER: u16 = 96;
 const DRAW: u8 = 9;
 const RELEASE: u8 = 15;
 const SWING: u8 = 54;
@@ -21,7 +24,14 @@ const ENTRIES: [[&str; 2]; 4] = [
 struct Cast {
     entry: usize,
     frame: u8,
-    yaw: f32,
+    held: u16,
+    released: Option<f32>,
+}
+
+impl Cast {
+    fn power(&self) -> f32 {
+        self.held.min(FULL) as f32 / FULL as f32
+    }
 }
 
 #[derive(Clone, Default)]
@@ -46,8 +56,16 @@ impl Crescent {
 }
 
 impl Dancer {
-    // Buffer one press through a combo, spin or Air Wave. Lock the aim
-    // immediately, even if the wand is still finishing the previous stroke.
+    pub(in crate::roster) fn crescent_charge(&self) -> f32 {
+        self.crescent
+            .cast
+            .as_ref()
+            .filter(|c| c.released.is_none())
+            .map_or(0., Cast::power)
+    }
+
+    // Track the button through a combo, spin or Air Wave. Mouse-up locks
+    // both power and aim even while another skill owns the pose.
     pub(super) fn air_crescent(&mut self, a: &mut Arena, busy: bool) -> bool {
         if a.want(B) && self.crescent.cast.is_none() {
             let extended = self.age.is_some() || self.follow_up > 0 || self.returning > RETURN / 2;
@@ -58,12 +76,28 @@ impl Dancer {
                     0
                 },
                 frame: 0,
-                yaw: facing(a.aim),
+                held: 0,
+                released: None,
             });
         }
         let Some(cast) = &mut self.crescent.cast else {
             return false;
         };
+        if cast.released.is_none() {
+            if a.buttons.guard {
+                cast.held = cast.held.saturating_add(1);
+                a.meter(
+                    if cast.held >= FULL {
+                        "FULL   RELEASE RMB"
+                    } else {
+                        "AIR CRESCENT"
+                    },
+                    cast.power(),
+                );
+            } else {
+                cast.released = Some(facing(a.aim));
+            }
+        }
         if busy {
             // Another pose can cover the draw or cancel spent recovery.
             if cast.frame > DRAW + RELEASE {
@@ -82,7 +116,7 @@ impl Dancer {
             self.follow_up = 0;
             self.returning = 0;
         }
-        a.yaw = cast.yaw;
+        a.yaw = cast.released.unwrap_or_else(|| facing(a.aim));
         a.walk(
             if cast.frame <= DRAW + RELEASE {
                 0.78
@@ -93,11 +127,25 @@ impl Dancer {
         );
         let upper = usize::from(a.split_cast());
         let tick = cast.frame;
-        cast.frame += 1;
         if tick < DRAW {
             a.set(ENTRIES[cast.entry][upper], tick as f32 / DRAW as f32);
+            cast.frame += 1;
             return true;
         }
+        let Some(yaw) = cast.released else {
+            // The gather loops independently of the swing and the power cap.
+            let phase = (cast.held - DRAW as u16 - 1) % GATHER;
+            a.set(
+                ["wind-gather", "wind-gather-upper"][upper],
+                phase as f32 / GATHER as f32,
+            );
+            gather(a, cast.power());
+            if cast.held == FULL {
+                a.fx.flash(a.socket(6), 21., PEARL);
+            }
+            return true;
+        };
+        cast.frame += 1;
         let frame = tick - DRAW;
         a.set(
             ["wind-cleave", "wind-cleave-upper"][upper],
@@ -105,11 +153,14 @@ impl Dancer {
         );
         let tip = a.socket(6);
         wand_trail(a, &mut self.tip, tip, (4..=32).contains(&frame));
+        if frame < RELEASE && cast.held > 0 {
+            gather(a, cast.power());
+        }
         if frame == RELEASE {
             a.start(B, COOLDOWN, "AIR CRESCENT");
             a.fx.flash(tip, 30., BLOOM);
-            let d = polar(cast.yaw);
-            let mut w = Wave::new(a.p, d);
+            let d = polar(yaw);
+            let mut w = Wave::new(a.p, d, cast.power());
             let reach = dot(sub(xy(tip), a.p), d).max(0.);
             if w.advance(a, &mut self.surface, reach) {
                 self.crescent.wave = Some(w);
@@ -125,6 +176,25 @@ impl Dancer {
     }
 }
 
+fn gather(a: &mut Arena, power: f32) {
+    let tip = a.socket(6);
+    let size = 0.38 + power * 0.67;
+    let turn = a.time * 10.;
+    let mut curl =
+        a.fx.obj("wind-curl", raise(tip, -3.), size, turn, WHITE, 0.94);
+    curl.tilt_at = 2.;
+    curl.pitch = 0.48;
+    a.fx.still.push(curl);
+    let core = if power == 1. {
+        9. + (turn * 1.7).sin()
+    } else {
+        3. + 4. * power
+    };
+    a.fx.orb(tip, core, BLOOM, 1.);
+    a.fx.orb(raise(tip, 1.5), core * 0.69, PEARL, 1.);
+    a.fx.glow(tip, ROSE, size);
+}
+
 // Geometry matches the pink blade in art/wind/crescent.mjs. The two
 // trailing points arrive later than the centre. The hollow is safe.
 const HALF_WIDTH: f32 = 240.;
@@ -133,16 +203,20 @@ const STEPS: usize = 64;
 struct Wave {
     origin: V,
     axis: V,
+    range: f32,
+    damage: f32,
     distance: f32,
     hit: HitMask,
     age: u16,
 }
 
 impl Wave {
-    fn new(origin: V, axis: V) -> Self {
+    fn new(origin: V, axis: V, power: f32) -> Self {
         Self {
             origin,
             axis,
+            range: tempo::RANGED_REACH + (tempo::SKILL_REACH - tempo::RANGED_REACH) * power,
+            damage: (DAMAGE + (FULL_DAMAGE - DAMAGE) * power).round(),
             distance: 0.,
             hit: 0,
             age: 0,
@@ -158,7 +232,7 @@ impl Wave {
     }
 
     fn advance(&mut self, a: &mut Arena, surface: &mut Surface, travel: f32) -> bool {
-        let end = (self.distance + travel).min(tempo::RANGED_REACH);
+        let end = (self.distance + travel).min(self.range);
         // Sweep the growing blade in short steps so both tips stop on thin
         // cover. Resolve terrain first and damage each crossed body once.
         while self.distance < end {
@@ -191,17 +265,17 @@ impl Wave {
                 {
                     continue;
                 }
-                if a.deflections.intercept(i, DAMAGE, head) {
+                if a.deflections.intercept(i, self.damage, head) {
                     return false;
                 }
                 let impact = pt(f.p, HEIGHT);
                 self.hit |= 1 << i;
-                a.strike(i, DAMAGE, ROSE, Strike::touch(self.axis));
+                a.strike(i, self.damage, ROSE, Strike::touch(self.axis));
                 a.fx.flash(impact, 15., BLOOM);
                 a.fx.burst(impact, 7, PEARL, 130.);
             }
         }
-        if self.distance >= tempo::RANGED_REACH {
+        if self.distance >= self.range {
             self.break_at(a, self.at(0., self.scale()));
             return false;
         }

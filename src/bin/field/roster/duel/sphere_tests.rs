@@ -48,6 +48,29 @@ fn simultaneous_shots_return_to_both_casters_and_keep_their_own_damage() {
 }
 
 #[test]
+fn a_reflected_crescent_keeps_its_charge_damage() {
+    let (mut game, mut boards) = Contest::new(art(), [WindDancer; 2]).unwrap();
+    let left = offset(HOME, [-1., 0.], 178.);
+    game.stage([left, HOME]);
+    game.phase = Phase::Live(LIMIT);
+    for frame in 0..100 {
+        let mut k = Keys::default();
+        k.skills[2] = frame == 0;
+        k.hero.guard_held = frame < 54;
+        let guard = if frame == 54 {
+            cast(Q, left, HOME)
+        } else {
+            Command::default()
+        };
+        game.step(&mut boards, art(), [guard, Command::free_point(&k, left)]);
+    }
+    let [defender, attacker] = game.players.each_ref();
+    assert_eq!(defender.roster.wind.guard.count, 1);
+    assert_eq!(defender.roster.a.hp, WindDancer.hp());
+    assert_eq!(attacker.roster.a.hp, WindDancer.hp() - 42.);
+}
+
+#[test]
 fn a_beam_still_hits_through_the_sphere() {
     let (mut game, mut boards) = Contest::new(art(), [WindDancer, Abaraku]).unwrap();
     let left = offset(HOME, [-1., 0.], 178.);

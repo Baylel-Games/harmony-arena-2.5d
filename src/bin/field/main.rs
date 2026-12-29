@@ -71,7 +71,7 @@ Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X 
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
 --scene nikas opens practice. --scene nikas-bot and --scene nikas-gates open bot matches. --scene siege-3v3-nikas opens a team match. Hold LMB to chain four Kinetic Blasts in 2.1s at 90% movement speed. Each deals 10 damage, then 4 and 2 on ricochets. The first ricochet deals 7 to lane units and neutral monsters.
-Tap RMB for Air Crescent. The backhand locks direction on press and deals 28 damage.
+Tap RMB for Air Crescent at 28 damage and 450 range. Hold to aim and charge up to 42 damage and 675 range in 0.9s. Release to lock direction and swing.
 Aim at a hero and press C to tether the nearest enemy hero or minion for 3s. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether deals 24 per enemy.
 In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.
 Tap Q to surround yourself with a Wind Sphere that returns incoming shots for 1.2s. Y toggles firing dummies.
