@@ -1124,7 +1124,7 @@ impl Game {
             return self.solo.frame(frame);
         };
         if self.hud {
-            frame.globals.shadow[1] = -1. - (local & 1) as f32;
+            frame.globals.game_fx[0] = -1. - (local & 1) as f32;
         }
     }
 }

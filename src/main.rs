@@ -3,7 +3,7 @@
 use std::f32::consts::TAU;
 use susuki::{
     app::{self, Args, Frame, Keys, Play, Setup},
-    assets::{Assets, ATLAS_W},
+    assets::Assets,
     files,
     scene::{Scene, SLICE_THICK},
 };
@@ -25,9 +25,8 @@ fn profile(assets: &Assets, def: usize) -> Vec<(f32, f32)> {
     for sheet in &model.paints[0].frames {
         for (k, sl) in sheet.slices.iter().enumerate() {
             for y in 0..sl.h {
-                let row = (sl.y + y) as usize * ATLAS_W as usize + sl.x as usize;
                 for x in 0..sl.w {
-                    if assets.atlas[4 * (row + x as usize) + 3] == 0 {
+                    if assets.slice_pixel(sl, x, y).expect("pixel inside a loaded slice")[3] == 0 {
                         continue;
                     }
                     let dx = x as f32 + sl.ox as f32;

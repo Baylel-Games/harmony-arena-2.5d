@@ -12,8 +12,7 @@ Antrenmanda mankenler toplam hasarı ve durum etkilerini gösterir. Can sıfıra
 
 ## Susuki
 
-[Susuki v0.2.0](https://github.com/Baylel-Games/susuki/tree/4b40e352591ca3d91838be70042d02cac02f7b17) sürümünü `4b40e35` commit’inden kullanıyoruz. Hareketli bir nesnenin iki tarafındaki sabit nesneler artık sıraları korunarak ayrı gruplarda çiziliyor. Bir karede en çok 256 grup oluşturuluyor. Işık gölgelendiricisi nesnenin kapattığı piksellerde zemin rengini hesaplamıyor. [Yerel uyarlamalar](../vendor/susuki/UPSTREAM.md) ve [sinematik API](../vendor/susuki/docs/cinematics.md) motorun yanındadır.
-
+[Susuki v0.3.0](https://github.com/Baylel-Games/susuki/tree/1173718a469456c565fa6a9fd8d44e0253427e7a) sürümünü `1173718` commit’inden kullanıyoruz. Motor, görselleri önceden hazırlamayı, standart tuş eşlemelerini, farklı yazı tiplerini ve renkli gölgeleri destekliyor. [Yerel uyarlamalar](../vendor/susuki/UPSTREAM.md) ve [sinematik API](../vendor/susuki/docs/cinematics.md) motorun yanındadır.
 
 İndeksli doku düzlemlerinin şeffaf kenarları çalışma anında atlanır. Kaynak görüntüler, palet ve piksel konumları aynı kalır. Katmanları doğrulamak için `cargo test --release --locked --bin field indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank` çalıştır.
 
@@ -28,6 +27,17 @@ cargo build --release --locked --bin field
 Copy-Item -LiteralPath target/release/field.exe -Destination Harmony-Arena.exe
 .\Harmony-Arena.exe
 ```
+
+### Windows’ta hızlı açılış
+
+İlk kareyi hızlandırmak için tam kadronun dokularını bir kez hazırla. Oyun açılırken çalıştırılabilir dosyayla aynı adı taşıyan `.susuki` klasörünü otomatik bulur.
+
+```powershell
+.\Harmony-Arena.exe --bake Harmony-Arena.susuki
+.\Harmony-Arena.exe
+```
+
+Dosyayı yeniden adlandırırsan klasörün adını da değiştir. Motor veya görseller güncellendiğinde klasörü yeniden üret. Gömülü kaynaklarla karşılaştırmak veya farklı bir görsel kümesi kullanan bir sahneyi denemek için `--source-assets` ekle. Web sürümü, kendi paketindeki hazır dokuları parça parça yüklemeye devam eder.
 
 ### Windows paketini oluşturma
 

@@ -708,44 +708,50 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
         let folder = Path::new(root);
         let manifest: serde_json::Value =
             serde_json::from_str(&files::read_text(&folder.join("objects.json")).unwrap()).unwrap();
-        let objects = manifest["objects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|o| o["indexed"] == true);
-        let mut count = 0;
-        for o in objects {
+        let paints = manifest["objects"].as_array().unwrap().iter().flat_map(|o| {
             let def = &a.defs[a.def(o["id"].as_str().unwrap()).unwrap()];
-            let paint = &o["paints"][0];
+            assert_eq!(def.pack, pack);
+            let source = o["paints"].as_array().unwrap();
+            assert_eq!(source.len(), def.paints.len());
+            source
+                .iter()
+                .zip(&def.paints)
+                .map(move |(paint, loaded)| (def, paint, loaded))
+        });
+        let mut count = 0;
+        for (def, paint, loaded) in paints {
             let beacons = paint["blink"].as_array().unwrap();
             let colours = paint["emissive"].as_array().unwrap();
-            for (frame, sheet) in def.paints[0].frames.iter().enumerate() {
+            assert_eq!(paint["frames"].as_array().unwrap().len(), loaded.frames.len());
+            for (frame, sheet) in loaded.frames.iter().enumerate() {
                 let (px, width, _) =
                     read_png(&folder.join(paint["frames"][frame].as_str().unwrap())).unwrap();
                 for (z, slice) in sheet.slices.iter().enumerate() {
                     if slice.w == 0 {
                         continue;
                     }
+                    // Auto chooses a bank per paint and can store the paint as RGBA.
+                    // Decode the packed coordinates independently of Assets::slice_pixel.
+                    let indexed = slice.x & 0x8000 != 0;
                     let bank = ((slice.x >> 13) & 3) | ((slice.y >> 12) & 12);
-                    assert_ne!(slice.x & 0x8000, 0);
-                    assert_eq!(
-                        bank as usize,
-                        o["paletteBank"].as_u64().map_or(pack, |b| b as usize)
-                    );
                     let x = (slice.x & 8191) as u32;
-                    let origin = 4 * ((slice.y & 16383) as u32 * ATLAS_W + x);
+                    let y = if indexed { slice.y & 16383 } else { slice.y };
+                    let origin = 4 * (y as u32 * ATLAS_W + x);
                     let w = slice.w as u32;
                     let h = slice.h as u32;
-                    if 4 * x + w * h > 4 * ATLAS_W {
-                        wrap += 1;
+                    let compact = indexed && x & 1 == 1;
+                    if indexed {
+                        formats[compact as usize] += 1;
+                        if 4 * x + w * h > 4 * ATLAS_W {
+                            wrap += 1;
+                        }
+                    } else {
+                        assert!(x + w <= ATLAS_W && y as u32 + h <= a.atlas_h);
                     }
                     let x0 = z as u32 * def.w + (def.w as i32 / 2 + slice.ox as i32) as u32;
                     let y0 = (def.h as i32 / 2 + slice.oy as i32) as u32;
-                    let compact = x & 1 == 1;
-                    formats[compact as usize] += 1;
                     for i in 0..w * h {
                         let at = ((y0 + i / w) * width + x0 + i % w) as usize * 4;
-                        // Independent CPU reconstruction of either GPU path.
                         let ix = if compact {
                             let head = (origin + 4 * (i / w)) as usize;
                             let row = &a.atlas[head..head + 4];
@@ -763,8 +769,12 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
                         } else {
                             i
                         };
-                        let code = a.atlas[(origin + ix) as usize] as usize;
-                        let rgba = (bank as usize * 256 + code) * 4;
+                        let rgba = if indexed {
+                            let code = a.atlas[(origin + ix) as usize] as usize;
+                            (bank as usize * 256 + code) * 4
+                        } else {
+                            (origin + 4 * ((i / w) * ATLAS_W + i % w)) as usize
+                        };
                         let expected = if px[at + 3] == 0 {
                             clear += 1;
                             [0; 4]
@@ -790,7 +800,7 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
                 }
             }
         }
-        assert!(count > 0, "empty bank {pack}");
+        assert!(count > 0, "empty pack {pack}");
     }
     assert!(wrap > 0 && light > 0 && clear > 0);
     assert!(formats.iter().all(|&n| n > 0));

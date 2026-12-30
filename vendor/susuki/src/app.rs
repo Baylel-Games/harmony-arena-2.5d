@@ -65,7 +65,11 @@ pub const OPTIONS: &str = "\
                     game decides
   --ui NAME         field: show this screen from the start, for pictures: title, pause, options,
                     controls, won or lost
-  --pack FILE       write the assets, levels/ and music/ into one file for a browser build (see tools/build-web.js)
+  --bake DIR        prepare textures and runtime files for a release build
+  --prepared DIR    start from a prepared release instead of reading source art
+  --source-assets   ignore a prepared folder beside the executable
+  --rgba            load source stacks as plain RGBA for comparison
+  --pack FILE       write the original PNGs, levels/ and music/ into a legacy browser pack
   --turn DEG        --bench with a still or following camera: turn the camera, which otherwise looks straight on
   --look X,Y        the same: move the camera this many world px from where it would be
   --no-shake        --bench: keep the camera steady when a hit lands
@@ -139,6 +143,10 @@ pub struct Args {
     pub save_level: Option<PathBuf>,
     /// `--pack FILE`: write the assets and levels/ into one pack for a browser build, and stop.
     pub pack: Option<PathBuf>,
+    pub bake: Option<PathBuf>,
+    pub prepared: Option<PathBuf>,
+    pub source_assets: bool,
+    pub rgba: bool,
 }
 
 impl Args {
@@ -216,6 +224,10 @@ pub fn parse_with(dirs: &[&str], list: impl Iterator<Item = String>, help: &str)
         level: None,
         save_level: None,
         pack: None,
+        bake: None,
+        prepared: None,
+        source_assets: false,
+        rgba: false,
     };
     let mut it = list;
     while let Some(arg) = it.next() {
@@ -266,6 +278,10 @@ pub fn parse_with(dirs: &[&str], list: impl Iterator<Item = String>, help: &str)
             "--assets" => a.assets = PathBuf::from(value("--assets")?),
             "--ui" => a.ui = Some(value("--ui")?),
             "--pack" => a.pack = Some(PathBuf::from(value("--pack")?)),
+            "--bake" => a.bake = Some(PathBuf::from(value("--bake")?)),
+            "--prepared" => a.prepared = Some(PathBuf::from(value("--prepared")?)),
+            "--source-assets" => a.source_assets = true,
+            "--rgba" => a.rgba = true,
             "--level" => a.level = Some(PathBuf::from(value("--level")?)),
             "--save-level" => a.save_level = Some(PathBuf::from(value("--save-level")?)),
             "--size" => {
@@ -361,6 +377,10 @@ pub trait Play {
     fn hero_controls(&self) -> bool { false }
     /// In a hero selection screen or a kit with ammo choices, use digits in-game.
     fn hero_digits(&self) -> bool { false }
+    /// Return the game's persistent action map to replace the window's fixed bindings.
+    /// Read custom actions in `update` or `ui`, also while menus pause the game.
+    /// Standard names still populate `Keys` and `UiInput`. See docs/input.md.
+    fn input(&mut self) -> Option<&mut crate::input::Actions> { None }
     /// A cutscene that is running: return the same `Sequence` until `finish_sequence` is called. See docs/cinematics.md.
     fn sequence(&mut self) -> Option<&mut Sequence> { None }
     /// Called while a sequence runs, after the game's frame and before the picture is built. `shot.camera` starts as
@@ -635,6 +655,8 @@ pub fn globals(assets: &Assets, scene: &Scene, cam: &Camera, lit: bool, outline:
         }
     }
     let (mul, add) = sky.map_or(([1.0; 3], [0.0; 3]), |s| (s.mul, s.add));
+    // Keep the original shadow arithmetic for a neutral preset, including translucent edges.
+    let [r, g, b] = scene.lighting.shadow_tint.map(|t| 255.0 - t.clamp(0.0, 1.0) * 255.0);
     Globals {
         grade_mul: [mul[0], mul[1], mul[2], sky.is_some() as u32 as f32],
         grade_add: [add[0], add[1], add[2], count as f32],
@@ -657,8 +679,9 @@ pub fn globals(assets: &Assets, scene: &Scene, cam: &Camera, lit: bool, outline:
         // the renderer fills these in from the map it was given: see `Renderer::set_tiles`
         tiles: [0.0; 4],
         tiles2: [0.0; 4],
-        shadow: [scene.shadow_edge.clamp(0.0, 3.0).round(), 0.0, 0.0, 0.0],
+        shadow: [scene.shadow_edge.clamp(0.0, 3.0).round(), r, g, b],
         player_fx: [[[0.; 4]; 7]; 6],
+        game_fx: [0.; 4],
     }
 }
 
@@ -822,6 +845,7 @@ fn bench(args: &Args, assets: &Assets, make: Make) -> Result<(), String> {
             }
             ui.view = View { center, angle, squash, rise: spacing };
             play.ui(&mut ui, &UiInput { dt: 1.0 / 60.0, ..UiInput::default() });
+            renderer.set_font(&ui.font);
             match hud {
                 Some(_) => {
                     renderer.set_ui(&[]);
@@ -1028,7 +1052,11 @@ fn compare(args: &Args, assets: &Assets) -> Result<(), String> {
             renderer.draw(&globals(assets, &scene, &cam, true, true), &instances, &[], &[], None);
             let got = renderer.read_picture();
             render::write_png(&PathBuf::from(format!("out/{}-{n}.png", def.id)), &got, v, v)?;
-            let (want, rw, rh) = assets::read_png(&assets.dirs[def.pack].join(format!("ref/{}-{n}.png", def.id)))?;
+            // A release deliberately omits the reference renders. Compare with
+            // the source checkout even when drawing a prepared atlas.
+            let path = assets.dirs[def.pack].join(format!("ref/{}-{n}.png", def.id));
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let (want, rw, rh) = assets::decode_png(&path, bytes)?;
             if (rw, rh) != (v, v) {
                 return Err(format!("ref/{}-{n}.png is {rw} x {rh}, expected {v} x {v}", def.id));
             }
@@ -1133,6 +1161,7 @@ struct Demo {
     skills: [bool; 3],
     hero_keys: HeroKeys,
     pads: Pads,
+    focused: bool,
     sound: Sound,
     /// There may be sound: the game has some and somebody is there to hear it.
     audible: bool,
@@ -1211,9 +1240,7 @@ impl App<'_> {
         let Gpu { window, surface, adapter, device, queue } = gpu;
         let size = window.inner_size();
         let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).ok_or("the adapter cannot draw to this window")?;
-        // slice colours are stored as plain bytes, so the window must not apply a second gamma curve
-        let formats = surface.get_capabilities(&adapter).formats;
-        config.format = formats.iter().copied().find(|f| f.remove_srgb_suffix() == *f).unwrap_or(config.format);
+        config.format = crate::render::window_format(&surface.get_capabilities(&adapter).formats).unwrap_or(config.format);
         config.present_mode = if self.args.vsync || cfg!(target_arch = "wasm32") { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
         surface.configure(&device, &config);
         let info = adapter.get_info();
@@ -1270,6 +1297,7 @@ impl App<'_> {
             skills: [false; 3],
             hero_keys: HeroKeys::default(),
             pads: Pads::new(),
+            focused: true,
             ui: Ui::default(),
             ui_in: UiInput::default(),
             cursor: None,
@@ -1294,6 +1322,27 @@ impl App<'_> {
 }
 
 impl Demo {
+    fn mouse(&mut self, button: MouseButton, down: bool) {
+        if !self.script {
+            if let Some(actions) = self.play.as_mut().and_then(|play| play.input()) {
+                actions.mouse(button, down);
+                return;
+            }
+        }
+        if button == MouseButton::Left {
+            self.pressed[0] |= down;
+            if down {
+                self.ui_in.pointer_press(self.cursor);
+            }
+            self.held.mouse_down = down;
+        } else if button == MouseButton::Right {
+            self.held.right_down = down;
+            self.skills[2] |= down;
+        } else if button == MouseButton::Middle {
+            self.held.middle_down = down && self.window.has_focus();
+        }
+    }
+
     fn frame(&mut self, title: &str, assets: &Assets, args: &Args, make: Make) {
         let top_first = args.top_first;
         let now = Instant::now();
@@ -1310,7 +1359,22 @@ impl Demo {
         }
 
         // a gamepad does what the keys do, and both may be used at once
-        let pad = self.held.filter(self.pads.poll(), locked);
+        let mut mapped_sprint = false;
+        let pad = if let Some(actions) = self.play.as_mut().filter(|_| !self.script).and_then(|play| play.input()) {
+            let raw = self.pads.poll_with(&mut [actions]);
+            if locked || !self.focused {
+                actions.suppress_held();
+                // Keep the existing skip shortcut while the cutscene owns input.
+                PadState { secondary: locked && self.focused && raw.secondary, ..PadState::default() }
+            } else {
+                mapped_sprint = actions.held("sprint");
+                self.pressed[2] |= actions.pressed("restart");
+                actions.pad_state()
+            }
+        } else {
+            self.pads.poll()
+        };
+        let pad = self.held.filter(pad, locked);
         let held = |k: KeyCode| self.held.keys.contains(&k) as i32 as f32;
         let (mx, my) = (
             (held(KeyCode::KeyD) + held(KeyCode::ArrowRight) - held(KeyCode::KeyA) - held(KeyCode::ArrowLeft) + pad.mv[0]).clamp(-1.0, 1.0),
@@ -1322,7 +1386,7 @@ impl Demo {
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
         hero.tab_held = hero_mode && self.held.keys.contains(&KeyCode::Tab);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
-        let sprint = if hero_mode {
+        let sprint = mapped_sprint || if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0
         } else {
             held(KeyCode::ShiftLeft) + held(KeyCode::ShiftRight) > 0.0
@@ -1464,6 +1528,12 @@ impl Demo {
             self.renderer.set_hud(&[], self.ui.size);
         } else if let Some(play) = &mut self.play {
             let window = [self.config.width as f32, self.config.height as f32];
+            // Read after update: opening a menu can change context and consume the press.
+            if !locked && !self.script {
+                if let Some(actions) = play.input() {
+                    actions.menu(&mut ui_in);
+                }
+            }
             let hud = play.hud_scale(window, scale).filter(|k| k.is_finite() && *k > 0.0);
             if let Some(k) = hud {
                 // a UI at the window's resolution: it covers the whole window, and the mouse is given in its px
@@ -1479,6 +1549,7 @@ impl Demo {
                 Ask::Quit => self.quit = true,
                 Ask::Nothing => {}
             }
+            self.renderer.set_font(&self.ui.font);
             if hud.is_some() {
                 self.renderer.set_ui(&[]);
                 self.renderer.set_hud(&self.ui.quads, self.ui.size);
@@ -1486,6 +1557,9 @@ impl Demo {
                 self.renderer.set_hud(&[], self.ui.size);
                 self.renderer.set_ui(&self.ui.quads);
             }
+        }
+        if let Some(actions) = self.play.as_mut().and_then(|play| play.input()) {
+            actions.end_frame();
         }
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -1628,29 +1702,23 @@ impl ApplicationHandler for App<'_> {
         }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Focused(false) => {
-                if demo.play.as_ref().is_some_and(|p| p.hero_controls()) {
-                    demo.cursor = None;
+            WindowEvent::Focused(focused) => {
+                demo.focused = focused;
+                if !focused {
+                    if demo.play.as_ref().is_some_and(|p| p.hero_controls()) {
+                        demo.cursor = None;
+                    }
+                    demo.held = Held::default();
+                    demo.hero_keys = HeroKeys::default();
+                    demo.pressed = [false; 3];
+                    demo.skills = [false; 3];
+                    demo.ui_in = UiInput::default();
+                    if let Some(actions) = demo.play.as_mut().and_then(|play| play.input()) {
+                        actions.focus_lost();
+                    }
                 }
-                demo.held = Held::default();
-                demo.hero_keys = HeroKeys::default();
-                demo.pressed = [false; 3];
-                demo.skills = [false; 3];
-                demo.ui_in = UiInput::default();
             }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
-                demo.pressed[0] = true;
-                demo.ui_in.pointer_press(demo.cursor);
-                demo.held.mouse_down = true;
-            }
-            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => demo.held.mouse_down = false,
-            WindowEvent::MouseInput { state, button: MouseButton::Right, .. } => {
-                demo.held.right_down = state == ElementState::Pressed;
-                demo.skills[2] |= demo.held.right_down;
-            }
-            WindowEvent::MouseInput { state, button: MouseButton::Middle, .. } => {
-                demo.held.middle_down = state == ElementState::Pressed && demo.window.has_focus();
-            }
+            WindowEvent::MouseInput { state, button, .. } => demo.mouse(button, state.is_pressed()),
             WindowEvent::CursorMoved { position, .. } => {
                 // Some platforms still deliver mouse movement over an inactive window.
                 if demo.play.as_ref().is_some_and(|p| p.hero_controls()) && !demo.window.has_focus() {
@@ -1669,13 +1737,9 @@ impl ApplicationHandler for App<'_> {
                 demo.cursor = Some([touch.location.x as f32, touch.location.y as f32]);
                 demo.ui_in.moved = true;
                 match touch.phase {
-                    winit::event::TouchPhase::Started => {
-                        demo.pressed[0] = true;
-                        demo.ui_in.pointer_press(demo.cursor);
-                        demo.held.mouse_down = true;
-                    }
+                    winit::event::TouchPhase::Started => demo.mouse(MouseButton::Left, true),
                     winit::event::TouchPhase::Moved => {}
-                    winit::event::TouchPhase::Ended | winit::event::TouchPhase::Cancelled => demo.held.mouse_down = false,
+                    winit::event::TouchPhase::Ended | winit::event::TouchPhase::Cancelled => demo.mouse(MouseButton::Left, false),
                 }
             }
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
@@ -1683,8 +1747,17 @@ impl ApplicationHandler for App<'_> {
                 demo.config.height = size.height;
                 demo.surface.configure(&demo.renderer.device, &demo.config);
             }
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
                 let PhysicalKey::Code(code) = event.physical_key else { return };
+                let locked = policy(&mut demo.play).is_some_and(|p| !p.input);
+                if !demo.script {
+                    if let Some(actions) = demo.play.as_mut().and_then(|play| play.input()) {
+                        // Desktop windows can synthesize presses for keys held across focus changes.
+                        if is_synthetic && event.state.is_pressed() { return; }
+                        actions.key(code, event.state.is_pressed(), event.repeat);
+                        if !locked { return; }
+                    }
+                }
                 if event.state == ElementState::Released {
                     demo.held.keys.remove(&code);
                     return;
@@ -1714,7 +1787,7 @@ impl ApplicationHandler for App<'_> {
                 }
                 // With the controls locked by a cutscene only these work. Space alone skips: Shift and R also mean
                 // "secondary" in a game, and must not end a cutscene by accident.
-                if policy(&mut demo.play).is_some_and(|p| !p.input) {
+                if locked {
                     match code {
                         KeyCode::Space => demo.pressed[1] = true,
                         KeyCode::KeyM => demo.sound.mute(!demo.sound.muted()),
@@ -1880,7 +1953,8 @@ fn packs(args: &Args) -> Vec<&std::path::Path> {
 
 /// Loads the packs `args` names as one set of assets.
 fn load(args: &Args, sprites: Option<&std::path::Path>) -> Result<Assets, String> {
-    assets::load_packs(&packs(args), sprites)
+    let mode = if args.rgba { assets::AtlasMode::Rgba } else { assets::AtlasMode::Auto };
+    assets::load_packs_with(&packs(args), sprites, mode)
 }
 
 /// `run` for a game whose assets are in `dir` unless `--assets` says otherwise.
@@ -1891,6 +1965,23 @@ pub fn run_in(dir: &str, title: &str, help: &str, needs_sprites: &dyn Fn(&Args) 
 /// `run` for a game that loads several packs as one: see `main_with`.
 pub fn run_with(dirs: &[&str], title: &str, help: &str, needs_sprites: &dyn Fn(&Args) -> bool, make: Make) -> Result<(), String> {
     let args = parse_with(dirs, std::env::args().skip(1), help)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let prepared = {
+        let source = args.source_assets || args.rgba || args.sprites.is_some();
+        if [args.pack.is_some(), args.bake.is_some(), args.prepared.is_some()].into_iter().filter(|v| *v).count() > 1
+            || (source && args.prepared.is_some()) {
+            return Err("Choose one of --pack, --bake or --prepared. Source overrides require the original assets.".into());
+        }
+        args.prepared.clone().or_else(|| {
+            if source || args.bake.is_some() || args.pack.is_some() || args.assets != std::path::Path::new(dirs.last()?) {
+                return None;
+            }
+            let folder = std::env::current_exe().ok()?.with_extension("susuki");
+            folder.is_dir().then_some(folder)
+        })
+    };
+    #[cfg(target_arch = "wasm32")]
+    let prepared: Option<PathBuf> = None;
     let mut sprite_dir = sprite_dir(&args);
     if let Some(to) = &args.pack {
         // of every pack what loading reads: its objects, its sheets and its sprites (or the sprites named instead)
@@ -1907,12 +1998,29 @@ pub fn run_with(dirs: &[&str], title: &str, help: &str, needs_sprites: &dyn Fn(&
         println!("{n} files packed into {}", to.display());
         return Ok(());
     }
-    if needs_sprites(&args) && sprite_dir.is_none() && !packs(&args).iter().any(|dir| dir.join("sprites/sprites.json").is_file()) {
+    if prepared.is_none() && needs_sprites(&args) && sprite_dir.is_none() && !packs(&args).iter().any(|dir| dir.join("sprites/sprites.json").is_file()) {
         let dir = PathBuf::from("out/sprites");
         sprites::write_placeholders(&dir)?;
         println!("no sprite art yet: using stand-in sheets drawn into {}", dir.display());
         sprite_dir = Some(dir);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    let assets = if let Some(dir) = prepared {
+        let assets = crate::prepared::load(&dir, &packs(&args))?;
+        if let Some(level) = &args.level {
+            files::include_level(level)?;
+        }
+        assets
+    } else {
+        let assets = load(&args, sprite_dir.as_deref())?;
+        if let Some(out) = &args.bake {
+            let mut files: Vec<_> = packs(&args).iter().map(|dir| dir.join("tiles")).collect();
+            files.extend([PathBuf::from("levels"), PathBuf::from("music")]);
+            return crate::prepared::bake(assets, &files.iter().map(|f| f.as_path()).collect::<Vec<_>>(), out);
+        }
+        assets
+    };
+    #[cfg(target_arch = "wasm32")]
     let assets = load(&args, sprite_dir.as_deref())?;
     if args.compare {
         return compare(&args, &assets);
@@ -1981,13 +2089,18 @@ fn web_mounted(dirs: &[&str], title: &str, mounted: Result<(), String>, make: Ma
 
 /// Start with the same atlas and object data produced by load_packs on the build host.
 #[cfg(target_arch = "wasm32")]
-pub fn web_prepared(dirs: &[&str], title: &str, assets: Assets, make: Make<'static>) {
+pub fn web_assets(dirs: &[&str], title: &str, assets: Assets, make: Make<'static>) {
     web_start(dirs, title, make, |_| Ok(assets));
 }
 
+/// Start a browser build with a verified atlas supplied by the release loader.
 #[cfg(target_arch = "wasm32")]
-fn web_start(dirs: &[&str], title: &str, make: Make<'static>, prepare: impl FnOnce(&Args) -> Result<Assets, String>) {
-    let dirs: Vec<String> = dirs.iter().map(|d| d.to_string()).collect();
+pub fn web_prepared(dirs: &[&str], title: &str, loader: crate::prepared::PreparedLoader, make: Make<'static>) {
+    web_start(dirs, title, make, |args| loader.finish(&packs(args)));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_start(dirs: &[&str], title: &str, make: Make<'static>, assets: impl FnOnce(&Args) -> Result<Assets, String>) {
     console_error_panic_hook::set_once();
     let start = || -> Result<(), String> {
         let query = web_sys::window().and_then(|w| w.location().search().ok()).unwrap_or_default();
@@ -1999,8 +2112,8 @@ fn web_start(dirs: &[&str], title: &str, make: Make<'static>, prepare: impl FnOn
                 list.push(value.to_string());
             }
         }
-        let args = parse_with(&dirs.iter().map(|d| d.as_str()).collect::<Vec<_>>(), list.into_iter(), "")?;
-        let assets = prepare(&args)?;
+        let args = parse_with(dirs, list.into_iter(), "")?;
+        let assets = assets(&args)?;
         let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
         let app = App { title: title.to_string(), args, assets, make, demo: None, error: None, waiting: Default::default() };
         use winit::platform::web::EventLoopExtWebSys;

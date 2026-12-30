@@ -36,6 +36,22 @@ fn press(field: &mut Field, scene: &mut Scene, mv: V, run: bool, frames: usize, 
     }
 }
 
+#[test]
+fn hero_sheet_follows_the_entire_font_including_turkish_glyphs() {
+    let mut ui = susuki::ui::Ui::default();
+    let portrait = [3., 12., 16., 16.];
+    for (extra, expected_y) in [(false, 20.), (true, 28.)] {
+        if extra {
+            for (letter, rows) in susuki::ui::TURKISH_GLYPHS {
+                ui.font.insert(letter, rows).unwrap();
+            }
+        }
+        ui.clear([640., 360.]);
+        ui.image([0., 0., 16., 16.], portrait, [255; 4]);
+        assert_eq!(ui.quads[0].uv, [3., expected_y, 16., 16.]);
+    }
+}
+
 // Preserve the original ten-hero upload budget alongside the full roster check.
 const ROSTER_MIB: usize = 192;
 #[test]
