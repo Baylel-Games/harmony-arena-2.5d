@@ -46,7 +46,6 @@ pub(super) struct Flight {
 }
 impl Flight {
     pub fn new(a: &Arena, along: V, cm: f32) -> Self {
-        // Fault Line is deliberately allowed past the usual 40 m limit.
         let range = cm.clamp(200., 7800.);
         let weight = (0.20 + range / 3000.).clamp(0.30, 1.);
         let duration = 0.55 + 0.16 * weight - 0.08;

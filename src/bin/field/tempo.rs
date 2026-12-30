@@ -151,15 +151,15 @@ pub mod inferno {
     }
 }
 
-/// SwordColossusImpactNotify.cpp and SwordFaultLine.h. The authored 3x
-/// stretch applies to length, not to the already world-sized lane radii.
+/// Fault Line keeps its row cadence and width over the shorter path.
 pub mod fault {
     use super::court;
     pub const FIRST: f32 = court(82.);
-    pub const RANGE: f32 = court(3032. * 3.);
+    pub const RANGE: f32 = court(3032. * 1.5);
+    pub const LAUNCH_CM: f32 = 3900.;
     pub const HALF_WIDTH: f32 = court(600.);
     pub const FINISH: f32 = court(850.);
-    pub const ROWS: usize = 1 + 10 * 3;
+    pub const ROWS: usize = 1 + 15;
     pub const SPACING: f32 = (RANGE - FIRST) / (ROWS - 1) as f32;
     pub const INTERVAL: f32 = 0.072 / 3.;
     pub const RISE: f32 = 0.046;
