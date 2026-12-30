@@ -76,6 +76,16 @@ fn ribbon(ui: &mut Ui, x: f32, y: f32, r: f32) {
     gem(ui, x, y, 5, BRASS);
     gem(ui, x, y, 2, NIGHT);
 }
+// The art pass uses a 960-wide grid. Under 960x540 keep small captions
+// at one physical pixel per font dot, both in the native HUD and in captures.
+fn caption_scale(ui: &Ui) -> f32 {
+    let pixels = (ui.size[0] / 960.).min(ui.size[1] / 540.) * ui.px;
+    if pixels > 0. {
+        (1. / pixels).clamp(1., 1.5)
+    } else {
+        1.
+    }
+}
 fn button(ui: &mut Ui, b: Rect, t: &str, sel: bool, hot: bool) {
     let [x, y, w, h] = b;
     let light = if hot { BONE } else { BRASS };
@@ -89,8 +99,11 @@ fn button(ui: &mut Ui, b: Rect, t: &str, sel: bool, hot: bool) {
         if sel { [155, 105, 58, 255] } else { HAIR },
     );
     edge(ui, b, light, 8.);
+    let small = caption_scale(ui);
     let s = if width(t, 2.) < w - 22. && h >= 32. {
         2.
+    } else if width(t, small) < w - 8. {
+        small
     } else {
         1.
     };
@@ -260,13 +273,29 @@ impl Run {
             inside(BOOK, k.pointer),
             inside(BOOK, k.pointer),
         );
-        right(ui, 505., 485., DIM, "05  BELL DANCER    /    10  KNELL");
+        if let Some(i) = self.start_room {
+            let switch = [284., 476., 179., 27.];
+            let hot = inside(switch, k.pointer);
+            button(ui, switch, "ROOM SELECT", hot, hot);
+            if k.click && hot {
+                self.intent = Some(Action::Visit(i));
+            }
+        } else {
+            right(ui, 505., 485., DIM, "05  BELL DANCER    /    10  KNELL");
+        }
         if k.click && inside(BOOK, k.pointer) {
             self.transition(Screen::Gallery);
         }
         let (role, first, second) = BIOS[self.roster_idx];
         let x = 727.;
-        plain(ui, x, 30., 1., BRASS, "I    /    THE OLD ROAD");
+        plain(
+            ui,
+            x,
+            30.,
+            1.,
+            BRASS,
+            &format!("I    /    {}", self.environment.name()),
+        );
         label(ui, x, 54., 3., BONE, hero.name());
         label(
             ui,
@@ -300,7 +329,11 @@ impl Run {
             }
         }
         let hot = inside(START, k.pointer);
-        button(ui, START, "START RUN", true, hot);
+        let start_label = self.start_room.map_or_else(
+            || "START RUN".to_owned(),
+            |i| format!("PLAY ROOM {:02}", i + 1),
+        );
+        button(ui, START, &start_label, true, hot);
         plain(ui, x, 507., 1., DIM, "ENTER");
         if k.accept || k.click && hot {
             self.intent = Some(Action::Begin);
@@ -447,7 +480,20 @@ impl Run {
             },
         );
         let line = if win {
-            "The Old Road is open. You cleared all ten rooms.".to_owned()
+            match self.start_room.unwrap_or(0) {
+                0 if self.environment == Environment::Grove => {
+                    "The grove is quiet. You cleared all ten rooms.".to_owned()
+                }
+                0 => "The Old Road is open. You cleared all ten rooms.".to_owned(),
+                road::KNELL if self.environment == Environment::Grove => {
+                    "You defeated Knell in the High Belfry.".to_owned()
+                }
+                road::KNELL => "You defeated Knell in the Cathedral of Chains.".to_owned(),
+                first => format!(
+                    "You cleared rooms {:02} to 10 and defeated Knell.",
+                    first + 1
+                ),
+            }
         } else {
             format!("Room {:02}   /   {}", self.stage + 1, self.room().title)
         };
@@ -528,6 +574,14 @@ impl Run {
         }
         let items: &[&str] = if self.state == Screen::Select {
             &["BACK", "QUIT GAME"]
+        } else if self.start_room.is_some() {
+            &[
+                "RESUME",
+                "RESTART RUN",
+                "CHOOSE HERO",
+                "ROOM SELECT",
+                "QUIT GAME",
+            ]
         } else {
             &["RESUME", "RESTART RUN", "CHOOSE HERO", "QUIT GAME"]
         };
@@ -537,8 +591,16 @@ impl Run {
         if k.down {
             self.pause_idx = (self.pause_idx + 1) % items.len();
         }
+        let item = |i: usize| {
+            [
+                345.,
+                208. + i as f32 * if items.len() > 4 { 44. } else { 48. },
+                270.,
+                38.,
+            ]
+        };
         for (i, &name) in items.iter().enumerate() {
-            let b = [345., 208. + i as f32 * 48., 270., 38.];
+            let b = item(i);
             let hot = inside(b, k.pointer);
             if hot && (k.moved || k.click) {
                 self.pause_idx = i;
@@ -570,14 +632,18 @@ impl Run {
             "HOLD TAB   RUN DETAILS      M   TOGGLE SOUND      ESC   BACK",
         );
         let i = self.pause_idx;
-        if k.accept || k.click && inside([345., 208. + i as f32 * 48., 270., 38.], k.pointer) {
+        if k.accept || k.click && inside(item(i), k.pointer) {
             self.blocked = true;
             if i == 0 {
                 self.pause = false;
             } else if i + 1 == items.len() {
                 self.quit = true;
             } else {
-                self.intent = Some(if i == 1 { Action::Begin } else { Action::Menu });
+                self.intent = Some(match i {
+                    1 => Action::Begin,
+                    3 => Action::Visit(self.start_room.unwrap_or(0)),
+                    _ => Action::Menu,
+                });
             }
         }
     }
@@ -674,14 +740,31 @@ impl Run {
             }
             return;
         }
+        let crossing = road::get(self.stage).is_some();
+        if crossing && matches!(self.state, Screen::Fight | Screen::Clear) {
+            let [x, y] = ui.over(self.f.position, (self.f.roster.height() + 104.) / s);
+            for (shift, col) in [(1., NIGHT), (0., MINT)] {
+                ui.line([x - 5., y + shift], [x, y + 3. + shift], 2., col);
+                ui.line([x, y + 3. + shift], [x + 5., y + shift], 2., col);
+            }
+        }
         for (i, m) in self.monsters.iter().enumerate() {
             if !m.targetable() {
                 continue;
             }
             let col = rgba3(m.kind.tint(), 255);
             let z = self.f.roster.a.foes[i].z + m.lift();
-            let [xx, yy] = ui.over(m.p, 0.);
-            let [x, y] = ui.over(m.p, (m.kind.height() + 11. + z) / s);
+            let [xx, yy] = ui.over(m.body(), 0.);
+            let [x, mut y] = ui.over(m.body(), (m.kind.height() + 11. + z) / s);
+            if crossing {
+                // Keep overheads legible when a monster walks behind the
+                // portrait, the wave counter or the room panel.
+                let under_panel = x < w * 0.215 || x > w * 0.75 || (x - w * 0.5).abs() < w * 0.10;
+                let top = if under_panel { h * 0.112 } else { 0. };
+                if y < top + 16. {
+                    y = if yy > top + 12. { yy + 17. } else { top + 18. };
+                }
+            }
             if xx < 12. || xx > w - 12. || yy < 18. || yy > h - 44. {
                 let [a, b] = [xx.clamp(18., w - 18.), yy.clamp(78., h - 62.)];
                 gem(ui, a, b, 7, NIGHT);
@@ -772,6 +855,222 @@ impl Run {
             }
         }
     }
+    fn landing_panel(&mut self, ui: &mut Ui, k: &UiInput) {
+        let small = caption_scale(ui);
+        let panel = [16., 16., 278., 61.];
+        ui.rect(panel[0], panel[1], panel[2], panel[3], [7, 14, 25, 231]);
+        edge(ui, panel, BRASS, 11.);
+        sigil(ui, 43., 46., BRASS);
+        let map = road::get(self.stage).unwrap();
+        ui.text(
+            68.,
+            29.,
+            small,
+            MINT,
+            &format!(
+                "{}   /   {:02}",
+                self.environment.chapter(self.stage),
+                self.stage + 1
+            ),
+        );
+        ui.text(68., 48., 2., BONE, &upper(self.room().title));
+        ui.rect(715., 16., 229., 94., [7, 14, 25, 231]);
+        edge(ui, [715., 16., 229., 94.], BRASS, 11.);
+        plain(ui, 829., 24., small, MINT, "ROOMS  1-9  /  0 FOR 10");
+        for i in 0..road::COUNT {
+            let b = [
+                725. + (i % 5) as f32 * 43.,
+                39. + (i / 5) as f32 * 33.,
+                37.,
+                28.,
+            ];
+            let hot = inside(b, k.pointer);
+            button(ui, b, &format!("{:02}", i + 1), self.stage == i, hot);
+            if k.click && hot {
+                self.intent = Some(Action::Visit(i));
+            }
+        }
+        ui.fade([0., 362., 960., 76.], NIGHT, 0., 0.79, true);
+        ui.fade([0., 438., 960., 102.], NIGHT, 0.79, 0.96, true);
+        label(
+            ui,
+            480.,
+            408.,
+            2.,
+            BRASS,
+            &upper(self.environment.place(map)),
+        );
+        label(ui, 480., 435., small, BONE, self.room().hint);
+        let play = [289., 461., 211., 43.];
+        let picker = [511., 461., 160., 43.];
+        button(
+            ui,
+            play,
+            &format!("PLAY AS {}", self.hero().name()),
+            true,
+            inside(play, k.pointer),
+        );
+        button(ui, picker, "CHOOSE HERO", false, inside(picker, k.pointer));
+        label(
+            ui,
+            play[0] + play[2] * 0.5,
+            516.,
+            small,
+            BONE,
+            "ENTER   OR   WASD",
+        );
+        label(ui, picker[0] + picker[2] * 0.5, 516., small, DIM, "ESC");
+        if k.accept || k.click && inside(play, k.pointer) {
+            self.intent = Some(Action::Begin);
+        } else if k.click && inside(picker, k.pointer) {
+            self.intent = Some(Action::Menu);
+        }
+    }
+    fn road_map(&self, ui: &mut Ui, map: &road::Layout) {
+        if self.overview {
+            right(ui, 943., 495., MINT, "F   FOLLOW");
+            return;
+        }
+        // A north-up plan with a clipped camera frame. The room surface
+        // is static, only the markers move.
+        use std::sync::OnceLock;
+        static STRIPS: [OnceLock<Vec<Rect>>; road::COUNT] =
+            [const { OnceLock::new() }; road::COUNT];
+        let rows = STRIPS[map.stage].get_or_init(|| {
+            let mut rows = Vec::new();
+            for y in 0..76 {
+                let mut start = None;
+                for x in 0..=132 {
+                    let p = road::at(5. + (x as f32) * 1440. / 132., 5. + (y as f32) * 828. / 76.);
+                    if map.land(p) {
+                        start.get_or_insert(x);
+                    } else if let Some(first) = start.take() {
+                        rows.push([first as f32, y as f32, (x - first) as f32, 1.])
+                    }
+                }
+            }
+            rows
+        });
+        let (x, y) = (809., 412.);
+        let frame = [x - 6., y - 6., 144., 106.];
+        ui.rect(frame[0], frame[1], frame[2], frame[3], [7, 14, 25, 222]);
+        edge(ui, frame, [176, 145, 86, 255], 9.);
+        ui.rect(x, y, 132., 76., [17, 49, 60, 237]);
+        for &[dx, dy, w, h] in rows {
+            ui.rect(x + dx, y + dy, w, h, [67, 92, 102, 255])
+        }
+        let dot_at = |pos: V| {
+            let [u, v] = road::plan(pos);
+            [x + (u * 132. / 1440.).round(), y + (v * 76. / 828.).round()]
+        };
+        let unit = (self.size[0] / 960.).min(self.size[1] / 540.) / self.zoom;
+        let corner = |s: f32| {
+            let [u, v] = dot_at(add(
+                self.center,
+                [s * 480. * unit, s * 270. * unit / TILT.to_radians().sin()],
+            ));
+            [u.clamp(x, x + 131.), v.clamp(y, y + 75.)]
+        };
+        let [a, b] = corner(-1.);
+        let [u, v] = corner(1.);
+        ui.rect(a, b, u - a, v - b, [255, 224, 153, 19]);
+        edge(ui, [a, b, u - a, v - b], [236, 199, 118, 218], 7.);
+        for &(p, _, _) in map.posts {
+            let [a, b] = dot_at(p);
+            gem(ui, a, b, 3, PANEL)
+        }
+        if matches!(self.state, Screen::Fight | Screen::Clear) {
+            self.devices.each(
+                map.stage,
+                self.state == Screen::Fight,
+                |p, [kind, _, u, state]| {
+                    let [a, b] = dot_at(p);
+                    let col = match kind as u8 {
+                        7 if u >= 1. => MINT,
+                        8 if u >= 1. && self.stage == road::LOOM => MINT,
+                        11 if u >= 1. => [99, 202, 255, 255],
+                        8 if u >= 1. => [204, 150, 255, 255],
+                        9 if state == 1. || state == 2. => HOT,
+                        9 if state == 0. => BRASS,
+                        10 => BRASS,
+                        _ => HAIR,
+                    };
+                    if kind == 9. {
+                        ui.frame(a - 6., b - 3., 13., 7., col);
+                    } else {
+                        gem(ui, a, b, 3, col);
+                        gem(ui, a, b, 1, NIGHT);
+                    }
+                },
+            );
+        }
+        for d in &self.danger {
+            if let Hazard::Thread { a, b, .. } = d.what {
+                ui.line(dot_at(a), dot_at(b), 2., [255, 97, 135, 255]);
+            }
+        }
+        for m in self.monsters.iter().filter(|m| m.alive()) {
+            let [a, b] = dot_at(m.body());
+            gem(ui, a, b, 4, NIGHT);
+            gem(ui, a, b, 2, HOT)
+        }
+        for orb in &self.orbs {
+            let [a, b] = dot_at(orb.p);
+            gem(ui, a, b, 2, MINT);
+        }
+        if road::has_gate(self.stage) || self.fountain() {
+            let [gate_x, gate_y] = dot_at(if self.fountain() { WELL } else { road::GATE });
+            let open = self.state == Screen::Clear || self.fountain();
+            gem(
+                ui,
+                gate_x,
+                gate_y,
+                if open { 5 } else { 3 },
+                if open { MINT } else { BRASS },
+            );
+        }
+        let [px, py] = dot_at(self.f.position);
+        gem(ui, px, py, 5, NIGHT);
+        gem(ui, px, py, 3, MINT);
+        gem(ui, px, py, 1, SNOW);
+        ui.text(x + 1., y + 83., 1., BRASS, "F   MAP");
+        right(ui, x + 130., y + 83., BONE, &timer(self.elapsed));
+    }
+    fn road_status(&self, ui: &mut Ui) {
+        let (ink, text) = match self.stage {
+            road::WHISTLE | road::MARSH if self.devices.tailwind > 0. => {
+                (MINT, format!("TAILWIND   {:.1} S", self.devices.tailwind))
+            }
+            road::CLOISTER => (
+                [128, 216, 255, 255],
+                format!(
+                    "FROST SEALS   {} / 3",
+                    self.devices.seal_wait.iter().filter(|&&w| w == 0.).count()
+                ),
+            ),
+            road::HOLLOW | road::LOOM if self.devices.rift_wait > 0. => (
+                if self.stage == road::LOOM {
+                    MINT
+                } else {
+                    [205, 167, 251, 255]
+                },
+                format!("RIFT   {:.1} S", self.devices.rift_wait),
+            ),
+            road::DANCER => (
+                BRASS,
+                format!(
+                    "BELLS   {} / 4",
+                    self.devices.rung.iter().filter(|on| !**on).count()
+                ),
+            ),
+            _ => return,
+        };
+        let small = caption_scale(ui);
+        let w = width(&text, small) + 16.;
+        let y = if self.wards > 0 { 84. } else { 64. };
+        ui.rect(12., y, w, 18., [9, 15, 27, 222]);
+        ui.text(20., y + 5., small, ink, &text);
+    }
     fn fight_hud(&mut self, ui: &mut Ui, k: &UiInput) {
         let room = self.room();
         let cleared = self.state == Screen::Clear;
@@ -841,11 +1140,28 @@ impl Run {
                     Clap if c.second => "OFFBEAT",
                     Clap => "BELL CLASH",
                     Seal if c.age < 1.2 => "FIRST SEAL",
+                    Seal if !b.broken && actors::cuts_gold(c, b.link) => {
+                        "LINK ALIGNED   /   DODGE OUT"
+                    }
+                    Seal if !b.broken => "DODGE THE LINE AND RING",
                     Seal => "THE THIRD BELL",
                     _ => "",
                 };
                 ui.rect(x - 167., 45., (334. * c.progress()).ceil(), 3., BRASS);
-                label(ui, x, 64., 1., BONE, name);
+                let caption = width(name, 1.) + 18.;
+                ui.rect(x - caption * 0.5, 59., caption, 17., [8, 13, 22, 227]);
+                label(
+                    ui,
+                    x,
+                    64.,
+                    1.,
+                    if c.act == Seal && !b.broken && c.age >= 1.2 && actors::cuts_gold(c, b.link) {
+                        MINT
+                    } else {
+                        BONE
+                    },
+                    name,
+                );
             } else if b.stagger > 0.1 {
                 label(ui, x, 64., 1., MINT, "STAGGERED");
             }
@@ -871,17 +1187,32 @@ impl Run {
         if self.state == Screen::Fight && self.round_time < 4.2 {
             let a = ui.alpha;
             ui.alpha = sat((4.2 - self.round_time) * 1.6);
-            let len = width(room.hint, 1.) + 34.;
+            let small = caption_scale(ui);
+            let len = width(room.hint, small) + 34.;
             ui.rect(480. - len * 0.5, 417., len, 20., [10, 14, 24, 215]);
-            plain(ui, 480., 423., 1., BONE, room.hint);
+            plain(ui, 480., 423., small, BONE, room.hint);
             ui.alpha = a;
         }
         if self.state == Screen::Fight {
             ui.label(14., 510., 1., DIM, "TAB   DETAILS");
             ui.label(14., 523., 1., DIM, "ESC   MENU");
-            right(ui, 942., 518., BONE, &timer(self.elapsed));
+            if road::get(self.stage).is_none() || self.overview {
+                right(ui, 942., 518., BONE, &timer(self.elapsed));
+            }
         }
-        if cleared {
+        let crossing = road::has_gate(self.stage);
+        if let Some(map) = road::get(self.stage)
+            .filter(|_| matches!(self.state, Screen::Fight | Screen::Clear | Screen::Spring))
+        {
+            self.road_map(ui, map);
+            if self.state == Screen::Fight {
+                self.road_status(ui);
+            }
+        }
+        if cleared && crossing && self.time > 1.45 {
+            ui.rect(349., 12., 262., 33., [8, 17, 28, 232]);
+            label(ui, 480., 24., 1., MINT, "WALK THROUGH THE NORTH GATE");
+        } else if cleared {
             ui.fade([214., 107., 532., 83.], NIGHT, 0., 0.85, true);
             ui.fade([214., 190., 532., 24.], NIGHT, 0.85, 0., true);
             label(ui, 480., 149., 3., BRASS, "ROOM CLEARED");
@@ -891,12 +1222,14 @@ impl Run {
                 184.,
                 1.,
                 MINT,
-                if self.stage == 4 {
+                if crossing {
+                    "THE NORTH GATE IS OPEN"
+                } else if self.stage == 4 {
                     "THE HEALING FOUNTAIN IS READY"
                 } else if self.stage == 9 {
                     "KNELL DEFEATED"
                 } else {
-                    "THE OLD ROAD"
+                    self.environment.name()
                 },
             );
         }
@@ -953,10 +1286,19 @@ impl Run {
         let org = [(w - 960. * unit) * 0.5, (h - 540. * unit) * 0.5];
         let mut k = *input;
         k.pointer = k.pointer.map(|v| mul(sub(v, org), 1. / unit));
+        if k.toggle_follow
+            && road::get(self.stage).is_some()
+            && !self.pause
+            && !self.tab
+            && matches!(self.state, Screen::Fight | Screen::Clear | Screen::Spring)
+        {
+            self.overview = !self.overview;
+            self.center = self.road_focus();
+        }
         if k.back {
             if matches!(
                 self.state,
-                Screen::Victory | Screen::Defeat | Screen::Gallery
+                Screen::Victory | Screen::Defeat | Screen::Gallery | Screen::Landing
             ) {
                 self.intent = Some(Action::Menu);
             } else {
@@ -991,6 +1333,7 @@ impl Run {
         } else {
             match self.state {
                 Screen::Select => self.select_panel(ui, &k),
+                Screen::Landing => self.landing_panel(ui, &k),
                 Screen::Offer => self.offers_panel(ui, &k),
                 Screen::Victory | Screen::Defeat => self.result_panel(ui, &k),
                 Screen::Gallery => {
@@ -998,7 +1341,14 @@ impl Run {
                     sigil(ui, 319., 30., BRASS);
                     sigil(ui, 641., 30., BRASS);
                     label(ui, 480., 20., 2., BONE, "AFOR   /   ECHO LEGION");
-                    label(ui, 480., 50., 1., MINT, "I    /    THE OLD ROAD");
+                    label(
+                        ui,
+                        480.,
+                        50.,
+                        1.,
+                        MINT,
+                        &format!("I    /    {}", self.environment.name()),
+                    );
                     if !self.scripted || self.bench.starts_with("echo-guide") {
                         if k.left {
                             self.choice = (self.choice + 7) % 8;

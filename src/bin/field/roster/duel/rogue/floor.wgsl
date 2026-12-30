@@ -1,6 +1,7 @@
 // The combat layer has no wind pushers. The first eight pairs use
 // their vectors, the rest are the unused high slots of the light bank.
-// g.game_fx = (0, seconds, theme, number of warning shapes).
+// g.game_fx = (cinematic tint, seconds, theme, number of warning shapes).
+// g.wind2.w is the orbit and chain state on Knell’s dial.
 fn echo_floor(world:vec2<f32>,tile:vec3<f32>)->vec3<f32> {
   let clock=g.game_fx.y;
   let mode=g.game_fx.z;
@@ -30,6 +31,15 @@ fn echo_floor(world:vec2<f32>,tile:vec3<f32>)->vec3<f32> {
     if(abs(you-24.)<1.45){out=mint*.91;}
   }
   let n=min(u32(g.game_fx.w),16u);
+  // A quiet dotted guide joins the two actual receivers. Draw it below
+  // both the bright portal glyphs and enemy telegraphs, even over a pit.
+  if(mode==7. && n>=2u && g.pushers[1].x==8. && g.pushers[1].z>=.9999){
+    let a=g.pushers[0].xy;
+    let v=g.pushers[2].xy-a;
+    let u=clamp(dot(world-a,v)/max(dot(v,v),.001),0.,1.);
+    let d=distance(world,a+v*u);
+    if(d<3. && fract(u*43.-clock*.49)<.35){out=mix(out,mint,.7);}
+  }
   for(var i=0u;i<n;i++) {
     var ab:vec4<f32>;
     var data:vec4<f32>;
@@ -41,6 +51,13 @@ fn echo_floor(world:vec2<f32>,tile:vec3<f32>)->vec3<f32> {
     let style=u32(data.w);
     let q=world-ab.xy;
     let v=ab.zw-ab.xy;
+    if(shape>=7u) {
+      out=road_device(q,v,shape,radius,u,style,out);
+      // A device can cover the player's foot ring, a hostile cast must not.
+      let foot=abs(length(world-g.ground2.xy)-24.);
+      if(foot<1.45){out=mint*.91;}
+      continue;
+    }
     let len=max(length(v),.001);
     let along=dot(q,v)/len;
     let across=dot(q,vec2<f32>(-v.y,v.x))/len;

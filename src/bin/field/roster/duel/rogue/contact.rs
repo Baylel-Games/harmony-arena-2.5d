@@ -9,7 +9,7 @@ impl Run {
         let mut points = [None; TARGET_COUNT];
         for (i, m) in self.monsters.iter().enumerate() {
             if m.targetable() {
-                points[i] = Some(m.p);
+                points[i] = Some(m.body());
             }
         }
         for d in &self.danger {
@@ -145,9 +145,21 @@ impl Run {
             } else {
                 // Several native abilities move a target directly, e.g.
                 // Gravity Pull, while others send knockback through Strike.
-                m.p = safe(t.p, 22.);
+                let layout = road::get(self.stage);
+                let body = m.kind.radius() + 2.;
+                m.p = if t.p == m.body() {
+                    m.p
+                } else if let Some(map) = layout {
+                    map.slide(m.p, t.p, body)
+                } else {
+                    safe(t.p, 22.)
+                };
                 if let Some((_, carry)) = grip.filter(|(slot, _)| *slot == i) {
-                    m.p = safe(xy(carry.hand), 23.);
+                    m.p = if let Some(map) = layout {
+                        map.slide(m.p, xy(carry.hand), body)
+                    } else {
+                        safe(xy(carry.hand), 23.)
+                    };
                     t.z = (carry.hand[2] - 27.).max(0.);
                     m.stun(0.12);
                     if !m.carried {
@@ -295,7 +307,9 @@ impl Run {
         if phase {
             m.phase2 = true;
             m.broken = false;
-            m.link = safe(add(m.p, [116., 54.]), 55.);
+            if kind == Bell {
+                m.link = road::get(self.stage).unwrap().link(m.p, true);
+            }
             m.stun(0.71);
             m.guard = 0.;
         }
@@ -469,7 +483,7 @@ impl Run {
             },
             if hp > 0. { PINK } else { ICE },
         );
-        if hp > 0. && self.build.stacks(Gift::Thorn) > 0. {
+        if hp > 0. && owner < self.monsters.len() && self.build.stacks(Gift::Thorn) > 0. {
             self.beam(p, from, 3., GREEN, 0.29);
             self.damage_enemy(owner, 20. * self.build.stacks(Gift::Thorn), false);
         }

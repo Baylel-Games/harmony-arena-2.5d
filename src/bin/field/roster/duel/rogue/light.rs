@@ -33,14 +33,17 @@ impl Warnings<'_> {
     fn zone(&mut self, p: V, r: f32, u: f32, style: f32) {
         self.shape([p, p], [2., r, u, style]);
     }
-    fn cast(&mut self, c: Cast, m: &Actor) {
+    fn cast(&mut self, c: Cast, m: &Actor, map: Option<&road::Layout>) {
         let u = c.progress();
         match c.act {
             Charge => self.strip(c.from, c.to, CHARGE_RADIUS, u, NORMAL),
             Arrows if c.second => self.strip(c.from, c.to, ARROW_RADIUS, u, NORMAL),
             Arrows => {
                 for (a, b) in lanes(c) {
-                    self.strip(a, b, ARROW_RADIUS, u, NORMAL);
+                    let end = map.map_or(b, |layout| layout.arrow(a, b));
+                    if dist(a, end) > 1. {
+                        self.strip(a, end, ARROW_RADIUS, u, NORMAL);
+                    }
                 }
             }
             Thread => self.strip(c.from, c.to, NEEDLE_RADIUS, u, NORMAL),
@@ -81,7 +84,9 @@ impl Run {
                 self.trial.frost(frame.globals, hit);
             }
         }
-        let g = &mut frame.globals;
+        self.room_lighting(frame.globals);
+    }
+    pub(super) fn room_lighting(&self, g: &mut susuki::render::Globals) {
         g.ground2[2] = if self.state == Screen::Gallery {
             1090.
         } else {
@@ -92,8 +97,29 @@ impl Run {
             Screen::Gallery => 0.,
             _ => self.stage as f32 + 1.,
         };
+        // A broken link relights one orbit of the astronomical dial. The
+        // second orbit opens at half health, even if the first was missed.
+        let orbit = self
+            .monsters
+            .first()
+            .filter(|m| m.kind == Bell)
+            .map_or(0., |m| (u8::from(m.phase2) * 2 + u8::from(m.broken)) as f32);
+        // A positive game_fx.x turns on AFOR's cinematic exposure. Keep
+        // it neutral and use the spare wind component for the dial instead.
+        g.wind2[3] = orbit;
         g.game_fx = [0., self.clock, theme, 0.];
         let mut warnings = Warnings { g, count: 0 };
+        if matches!(self.state, Screen::Landing | Screen::Fight | Screen::Clear) {
+            self.devices
+                .each(self.stage, self.state == Screen::Fight, |p, params| {
+                    let b = if matches!(self.stage, road::WATCH | road::BASTION) {
+                        add(p, [mechanics::PLATE_HALF, mechanics::PLATE_DEPTH])
+                    } else {
+                        p
+                    };
+                    warnings.shape([p, b], params)
+                });
+        }
         for danger in &self.danger {
             match danger.what {
                 Hazard::Thread { a, b, .. } => warnings.strip(a, b, NEEDLE_RADIUS, 1., LIVE),
@@ -106,7 +132,10 @@ impl Run {
         }
         for m in self.monsters.iter().filter(|m| m.targetable()) {
             if let Some(c) = m.cast {
-                warnings.cast(c, m);
+                if let Some(radius) = ringing_orbit(m, c) {
+                    warnings.shape([HOME, HOME], [12., radius, c.progress(), road::DIAL_HALF]);
+                }
+                warnings.cast(c, m, road::get(self.stage));
             }
             if let Some(c) = m
                 .last

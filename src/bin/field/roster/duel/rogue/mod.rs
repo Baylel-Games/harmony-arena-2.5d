@@ -10,8 +10,11 @@ mod contact;
 mod content;
 mod demo;
 mod light;
+mod mechanics;
 mod paint;
 mod panel;
+mod road;
+use road::Environment;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +25,9 @@ pub(crate) const GUIDE: &str = concat!(
     "Move with WASD, aim with the mouse and attack with LMB or RMB.\n",
     "Skills C Q E R, dash Shift, jump Space. Press G to drink at the fountain.\n",
     "Hold Tab for run details. Esc pauses the game. M toggles sound.\n",
+    "Choose rooms with 1-9 or 0 on the landing. F toggles the full map.\n",
+    "The Weeping Grove: --scene echo-first-whistle or --scene echo-violet-shadow.\n",
+    "Original environments: --scene echo-archive.\n",
     "Benchmark scenes: --bench --scene echo-1 through echo-10, echo-guide, echo-run."
 );
 const EDGE: f32 = 480.;
@@ -44,7 +50,12 @@ pub(crate) fn setup_run(args: &Args, assets: &Assets) -> Result<Setup, String> {
     f.angle = 0.;
     f.tilt = TILT;
     let run = Run::new(args, assets, &mut scene, f)?;
+    let scenery = road::shader(run.environment);
+    let base_shade =
+        include_str!("../../../ghoul/light.wgsl").replace("fn shade(", "fn court_shade(");
     let floor = include_str!("../../../arena.wgsl")
+        .replace("  let world = court_position(p);",
+            "  let world = court_position(p);\n  if (g.game_fx.z >= 1. && g.game_fx.z <= 10.) { return road_colour(world); }")
         .replace(
             "let pad=select(length(vec2<f32>(v.x-180.,u.y+26.)),100.,duel);",
             "let pad=100.;",
@@ -52,11 +63,12 @@ pub(crate) fn setup_run(args: &Args, assets: &Assets) -> Result<Setup, String> {
         .replace("  return colour;", "  return echo_floor(world, colour);");
     let shader = [
         include_str!("../../../siege.wgsl"),
+        &scenery,
         &floor,
         include_str!("floor.wgsl"),
         include_str!("../../../field_light.wgsl"),
         "const gh_courtyard = false;\n",
-        include_str!("../../../ghoul/light.wgsl"),
+        &base_shade,
     ]
     .concat();
     let lighting = boran::Trial::shader(shader);
@@ -71,6 +83,7 @@ pub(crate) fn setup_run(args: &Args, assets: &Assets) -> Result<Setup, String> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Screen {
     Select,
+    Landing,
     Fight,
     Clear,
     Spring,
@@ -155,6 +168,8 @@ struct Actor {
     carried: bool,
     zig: f32,
     clipped: bool,
+    detour: Option<V>,
+    steer_in: f32,
 }
 impl Actor {
     fn new(kind: Kind, p: V, hp: f32, elite: bool, delay: f32) -> Self {
@@ -193,6 +208,8 @@ impl Actor {
             carried: false,
             zig: 1.,
             clipped: false,
+            detour: None,
+            steer_in: 0.,
         }
     }
     fn alive(&self) -> bool {
@@ -223,6 +240,15 @@ impl Actor {
         self.cast = None;
         self.reviving = [None; 2];
         self.delay = 0.35;
+    }
+    // The flight path passes over water and gaps. Keep p on the last
+    // safe bank so an interrupted dive always has a place to land.
+    fn body(&self) -> V {
+        if let Some(c) = self.cast.filter(|c| c.act == Dive) {
+            mix(c.from, c.to, smooth((c.progress() - 0.71) / 0.29))
+        } else {
+            self.p
+        }
     }
     fn lift(&self) -> f32 {
         if let Some(c) = self.cast.filter(|c| c.act == Dive) {
@@ -266,14 +292,20 @@ struct Orb {
     p: V,
     age: f32,
 }
+#[derive(Clone, Copy)]
+enum FlashShape {
+    Burst,
+    Beam(V),
+    BrokenChain { bell: V, right: bool },
+    Toll,
+}
 struct Flash {
     p: V,
-    other: V,
     col: Tint,
     size: f32,
     time: f32,
     life: f32,
-    beam: bool,
+    shape: FlashShape,
 }
 struct Label {
     p: V,
@@ -284,6 +316,7 @@ struct Label {
 }
 #[derive(Clone, Copy)]
 enum Action {
+    Visit(usize),
     Begin,
     Take(usize),
     Menu,
@@ -291,6 +324,8 @@ enum Action {
 }
 struct Run {
     f: Box<Field>,
+    environment: Environment,
+    pending_bell: bool,
     pool: usize,
     trial: boran::Trial,
     state: Screen,
@@ -311,6 +346,9 @@ struct Run {
     size: V,
     center: V,
     zoom: f32,
+    overview: bool,
+    start_room: Option<usize>,
+    devices: mechanics::Devices,
     pointer: Option<V>,
     hover: Option<usize>,
     tab: bool,
@@ -360,6 +398,7 @@ impl Run {
             }
         }
         sfx::Bus::preload();
+        let (environment, bench) = Environment::scene(args.scene.as_deref().unwrap_or_default());
         let scripted = args.bench || args.script;
         let seed = if scripted {
             9604173
@@ -372,6 +411,8 @@ impl Run {
         };
         let mut run = Self {
             f: Box::new(f),
+            environment,
+            pending_bell: false,
             pool: 0,
             trial: Default::default(),
             state: Screen::Select,
@@ -392,6 +433,9 @@ impl Run {
             size: [args.size.0 as f32, args.size.1 as f32],
             center: HOME,
             zoom: 1.,
+            overview: false,
+            start_room: None,
+            devices: Default::default(),
             pointer: None,
             hover: None,
             tab: false,
@@ -416,12 +460,16 @@ impl Run {
             audio: Default::default(),
             settings: settings::Settings::new(args),
             scripted,
-            bench: args.scene.clone().unwrap_or_default(),
+            bench,
             autosteps: 0,
         };
-        run.load_actor(scene, assets);
-        if scripted {
-            run.prepare_demo(scene, assets);
+        if let Some(map) = road::preview(&run.bench) {
+            run.visit(map.stage, scene, assets);
+        } else {
+            run.load_actor(scene, assets);
+            if scripted {
+                run.prepare_demo(scene, assets);
+            }
         }
         run.paint(scene, assets);
         Ok(run)
@@ -460,27 +508,21 @@ impl Run {
             ttl: 0.8,
         });
     }
-    fn flare(&mut self, p: V, size: f32, col: Tint, life: f32) {
+    fn flash(&mut self, p: V, size: f32, col: Tint, life: f32, shape: FlashShape) {
         self.fx.push(Flash {
             p,
-            other: p,
             col,
             size,
             time: 0.,
             life,
-            beam: false,
+            shape,
         });
     }
+    fn flare(&mut self, p: V, size: f32, col: Tint, life: f32) {
+        self.flash(p, size, col, life, FlashShape::Burst);
+    }
     fn beam(&mut self, p: V, other: V, size: f32, col: Tint, life: f32) {
-        self.fx.push(Flash {
-            p,
-            other,
-            col,
-            size,
-            time: 0.,
-            life,
-            beam: true,
-        });
+        self.flash(p, size, col, life, FlashShape::Beam(other));
     }
     fn max_hp(&self) -> f32 {
         self.f.roster.a.max_hp()
@@ -502,7 +544,11 @@ impl Run {
         scene
             .objects
             .truncate(self.pool.max(self.f.hero + 1 + POOL));
-        self.f.world = meadow::court_bounds_at(vec![], [], EDGE);
+        self.f.world = if let Some(map) = road::get(self.stage) {
+            map.world()
+        } else {
+            meadow::court_bounds_at(vec![], [], EDGE)
+        };
         self.f.select(scene, assets, h, true);
         self.pool = scene.objects.len();
         self.f.roster.picking = false;
@@ -526,18 +572,32 @@ impl Run {
         self.f.tick(scene, &Keys::default());
     }
     fn reset_world(&mut self) {
+        self.overview = false;
+        self.devices = Default::default();
         self.monsters.clear();
         self.danger.clear();
         self.fx.clear();
         self.orbs.clear();
         self.pops.clear();
         self.feedback.clear();
+        self.pending_bell = false;
         self.grace = 0.;
         self.throttle = 0.;
         self.wave_wait = 0.;
         self.wave = 0;
         self.round_time = 0.;
         self.hover = None;
+    }
+    // The shortcut gives players a safe view of the selected room until
+    // they move or press Play. A campaign never stops at this screen.
+    fn visit(&mut self, stage: usize, scene: &mut Scene, assets: &Assets) {
+        self.pause = false;
+        self.build = Default::default();
+        self.start_room = Some(stage);
+        self.stage = stage;
+        self.place_hero(scene, assets, self.hero().hp());
+        self.transition(Screen::Landing);
+        self.overview = true;
     }
     fn begin(&mut self, scene: &mut Scene, assets: &Assets) {
         self.kills = 0;
@@ -546,27 +606,38 @@ impl Run {
         self.hits = 0;
         self.elapsed = 0.;
         self.build = Build::default();
-        self.stage = 0;
+        self.stage = self.start_room.unwrap_or(0);
         self.pause = false;
         self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         self.rng = Rng(self.seed | 1);
         self.enter(scene, assets, self.hero().hp());
     }
-    fn enter(&mut self, scene: &mut Scene, assets: &Assets, hp: f32) {
+    fn place_hero(&mut self, scene: &mut Scene, assets: &Assets, hp: f32) {
         self.reset_world();
         self.load_actor(scene, assets);
         self.f.roster.a.set_level_bonus(progression::LevelBonus(
             10 * self.build.0[Gift::Heart as usize] as u32,
         ));
         self.f.roster.a.hp = hp.min(self.max_hp());
-        self.f.position = add(HOME, [0., 96.]);
+        self.f.position = if let Some(map) = road::get(self.stage) {
+            map.entry
+        } else {
+            add(HOME, [0., 96.])
+        };
         self.f.roster.a.p = self.f.position;
         self.f.yaw = PI;
         self.f.roster.a.yaw = PI;
         self.f.court_zoom = 1.;
         self.wards = self.build.0[Gift::Ward as usize];
+    }
+    fn enter(&mut self, scene: &mut Scene, assets: &Assets, hp: f32) {
+        self.place_hero(scene, assets, hp);
         self.transition(Screen::Fight);
+        if road::get(self.stage).is_some() {
+            self.center = self.road_focus()
+        }
         self.spawn_wave();
+        self.pending_bell = self.environment == Environment::Grove;
         self.sound_at(Cue::Open, HOME, 0.31, 1.);
     }
     fn spawn_wave(&mut self) {
@@ -581,40 +652,47 @@ impl Run {
             } else {
                 rotation + tau_step(i, group.len())
             };
-            let mut p = if kind.boss() {
-                add(HOME, [0., -142.])
-            } else if self.wave == 0 {
-                add(HOME, [theta.sin() * 301., -theta.cos() * 212.])
+            let p = if let Some(map) = road::get(self.stage) {
+                map.spawn(self.wave, i, self.f.position, &self.monsters)
             } else {
-                safe(
-                    add(self.f.position, [theta.sin() * 302., -theta.cos() * 292.]),
-                    58.,
-                )
-            };
-            for j in 0..15 {
-                if dist(p, self.f.position) > 185.
-                    && self
-                        .monsters
-                        .iter()
-                        .all(|m| !m.alive() || dist(m.p, p) > 103.)
-                {
-                    break;
+                let mut p = if kind.boss() {
+                    add(HOME, [0., -142.])
+                } else if self.wave == 0 {
+                    add(HOME, [theta.sin() * 301., -theta.cos() * 212.])
+                } else {
+                    safe(
+                        add(self.f.position, [theta.sin() * 302., -theta.cos() * 292.]),
+                        58.,
+                    )
+                };
+                for j in 0..15 {
+                    if dist(p, self.f.position) > 185.
+                        && self
+                            .monsters
+                            .iter()
+                            .all(|m| !m.alive() || dist(m.p, p) > 103.)
+                    {
+                        break;
+                    }
+                    p = safe(
+                        offset(
+                            self.f.position,
+                            polar(theta + j as f32 * 2.39),
+                            284. + self.rng.f() * 71.,
+                        ),
+                        51.,
+                    );
                 }
-                p = safe(
-                    offset(
-                        self.f.position,
-                        polar(theta + j as f32 * 2.39),
-                        284. + self.rng.f() * 71.,
-                    ),
-                    51.,
-                );
-            }
+                p
+            };
             let elite = room.elite.contains(&slot);
             let hp = (kind.hp() * if kind.boss() { 1. } else { room.life }).round();
             let mut m = Actor::new(kind, p, hp, elite, 0.5 + i as f32 * 0.44);
             m.yaw = facing(towards(p, self.f.position));
             m.zig = if slot % 2 == 0 { 1. } else { -1. };
-            m.link = add(p, [-103., 40.]);
+            if kind == Bell {
+                m.link = road::get(self.stage).unwrap().link(p, false);
+            }
             self.monsters.push(m);
         }
         self.wave += 1;
@@ -629,9 +707,11 @@ impl Run {
     }
     fn act(&mut self, a: Action, scene: &mut Scene, assets: &Assets) {
         match a {
+            Action::Visit(i) if road::get(i).is_some() => self.visit(i, scene, assets),
             Action::Begin => self.begin(scene, assets),
             Action::Menu => {
                 self.pause = false;
+                self.stage = 0;
                 self.reset_world();
                 self.build = Build::default();
                 self.load_actor(scene, assets);
@@ -677,6 +757,26 @@ impl Run {
             self.sound_at(Cue::Finish, self.f.position, 0.37, 1.);
         }
     }
+    fn hero_tick(&mut self, scene: &mut Scene, k: &Keys) {
+        let from = self.f.position;
+        self.f.tick(scene, k);
+        // Most skills use the native circle sweep. A snap, landing or
+        // forced displacement may instead supply an absolute coordinate.
+        if let Some(map) = road::get(self.stage) {
+            if !map.free(self.f.position, RADIUS - 0.1) {
+                let back = if map.free(from, RADIUS - 0.1) {
+                    from
+                } else {
+                    map.entry
+                };
+                self.f.position = map.slide(back, self.f.position, RADIUS);
+                self.f.roster.a.p = self.f.position;
+            }
+            if matches!(self.state, Screen::Fight | Screen::Clear) {
+                self.road_movement(map, from, k);
+            }
+        }
+    }
     fn tick(&mut self, scene: &mut Scene, assets: &Assets, k: &Keys) {
         self.time += STEP;
         for pop in &mut self.pops {
@@ -693,15 +793,19 @@ impl Run {
                 self.f.yaw = 0.28 + 0.38 * (self.clock * 0.59).sin();
                 self.f.roster.a.yaw = self.f.yaw;
             }
+            Screen::Landing => self.hero_tick(scene, &Keys::default()),
             Screen::Fight => {
                 self.elapsed += STEP;
                 self.round_time += STEP;
                 dec(&mut self.grace);
                 dec(&mut self.throttle);
                 self.bind_targets();
-                self.f.tick(scene, k);
+                self.hero_tick(scene, k);
                 self.resolve_contacts();
                 self.advance_actors();
+                if matches!(self.stage, road::WATCH | road::BASTION) {
+                    self.advance_plates();
+                }
                 self.advance_dangers();
                 self.collect_orbs(false);
                 if self.f.roster.a.hp <= 0. {
@@ -716,7 +820,7 @@ impl Run {
             }
             Screen::Clear | Screen::Spring | Screen::Blessing => {
                 self.bind_targets();
-                self.f.tick(scene, k);
+                self.hero_tick(scene, k);
                 self.collect_orbs(true);
                 for m in &mut self.monsters {
                     if !m.alive() {
@@ -727,19 +831,22 @@ impl Run {
                     self.offer();
                 }
                 if self.state == Screen::Clear && self.time > 1.45 {
-                    if self.stage == 9 {
+                    if self.stage == road::KNELL {
                         self.transition(Screen::Victory);
                         self.sound_at(Cue::HolyVerdict, HOME, 0.58, 0.9);
-                    } else if self.stage == 4 {
+                    } else if road::has_gate(self.stage) {
+                        if dist(self.f.position, road::GATE) < 73. {
+                            self.offer();
+                        }
+                    } else {
+                        self.overview = false;
                         self.transition(Screen::Spring);
                         self.flare(WELL, 160., AQUA, 0.9);
-                    } else {
-                        self.offer();
                     }
                 }
             }
             Screen::Down => {
-                self.f.tick(scene, &Keys::default());
+                self.hero_tick(scene, &Keys::default());
                 if self.time > 1.3 {
                     self.transition(Screen::Defeat);
                 }
@@ -827,9 +934,13 @@ impl Run {
             self.act(a, scene, assets);
         }
         let mut k = *input;
+        if self.state == Screen::Landing && k.mv != O {
+            self.begin(scene, assets);
+        }
         let index = match (k.hero.number, k.hero.choose) {
             (n, _) if n > 0 => n,
             (_, 11) => 10,
+            _ if k.hero.selector && self.state == Screen::Landing => 10,
             (_, n @ 1..=9) => n,
             _ => 0,
         };
@@ -840,7 +951,9 @@ impl Run {
         }
         if !self.pause && !self.tab {
             self.clock += dt.min(0.1);
-            if self.state == Screen::Select {
+            if self.state == Screen::Landing && (1..=road::COUNT as u8).contains(&index) {
+                self.visit((index - 1) as usize, scene, assets);
+            } else if self.state == Screen::Select {
                 if (1..=10).contains(&index) {
                     self.roster_idx = (index - 1) as usize;
                 }
@@ -909,6 +1022,17 @@ impl Run {
                     self.tick(scene, assets, &keys);
                 }
             }
+        }
+        if road::get(self.stage).is_some()
+            && !matches!(self.state, Screen::Select | Screen::Gallery)
+            && !self.pause
+            && !self.tab
+        {
+            self.center = mix(
+                self.center,
+                self.road_focus(),
+                1. - (-dt.min(0.1) * 12.).exp(),
+            );
         }
         self.paint(scene, assets);
     }

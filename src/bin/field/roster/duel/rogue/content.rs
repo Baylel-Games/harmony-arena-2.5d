@@ -142,7 +142,7 @@ impl Room {
 pub const ROOMS: [Room; 10] = [
     Room {
         title: "The First Whistle",
-        hint: "Sidestep the ram. Walk between Splitbeak's arrows.",
+        hint: "Cross a mint wind trail for a burst of speed. Sidestep the ram.",
         waves: &[&[Ram, Ibis], &[Ibis, Ram]],
         life: 0.72,
         attack: 0.67,
@@ -150,7 +150,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Crimson Stitch",
-        hint: "Hit a needle or lure the ram into the thread.",
+        hint: "Lure a ram into the thread or a stone pillar.",
         waves: &[&[Spider, Ram, Ram], &[Ram, Spider, Ram]],
         life: 0.8,
         attack: 0.75,
@@ -158,7 +158,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Hollow Center",
-        hint: "Jump over the ring or stay close to the Mauler.",
+        hint: "Step into a violet gate to cross the pit. Jump over shockwaves.",
         waves: &[&[Maul, Ibis, Spider], &[Ibis, Maul, Ibis]],
         life: 0.88,
         attack: 0.8,
@@ -166,7 +166,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Stone Watch",
-        hint: "Lure a ram into another enemy to knock them both down.",
+        hint: "Bait enemies onto spike plates. Move or jump when they flash red.",
         waves: &[&[Ram, Maul, Ibis], &[Ibis, Ram], &[Maul, Ram, Ibis]],
         life: 0.95,
         attack: 0.89,
@@ -174,7 +174,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Bell Dancer",
-        hint: "Dodge across the strip between the bells. Watch for a second strike.",
+        hint: "Line up Bell Clash with a gold bell, then dodge to strike back.",
         waves: &[&[Dancer], &[Ibis]],
         life: 1.,
         attack: 1.,
@@ -182,7 +182,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Violet Shadow",
-        hint: "Leave the shadow. Hit the Lamplighter to stop a revival.",
+        hint: "Catch a mint tailwind to outrun a dive. Hit the Lamplighter to stop a revival.",
         waves: &[&[Moth, Keeper, Ram], &[Ram, Moth], &[Keeper, Ram, Moth]],
         life: 1.04,
         attack: 1.03,
@@ -190,7 +190,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Broken Thread",
-        hint: "Enemies with gold crowns have a follow-up attack.",
+        hint: "Travel between the cyan gates to cut red threads across their path.",
         waves: &[
             &[Spider, Ibis, Moth],
             &[Moth, Spider, Ibis],
@@ -202,7 +202,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "Undying Flame",
-        hint: "Lure a diving moth into the Lamplighter to break both tethers.",
+        hint: "Step on a blue seal to stun nearby enemies and interrupt revivals.",
         waves: &[
             &[Maul, Moth, Keeper],
             &[Moth, Maul, Moth],
@@ -214,7 +214,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "The Last Guard",
-        hint: "If an elite ram misses, it charges back along the same path.",
+        hint: "Bait rams onto the grates. Get clear before the spikes rise.",
         waves: &[
             &[Ram, Spider, Maul, Ram],
             &[Maul, Spider, Ram, Maul],
@@ -226,7 +226,7 @@ pub const ROOMS: [Room; 10] = [
     },
     Room {
         title: "The Third Bell",
-        hint: "Place seals A and B on opposite sides of the gold link, then dodge out.",
+        hint: "Put the gold link between A and B to silence the ring. Dodge the line.",
         waves: &[&[Bell], &[Moth, Moth]],
         life: 1.2,
         attack: 1.16,
@@ -389,7 +389,7 @@ pub(super) const GUIDEBOOK: [Guide; 8] = [
     Guide {
         move_name: "The Third Bell",
         counter: "Place the gold link between seals A and B. Dodge clear so Knell breaks its own chain.",
-        variant: "At half HP, the other link opens. Break it or a shockwave erupts from seal B.",
+        variant: "Break a link to silence the ring. At half HP the outer ring and other link wake.",
     },
 ];
 

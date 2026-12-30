@@ -1,10 +1,10 @@
 # AFOR RogueLike · Echo Legion
 
-A single-player action roguelike for Windows, built on Susuki. Take one of ten AFOR heroes down **The Old Road**. Clear ten rooms, turn enemy attacks against each other, and break the chains of the final boss.
+A single-player action roguelike for Windows, built on Susuki. Lead one of ten AFOR heroes into **The Weeping Grove**. Cross the maple gardens, duel the Bell Dancer and break Knell's chains at the top of the temple.
 
-[Controls](docs/PLAY.txt) · [Bestiary](docs/screenshots/Bestiary.png) · [Run details](docs/screenshots/Run-Details.png) · [Build the Windows package](#build-the-windows-package)
+[Controls](docs/PLAY.txt) · [Bestiary](docs/grove/Bestiary.png) · [Run details](docs/grove/Run-Details.png) · [Build the Windows package](#build-the-windows-package)
 
-![Varek and the ten playable AFOR heroes on the selection screen](docs/screenshots/Heroes.png)
+![Varek and the ten playable AFOR heroes on the selection screen](docs/grove/Heroes.png)
 
 ## Start a run
 
@@ -38,11 +38,14 @@ Master Ghoul and Liora sit out this campaign. Returning to hero selection ends y
 | Shift and Space | Dash and jump |
 | 1, 2, 3 | Choose an Echo between rooms. In combat, switch Bekonto's bolts between Venom, Frost and Blast. |
 | G | Drink at the fountain after Room 5 |
+| F | Toggle the full map in any room. Combat continues while the map is open. |
 | Hold Tab | Pause time to inspect your eight skills and collected Echoes |
 | Esc | Pause, restart, return to hero selection or quit |
 | M | Toggle sound |
 
-## The Old Road
+## Zone I · The Weeping Grove
+
+The path winds through ten parts of one mountain shrine. Gold leaves and moss give way to the red maples of Autumn Court. Beyond the fountain, paper lanterns drift across dark water. The last three rooms climb past bronze bells and chains to the High Belfry. Listen for a bell at the start of each fight. It grows louder as you climb.
 
 Every room has two or three enemy types. The first four rooms ease you into combat with lower health and damage. From Room 6 onward, gold crowns mark elite enemies with follow-up attacks. In both boss fights, reinforcements arrive at half health.
 
@@ -63,29 +66,87 @@ The run starts with 68 enemies across all rooms. A Lamplighter can revive a fall
 
 **Healing globes.** Every tenth kill drops a green globe worth 10% of your maximum HP. Walk near it to collect it. Clearing a room draws in any remaining globes. Your kill counter and current HP carry over between rooms. Your skills start each room ready to use.
 
+### Try any room
+
+The Windows shortcuts open a safe preview. **Play The Weeping Grove** starts on Room 1, **Play Crimson Stitch** on Room 2 and **Play The Final Ascent** on Room 6. The earlier **Play The Old Road** shortcut also opens Room 1 of the Grove. Click any room number or use **1–9** and **0** for Room 10. Press **Enter** or move with **WASD** to play as Varek. Press **Esc** at the landing to choose another hero. During a fight launched this way, press **Esc** and choose **Room Select** to try another room. Each fresh start gives you full health, zero kills and no Echoes.
+
+Open **Explore Original Themes** to play the [ten original environments](docs/Environment-Archive.md). Each one has its original materials, scenery and lighting.
+
+In Rooms 1–4 and 6–9, clear every wave and walk into the glowing north gate. Choose an Echo to continue. Press **F** to switch between the full map and follow view. The camera returns to follow view in the next room.
+
+### Room 1 · The First Whistle
+
+Two stone paths meet under gold and copper trees at **Maple Approach**. Walk over one of the three mint trails to gain **Tailwind**. You run 60% faster for 2.2 seconds. Sidestep the ram, then follow a diagonal path to close in on Splitbeak. Each trail recharges separately in four seconds.
+
+![Maple Approach and its three wind trails](docs/grove/Maple-Approach.png)
+
+### Room 2 · Crimson Stitch
+
+The Threadweaver sets its first trap across the broad stone bridge in **Amber Crossing**. Step aside and let a Mossback Ram break the thread, or bait a charge into a mossy pillar. The west path and east timber bridge let you move around either pool.
+
+![Crimson Stitch with the first thread and charge lined up across the main bridge](docs/grove/Amber-Crossing.png)
+
+### Room 3 · Hollow Center
+
+A pit separates the two sides of **The Wishing Well**. Step through a violet gate to cross it instantly. The pair recharges in three seconds. Leave the arrival ring before returning. The north and south paths stay open, and arrows can still cross the gap.
+
+![A pair of violet gates across the pit in The Wishing Well](docs/grove/Wishing-Well.png)
+
+### Room 4 · Stone Watch
+
+Three pressure plates lie between the carved rams on **Wardens' Walk**. You and the monsters can trigger them. The red outline closes over 0.92 seconds. Jump or step clear before the spikes rise. A monster caught on the grate takes 32 damage and a short stun. Each plate retracts after 0.6 seconds and needs 3.1 seconds to reset.
+
+![The three spike plates and the stone rams on Wardens' Walk](docs/grove/Wardens-Walk.png)
+
 ### Room 5 · Bell Dancer
 
-Move across the marked strip before the bells clash. At half HP, the dancer adds a second strike at a right angle to the first. The dashed lines show where it will land. After the first strike, you have 0.9 seconds to step back into the space it leaves. Dodge the entire sequence and the dancer is vulnerable for 1.6 seconds.
+Four gold bells surround the dance floor of **Autumn Court**. Bait Bell Clash across a bell and dodge out of the marked strip. Each bell can return 30 damage once. Lining up two bells returns 60 damage in one strike.
 
-After the fight, approach the [healing fountain](docs/screenshots/Fountain.png) in the center and press **G** to [restore your HP](docs/screenshots/Full-Health.png).
+At half HP, the dancer adds a second strike at a right angle to the first. The dashed lines show where it will land. After the first strike, you have 0.9 seconds to step back into the space it leaves. Dodge the entire sequence and the dancer is vulnerable for 1.6 seconds.
 
-![The Bell Dancer winds up Bell Clash against Varek](docs/screenshots/Bell-Dancer.png)
+After the fight, approach the [healing fountain](docs/grove/Fountain.png) in the center and press **G** to [restore your HP](docs/grove/Full-Health.png).
 
-### Rooms 6–9 · Elites
+![The Bell Dancer winds up Bell Clash against Varek](docs/grove/Bell-Dancer.png)
 
-Watch the [gold crowns](docs/screenshots/Elites.png). An elite ram charges back if it misses. Lure one into a thread or another enemy. A Mourning Moth can interrupt a Lamplighter's revival if you steer its dive onto the lantern.
+### Room 6 · Violet Shadow
 
-[Star Boy in Room 9](docs/screenshots/Star-Boy.png)
+Floating lanterns mark the four inlets of **Lantern Pools**. Two bamboo bridges cross the winding central path. Run through the mint wind trails to outrun a diving Mourning Moth. If you can lure the moth onto a Lamplighter, the dive interrupts its revival.
 
-### Room 10 · Knell
+![The wind trails and bamboo crossings of Lantern Pools](docs/grove/Lantern-Pools.png)
 
-Dodge the palm strike and jump over the low shockwave. When the first seal appears, leave **A** on one side of the gold link. Cross to the other side for **B** 1.2 seconds later, then step out of the strip. If the strip cuts through the link, Knell falls for 2.2 seconds and takes 35% more damage. At half HP the other chain opens. Break that link to prevent an extra shockwave from seal B.
+### Room 7 · Broken Thread
 
-![Scorch faces Knell on The Old Road](docs/screenshots/Knell.png)
+Two shafts split **The Bound Garden**. Red prayers hang from the bare trees above the mist. Step through a cyan gate to sever any red thread crossing the dotted line between the two gates. That includes threads the spider is still spinning. Leave the far gate before using the pair again. Both gates recharge in three seconds.
+
+![The Threadweaver lays a strand across the route between the gates](docs/grove/Bound-Garden.png)
+
+### Room 8 · Undying Flame
+
+Three blue seals guard the red carpet in the **Hall of Offerings**. Step on one to deal 16 damage and stun enemies in the circle for 1.65 seconds. Catch an elite Lamplighter to break both revival tethers. Each seal recharges separately in nine seconds.
+
+![Varek faces a Lamplighter, a Mauler and a Mourning Moth](docs/grove/Hall-of-Offerings.png)
+
+### Room 9 · The Last Guard
+
+**The Chain Stair** winds between two rows of suspended bells. A grate fires 0.92 seconds after a footstep. Lure a ram onto it and jump or sidestep the spikes. Watch the [gold crowns](docs/grove/Elites.png). An elite ram charges back if it misses. A ram can also break a spider thread.
+
+![The three offset traps along the temple stair](docs/grove/Chain-Stair.png)
+
+[Star Boy on the Chain Stair](docs/grove/Star-Boy.png)
+
+### Room 10 · The Third Bell
+
+Knell guards the brass dial of **The High Belfry**. Dodge its palm and jump the low shockwave. When the first seal appears, leave **A** on one side of the gold link. Run to the other side for **B** 1.2 seconds later, then step out of the strip. If the gold link is between the seals, the chain snaps, the ring goes quiet and Knell takes 35% more damage during a 2.2 second stagger. Otherwise, avoid both the strip and the glowing ring on the dial.
+
+At half HP, [two moths descend](docs/grove/Knell-Phase-Two.png), the opposite chain opens and the outer ring lights up. Break that link to stun the moths and prevent an extra shockwave from B. Finish the fight by clearing any surviving moths.
+
+![Varek has trapped the gold link between the two seals in the High Belfry](docs/grove/Knell.png)
+
+[The broken chain and the opening to attack Knell](docs/grove/Knell-Stagger.png)
 
 ## Echoes
 
-After each of the first nine rooms, [choose one of three Echoes](docs/screenshots/Echoes.png). Repeated choices stack. The bonuses last for the current run. Death, restarting, switching heroes or quitting resets your progress. There are no mid-run saves or permanent upgrades.
+After each of the first nine rooms, [choose one of three Echoes](docs/grove/Echoes.png). Repeated choices stack. The bonuses last for the current run. Death, restarting, switching heroes or quitting resets your progress. There are no mid-run saves or permanent upgrades.
 
 | Echo | Effect per pick |
 | --- | --- |
@@ -112,27 +173,34 @@ The packaging script runs offline. Run `cargo fetch --locked` first if the cache
 
 ### Project files
 
+- [Grove scenery](art/echo-grove.mjs), [room dressing](src/bin/field/roster/duel/rogue/paint/grove.rs), [floor and water](src/bin/field/roster/duel/rogue/grove.wgsl) and [the original themes](docs/Environment-Archive.md)
 - [Run flow and game state](src/bin/field/roster/duel/rogue/mod.rs)
 - [Heroes, enemy names, room tuning, Echoes and English skill tips](src/bin/field/roster/duel/rogue/content.rs)
 - [Enemy behavior](src/bin/field/roster/duel/rogue/actors.rs) and [AFOR combat integration](src/bin/field/roster/duel/rogue/contact.rs)
+- [Room plans](src/bin/field/roster/duel/rogue/road/layouts.rs), [collision and routing](src/bin/field/roster/duel/rogue/road.rs), [interactions](src/bin/field/roster/duel/rogue/mechanics.rs) and [trigger tests](src/bin/field/roster/duel/rogue/tests/old_road.rs)
+- [The Final Ascent room plans](src/bin/field/roster/duel/rogue/road/chapter.rs), [scenery](art/echo-chapter.mjs), [materials](src/bin/field/roster/duel/rogue/chapter.wgsl), [moving parts](src/bin/field/roster/duel/rogue/paint/chapter.rs) and [tests](src/bin/field/roster/duel/rogue/tests/night_road.rs)
+- [The Old Road scenery](art/echo-road.mjs), [the causeway](art/echo-causeway.mjs), [floor materials](src/bin/field/roster/duel/rogue/road.wgsl) and [interactive surfaces](src/bin/field/roster/duel/rogue/devices.wgsl)
 - [Pixel volume generator](art/echo.mjs), [effects](src/bin/field/roster/duel/rogue/paint.rs) and [attack markers](src/bin/field/roster/duel/rogue/floor.wgsl)
 - [Interface](src/bin/field/roster/duel/rogue/panel.rs), [capture scenes](src/bin/field/roster/duel/rogue/demo.rs) and [tests](src/bin/field/roster/duel/rogue/tests.rs)
 
-The generated art ships in `assets/echo`. After changing a model, run `node art/echo.mjs` with Node.js 22 or later, then rebuild the package to refresh the prepared assets.
+The generated art ships in `assets/echo`. The temple bell is a single mono 44.1 kHz effect in `assets/audio/grove-bell.pcm` with signed 16-bit little-endian samples. The effects mixer plays it once per fight. After changing a model, run `node art/echo.mjs` with Node.js 22 or later, then rebuild the package to refresh the prepared assets.
 
 ### Tests and capture scenes
 
-The campaign suite includes a full-roster combat test, English UI checks and text-width limits for the bitmap font. The automatic pilot sends movement and skill inputs. A complete Scorch run reached the [victory screen](docs/screenshots/Victory.png).
+The campaign suite includes a full-roster combat test, English UI checks and text-width limits for the bitmap font. The automatic pilot sends movement and skill inputs. A complete Scorch run reached the [victory screen](docs/grove/Victory.png).
 
 ```powershell
 cargo test --release --offline --locked --bin field rogue:: -- --include-ignored --test-threads=2
 cargo test --release --offline --locked --bin field -- --test-threads=4
 ```
 
-To capture a screen, use a release build and the benchmark flag. The regular game always opens at hero selection.
+To choose a room in a local build, run `.\target\release\field.exe --scene echo-first-whistle`. Other landing scenes are `echo-crimson-stitch`, `echo-hollow-center`, `echo-stone-watch`, `echo-bell-dancer`, `echo-violet-shadow`, `echo-broken-thread`, `echo-undying-flame`, `echo-last-guard` and `echo-third-bell`. Use `--scene echo-archive` to open the original room selector. For screenshots, use a release build with the benchmark flag. Use `echo-mapN-Varek` for the whole room or `echo-routeN-Varek` for a scripted opening with normal movement. Replace N with the room number from 1 to 10.
 
 ```powershell
 .\target\release\field.exe --bench --scene echo-guide-8 --frames 84 --shot out/bestiary.png --shot-scale 1
+.\target\release\field.exe --bench --scene echo-map2-Varek --frames 111 --shot out/crossing.png --shot-scale 2
 .\target\release\field.exe --bench --scene echo-details-SilverStorm --frames 45 --shot out/skills.png --shot-scale 1
-.\target\release\field.exe --bench --scene echo-run-Scorch --frames 10020 --shot out/scorch.png --shot-scale 1
+.\target\release\field.exe --bench --scene echo-route10-Varek --frames 348 --shot out/knell.png --shot-scale 1
+.\target\release\field.exe --bench --scene echo-route10-Varek --frames 384 --shot out/chain.png --shot-scale 1
+.\target\release\field.exe --bench --scene echo-run-Scorch --frames 10900 --shot out/scorch.png --shot-scale 1
 ```

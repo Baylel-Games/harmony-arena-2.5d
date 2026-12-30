@@ -1,8 +1,36 @@
 //! Production entry points and deterministic, non-interactive bench scenes.
-//! Only --bench/--script accepts the scene jump and the input demonstrator.
+//! Only --bench/--script runs the input demonstrator. The desktop
+//! shortcuts open a landing with normal controls.
 use super::*;
 
+// A single environmental one-shot. It is intentionally separate from Varek's
+// bell attack and Knell's A/B cues, and uses the same effects bus as combat.
+pub(super) fn temple_bell() -> &'static susuki::sound::Clip {
+    static BELL: std::sync::OnceLock<susuki::sound::Clip> = std::sync::OnceLock::new();
+    BELL.get_or_init(|| {
+        include_bytes!("../../../../../../assets/audio/grove-bell.pcm")
+            .chunks_exact(2)
+            .map(|pair| i16::from_le_bytes([pair[0], pair[1]]) as f32 / 32768.)
+            .collect::<Vec<_>>()
+            .into()
+    })
+}
+
 impl Run {
+    pub(super) fn take_bell(&mut self) -> Option<(f32, f32)> {
+        if !self.pending_bell
+            || self.pause
+            || self.tab
+            || self.state != Screen::Fight
+            || self.round_time < 0.26
+        {
+            return None;
+        }
+        self.pending_bell = false;
+        let depth = self.stage as f32 / road::KNELL as f32;
+        Some((0.092 + 0.244 * depth, 0.82 + 0.12 * depth))
+    }
+
     pub(super) fn prepare_demo(&mut self, scene: &mut Scene, assets: &Assets) {
         let bench = self.bench.clone();
         let Some(label) = bench.strip_prefix("echo-") else {
@@ -25,12 +53,36 @@ impl Run {
             }
             "menu" => {}
             "run" => self.begin(scene, assets),
+            s if s.starts_with("map") || s.starts_with("gate") || s.starts_with("route") => {
+                let t = s
+                    .trim_start_matches("map")
+                    .trim_start_matches("gate")
+                    .trim_start_matches("route");
+                self.stage = t
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=road::COUNT).contains(n))
+                    .map_or(road::STITCH, |n| n - 1);
+                self.start_room = Some(self.stage);
+                self.enter(scene, assets, self.hero().hp());
+                if mode.starts_with("map") || mode.starts_with("route") {
+                    self.overview = true;
+                } else {
+                    self.monsters.clear();
+                    self.wave = self.room().waves.len();
+                    self.kills = self.room().count() as u32;
+                    self.f.position = road::at(720., 245.);
+                    self.f.roster.a.p = self.f.position;
+                    self.transition(Screen::Clear);
+                }
+                self.center = self.road_focus();
+            }
             "offer" | "spring" | "win" | "lose" | "pause" | "details" => {
                 let mode = mode.to_owned();
-                self.begin(scene, assets);
+                self.stage = road::DANCER;
+                self.enter(scene, assets, self.hero().hp());
                 self.monsters.clear();
                 self.feedback.clear();
-                self.stage = 4;
                 self.kills = 26;
                 self.drops = 2;
                 self.collected = 2;
@@ -78,7 +130,12 @@ impl Run {
         if self.bench.starts_with("echo-details") {
             k.hero.tab_held = true;
         }
-        if !self.bench.starts_with("echo-run") {
+        if self.bench.starts_with("echo-route") {
+            if let Some(mv) = self.route_opening() {
+                k.mv = mv;
+                return k;
+            }
+        } else if !self.bench.starts_with("echo-run") {
             return k;
         }
         let p = self.f.position;
@@ -109,6 +166,10 @@ impl Run {
                 k.mv = towards(p, WELL);
                 k.hero.interact = dist(p, WELL) < 99.;
             }
+            Screen::Clear if road::has_gate(self.stage) => {
+                let map = road::get(self.stage).unwrap();
+                k.mv = towards(p, map.waypoint(p, road::GATE, RADIUS));
+            }
             Screen::Fight => {
                 if let Some((id, m)) = self
                     .monsters
@@ -123,6 +184,11 @@ impl Run {
                         matches!(self.hero(), Abaraku | Bekonto | StarBoy | Scorch | Elder);
                     let goal = if ranged { 225. } else { 58. };
                     let mut mov = if dist(p, to) > goal { d } else { O };
+                    if let Some(map) =
+                        road::get(self.stage).filter(|m| m.trace(p, to, RADIUS) != to)
+                    {
+                        mov = towards(p, map.waypoint(p, to, RADIUS));
+                    }
                     let mut jump = false;
                     for o in &self.monsters {
                         if let Some(c) = o.cast {
@@ -184,6 +250,66 @@ impl Run {
             _ => {}
         }
         k
+    }
+    // Repeatable inputs for the room captures and the live trigger tests.
+    // Only steer the opening. The run simulation handles every hit,
+    // pickup, cooldown and camera event just as it does for a player.
+    fn route_opening(&self) -> Option<V> {
+        use mechanics::*;
+        use road::*;
+        if self.state != Screen::Fight {
+            return None;
+        }
+        let p = self.f.position;
+        let t = self.round_time;
+        let next = match self.stage {
+            // A and B bracket the link. Walk away from the locked strip
+            // before the third bell, then let the ordinary combat pilot play.
+            KNELL if t < 9. && !self.monsters[0].broken => {
+                let boss = &self.monsters[0];
+                if boss.attacks == 0 {
+                    return Some(O);
+                }
+                let to = match boss.cast {
+                    Some(c) if c.act == Seal && c.age < 1.2 => add(boss.link, [0., -106.]),
+                    Some(c) if c.act == Seal => add(boss.link, [-163., -91.]),
+                    _ => add(boss.link, [0., 101.]),
+                };
+                if dist(p, to) < 5. {
+                    return Some(O);
+                }
+                to
+            }
+            MARSH if t < 1.65 && self.devices.tailwind == 0. => REEDS[0],
+            MARSH if t < 2.4 => at(484., 381.),
+            LOOM if t < 0.6 => return Some(O),
+            LOOM if p[0] < at(856., 620.)[0] && t < 3. && self.devices.rift_wait == 0. => {
+                at(875., 622.)
+            }
+            LOOM if t < 3.6 && self.devices.rift_wait == 0. => GATES[1],
+            CLOISTER if t < 2.1 && self.devices.seal_wait[0] == 0. => SEALS[0],
+            BASTION if t < 1.0 => at(729., 560.),
+            BASTION if t < 2.4 && !self.devices.plates[1].warning() => SPIKES[1],
+            BASTION if t < 2.55 => at(855., 408.),
+            WHISTLE if t < 0.92 => return Some(O),
+            WHISTLE if t < 3.1 && self.devices.tailwind == 0. => WINDS[0],
+            WHISTLE if t < 2.6 => at(424., 334.),
+            HOLLOW if t < 3.6 && self.devices.rift_wait == 0. => RIFTS[0],
+            WATCH if t < 1.6 && !self.devices.plates[1].warning() => GRATES[1],
+            WATCH if t < 1.66 => at(856., 457.),
+            DANCER if t < 2.7 && !self.devices.rung.iter().any(|&b| b) => {
+                if self.monsters[0]
+                    .cast
+                    .is_some_and(|c| c.act == Clap && c.progress() > 0.29)
+                {
+                    HOME
+                } else {
+                    return Some(O);
+                }
+            }
+            _ => return None,
+        };
+        Some(towards(p, next))
     }
     fn summary(&self) -> String {
         format!("{}  |  {:02}/10  {}  |  {:?}  |  {:0.1}/{:0.1} HP  |  {} defeated, {} drops, {} collected  |  {:0.2}s",
@@ -267,6 +393,9 @@ impl Play for Run {
             !matches!(self.state, Screen::Select | Screen::Gallery),
         );
         if !self.pause && !self.tab {
+            if let Some((gain, speed)) = self.take_bell() {
+                sound.play(temple_bell(), gain, 0., speed);
+            }
             if matches!(
                 self.state,
                 Screen::Fight | Screen::Clear | Screen::Down | Screen::Spring
@@ -294,7 +423,7 @@ impl Play for Run {
             Screen::Select => "CHOOSE YOUR HERO".into(),
             Screen::Gallery => format!("BESTIARY  /  {}", BESTIARY[self.choice].name()),
             Screen::Offer => "CHOOSE AN ECHO".into(),
-            Screen::Victory => "VICTORY  /  THE OLD ROAD".into(),
+            Screen::Victory => format!("VICTORY  /  {}", self.environment.name()),
             Screen::Defeat => "RUN OVER".into(),
             Screen::Spring | Screen::Blessing => "HEALING FOUNTAIN".into(),
             _ => format!(

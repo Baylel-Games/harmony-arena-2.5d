@@ -1,10 +1,26 @@
 AFOR RogueLike
-ECHO LEGION  /  ZONE I  /  THE OLD ROAD
+ECHO LEGION  /  ZONE I  /  THE WEEPING GROVE
 
 Open AFOR RogueLike.exe, click a portrait and press Enter to start.
 For a first run, try Scorch if you like to fight from a distance, or
 Varek if you prefer a whip. Open the Bestiary to see all eight enemies
 in motion and learn how to counter their attacks.
+
+TRY ANY ROOM
+  Open Play The Weeping Grove for Room 01, Play Crimson Stitch for Room 02
+  or Play The Final Ascent for Room 06. Play The Old Road opens Room 01.
+  Click any number or use keys 1 to 9. Press 0 to face Knell in Room 10.
+  The room stays safe while you look around. Press Enter or move with
+  WASD to play as Varek. Press Esc to choose any of the ten heroes.
+  During a fight, press Esc and choose Room Select to try another room.
+  Each fresh start gives you full health, zero kills and no Echoes.
+  Open AFOR RogueLike.exe to start a full run in Room 1.
+
+ORIGINAL THEMES
+  Open Explore Original Themes to visit the ten earlier environments.
+  Use the same room keys to explore and fight in each one. The original
+  look stays active when you switch heroes or restart. Open the main
+  executable to return to The Weeping Grove.
 
 CHOOSE YOUR HERO
   1  Kumbaba      2  Scorch         3  Abar'aku       4  Colossus
@@ -20,32 +36,86 @@ CONTROLS
   1, 2, 3              Choose an Echo between rooms
   1, 2, 3 in combat    Switch Bekonto's bolts to Venom, Frost or Blast
   G                    Drink at the healing fountain
+  F                    Switch between the full map and follow view in any room
   Hold Tab             Pause time and inspect skills and Echoes
   Esc                  Pause, restart or return to hero selection
   M                    Toggle sound
 
-THE OLD ROAD
+THE WEEPING GROVE
+  Follow the mountain path from the maple gardens to the High Belfry.
+  The temple bell grows louder at the start of each fight.
   Clear ten rooms in one run. Step out of marked attacks before they land.
   A green globe drops every ten kills and restores 10% of your maximum HP.
   Move close to collect it. When you clear a room, you automatically
   collect any remaining globes. The globe counter carries over.
 
-  In Room 5, dodge across the Bell Dancer's marked strip. Watch for a
-  second strike at half health. After the fight, approach the fountain
-  in the center of the arena and press G to restore all your HP.
+  In Rooms 1 to 4 and 6 to 9, defeat every enemy and walk into the
+  glowing north gate to choose an Echo. Combat continues in map view.
 
-  In Rooms 6-9, watch for gold crowns. These enemies have a follow-up
-  attack. Lure a charging ram into a thread or another enemy.
+  01  THE FIRST WHISTLE  /  Maple Approach
+  Walk over a mint wind trail to run 60% faster for 2.2 seconds.
+  Sidestep the ram, then close in on Splitbeak. Each trail recharges
+  in four seconds. The ring shows when you can use it again.
 
-  In Room 10, place Knell's first seal on one side of the gold link.
-  Run to the other side for the second seal, then dodge out of the strip.
-  Breaking the chain staggers Knell for 2.2 seconds. Deal 35% more
-  damage during that opening.
+  02  CRIMSON STITCH  /  Amber Crossing
+  The Threadweaver stretches a red thread across the main bridge.
+  Sidestep the ram so it hits the thread or a pillar. Take the west
+  stone path or east wooden bridge to flank the enemies.
 
-  After each room, pick one of three Echoes. Your health carries over.
-  Your skills are ready at the start of each room. Death, restarting,
-  switching heroes or quitting ends the run and resets your Echoes.
-  There are no mid-run saves.
+  03  HOLLOW CENTER  /  The Wishing Well
+  Step into a violet gate to cross the pit. Step off the receiver
+  before returning. Both gates recharge together in three seconds.
+  You can always run around the north and south sides of the pit.
+
+  04  STONE WATCH  /  Wardens' Walk
+  A footstep triggers a spike plate. Lure enemies onto it, then jump
+  or run clear before the red line closes. The spikes damage and stun
+  enemies. They can hurt you too. Watch for the gold reset line.
+
+  05  BELL DANCER  /  Autumn Court
+  Line up the marked strip with a gold bell, then dodge the strike.
+  Each bell can strike back once for 30 damage. Line up two at once
+  for a double hit. At half HP the dancer adds a second strike at a
+  right angle. After the fight, approach the fountain in the center
+  and press G to restore all your HP.
+
+THE UPPER TEMPLE
+  Watch the gold crowns. Elite enemies can follow up their first attack.
+
+  06  VIOLET SHADOW  /  Lantern Pools
+  Cut across the bamboo bridges or follow the winding banks. The mint
+  trails give you 2.2 seconds of speed. Bait a dive onto a Lamplighter
+  to interrupt its revival, then move out of the violet shadow.
+
+  07  BROKEN THREAD  /  The Bound Garden
+  Step through either cyan gate. The dotted path cuts every red thread
+  it crosses, even while the Threadweaver is still spinning it. Step
+  off the far gate before using the pair again after three seconds.
+
+  08  UNDYING FLAME  /  Hall of Offerings
+  Step on a blue seal to stun nearby enemies for 1.65 seconds and deal
+  16 damage. Catch a Lamplighter in the burst to interrupt both tethers.
+  Each seal needs nine seconds to recharge.
+
+  09  THE LAST GUARD  /  The Chain Stair
+  Use the bends to lure rams toward the grates. A red grate fires after
+  0.92 seconds. Jump the spikes or step aside. An elite ram that misses
+  can charge back along the same path.
+
+  10  THE THIRD BELL  /  The High Belfry
+  Dodge Knell's palm and jump the shockwave. Stand on one side of the
+  gold link for A and cross the link before B locks 1.2 seconds later.
+  When the line turns into a fixed strip, dodge out. A successful cut
+  silences the marked ring, staggers Knell and any active moths for
+  2.2 seconds and lets you deal 35% more damage to Knell.
+  At half HP the other link opens, two moths join the fight and the
+  outer ring wakes up. A missed cut now sends a shockwave from B.
+  Clear the remaining enemies to finish the run.
+
+  After each of the first nine rooms, pick one of three Echoes. Your
+  health carries over. Your skills are ready at the start of each room.
+  Death, restarting, switching heroes or quitting ends the run and
+  resets your Echoes. There are no mid-run saves.
 
 This game runs offline. Keep the AFOR RogueLike.susuki folder next to
 the executable for faster startup.

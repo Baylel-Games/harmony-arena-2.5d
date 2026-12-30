@@ -3,6 +3,10 @@
 // 0..7 stride, 8..15 anticipation, 16..23 attack and return, 24..27 idle.
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {sculpt,swatch} from './volume.mjs'
+import {causeway} from './echo-causeway.mjs'
+import {oldRoad} from './echo-road.mjs'
+import {chapter} from './echo-chapter.mjs'
+import {grove} from './echo-grove.mjs'
 const out='assets/echo/'
 mkdirSync(out+'sheets',{recursive:true})
 const {PI,sin,cos,max,min,sqrt,abs,floor}=Math, tau=2*PI
@@ -369,6 +373,10 @@ clip('heart',34,34,25,(v,{t})=>{
   v.ball(-1,4,z+4,5,4,4,shine)
   v.chain(Array.from({length:25},(_,i)=>[13*cos(i*PI/12),13*sin(i*PI/12),z+sin(i*PI/12+t)*6,1.3]),brass)
 },8)
+causeway(clip)
+oldRoad(clip)
+chapter(clip)
+grove(clip)
 const pack={refs:[{turn:35,t:1.3},{turn:200,t:2.7},{turn:0,t:0}],background:[26,31,39],objects}
 writeFileSync(out+'objects.json',JSON.stringify(pack,null,1)+'\n')
 console.log(objects.length+' Echo volumes, '+objects.reduce((n,x)=>n+x.paints[0].frames.length,0)+' poses')

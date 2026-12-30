@@ -3,6 +3,10 @@ use super::*;
 use crate::tests::{art, start};
 use susuki::ui::UiInput;
 
+mod grove;
+mod night_road;
+mod old_road;
+
 fn game() -> (Run, Scene) {
     let (mut scene, f) = start();
     let args = app::parse_with(DIRS, std::iter::empty(), HELP).unwrap();
@@ -46,6 +50,7 @@ fn english_copy_fits_the_picker_skill_columns_cards_and_bestiary() {
             fits(hint, 1., 300.);
         }
     }
+    fits("ROOMS  1-9  /  0 FOR 10", 1.5, 216.);
     for room in ROOMS {
         fits(room.title, 1., 116.);
         fits(room.hint, 1., 708.);
@@ -95,7 +100,7 @@ fn run_screens_draw_english_prompts_with_the_default_font() {
     g.transition(Screen::Gallery);
     expect(
         &mut g,
-        &["THE OLD ROAD", "BELL DANCER", "KNELL", "FINAL BOSS"],
+        &["THE WEEPING GROVE", "BELL DANCER", "KNELL", "FINAL BOSS"],
     );
     g.begin(&mut s, art());
     expect(&mut g, &["THE FIRST WHISTLE", "KILLS", "GLOBE", "WAVE"]);
@@ -121,6 +126,12 @@ fn run_screens_draw_english_prompts_with_the_default_font() {
         &mut g,
         &["THE BELL FALLS SILENT", "You cleared all ten rooms."],
     );
+    g.start_room = Some(road::MARSH);
+    expect(&mut g, &["You cleared rooms 06 to 10 and defeated Knell."]);
+    g.start_room = Some(road::KNELL);
+    expect(&mut g, &["You defeated Knell in the High Belfry."]);
+    g.environment = Environment::Archive;
+    expect(&mut g, &["You defeated Knell in the Cathedral of Chains."]);
 }
 
 #[test]
@@ -289,6 +300,12 @@ fn ten_rooms_drink_and_run_reset() {
         assert_eq!(g.drops, total / 10);
         tick_n(&mut g, &mut s, 192);
         assert_eq!(g.collected, g.drops);
+        if road::has_gate(stage) {
+            assert_eq!(g.state, Screen::Clear);
+            g.f.position = road::GATE;
+            g.f.roster.a.p = g.f.position;
+            tick_n(&mut g, &mut s, 1);
+        }
         if stage == 4 {
             assert_eq!(g.state, Screen::Spring);
             g.f.roster.a.hp = 12.;
@@ -330,6 +347,262 @@ fn ten_rooms_drink_and_run_reset() {
     g.act(Action::Menu, &mut s, art());
     assert_eq!(g.state, Screen::Select);
 }
+#[test]
+fn causeway_has_three_clear_crossings_and_solid_banks() {
+    use road::*;
+    let map = road::get(STITCH).unwrap();
+    // The full ram body fits on all three bridges, even along both
+    // edges of the main span. Walking sideways must stop at water.
+    let r = Ram.radius() + 2.;
+    for (x, n, s) in [
+        (204., 260., 548.),
+        (578., 330., 550.),
+        (720., 196., 636.),
+        (863., 307., 520.),
+        (1225., 279., 550.),
+    ] {
+        let a = at(x, n);
+        let b = at(x, s);
+        assert!(map.free(a, r), "bridge entrance {x}, {n}");
+        assert_eq!(map.trace(a, b, r), b, "{x}");
+        assert_eq!(map.trace(b, a, r), a, "{x}");
+    }
+    let w = map.world();
+    for (x, y) in [(420., 417.), (1010., 389.)] {
+        let deep = at(x, y);
+        assert!(!map.land(deep));
+        assert!(w.depth(deep, RADIUS, HEIGHT) > 0.);
+        assert_eq!(w.depth(deep, RADIUS, [2., 48.]), 0.);
+        let bank = map.slide(HOME, deep, RADIUS);
+        assert!(map.free(bank, RADIUS - 0.1));
+        assert!(dist(bank, deep) > 100.);
+    }
+    for &(p, rad, _) in map.posts {
+        assert!(w.depth(p, 1., [2., 48.]) >= rad);
+    }
+    for pos in [GATE, map.entry, TRAP[0], TRAP[1]] {
+        assert!(map.free(pos, RADIUS));
+        assert!(dist(at(plan(pos)[0], plan(pos)[1]), pos) < 0.001);
+    }
+    for player in [map.entry, at(1218., 385.), at(428., 223.), at(580., 602.)] {
+        let mut group = Vec::new();
+        for (i, &kind) in ROOMS[STITCH].waves[1].iter().enumerate() {
+            let p = map.spawn(1, i, player, &group);
+            assert!(map.free(p, r) && dist(p, player) > 245.);
+            assert!(group.iter().all(|m| dist(m.p, p) > 163.));
+            group.push(Actor::new(kind, p, kind.hp(), false, 0.));
+        }
+    }
+}
+
+#[test]
+fn causeway_routes_carry_enemies_around_both_pools_and_back_to_the_gate() {
+    use road::*;
+    let map = road::get(STITCH).unwrap();
+    for (from, to) in [
+        (at(420., 227.), at(428., 558.)),
+        (at(991., 226.), at(997., 567.)),
+        (at(183., 408.), at(1247., 409.)),
+        (at(1210., 394.), at(195., 396.)),
+        (at(1235., 546.), GATE),
+        (at(191., 535.), GATE),
+        (at(383., 604.), GATE),
+        (at(182., 227.), map.entry),
+        (at(1209., 382.), map.entry),
+    ] {
+        for r in [RADIUS, Ram.radius() + 2.] {
+            let mut p = from;
+            for _ in 0..180 {
+                if dist(p, to) < 46. {
+                    break;
+                }
+                let target = map.waypoint(p, to, r);
+                p = map.slide(p, limited(p, target, 15.), r);
+                assert!(map.free(p, r - 0.1), "collision at {:?}", plan(p));
+            }
+            assert!(
+                dist(p, to) < 46.,
+                "{:?} to {:?} stuck at {:?} r={r}",
+                plan(from),
+                plan(to),
+                plan(p)
+            );
+        }
+    }
+}
+
+#[test]
+fn all_heroes_can_walk_the_outer_bridges_and_leave_without_a_teleport() {
+    use road::*;
+    let map = road::get(STITCH).unwrap();
+    let (mut g, mut scene) = game();
+    g.stage = STITCH;
+    for (i, h) in ROSTER.iter().enumerate() {
+        g.roster_idx = i;
+        // Walk from the landing to each outside crossing, beyond the
+        // bounds of the old arena, and then north with normal movement.
+        for (x, y) in [(206., 611.), (1225., 575.), (720., 540.)] {
+            g.enter(&mut scene, art(), h.hp());
+            g.monsters.clear();
+            g.transition(Screen::Clear);
+            for dest in [at(744., y), at(x, y), at(x, 232.), at(720., 232.), GATE] {
+                for _ in 0..400 {
+                    if dist(g.f.position, dest) < 4. || g.state == Screen::Offer {
+                        break;
+                    }
+                    let k = Keys {
+                        mv: towards(g.f.position, dest),
+                        ..Default::default()
+                    };
+                    step(&mut g, &mut scene, k);
+                    assert!(
+                        map.free(g.f.position, RADIUS - 0.1),
+                        "{} off map {:?}",
+                        h.name(),
+                        plan(g.f.position)
+                    );
+                }
+                if dest == GATE {
+                    assert_eq!(g.state, Screen::Offer, "{} on bridge {x}", h.name());
+                } else {
+                    assert!(
+                        dist(g.f.position, dest) < 4.,
+                        "{} stuck at {:?} on the way to {:?}",
+                        h.name(),
+                        plan(g.f.position),
+                        plan(dest)
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn playable_crimson_stitch_launch_and_real_map_controls_do_not_leak_into_the_run() {
+    use road::*;
+    let map = road::get(STITCH).unwrap();
+    let (mut s, f) = start();
+    let args = app::parse_with(
+        DIRS,
+        ["--scene", map.scene].into_iter().map(str::to_string),
+        HELP,
+    )
+    .unwrap();
+    let mut g = Run::new(&args, art(), &mut s, f).unwrap();
+    assert!(!g.scripted);
+    assert_eq!(g.hero(), Varek);
+    assert_eq!(g.state, Screen::Landing);
+    assert_eq!(g.f.position, map.entry);
+    let mut ui = Ui::default();
+    ui.clear([960., 540.]);
+    tick_n(&mut g, &mut s, 12 * 120);
+    assert!(g.monsters.is_empty() && g.overview && g.elapsed == 0.);
+    g.ui(
+        &mut ui,
+        &UiInput {
+            accept: true,
+            ..Default::default()
+        },
+    );
+    step(&mut g, &mut s, Keys::default());
+    assert_eq!(
+        (g.stage, g.state, g.kills, g.wave),
+        (STITCH, Screen::Fight, 0, 1)
+    );
+    assert_eq!(g.f.position, map.entry);
+    assert_eq!(g.monsters.len(), 3);
+    assert!(g
+        .monsters
+        .iter()
+        .all(|m| map.free(m.p, m.kind.radius() + 2.)));
+    for _ in 0..36 {
+        step(&mut g, &mut s, Keys::default());
+    }
+    let follow = g.zoom;
+    let toggle = UiInput {
+        toggle_follow: true,
+        ..Default::default()
+    };
+    for expected in [true, false, true] {
+        ui.clear([960., 540.]);
+        g.ui(&mut ui, &toggle);
+        step(&mut g, &mut s, Keys::default());
+        assert_eq!(g.overview, expected);
+        assert_eq!(g.center == HOME, expected);
+        assert_eq!(g.zoom < follow, expected);
+    }
+    g.act(Action::Menu, &mut s, art());
+    assert!(!g.overview);
+    g.roster_idx = 1;
+    g.act(Action::Begin, &mut s, art());
+    assert_eq!((g.hero(), g.stage), (Scorch, STITCH));
+    assert_ne!(g.center, HOME);
+    g.offer();
+    g.act(Action::Take(0), &mut s, art());
+    assert_eq!(g.stage, 2);
+    assert_eq!(g.f.world.depth(at(420., 417.), RADIUS, HEIGHT), 0.);
+    ui.clear([960., 540.]);
+    g.ui(&mut ui, &toggle);
+    assert!(g.overview);
+    for stage in MARSH..=KNELL {
+        g.stage = stage;
+        g.enter(&mut s, art(), g.hero().hp());
+        assert!(!g.overview);
+        ui.clear([960., 540.]);
+        g.ui(&mut ui, &toggle);
+        assert!(g.overview);
+    }
+}
+
+#[test]
+fn causeway_opening_and_column_stop_the_charge_at_its_warning_tip() {
+    use road::*;
+    let map = road::get(STITCH).unwrap();
+    let (mut g, mut s) = game();
+    g.stage = STITCH;
+    g.enter(&mut s, art(), g.hero().hp());
+    let mut strand = false;
+    for _ in 0..(4. / STEP) as usize {
+        tick_n(&mut g, &mut s, 1);
+        if g.danger
+            .iter()
+            .any(|d| matches!(d.what,Hazard::Thread{a,b,..} if [a,b]==TRAP))
+        {
+            strand = true;
+        }
+        if g.monsters[1].stagger > 1. {
+            break;
+        }
+    }
+    assert!(strand && g.danger.is_empty());
+    assert!(g.monsters[1].stagger > 1.);
+    assert_eq!(g.f.roster.a.hp, g.max_hp());
+    g.reset_world();
+    let start = at(720., 299.);
+    let end = at(382., 299.);
+    g.f.position = end;
+    g.f.roster.a.p = end;
+    let id = fake(&mut g, Ram, start);
+    g.bind_targets();
+    g.advance_actors();
+    let warning = g.monsters[id]
+        .cast
+        .expect("ram should aim across the pillar");
+    let r = Ram.radius() + 2.;
+    assert!(map.column(warning.to, r));
+    assert!(dist(warning.to, end) > 100.);
+    for _ in 0..(2. / STEP) as usize {
+        g.advance_actors();
+        if g.monsters[id].stagger > 0. {
+            break;
+        }
+    }
+    let m = &g.monsters[id];
+    assert!(dist(m.p, warning.to) < 0.1 && m.stagger > 1.);
+    assert_eq!(g.f.roster.a.hp, g.max_hp());
+}
+
 #[test]
 fn floor_and_contact_geometries_agree() {
     let (a, b) = (add(HOME, [-80., -52.]), add(HOME, [80., 52.]));
@@ -567,12 +840,29 @@ fn roster_soak() {
                     .all(|obj| obj.scale.is_finite() && obj.pos[0].is_finite()));
                 assert!(g.monsters.len() <= SLOTS);
                 assert!(g.monsters.iter().all(|m| m.p[0].is_finite() && m.hp >= 0.));
-                assert!(
-                    g.f.position == safe(g.f.position, -10.),
-                    "{} {:?}",
-                    hero.name(),
-                    g.f.position
-                );
+                if let Some(map) = road::get(g.stage) {
+                    assert!(
+                        map.free(g.f.position, RADIUS - 0.1),
+                        "{} off map at {:?}",
+                        hero.name(),
+                        g.f.position
+                    );
+                    for m in g.monsters.iter().filter(|m| m.alive()) {
+                        assert!(
+                            map.free(m.p, m.kind.radius() - 0.1),
+                            "{} at {:?}",
+                            m.kind.name(),
+                            m.p
+                        );
+                    }
+                } else {
+                    assert!(
+                        g.f.position == safe(g.f.position, -10.),
+                        "{} {:?}",
+                        hero.name(),
+                        g.f.position
+                    );
+                }
             }
             if matches!(g.state, Screen::Victory | Screen::Defeat) {
                 break;

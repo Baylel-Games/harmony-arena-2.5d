@@ -75,6 +75,38 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'docs\PLAY.txt') -Destination $dist
     $smoke = Start-Process -FilePath $exe -WorkingDirectory $dist -WindowStyle Hidden -ArgumentList '--hidden --frames 60' -Wait -PassThru -RedirectStandardOutput (Join-Path $work 'release-smoke.log') -RedirectStandardError (Join-Path $work 'release-smoke.err')
     if ($smoke.ExitCode -ne 0) { throw 'Window startup failed. See out/release-smoke.err.' }
+
+    # Recreate the local shortcuts in place so each uses the matching
+    # executable and prepared volumes. The existing Room 02 entry stays valid.
+    $shell = New-Object -ComObject WScript.Shell
+    $launchers = @(
+        @{ Name='Play The Weeping Grove'; Scene='echo-first-whistle'; Log='release-grove'
+           Description='Enter The Weeping Grove. Select any of the ten rooms and press Enter to play.' }
+        @{ Name='Explore Original Themes'; Scene='echo-archive'; Log='release-archive'
+           Description='Explore the ten original environments. Press 1 to 9 or 0 to change rooms.' }
+        @{ Name='Play The Old Road'; Scene='echo-first-whistle'; Log='release-road'
+           Description='Start at Room 01 of The Weeping Grove. Choose a room with 1 to 9 or 0, then press Enter.' }
+        @{ Name='Play The Final Ascent'; Scene='echo-violet-shadow'; Log='release-ascent'
+           Description='Start at the Lantern Pools in Room 06. Press 0 to preview Knell or Esc to choose a hero.' }
+        @{ Name='Play Crimson Stitch'; Scene='echo-crimson-stitch'; Log='release-room'
+           Description='Enter Room 02 with Varek. Press F for the full map.' }
+    )
+    foreach ($entry in $launchers) {
+        $roomPath = Join-Path $dist ($entry.Name + '.lnk')
+        $room = $shell.CreateShortcut($roomPath)
+        $room.TargetPath = $exe
+        $room.WorkingDirectory = $dist
+        $room.Arguments = '--scene ' + $entry.Scene
+        $room.IconLocation = "$exe,0"
+        $room.Description = $entry.Description
+        $room.Save()
+        $room = $shell.CreateShortcut($roomPath)
+        $stdout = Join-Path $work ($entry.Log + '.log')
+        $stderr = Join-Path $work ($entry.Log + '.err')
+        $launch = Start-Process -FilePath $room.TargetPath -WorkingDirectory $room.WorkingDirectory -WindowStyle Hidden -ArgumentList ($room.Arguments + ' --hidden --mute --frames 90') -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+        if ($launch.ExitCode -ne 0) { throw "Startup failed for $roomPath. See $stderr." }
+        Write-Output $roomPath
+    }
     Write-Output "Ready: $exe"
 } finally {
     Pop-Location

@@ -1,5 +1,9 @@
 //! Stacked pixel art, contact shadows, equipment and short-lived effects.
 use super::*;
+mod chapter;
+mod crossing;
+mod grove;
+mod lands;
 
 pub(super) fn showcase(i: usize) -> V {
     add(
@@ -174,6 +178,13 @@ impl ViewArt<'_> {
             }
             return;
         }
+        if let Some(map) = road::get(self.game.stage) {
+            self.road_environment(map);
+            if self.game.fountain() {
+                self.spring();
+            }
+            return;
+        }
         let rear = add(HOME, [0., -EDGE - 19.]);
         self.prop("tg-old-gate", rear, 0., 1.24, 0., 1.);
         for s in [-1., 1.] {
@@ -197,32 +208,88 @@ impl ViewArt<'_> {
                 1.,
             );
         }
-        if self.game.fountain() {
-            let h = 54. + (self.clock * 3.2).sin() * 4.;
-            self.prop("tg-spring-tide", WELL, 0., 1.19, 0., 1.);
-            self.prop("tg-spring-water", WELL, 20., 1.19, 0., 1.);
-            let mut cross = self.volume("tg-spring-cross", WELL, h, 1.12, -self.game.f.angle, 0);
-            cross.tint = AQUA;
-            self.put(cross);
-            self.rim(WELL, 1.3, 59., AQUA, 0.85);
-            self.star(WELL, h + 12., 24., AQUA, 0.43);
-            self.lamp(WELL, 28., 144., AQUA, 1.3);
-            self.motes(WELL, 59., 80., 18, AQUA);
-            if self.game.state == Screen::Blessing {
-                let p = self.game.f.position;
-                let u = sat(self.game.time / 0.82);
-                for i in 0..14 {
-                    let v = sat(1.59 * u - (i as f32) * 0.041);
-                    let a = tau_step(i, 14) + 2.5 * v;
-                    let loc = offset(mix(WELL, p, v), polar(a), 29. - 11. * v);
-                    self.spark(loc, 29. + 57. * (PI * v).sin(), 3.4, AQUA, 0.88);
-                    if i % 4 == 0 {
-                        self.star(loc, 29. + 57. * (PI * v).sin(), 9., WHITE, 0.77);
-                    }
+    }
+    fn spring(&mut self) {
+        let h = 54. + (self.clock * 3.2).sin() * 4.;
+        self.prop("tg-spring-tide", WELL, 0., 1.19, 0., 1.);
+        self.prop("tg-spring-water", WELL, 20., 1.19, 0., 1.);
+        let mut cross = self.volume("tg-spring-cross", WELL, h, 1.12, -self.game.f.angle, 0);
+        cross.tint = AQUA;
+        self.put(cross);
+        self.rim(WELL, 1.3, 59., AQUA, 0.85);
+        self.star(WELL, h + 12., 24., AQUA, 0.43);
+        self.lamp(WELL, 28., 144., AQUA, 1.3);
+        self.motes(WELL, 59., 80., 18, AQUA);
+        if self.game.state == Screen::Blessing {
+            let p = self.game.f.position;
+            let u = sat(self.game.time / 0.82);
+            for i in 0..14 {
+                let v = sat(1.59 * u - (i as f32) * 0.041);
+                let a = tau_step(i, 14) + 2.5 * v;
+                let loc = offset(mix(WELL, p, v), polar(a), 29. - 11. * v);
+                self.spark(loc, 29. + 57. * (PI * v).sin(), 3.4, AQUA, 0.88);
+                if i % 4 == 0 {
+                    self.star(loc, 29. + 57. * (PI * v).sin(), 9., WHITE, 0.77);
                 }
-                self.rim(p, 2. + 74. * u, 35., AQUA, 1. - u);
-                self.motes(p, 31., 89., 14, AQUA);
             }
+            self.rim(p, 2. + 74. * u, 35., AQUA, 1. - u);
+            self.motes(p, 31., 89., 14, AQUA);
+        }
+    }
+    // Test the projected torso, not just ground distance. A leap above
+    // Knell or a swing in front of it should leave the silhouette solid.
+    fn blocking_hero(&self, p: V, z: f32, half: f32, top: f32) -> f32 {
+        if self.game.state != Screen::Fight {
+            return 1.;
+        }
+        let delta = sub(p, self.game.f.position);
+        let forward = polar(-self.game.f.angle);
+        let depth = dot(delta, forward);
+        let across = dot(delta, side(forward)).abs();
+        let torso = self.game.f.roster.height() + 44. - z + depth * TILT.to_radians().tan();
+        let room = 1. - smooth((across - half * 0.78) / (half * 0.22 + 18.));
+        let within = smooth((torso + 15.) / 32.) * (1. - smooth((torso - top + 24.) / 46.));
+        let front = smooth((depth + half * 0.43) / (half * 0.54));
+        1. - 0.77 * within * room * front
+    }
+    fn wrist_chain(
+        &mut self,
+        from: Point,
+        to: Point,
+        size: f32,
+        gold: bool,
+        alpha: f32,
+        flight: Option<f32>,
+    ) {
+        let span = dist(xy(from), xy(to)).hypot(from[2] - to[2]);
+        let links = (span / (16. * size).max(5.)).ceil().clamp(3., 28.) as usize;
+        for j in 0..links {
+            let u = (j as f32 + 0.5) / links as f32;
+            let p = mix3(from, to, u);
+            let h = p[2] - size * 23. * (u * PI).sin();
+            let mut o = self.volume(
+                "echo-link",
+                xy(p),
+                h,
+                size * 1.06,
+                facing(sub(xy(to), xy(from))),
+                0,
+            );
+            o.roll = if j % 2 == 0 { 0.12 } else { 1.35 };
+            o.pitch = (from[2] - to[2]).atan2(dist(xy(from), xy(to))) + 0.52 * (u * PI).cos();
+            o.tint = if gold {
+                [255, 226, 145]
+            } else {
+                [137, 145, 164]
+            };
+            if let Some(time) = flight {
+                Self::scatter(&mut o, j, u, time);
+            }
+            // A chain that crosses the hero's face can obscure the
+            // player even when the bell itself is clear. Only dim the
+            // individual links that pass between player and camera.
+            o.opacity = alpha * self.blocking_hero(o.pos, o.alt - 36., 18. * size, 60.);
+            self.put(o);
         }
     }
     fn hands(&mut self, m: &Actor, frame: usize, base: f32, sz: f32, alpha: f32) {
@@ -249,35 +316,12 @@ impl ViewArt<'_> {
             let start = add(m.p, [sign * 42. * size, 6. * size]);
             let from = pt(start, base + 92. * size);
             let to = pt(at, high + 27. * size);
-            let span = dist(start, at).hypot(from[2] - to[2]);
-            let links = (span / (16. * size).max(5.)).ceil().clamp(3., 28.) as usize;
             if !m.broken || (sign > 0.) != m.phase2 {
-                for j in 0..links {
-                    let u = (j as f32 + 0.5) / links as f32;
-                    let p = mix3(from, to, u);
-                    let h = p[2] - size * 23. * (u * PI).sin();
-                    let mut o = self.volume(
-                        "echo-link",
-                        xy(p),
-                        h,
-                        size * 1.06,
-                        facing(sub(at, start)),
-                        0,
-                    );
-                    o.roll = if j % 2 == 0 { 0.12 } else { 1.35 };
-                    o.pitch = (from[2] - to[2]).atan2(dist(start, at)) + 0.52 * (u * PI).cos();
-                    o.tint = if gold {
-                        [255, 226, 145]
-                    } else {
-                        [137, 145, 164]
-                    };
-                    o.opacity = alpha;
-                    self.put(o);
-                }
+                self.wrist_chain(from, to, size, gold, alpha, None);
             }
             let mut hand = self.volume("echo-palm", at, high, 1.44 * size, -sign * 0.29, frame);
             hand.pitch = tilt;
-            hand.opacity = alpha;
+            hand.opacity = alpha * self.blocking_hero(at, high, 38. * size, 63. * size);
             hand.flash = m.hit * 2.1;
             self.put(hand);
             if gold && m.targetable() {
@@ -318,8 +362,13 @@ impl ViewArt<'_> {
             0.
         };
         let z = feet + floating + m.lift() + 37. * (1. - emerge);
-        let mut model = self.volume(&format!("echo-{}", k.id()), m.p, z, sz, m.yaw, frame);
-        model.opacity = alpha;
+        let body = m.body();
+        let mut model = self.volume(&format!("echo-{}", k.id()), body, z, sz, m.yaw, frame);
+        model.opacity = if k == Bell {
+            alpha * self.blocking_hero(body, z, 54., k.height())
+        } else {
+            alpha
+        };
         model.flash = if corpse > 0. {
             (1. - corpse) * 0.81
         } else {
@@ -334,17 +383,17 @@ impl ViewArt<'_> {
                 model.tint = [168, 209, 255];
             }
             if t.burn.signature() != 0 {
-                self.motes(m.p, k.radius(), k.height() * 0.82, 7, ORANGE);
+                self.motes(body, k.radius(), k.height() * 0.82, 7, ORANGE);
             }
             if t.net > 0. {
-                self.rim(m.p, z + 4., k.radius() + 4., ICE, 0.89);
+                self.rim(body, z + 4., k.radius() + 4., ICE, 0.89);
             }
         }
         if m.stagger > 0. {
             model.pitch = 0.28;
             model.roll = 0.11 * (time * 14.).sin();
             for j in 0..3 {
-                let pos = offset(m.p, polar(time * 5. + tau_step(j, 3)), k.radius() * 0.72);
+                let pos = offset(body, polar(time * 5. + tau_step(j, 3)), k.radius() * 0.72);
                 self.star(pos, z + k.height() * 0.88, 6., SUN, 0.98);
             }
         }
@@ -359,21 +408,21 @@ impl ViewArt<'_> {
         if k == Bell {
             self.hands(m, frame, z, sz, alpha);
         }
-        let mut shadow = self.volume("tg-contact", m.p, 0.2, sz * (k.radius() / 20.), 0., 0);
+        let mut shadow = self.volume("tg-contact", body, 0.2, sz * (k.radius() / 20.), 0., 0);
         shadow.opacity = 0.6 * alpha;
         shadow.tint = [95, 85, 87];
         self.put(shadow);
         self.put(model);
         if m.elite && m.alive() {
-            self.rim(m.p, 1.1, k.radius() + 9., SUN, 0.62);
-            self.motes(m.p, k.radius() + 6., k.height(), 4, ORANGE);
+            self.rim(body, 1.1, k.radius() + 9., SUN, 0.62);
+            self.motes(body, k.radius() + 6., k.height(), 4, ORANGE);
         }
         if m.spawn > 0. {
-            self.motes(m.p, k.radius() + 11., k.height(), 7, c);
+            self.motes(body, k.radius() + 11., k.height(), 7, c);
         }
         if let Some(cast) = m.cast {
             let u = cast.progress();
-            let at = offset(m.p, polar(m.yaw), k.radius());
+            let at = offset(body, polar(m.yaw), k.radius());
             self.star(at, z + k.height() * 0.49, 5. + 10. * u, c, 0.36 + 0.48 * u);
             match cast.act {
                 Seal => {
@@ -388,9 +437,9 @@ impl ViewArt<'_> {
                     for &j in m.reviving.iter().flatten() {
                         let at = self.game.monsters[j].p;
                         self.rim(at, 2., 23., SUN, 0.85);
-                        self.beam(pt(m.p, 44.), pt(at, 7.), 1.8, ORANGE, 0.78);
+                        self.beam(pt(body, 44.), pt(at, 7.), 1.8, ORANGE, 0.78);
                         let v = (cast.age / 0.8).fract();
-                        let p = mix(m.p, at, v);
+                        let p = mix(body, at, v);
                         let h = 44. - v * 37. + (PI * v).sin() * 49.;
                         self.star(p, h, 16., SUN, 0.96);
                         self.spark(p, h, 5., WHITE, 1.);
@@ -470,41 +519,74 @@ impl ViewArt<'_> {
         }
         for e in &self.game.fx {
             let t = sat(e.time / e.life);
-            if e.beam {
-                self.beam(
-                    pt(e.p, 12.),
-                    pt(e.other, 12.),
-                    e.size * (1. - 0.75 * t),
-                    e.col,
-                    1. - t,
-                );
-                self.beam(
-                    pt(e.p, 13.),
-                    pt(e.other, 13.),
-                    e.size * 0.43,
-                    WHITE,
-                    (1. - t) * 0.88,
-                );
-            } else {
-                let s = 0.28 + 0.73 * t.sqrt();
-                self.rim(e.p, 3., e.size * s, e.col, 1. - t);
-                self.star(e.p, 21., e.size * 0.46 * (1. - t), e.col, 0.93 * (1. - t));
-                for j in 0..6 {
-                    let a = tau_step(j, 6) + e.p[0] * 0.03;
-                    let p = offset(e.p, polar(a), s * e.size * 0.71);
-                    let height = 8.
-                        + (1. - t) * 19.
-                        + (t * PI).sin() * e.size * (0.26 + 0.26 * (a * 2.6).sin());
-                    self.spark(p, height, (1. - t) * 4.6, e.col, 1. - t);
+            match e.shape {
+                FlashShape::BrokenChain { bell, right } => self.shatter(e, t, bell, right),
+                FlashShape::Toll => self.toll(e, t),
+                FlashShape::Beam(other) => {
+                    self.beam(
+                        pt(e.p, 12.),
+                        pt(other, 12.),
+                        e.size * (1. - 0.75 * t),
+                        e.col,
+                        1. - t,
+                    );
+                    self.beam(
+                        pt(e.p, 13.),
+                        pt(other, 13.),
+                        e.size * 0.43,
+                        WHITE,
+                        (1. - t) * 0.88,
+                    );
                 }
-                if e.size > 60. {
-                    self.lamp(e.p, 23., e.size * 1.61, e.col, 1. - t);
+                FlashShape::Burst => {
+                    let s = 0.28 + 0.73 * t.sqrt();
+                    self.rim(e.p, 3., e.size * s, e.col, 1. - t);
+                    self.star(e.p, 21., e.size * 0.46 * (1. - t), e.col, 0.93 * (1. - t));
+                    for j in 0..6 {
+                        let a = tau_step(j, 6) + e.p[0] * 0.03;
+                        let p = offset(e.p, polar(a), s * e.size * 0.71);
+                        let height = 8.
+                            + (1. - t) * 19.
+                            + (t * PI).sin() * e.size * (0.26 + 0.26 * (a * 2.6).sin());
+                        self.spark(p, height, (1. - t) * 4.6, e.col, 1. - t);
+                    }
+                    if e.size > 60. {
+                        self.lamp(e.p, 23., e.size * 1.61, e.col, 1. - t);
+                    }
                 }
             }
         }
     }
 }
 impl Run {
+    pub(super) fn road_focus(&self) -> V {
+        if self.overview {
+            return HOME;
+        }
+        let p = self.f.position;
+        if self.fountain() {
+            return add(mix(WELL, p, 0.56), [0., -50.]);
+        }
+        let high = (self.f.roster.height() * 0.44).min(110.);
+        // Look up the road on the south bank. Leave the wave and both
+        // flanking enemies below the top HUD as they step into the room.
+        let bias = if self.state == Screen::Clear {
+            -105.
+        } else {
+            -50. - 134. * smooth((p[1] - HOME[1] + 35.) / 235.)
+        };
+        let relative = sub(
+            offset(mix(HOME, p, 0.84), polar(-self.f.angle), bias - high),
+            HOME,
+        );
+        add(
+            HOME,
+            [
+                relative[0].clamp(-328., 328.),
+                relative[1].clamp(-316., 297.),
+            ],
+        )
+    }
     pub(super) fn paint(&mut self, scene: &mut Scene, assets: &Assets) {
         scene.objects.truncate(self.pool);
         scene.lights.clear();
@@ -524,6 +606,26 @@ impl Run {
             Screen::Gallery => {
                 self.zoom = 1.09 * unit;
                 self.center = HOME;
+            }
+            _ if road::get(self.stage).is_some() => {
+                let focus = if self.overview {
+                    0.
+                } else if self.state == Screen::Fight {
+                    smooth(self.round_time / 0.55)
+                } else {
+                    1.
+                };
+                let zoom = if matches!(self.stage, road::DANCER | road::KNELL) && !self.fountain() {
+                    0.875
+                } else {
+                    0.965
+                };
+                let wide = if self.state == Screen::Landing {
+                    0.621
+                } else {
+                    0.648
+                };
+                self.zoom = unit * (wide + (zoom - wide) * focus);
             }
             _ => {
                 let actor = self.f.position;
@@ -590,6 +692,16 @@ impl Run {
             }
         } else {
             render.environment();
+            // The final guardian is already visible on the dial when
+            // previewing its room. No combat slots or timers are armed.
+            if self.stage == road::KNELL && self.state == Screen::Landing {
+                let map = road::get(road::KNELL).unwrap();
+                let p = map.spawn(0, 0, self.f.position, &[]);
+                let mut guardian = Actor::new(Bell, p, Bell.hp(), false, 0.);
+                guardian.spawn = 0.;
+                guardian.link = map.link(p, false);
+                render.creature(&guardian, None, 1.);
+            }
             for (i, m) in self.monsters.iter().enumerate() {
                 render.creature(m, Some(i), 1.);
             }

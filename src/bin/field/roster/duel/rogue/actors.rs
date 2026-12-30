@@ -30,6 +30,16 @@ pub(super) fn cuts_gold(c: Cast, link: V) -> bool {
         && dr < dot(axis, axis)
         && near_segment(c.from, c.to, link) <= BELL_SPAN
 }
+// The warned orbit, the damage check, and the locked A/B hint all share
+// one decision. A snapped chain silences the dial for the rest of its phase.
+pub(super) fn ringing_orbit(m: &Actor, c: Cast) -> Option<f32> {
+    (m.kind == Bell && c.act == Seal && !m.broken && (c.age < 1.2 || !cuts_gold(c, m.link)))
+        .then_some(if m.phase2 {
+            road::DIAL_OUTER
+        } else {
+            road::DIAL_INNER
+        })
+}
 fn ray_end(p: V, d: V, max: f32) -> V {
     let mut distance = max;
     for i in [0, 1] {
@@ -73,10 +83,14 @@ impl Run {
         }
         let mut reviving = [None, None];
         let (c, sound) = match m.kind {
-            Ram => (
-                Cast::new(Charge, p, ray_end(p, d, 478.), 0.8, false),
-                Cue::ArmouredStep,
-            ),
+            Ram => {
+                let end = if let Some(map) = road::get(self.stage) {
+                    map.trace(p, offset(p, d, 478.), m.kind.radius() + 2.)
+                } else {
+                    ray_end(p, d, 478.)
+                };
+                (Cast::new(Charge, p, end, 0.8, false), Cue::ArmouredStep)
+            }
             Ibis => (
                 Cast::new(Arrows, p, offset(p, d, 750.), 0.9, false),
                 Cue::Nock,
@@ -89,12 +103,27 @@ impl Run {
                     offset(player, mv, 104.)
                 };
                 let axis = side(if mv == O { d } else { mv });
-                let a = safe(offset(at, axis, -148.), 22.);
-                let b = safe(offset(at, axis, 148.), 22.);
+                let [a, b] = if let Some(map) = road::get(self.stage) {
+                    if self.stage == road::STITCH && i == 0 && m.attacks == 0 {
+                        road::TRAP
+                    } else if self.stage == road::LOOM && i == 0 && m.attacks == 0 {
+                        let [a, b] = mechanics::GATES;
+                        let mid = mix(a, b, 0.54);
+                        map.thread(mid, mid, side(towards(a, b)))
+                    } else {
+                        map.thread(player, at, axis)
+                    }
+                } else {
+                    [-148., 148.].map(|s| safe(offset(at, axis, s), 22.))
+                };
                 (Cast::new(Thread, a, b, 1., false), Cue::CastNet)
             }
             Maul => (Cast::new(Slam, p, p, 1.1, false), Cue::HammerEnd),
-            Moth => (Cast::new(Dive, p, player, 0.85, false), Cue::SpreadWings),
+            Moth => {
+                let to = road::get(self.stage)
+                    .map_or(player, |l| l.landing(p, player, Moth.radius() + 2.));
+                (Cast::new(Dive, p, to, 0.85, false), Cue::SpreadWings)
+            }
             Keeper => {
                 let count = if m.elite { 2 } else { 1 };
                 for dest in &mut reviving[..count] {
@@ -146,6 +175,32 @@ impl Run {
     }
     fn walking(&mut self, i: usize) {
         let player = self.f.position;
+        let layout = road::get(self.stage);
+        if let Some(map) = layout {
+            let m = &mut self.monsters[i];
+            // Set the first strand across the causeway during the opening
+            // approach. All subsequent strands react to the hero's movement.
+            if matches!(self.stage, road::STITCH | road::LOOM)
+                && i == 0
+                && m.kind == Spider
+                && m.attacks == 0
+                && self.throttle <= 0.
+            {
+                self.plan(i);
+                return;
+            }
+            dec(&mut m.steer_in);
+            if m.steer_in <= 0. || m.detour.is_some_and(|p| dist(m.p, p) < 10.) {
+                m.steer_in = 0.15;
+                let r = m.kind.radius() + 2.;
+                let end = map.trace(m.p, player, r);
+                m.detour = if dist(end, player) > r + 6. {
+                    Some(map.waypoint(m.p, player, r))
+                } else {
+                    None
+                };
+            }
+        }
         let m = &self.monsters[i];
         let p = m.p;
         let kind = m.kind;
@@ -169,6 +224,15 @@ impl Run {
                 .iter()
                 .any(|d| d.owner == i && matches!(d.what, Hazard::Thread { .. }));
         let busy = self.monsters.iter().filter(|a| a.cast.is_some()).count();
+        let can_rush =
+            if let Some(map) = layout.filter(|_| kind == Ram && gap <= reach && m.delay <= 0.) {
+                let r = kind.radius() + 2.;
+                let end = map.trace(p, player, r);
+                dist(end, player) <= CHARGE_RADIUS || (map.column(end, r) && dist(end, p) > 75.)
+            } else {
+                true
+            };
+        let can_shoot = kind != Ibis || layout.is_none_or(|map| map.arrow(p, player) == player);
         let immobile = t.net > 0.;
         let stride = if t.chill > 0. {
             (1. - t.slow).clamp(0.17, 1.)
@@ -178,6 +242,8 @@ impl Run {
         if m.delay <= 0.
             && self.throttle <= 0.
             && gap <= reach
+            && can_rush
+            && can_shoot
             && !threaded
             && !self.f.ward.concealed()
             && (!immobile || !matches!(kind, Ram | Moth))
@@ -186,8 +252,8 @@ impl Run {
             self.plan(i);
             return;
         }
-        let d = towards(p, target);
-        let mut v = if gap > reach * 0.76 {
+        let d = towards(p, m.detour.unwrap_or(target));
+        let mut v = if m.detour.is_some() || gap > reach * 0.76 {
             d
         } else if matches!(kind, Ibis | Spider | Keeper) && gap < 122. {
             mul(d, -0.67)
@@ -225,14 +291,20 @@ impl Run {
         m.yaw = tilt_to(m.yaw, d);
         let was = m.p;
         if !immobile {
-            m.p = safe(offset(p, wish, STEP), kind.radius() + 2.);
+            let next = offset(p, wish, STEP);
+            m.p = if let Some(map) = layout {
+                map.slide(p, next, kind.radius() + 2.)
+            } else {
+                safe(next, kind.radius() + 2.)
+            };
         }
         let step = dist(m.p, was);
         m.move_cycle += step / if kind.boss() { 90. } else { 66. };
         m.walking = step > 0.05;
         if kind == Bell && !m.broken {
-            let sign = if m.phase2 { 1. } else { -1. };
-            m.link = safe(add(m.p, [sign * 104., 42.]), 28.);
+            if let Some(map) = layout {
+                m.link = map.link(m.p, m.phase2);
+            }
         }
     }
     // A thrown monster is itself a swept hit volume. A 120 Hz sweep avoids
@@ -241,7 +313,11 @@ impl Run {
         let m = &self.monsters[i];
         let old = m.p;
         let next = offset(old, m.flight, STEP);
-        let end = safe(next, 22.);
+        let end = if let Some(map) = road::get(self.stage) {
+            map.slide(old, next, m.kind.radius() + 2.)
+        } else {
+            safe(next, 22.)
+        };
         let throw = m.thrown;
         let launching = m.fly > 0.;
         let strong = launching && matches!(throw, Group::PrimalThrow | Group::Bicycle);
@@ -394,7 +470,10 @@ impl Run {
                     m.cast.as_mut().unwrap().to = self.f.position;
                     self.sound_at(Cue::BellLock, self.f.position, 0.55, 0.92);
                 } else if c.act == Dive {
-                    m.p = mix(c.from, c.to, smooth((c.progress() - 0.71) / 0.29));
+                    let q = m.body();
+                    if road::get(self.stage).is_none_or(|map| map.free(q, m.kind.radius() + 1.95)) {
+                        m.p = q;
+                    }
                 } else if c.act == Kindle && (cross_at(c.age, 0.8) || cross_at(c.age, 1.6)) {
                     self.sound_at(Cue::WingChime, c.to, 0.33, 1. + c.progress() * 0.43);
                 }
@@ -486,7 +565,9 @@ impl Run {
                 m.finish(c, if c.second { 1.6 } else { 1.1 });
                 if elite {
                     m.rest = 0.;
-                    m.begin(Cast::new(Dive, c.to, player, 0.85, true));
+                    let to = road::get(self.stage)
+                        .map_or(player, |l| l.landing(m.p, player, Moth.radius() + 2.));
+                    m.begin(Cast::new(Dive, m.p, to, 0.85, true));
                 }
                 self.flare(c.to, DIVE_RADIUS, col, 0.35);
                 self.sound_at(Cue::Backflip, p, 0.51, 0.71);
@@ -571,6 +652,8 @@ impl Run {
                 );
                 if in_strip {
                     self.hurt(i, p, 18., false);
+                } else if self.stage == road::DANCER {
+                    self.counter_chime(i, c);
                 }
             }
             Palm => {
@@ -586,17 +669,30 @@ impl Run {
                 let link = m.link;
                 let broken = !m.broken && cuts_gold(c, link);
                 m.finish(c, 1.);
-                let ring = phase && !m.broken && !broken;
+                let dial = ringing_orbit(m, c);
                 if broken {
                     m.broken = true;
                     m.stun(2.2);
                     m.rest = 0.;
-                    self.flare(link, 125., AQUA, 0.63);
+                    self.break_resonance(link);
+                    self.flash(
+                        link,
+                        477.,
+                        AQUA,
+                        0.93,
+                        FlashShape::BrokenChain {
+                            bell: p,
+                            right: phase,
+                        },
+                    );
                     self.pop(p, 180., "CHAIN BROKEN", AQUA);
                     self.sound_at(Cue::ChainSnap, p, 0.66, 0.85);
                 }
-                if ring {
-                    self.send_wave(i, c.to, false, 1., true);
+                if let Some(radius) = dial {
+                    self.flash(HOME, radius, DANGER, 0.46, FlashShape::Toll);
+                    if phase {
+                        self.send_wave(i, c.to, false, 1., true);
+                    }
                 }
                 self.sound_at(Cue::BellJudgment, p, 0.62, 0.82);
                 self.beam(c.from, c.to, 16., ORANGE, 0.56);
@@ -606,6 +702,10 @@ impl Run {
                 if near_segment(c.from, c.to, player) <= BELL_SPAN && self.f.roster.height() < 120.
                 {
                     self.hurt(i, p, 26., false);
+                } else if dial.is_some_and(|r| (dist(player, HOME) - r).abs() <= road::DIAL_HALF)
+                    && self.f.roster.height() < ABOVE
+                {
+                    self.hurt(i, HOME, 16., false);
                 }
             }
         }
@@ -614,7 +714,16 @@ impl Run {
         let m = &self.monsters[i];
         let c = m.last.unwrap();
         let from = m.p;
-        let to = limited(from, c.to, RUN_SPEED * STEP);
+        let advance = limited(from, c.to, RUN_SPEED * STEP);
+        let r = m.kind.radius() + 2.;
+        let layout = road::get(self.stage);
+        let to = if let Some(map) = layout {
+            map.trace(from, advance, r)
+        } else {
+            advance
+        };
+        let stone = layout.is_some()
+            && (dist(to, advance) > 0.01 || (dist(to, c.to) < 0.02 && dist(c.from, c.to) < 477.95));
         let elite = m.elite && !c.second;
         let needle = self.danger.iter().find_map(|d| match d.what {
             Hazard::Thread { a, b, .. } if near_segment(a, b, to) < 28. => Some(d.owner),
@@ -633,7 +742,7 @@ impl Run {
             .map(|(j, _)| j);
         let on_player = dist(to, self.f.position) <= CHARGE_RADIUS && self.f.roster.height() < 46.;
         let wall = self.f.roster.a.ice_wall.intercept(from, to);
-        let hit = on_player || obstacle.is_some() || needle.is_some() || wall.is_some();
+        let hit = on_player || obstacle.is_some() || needle.is_some() || wall.is_some() || stone;
         let m = &mut self.monsters[i];
         m.p = to;
         m.move_cycle += dist(from, to) / 50.;
@@ -656,6 +765,13 @@ impl Run {
                 self.damage_enemy(j, 12., false);
             } else if on_player {
                 self.hurt(i, c.from, 17., false);
+            } else if stone {
+                self.f
+                    .roster
+                    .a
+                    .fx
+                    .burst(pt(to, 17.), 10, [185, 199, 164], 113.);
+                self.sound_at(Cue::Wall, to, 0.5, 0.86);
             }
         } else if dist(to, c.to) < 0.01 {
             let m = &mut self.monsters[i];
@@ -687,7 +803,15 @@ impl Run {
                     single,
                 } => {
                     let q = offset(p, d, STEP * if single { 539. } else { 484. });
-                    if ttl <= 0. || dist(q, safe(q, -3.)) > 0. {
+                    if ttl <= 0. {
+                        continue;
+                    }
+                    if let Some(map) = road::get(self.stage) {
+                        if map.arrow(p, q) != q || !map.within_rim(q) {
+                            self.flare(p, 19., SUN, 0.12);
+                            continue;
+                        }
+                    } else if dist(q, safe(q, -3.)) > 0. {
                         continue;
                     }
                     if near_segment(p, q, player) < ARROW_RADIUS && height < 52. {
@@ -727,13 +851,11 @@ impl Run {
                             let p = mix(a, b, 0.5);
                             let u = side(towards(a, b));
                             m.rest = 0.;
-                            m.begin(Cast::new(
-                                Thread,
-                                safe(offset(p, u, -148.), 22.),
-                                safe(offset(p, u, 148.), 22.),
-                                1.,
-                                true,
-                            ));
+                            let [a, b] = road::get(self.stage).map_or_else(
+                                || [-148., 148.].map(|s| safe(offset(p, u, s), 22.)),
+                                |map| map.thread(p, p, u),
+                            );
+                            m.begin(Cast::new(Thread, a, b, 1., true));
                         }
                         continue;
                     }
