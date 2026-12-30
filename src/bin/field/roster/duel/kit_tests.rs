@@ -55,6 +55,24 @@ pub(super) fn play<const N: usize>(
 }
 
 #[test]
+fn sun_hounds_can_bite_a_running_hero_on_both_maps() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Bekonto, Scorch], siege, [[-420., 0.], [-220., 0.]]);
+        let target = d.players[1].position;
+        let cast = at(C, target);
+        let run = Command { mv: [127, 0], ..Default::default() };
+        for frame in 0..150 {
+            let hunter = if frame == 0 { cast } else { Command::default() };
+            d.step(&mut b, art(), [hunter, run]);
+        }
+        let runner = &d.players[1];
+        assert!(runner.position[0] - target[0] > 550., "siege={siege}");
+        assert!(d.players[0].roster.hunter.bites > 0, "siege={siege}");
+        assert!(runner.roster.a.hp < Scorch.hp(), "siege={siege}");
+    }
+}
+
+#[test]
 fn sand_eruption_deals_28_once_per_target_on_both_maps() {
     for siege in [false, true] {
         let (mut d, mut b) = game([Kumbaba, Saya], siege, [[-150., 0.], O]);

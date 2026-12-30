@@ -3,7 +3,13 @@ use super::*;
 mod web;
 use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
-const HOUND_LIFETIME: f32 = 9.25 * 0.67;
+const HOUND_LIFETIME: f32 = 7.;
+const HOUND_INTERVAL: f32 = 1.;
+const HOUND_WINDUP: f32 = 0.20;
+const HOUND_BITE: f32 = HOUND_WINDUP * 2.;
+const HOUND_POUNCE_RANGE: f32 = 78.;
+const HOUND_BITE_RANGE: f32 = 40.;
+const HOUND_MAX_LEAD: f32 = 40.;
 const HOUND_RUN_SCALE: f32 = 1.15;
 const ROLL_RANGE: f32 = tempo::court(850.);
 const NET_RANGE: f32 = tempo::SKILL_REACH;
@@ -85,9 +91,10 @@ struct Dog {
     p: V,
     target: usize,
     last_seen: V,
+    tracked: bool,
     age: f32,
     bite: f32,
-    next: f32,
+    bite_cd: f32,
     slot: usize,
     axis: f32,
     bearing: f32,
@@ -112,8 +119,8 @@ impl Dog {
         let chase = if id == "hound-run" {
             sat(self.pace / (tempo::body(620.) * HOUND_RUN_SCALE))
         } else if self.bite > 0. {
-            let t = 0.60 - self.bite;
-            smooth((t - 0.045) / 0.145) * (1. - smooth((t - 0.29) / 0.21))
+            let t = 1. - self.bite / HOUND_BITE;
+            smooth((t - 0.075) / 0.24) * (1. - smooth((t - 0.48) / 0.35))
         } else {
             0.
         };
@@ -670,9 +677,10 @@ impl Hunter {
                 age: 0.,
                 target: i,
                 last_seen: a.foes[i].p,
+                tracked: true,
                 slot: j,
                 bite: 0.,
-                next: 0.86 + 0.59 * (j + 1) as f32,
+                bite_cd: 0.86 + 0.59 * (j + 1) as f32,
                 axis: facing(d),
                 bearing: facing(d),
                 takeoff: p,
@@ -692,7 +700,7 @@ impl Hunter {
     fn hounds(&mut self, a: &mut Arena) {
         self.pack.retain_mut(|dog| {
             dog.age += STEP;
-            if dog.age >= HOUND_LIFETIME {
+            if dog.age + STEP * 0.5 >= HOUND_LIFETIME {
                 return false;
             }
             if a.foes[dog.target].p == duel::ABSENT {
@@ -700,6 +708,12 @@ impl Hunter {
                 return false;
             }
             let visible = !a.foes[dog.target].hidden;
+            let travel = if visible && dog.tracked {
+                sub(a.foes[dog.target].p, dog.last_seen)
+            } else {
+                O
+            };
+            dog.tracked = visible;
             if visible {
                 dog.last_seen = a.foes[dog.target].p;
             }
@@ -714,35 +728,36 @@ impl Hunter {
                 HEIGHT,
             );
             let gap = dist(dog.p, target);
-            while dog.age > dog.next + 0.25 {
-                dog.next += 1.77
-            }
+            // A ready hound can pounce immediately after catching up.
+            dec(&mut dog.bite_cd);
             if visible
-                && gap < 62.
-                && dog.age >= dog.next
+                && gap < HOUND_POUNCE_RANGE
+                && dog.bite_cd == 0.
                 && dog.bite == 0.
                 && a.clear(dog.p, target)
             {
-                // The jump commits to the target's position on takeoff.
-                // A sidestep or a wall raised during the leap can stop it.
+                // Lead a fleeing target only along the attack axis. The landing
+                // point stays fixed so a sidestep or a new wall can foil the bite.
+                let lead = (dot(travel, d) * HOUND_WINDUP / STEP).clamp(0., HOUND_MAX_LEAD);
                 dog.takeoff = dog.p;
-                dog.strike = offset(target, d, -gap.min(22.));
+                dog.strike = offset(target, d, lead - gap.min(22.));
                 dog.axis = facing(d);
                 dog.pace = 0.;
-                dog.bite = 0.60;
-                dog.next += 1.77;
+                dog.bite = HOUND_BITE;
+                dog.bite_cd = HOUND_INTERVAL;
                 dog.next_scan = 0.;
             }
             let (id, phase, lift) = if dog.bite > 0. {
-                let t = 0.60 - dog.bite + STEP;
-                let reach = smooth((t - 0.04) / 0.27) * (1. - 0.76 * smooth((t - 0.34) / 0.26));
+                let t = HOUND_BITE - dog.bite + STEP;
+                let phase = t / HOUND_BITE;
+                let reach = smooth((phase - 0.06) / 0.44) * (1. - 0.76 * smooth((phase - 0.56) / 0.44));
                 let at = mix(dog.takeoff, dog.strike, reach);
                 let last = dog.p;
                 dog.p = a.walls.move_circle(last, sub(at, last), 8., HEIGHT).pos;
-                let lift = 13. * (PI * t / 0.6).sin().max(0.);
+                let lift = 13. * (PI * phase).sin().max(0.);
                 if visible
-                    && cross_at(t, 0.30)
-                    && dist(dog.p, target) < 34.
+                    && cross_at(t, HOUND_WINDUP)
+                    && dist(dog.p, target) < HOUND_BITE_RANGE
                     && dot(polar(dog.axis), towards(dog.p, target)) > 0.29
                     && a.clear(dog.p, target)
                 {
@@ -763,10 +778,10 @@ impl Hunter {
                 if dog.bite <= 0. {
                     dog.style = (style + 1) % 3;
                 }
-                let bias = [-0.039, 0., 0.043][style];
+                let bias = [-0.065, 0., 0.072][style];
                 (
                     ["hound-bite", "hound-low", "hound-hook"][style],
-                    (t + bias * (TAU * t / 0.60).sin()) / 0.60,
+                    phase + bias * (TAU * phase).sin(),
                     lift,
                 )
             } else if gap > 55. || dist(place, dog.p) > 4. {
@@ -1318,7 +1333,7 @@ mod tests {
     }
 
     #[test]
-    fn the_pack_expires_after_six_point_two_seconds_without_extra_bites() {
+    fn hounds_expire_after_seven_seconds_without_extra_bites() {
         let (mut scene, mut field) = start();
         field.select(&mut scene, art(), Bekonto, true);
         let a = &mut field.roster.a;
@@ -1326,13 +1341,13 @@ mod tests {
         a.target = Some(1);
         hunter.hunt(a);
         assert_eq!(a.cd[C], 16.);
-        for _ in 0..743 {
+        for _ in 0..839 {
             a.fx.tick();
             hunter.hounds(a);
         }
         assert_eq!(hunter.pack.len(), 3);
         let bites = hunter.bites;
-        assert!(bites >= 3);
+        assert_eq!(bites, 16);
         assert_eq!(a.foes[1].damage, 7. * bites as f32);
         hunter.hounds(a);
         assert!(hunter.pack.is_empty());
@@ -1340,5 +1355,72 @@ mod tests {
             hunter.hounds(a);
         }
         assert_eq!(hunter.bites, bites);
+    }
+
+    #[test]
+    fn hound_hits_after_a_fifth_of_a_second_and_repeats_every_second() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.target = Some(1);
+        a.foes[1].p = add(a.p, [300., 0.]);
+        hunter.hunt(a);
+        hunter.pack.truncate(1);
+        let dog = &mut hunter.pack[0];
+        dog.bite_cd = 0.;
+        dog.p = add(a.foes[1].p, [-77., 0.]);
+        for frame in 1..=144 {
+            a.fx.tick();
+            hunter.hounds(a);
+            assert_eq!(hunter.bites, usize::from(frame >= 24) + usize::from(frame == 144));
+        }
+        assert_eq!(a.foes[1].damage, 14.);
+    }
+
+    #[test]
+    fn hounds_catch_runners_at_slow_normal_and_fast_hero_speeds() {
+        for speed in [216., 240., 252.] {
+            let (mut scene, mut field) = start();
+            field.select(&mut scene, art(), Bekonto, true);
+            let a = &mut field.roster.a;
+            let hunter = &mut field.roster.hunter;
+            a.walls = World::new(vec![]);
+            a.target = Some(1);
+            let start = add(a.p, [300., 0.]);
+            a.foes[1].p = start;
+            hunter.hunt(a);
+            for frame in 1..=840 {
+                a.foes[1].p = add(start, [frame as f32 * STEP * speed, 0.]);
+                a.fx.tick();
+                hunter.hounds(a);
+            }
+            assert!((3..=16).contains(&hunter.bites), "runner at {speed}, {} bites", hunter.bites);
+            assert_eq!(a.foes[1].damage, 7. * hunter.bites as f32);
+        }
+    }
+
+    #[test]
+    fn a_ready_hound_waits_for_sight_and_does_not_predict_across_invisibility() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.target = Some(1);
+        hunter.hunt(a);
+        hunter.pack.truncate(1);
+        a.foes[1].hidden = true;
+        for _ in 0..240 {
+            a.fx.tick();
+            hunter.hounds(a);
+        }
+        assert_eq!(hunter.bites, 0);
+        a.foes[1].hidden = false;
+        let p = hunter.pack[0].p;
+        a.foes[1].p = add(p, [65., 0.]);
+        hunter.hounds(a);
+        assert!(dist(hunter.pack[0].strike, add(p, [43., 0.])) < 0.001);
     }
 }

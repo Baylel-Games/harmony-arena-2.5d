@@ -445,9 +445,12 @@ fn hounds_stagger_their_first_three_bites() {
     assert_eq!(f.roster.hunter.bites, 0);
     idle(&mut s, &mut f, 66);
     assert_eq!(f.roster.hunter.bites, 1);
-    idle(&mut s, &mut f, 133);
+    idle(&mut s, &mut f, 80);
     assert_eq!(f.roster.hunter.bites, 3);
     close(f.roster.a.foes[1].damage, 21.);
+    idle(&mut s, &mut f, 53);
+    assert_eq!(f.roster.hunter.bites, 4);
+    close(f.roster.a.foes[1].damage, 28.);
 }
 #[test]
 fn net_holds_then_releases_and_a_trap_cannot_hit_twice() {
@@ -1305,7 +1308,7 @@ fn hound_cannot_redirect_a_committed_bite_to_a_sidestepping_target() {
     f.roster.a.foes[1].p = add(TARGETS[1], [51., -23.]);
     idle(&mut s, &mut f, 49);
     assert_eq!(f.roster.hunter.bites, 0);
-    idle(&mut s, &mut f, 91);
+    idle(&mut s, &mut f, 61);
     assert_eq!(f.roster.hunter.bites, 1);
 }
 #[test]

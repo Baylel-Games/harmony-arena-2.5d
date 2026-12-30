@@ -364,7 +364,7 @@ impl Hero {
             Bekonto => [
                 "Hold to fire. Change bolts with 1 Venom, 2 Frost, 3 Blast.",
                 "Hold to draw. Fire into a wall for extra impact damage.",
-                "Send three hounds to hunt for 6.2 seconds.",
+                "Hunt for 7s with 3 hounds. Each can bite once per second.",
                 "Trap the first enemy caught in the net.",
                 "Place 7 traps up to 278 away. Plates and wires stun for 0.91s. 12s cooldown.",
                 "Click five times in the air. Each volley seeks all targets.",
