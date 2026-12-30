@@ -294,7 +294,7 @@ impl Hero {
             Boran => [
                 "Punch, backhand, slam. Each hit makes foes flinch.",
                 "Shock a cone for 20. Slow by 40% for 2s.",
-                "Jump up to 702. Deal 22 and launch for 0.55s. 3.5s cooldown.",
+                "Jump up to 702. Deal 22 and launch for 0.55s. 5.5s cooldown.",
                 "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
                 "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
                 "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
@@ -416,7 +416,7 @@ impl Hero {
     fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
         let full = self.advice(slot);
         if self == Boran && slot == C && width(full, 1.) + 22. >= w {
-            return "Leap 702. Launch for 0.55s. 3.5s cooldown.";
+            return "Leap 702. Launch for 0.55s. 5.5s cooldown.";
         }
         if self == Boran && slot == R && width(full, 1.) + 22. >= w {
             return "35 burst. 12s of chain hits and 2x C/E recharge.";

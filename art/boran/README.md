@@ -130,7 +130,7 @@ geniş görüş açılıp kapatılır. Bu görünümde menzilin tamamı ekrana s
 Kalkıştan önce eller ve ayaklar zemine basar. 60 FPS'de 13. karede yerden
 kesilen Silver Storm 45. karede iner. İniş noktasının 165 birim çevresindeki her
 rakip bir kez 22 hasar alır ve 0,55 saniye havaya kalkar. Bekleme süresi
-3,5 saniyedir. İki formda da aynı menzil ve yarıçap kullanılır.
+5,5 saniyedir. Ulti boyunca iki kat hızlı dolar. İki formda da aynı menzil ve yarıçap kullanılır.
 
 **Q** ile War Cry kullanılır. Tuşa basıldığı anda 30 kalkan ve
 yakındaki her canlı rakip kahraman için 15 ek kalkan kazanılır.

@@ -12,7 +12,7 @@ pub(crate) const RADIUS: f32 = 165.;
 pub(crate) const RANGE: f32 = 702.;
 const RECOVER: f32 = 64.;
 const DAMAGE: f32 = 22.;
-pub(crate) const COOLDOWN: f32 = 3.5;
+pub(crate) const COOLDOWN: f32 = 5.5;
 const EPS: f32 = 0.0001;
 
 // Unproject onto the floor of the last drawn frame. Store that world point
