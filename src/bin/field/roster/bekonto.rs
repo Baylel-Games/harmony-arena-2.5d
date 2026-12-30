@@ -10,7 +10,8 @@ const HOUND_BITE: f32 = HOUND_WINDUP * 2.;
 const HOUND_POUNCE_RANGE: f32 = 78.;
 const HOUND_BITE_RANGE: f32 = 40.;
 const HOUND_MAX_LEAD: f32 = 40.;
-const HOUND_RUN_SCALE: f32 = 1.15;
+const HOUND_CRUISE: f32 = tempo::RUN * 1.25;
+const HOUND_APPROACH_SCALE: f32 = 1.15;
 const ROLL_RANGE: f32 = tempo::court(850.);
 const NET_RANGE: f32 = tempo::SKILL_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
@@ -117,7 +118,7 @@ impl Dog {
         let normal = side(towards(xy(chest), xy(neck)));
         let pins = [-1., 1.].map(|sign| pt(offset(xy(neck), normal, sign * 8.3), neck[2] + 2.));
         let chase = if id == "hound-run" {
-            sat(self.pace / (tempo::body(620.) * HOUND_RUN_SCALE))
+            sat(self.pace / (tempo::body(620.) * HOUND_APPROACH_SCALE))
         } else if self.bite > 0. {
             let t = 1. - self.bite / HOUND_BITE;
             smooth((t - 0.075) / 0.24) * (1. - smooth((t - 0.48) / 0.35))
@@ -220,15 +221,16 @@ impl Dog {
         };
         let delta = (facing(aim) - self.axis + PI).rem_euclid(TAU) - PI;
         self.axis += delta.clamp(-11. * STEP, 11. * STEP);
-        let cruise = tempo::body(815. + self.slot as f32 * 24.) * HOUND_RUN_SCALE;
-        let near = tempo::body(410.) * HOUND_RUN_SCALE;
+        // Stagger the flank speeds around the pack's mean.
+        let cruise = HOUND_CRUISE * (1. + (self.slot as f32 - 1.) * 0.03);
+        let near = tempo::body(410.) * HOUND_APPROACH_SCALE;
         let speed = if self.detour {
             cruise
         } else {
-            near + (cruise - near) * smooth((gap - 55.) / 45.)
+            // Braking outside pounce range lets fast runners stay just out of reach.
+            near + (cruise - near) * smooth((gap - 55.) / (HOUND_POUNCE_RANGE - 55.))
         };
-        // Keep the time to reach full speed and the braking time unchanged.
-        let accel = tempo::body(7900.) * HOUND_RUN_SCALE * STEP;
+        let accel = tempo::body(7900.) * HOUND_APPROACH_SCALE * STEP;
         self.pace += (speed - self.pace).clamp(-accel, accel);
         let step = mul(self.heading, (STEP * self.pace).min(remaining));
         let p = a.walls.move_circle(self.p, step, 10., HEIGHT).pos;
@@ -1314,7 +1316,7 @@ mod tests {
     }
 
     #[test]
-    fn all_three_hounds_run_fifteen_percent_faster_on_an_open_path() {
+    fn hounds_average_a_quarter_above_hero_run_speed_on_an_open_path() {
         let (mut scene, mut field) = start();
         field.select(&mut scene, art(), Bekonto, true);
         let a = &mut field.roster.a;
@@ -1327,7 +1329,9 @@ mod tests {
             hunter.hounds(a);
         }
         assert_eq!(hunter.pack.len(), 3);
-        for (dog, speed) in hunter.pack.iter().zip([374.9, 385.94, 396.98]) {
+        let mean = hunter.pack.iter().map(|dog| dog.pace).sum::<f32>() / 3.;
+        assert!((mean - tempo::RUN * 1.25).abs() < 0.001);
+        for (dog, speed) in hunter.pack.iter().zip([291., 300., 309.]) {
             assert!((dog.pace - speed).abs() < 0.001);
         }
     }
@@ -1396,6 +1400,7 @@ mod tests {
                 a.fx.tick();
                 hunter.hounds(a);
             }
+            println!("runner at {speed}, {} bites, {} damage", hunter.bites, a.foes[1].damage);
             assert!((3..=16).contains(&hunter.bites), "runner at {speed}, {} bites", hunter.bites);
             assert_eq!(a.foes[1].damage, 7. * hunter.bites as f32);
         }

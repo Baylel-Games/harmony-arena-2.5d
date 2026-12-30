@@ -138,7 +138,9 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 - **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
 - **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
-- **C** Sun Hounds üç av köpeğini 7 saniyeliğine hedefe yollar. Her köpek saniyede bir saldırabilir. Isırık 0,2 saniye sonra 7 hasar verir. Köpekler kaçan hedefin önüne atlar. Sıçradıktan sonra yana kaçarak ısırıktan kurtulabilirsin. Bekleme süresi 16 saniye.
+- **C** Sun Hounds üç av köpeğini 7 saniyeliğine hedefe yollar. Bekleme süresi 16 saniye.
+  - Köpekler açık alanda saniyede 291, 300 ve 309 birim koşar. Hedefe 78 birim kala yavaşlamaya başlarlar.
+  - Her köpek saniyede bir saldırabilir. Isırık 0,2 saniye sonra 7 hasar verir. Köpekler kaçan hedefin önüne atlar. Sıçradıktan sonra yana kaçarak ısırıktan kurtulabilirsin.
 - **Q** Hunter Net ile ağ atar.
 - **E · Steel Traps** ile en fazla **277,875 birim** uzakta bir nokta seç. Açık zeminde bir kapan merkeze, altı kapan da merkezden **126,4 birim** uzağa yerleşir. Kapanlar ve aralarındaki teller 0,37 saniyede etkinleşir. Bekleme süresi **12 saniye**.
   - Her plakanın tetiklenme yarıçapı **30,8 birim**. Tellerin iki yanında da **13,8 birim** temas payı var. Bir plakayı veya teli tetikleyen rakip kahraman 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
