@@ -52,7 +52,7 @@ fn captured<const N: usize>(
             .as_mut()
             .unwrap()
             .progress
-            .fill(Progress::complete());
+            .fill(Progress::base_kit());
     }
     game.stage(spawn);
     game.phase = Phase::Live(LIMIT);

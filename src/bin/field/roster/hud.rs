@@ -368,7 +368,7 @@ impl Hero {
                 "Trap the first enemy hero. The net ignores other units.",
                 "Place 7 traps up to 278 away. Plates and wires stun for 0.91s. 12s cooldown.",
                 "Click five times in the air. Each volley seeks all targets.",
-                "Roll 273 units in 0.62s with WASD. 3 charges and a speed boost.",
+                "Roll 273 units in 0.62s. 3 charges, 6.5s each. +30% speed for 1s.",
                 "Press Space again in the air for a second jump.",
             ],
             Elder => [
@@ -1359,8 +1359,8 @@ impl Field {
             let (earned, cost) = p.xp_bar();
             let fill = earned as f32 / cost as f32;
             let line = y + height;
-            let bonus = p.bonus().0;
-            let badge = if bonus > 0 {
+            let bonus = p.bonus().percent();
+            let badge = if bonus > 0. {
                 format!("LV {lvl} +{bonus}%")
             } else {
                 format!("LV {lvl}")

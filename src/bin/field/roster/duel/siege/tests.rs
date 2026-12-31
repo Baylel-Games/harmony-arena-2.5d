@@ -12,15 +12,14 @@ fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
     (d, b)
 }
 
-// Late-game combat cases deliberately exercise the entire kit. Simulated
-// matches, opening, economy and rematch tests still start at level one.
+// Isolate each ability's base numbers from XP-based stat bonuses.
 fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
     let (mut d, b) = match_with(heroes);
     d.siege
         .as_mut()
         .unwrap()
         .progress
-        .fill(Progress::complete());
+        .fill(Progress::base_kit());
     (d, b)
 }
 
@@ -366,7 +365,8 @@ fn respawn_gains_one_second_per_full_match_minute_at_death() {
         }
         assert_eq!(d.siege.as_ref().unwrap().respawn, [0; 2]);
         for (i, player) in d.players.iter().enumerate() {
-            assert_eq!(player.roster.a.hp, player.roster.hero().hp());
+            // Passive XP can cross level two during a long respawn.
+            assert_eq!(player.roster.a.hp, player.roster.a.max_hp());
             assert_eq!(player.position, base(i));
         }
     }
@@ -2466,7 +2466,7 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
         .as_mut()
         .unwrap()
         .progress
-        .fill(Progress::complete());
+        .fill(Progress::base_kit());
     game.phase = Phase::Live(LIMIT);
     let fort = post_id(1, 0, 0);
     let m = game.siege.as_mut().unwrap();

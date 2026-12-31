@@ -19,7 +19,7 @@ pub(super) fn game<const N: usize>(
             .as_mut()
             .unwrap()
             .progress
-            .fill(progression::Progress::complete());
+            .fill(progression::Progress::base_kit());
     }
     d.stage(pos.map(|p| add(center, p)));
     d.phase = Phase::Live(LIMIT);

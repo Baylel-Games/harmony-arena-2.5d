@@ -66,7 +66,7 @@ impl PlayerSwitch {
             }
             Bekonto => {
                 let h = &old.roster.hunter;
-                self.rolls = queue(3 - h.rolls, h.refill, 5.);
+                self.rolls = queue(3 - h.rolls, h.refill, bekonto::ROLL_REFILL);
                 self.bolts = Some((h.tip, h.ammo, deadline(h.swap), deadline(1.15 - h.reload)));
             }
             Abaraku => {

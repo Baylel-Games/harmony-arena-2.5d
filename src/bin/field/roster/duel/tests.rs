@@ -1121,7 +1121,7 @@ fn switching_back_does_not_refill_spent_rolls_or_detonations() {
     }
     d.step(&mut boards, art(), [pick_live(Bekonto), pick_live(Abaraku)]);
     assert_eq!(d.players[0].roster.hunter.rolls, 2);
-    assert!((4.3..4.6).contains(&d.players[0].roster.hunter.refill));
+    assert!((5.8..6.1).contains(&d.players[0].roster.hunter.refill));
     assert_eq!(d.players[1].roster.voids.renew.len(), 2);
     d.step(&mut boards, art(), [pick_live(Kumbaba), IDLE]);
     assert_eq!(d.players[0].roster.hero(), Kumbaba);

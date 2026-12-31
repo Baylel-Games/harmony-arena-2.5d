@@ -48,9 +48,20 @@ pub(super) struct Effects {
     defs: Arc<HashMap<String, usize>>,
     moving: Vec<Particle>,
     pub still: Vec<Object>,
+    pub owner_aim: Vec<Object>,
     rng: Rng,
     pub hot: [f32; 4],
     pub hue: Tint,
+}
+
+impl Arena {
+    // Keep practice previews in the ordinary scene. In a match the same
+    // simulation can be painted from several seats, each with its own view.
+    pub(super) fn aim_for_owner(&mut self, start: usize) {
+        if self.dueling {
+            self.fx.owner_aim.extend(self.fx.still.drain(start..));
+        }
+    }
 }
 pub(super) const ICE: Tint = [95, 218, 255];
 pub(super) const SNOW: Tint = [216, 251, 255];
@@ -112,6 +123,7 @@ impl Effects {
             defs: Arc::new(defs),
             moving: Vec::with_capacity(256),
             still: Vec::with_capacity(192),
+            owner_aim: Vec::new(),
             rng: Rng(134983),
             hot: [0.; 4],
             hue: WHITE,
@@ -134,6 +146,7 @@ impl Effects {
     }
     pub fn tick(&mut self) {
         self.still.clear();
+        self.owner_aim.clear();
         self.hot[3] = (self.hot[3] - STEP * 6.).max(0.);
         self.moving.retain_mut(|p| {
             p.age += STEP;

@@ -11,6 +11,56 @@ fn channel(slot: usize, n: usize) -> Command {
 }
 
 #[test]
+fn only_the_jumping_colossus_sees_leap_and_skyfall_guides() {
+    use crate::roster::duel::kit_tests::{at, game};
+    for siege in [false, true] {
+        let (mut d, mut b) = game(
+            [Scorch, Colossus, Varek, StarBoy],
+            siege,
+            [[-170., 0.], [170., 0.], [-310., 45.], [310., 45.]],
+        );
+        let mut scene = meadow::arena().scene;
+        let target = d.players[0].position;
+        for n in 0..110 {
+            let mut input = [IDLE; 4];
+            if n < 52 {
+                input[1] = channel(JUMP, n);
+            } else if n == 70 {
+                input[1] = at(L, target);
+            }
+            d.step(&mut b, art(), input);
+            if !matches!(n, 50 | 66 | 73) {
+                continue;
+            }
+            let fx = &d.players[1].roster.a.fx;
+            let markers = fx.owner_aim.clone();
+            let expected = fx.def_for(match n {
+                50 => "mote",
+                66 => "snow",
+                _ => "ray",
+            });
+            assert!(markers.iter().any(|o| o.def == expected), "frame {n}");
+            let before = d.signature();
+            // Paint the same frame repeatedly, including an ally and a spectator.
+            for viewer in [Some(1), Some(0), Some(3), None] {
+                let view = camera::View { viewer, ..Default::default() };
+                view.paint(&mut d, &mut b, art(), &mut scene);
+                for marker in &markers {
+                    let visible = scene.objects.iter().any(|o| {
+                        o.def == marker.def && dist(o.pos, marker.pos) < 0.01
+                            && (o.scale - marker.scale).abs() < 0.001
+                    });
+                    assert_eq!(visible, viewer == Some(1), "frame {n}, viewer {viewer:?}");
+                }
+            }
+            assert_eq!(before, d.signature());
+        }
+        assert_eq!(d.players[1].roster.ice.landings, 1);
+        assert!(d.players[1].roster.a.fx.owner_aim.is_empty());
+    }
+}
+
+#[test]
 fn colossus_damage_and_slow_cannot_cancel_or_build_stagger_during_either_windup() {
     for slot in [R, JUMP] {
         let (mut d, mut b) = fight([Scorch, Colossus], 340.);
