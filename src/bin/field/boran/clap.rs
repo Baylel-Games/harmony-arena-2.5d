@@ -47,7 +47,7 @@ impl Cast {
         let radius = |f: f32| ((f - CONTACT) / TRAVEL).clamp(0., 1.) * limit;
         let (near, far) = (radius(before), radius(self.f));
         for (i, t) in court.targets.iter_mut().enumerate() {
-            if self.hit & (1 << i) != 0 || t.hp <= 0. {
+            if self.hit & (1 << i) != 0 || t.hp <= 0. || t.height() > crate::tempo::MELEE_HEIGHT {
                 continue;
             }
             let [x, y] = [t.pos[0] - self.origin[0], t.pos[1] - self.origin[1]];

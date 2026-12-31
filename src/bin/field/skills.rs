@@ -593,8 +593,10 @@ impl Skills {
                 }
                 // Intersect the moving cross-section once per target. The
                 // tail has no hitbox. A side contact must also see the caster.
+                let top = Fire::inferno_height(inferno::expansion(f.distance))
+                    + inferno::radius(f.distance);
                 for (i, &target) in targets.iter().enumerate() {
-                    if f.mask & (1 << i) != 0 {
+                    if f.mask & (1 << i) != 0 || fire.above(i, top) {
                         continue;
                     }
                     let [x, y] = delta(target, start);
@@ -681,13 +683,14 @@ impl Skills {
                 // Check the whole leading edge, including the distance from
                 // the caster to the offset at spawn. Keep the impact point
                 // across the lane, so an edge hit raises the spike there.
+                const WAVE_HEIGHT: f32 = 42.;
                 let side = [lava.dir[1], -lava.dir[0]];
                 let old = lava.dist;
                 let next = (old.max(lava::START) + STEP * lava::SPEED).min(lava::RANGE);
                 let mut end = next;
                 let mut impact = (next >= lava::RANGE).then_some((0., None));
                 for (i, &target) in targets.iter().enumerate() {
-                    if fire.ground_immune & (1 << i) != 0 {
+                    if fire.ground_immune & (1 << i) != 0 || fire.above(i, WAVE_HEIGHT) {
                         continue;
                     }
                     let [x, y] = delta(target, lava.start);
@@ -713,7 +716,7 @@ impl Skills {
                     for i in -8..=8 {
                         let shift = i as f32 * (lava::HALF_WIDTH - 4.) / 8.;
                         let at = ahead(p, side, shift);
-                        if terrain.depth(at, 4.25, [0., 42.]) > 0. {
+                        if terrain.depth(at, 4.25, [0., WAVE_HEIGHT]) > 0. {
                             end = d;
                             impact = Some((shift, None));
                             fire.cover_hit = Some((at, lava.dir));
@@ -726,7 +729,9 @@ impl Skills {
                     let p = ahead(ahead(lava.start, lava.dir, end), side, shift);
                     let mut landed = false;
                     for (i, &target) in targets.iter().enumerate() {
-                        if fire.ground_immune & (1 << i) != 0 {
+                        if fire.ground_immune & (1 << i) != 0
+                            || fire.above(i, tempo::MELEE_HEIGHT)
+                        {
                             continue;
                         }
                         let [x, y] = delta(target, p);

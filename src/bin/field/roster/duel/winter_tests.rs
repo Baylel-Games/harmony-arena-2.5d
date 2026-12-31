@@ -4,6 +4,76 @@ use super::*;
 use crate::tests::art;
 
 #[test]
+fn winter_absorbs_silver_stake_damage_but_not_its_stun() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Varek, Colossus], siege, [[-246., 0.], O]);
+        let [hunter, target] = d.players.each_ref().map(|f| f.position);
+        play(&mut d, &mut b, 1, at(E, hunter), 1);
+        assert_eq!(d.players[1].roster.a.shield, 45.);
+        play(&mut d, &mut b, 0, at(C, target), 22);
+        assert_eq!(d.players[1].roster.a.hp, Colossus.hp());
+        assert_eq!(d.players[1].roster.a.shield, 11.);
+        assert!((d.control(1).stun - 0.8).abs() < 0.01);
+        assert_eq!(d.players[0].roster.a.shield, 0.);
+        play(&mut d, &mut b, 1, at(SHIFT, hunter), 8);
+        assert_eq!(d.players[1].roster.a.uses[SHIFT], 0);
+        assert_eq!(d.players[1].position, target);
+        assert!(d.players[1].roster.ice.winter_live());
+        play(&mut d, &mut b, 1, Command::default(), 41);
+        assert_eq!(d.control(1).stun, 0.);
+    }
+}
+
+#[test]
+fn winter_absorbs_hunter_net_damage_but_not_the_full_root() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Bekonto, Colossus], siege, [[-230., 0.], O]);
+        let [hunter, target] = d.players.each_ref().map(|f| f.position);
+        play(&mut d, &mut b, 1, at(E, hunter), 1);
+        play(&mut d, &mut b, 0, at(Q, target), 1);
+        for _ in 0..40 {
+            if d.control(1).net > 0. {
+                break;
+            }
+            play(&mut d, &mut b, 0, Command::default(), 1);
+        }
+        assert!((d.control(1).net - 1.8).abs() < 0.02);
+        assert_eq!(d.players[1].roster.a.hp, Colossus.hp());
+        assert_eq!(d.players[1].roster.a.shield, 36.);
+        play(&mut d, &mut b, 1, Command::default(), 107);
+        assert!(d.control(1).net > 0.);
+        play(&mut d, &mut b, 1, Command::default(), 2);
+        assert_eq!(d.control(1).net, 0.);
+        assert!(d.players[1].roster.ice.winter_live());
+    }
+}
+
+#[test]
+fn winter_still_blocks_the_root_from_fully_absorbed_thornfruit() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Elder, Colossus], siege, [[-246., 0.], O]);
+        let caster = d.players[0].position;
+        play(&mut d, &mut b, 1, at(E, caster), 1);
+        // A marked hero has just stopped dashing inside the warning circle.
+        let slot = enemy_slot(0, 1, siege).unwrap();
+        let target = &mut d.players[0].roster.a.foes[slot];
+        target.parasite = elder::Parasite::apply();
+        target.moving_fast = true;
+        let mut partial = d.clone();
+        partial.players[1].roster.a.absorb(35.);
+        play(&mut d, &mut b, 0, Command::default(), 25);
+        assert_eq!(d.players[1].roster.a.shield, 30.);
+        assert_eq!(d.players[1].roster.a.hp, Colossus.hp());
+        assert_eq!(d.control(1).net, 0.);
+
+        play(&mut partial, &mut b, 0, Command::default(), 25);
+        assert_eq!(partial.players[1].roster.a.shield, 0.);
+        assert_eq!(partial.players[1].roster.a.hp, Colossus.hp() - 5.);
+        assert!(partial.control(1).net > 0.);
+    }
+}
+
+#[test]
 fn shatter_spends_only_the_remaining_native_shield_and_never_resets_the_clock() {
     let (mut d, mut b) = game([Colossus, Scorch], false, [[0., 0.], [158., 0.]]);
     let goal = d.players[1].position;

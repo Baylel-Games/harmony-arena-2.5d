@@ -218,7 +218,11 @@ impl Ice {
         fist_fx::slam(a, center, radius, last);
         for j in 0..a.foes.len() {
             let q = a.foes[j].p;
-            if !a.foes[j].ground_immune && brawler::includes(2, sub(q, a.p), self.axis, 1.) && a.clear(a.p, q) {
+            if !a.foes[j].ground_immune
+                && !a.foes[j].above(tempo::MELEE_HEIGHT)
+                && brawler::includes(2, sub(q, a.p), self.axis, 1.)
+                && a.clear(a.p, q)
+            {
                 let knock = if last {
                     Strike::blow(self.axis, 1, 150., 950.)
                 } else {
@@ -282,6 +286,7 @@ impl Ice {
                 for j in 0..a.foes.len() {
                     let p = a.foes[j].p;
                     if self.mask & (1 << j) == 0
+                        && a.foes[j].overlaps_height(a.z, a.z + tempo::MELEE_HEIGHT)
                         && brawler::includes(i, sub(p, a.p), self.axis, 1.)
                         && a.clear(a.p, p)
                     {
@@ -656,6 +661,7 @@ impl Ice {
         }
         for i in 0..a.foes.len() {
             if self.mask & (1 << i) == 0
+                && a.foes[i].overlaps_height(a.z, a.z + tempo::MELEE_HEIGHT)
                 && dist(a.foes[i].p, a.p) < if rolling { 55. } else { 46. }
                 && a.clear(a.p, a.foes[i].p)
             {

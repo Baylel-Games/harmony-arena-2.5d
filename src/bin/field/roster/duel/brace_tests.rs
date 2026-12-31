@@ -51,7 +51,7 @@ fn vault_cannot_cross_a_wall_and_a_net_still_grounds_it() {
 }
 
 #[test]
-fn storm_burst_matches_war_cry_and_leap_cools_in_three_and_a_half_seconds() {
+fn storm_burst_matches_war_cry_and_halves_the_five_and_a_half_second_leap_recharge() {
     let reach = crate::boran::cry::radius(Form::Base);
     let (mut d, mut b) = game(
         [Boran, Saya, Scorch],
@@ -62,8 +62,10 @@ fn storm_burst_matches_war_cry_and_leap_cools_in_three_and_a_half_seconds() {
     assert_eq!(d.players[1].roster.a.hp, Saya.hp() - 35.);
     assert_eq!(d.players[2].roster.a.hp, Scorch.hp());
     play(&mut d, &mut b, 0, at(C, HOME), 1);
-    assert_eq!(d.players[0].roster.a.total[C], 3.5);
-    play(&mut d, &mut b, 0, Command::default(), 106);
+    assert_eq!(d.players[0].roster.a.total[C], 5.5);
+    play(&mut d, &mut b, 0, Command::default(), 163);
+    assert!(d.players[0].roster.a.cd[C] > 0.);
+    play(&mut d, &mut b, 0, Command::default(), 2);
     assert_eq!(d.players[0].roster.a.cd[C], 0.);
 }
 

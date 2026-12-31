@@ -294,7 +294,7 @@ impl Hero {
             Boran => [
                 "Punch, backhand, slam. Each hit makes foes flinch.",
                 "Shock a cone for 20. Slow by 40% for 2s.",
-                "Jump up to 702. Deal 22 and launch for 0.55s. 3.5s cooldown.",
+                "Jump up to 702. Deal 22 and launch for 0.55s. 5.5s cooldown.",
                 "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
                 "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
                 "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
@@ -356,19 +356,19 @@ impl Hero {
                 "Charge through enemies and break through masonry.",
                 "Mark the ground. An ice fist pulls enemies toward you.",
                 "Raise 3 ice blocks. Aim and punch to launch one.",
-                "Shield and slow. Punch for Frost. Recast E to shatter.",
+                "Shield and slow. Stuns and nets still land. Punch for Frost. E to shatter.",
                 "Send a line of ice. Only hard control stops the wind-up.",
                 "WASD steers. Hits cannot stop the roll. Stuns or Shift can.",
                 "Hold to charge through hits. LMB in the air for Skyfall.",
             ],
             Bekonto => [
-                "Hold to fire. Change bolts with 1 Venom, 2 Frost, 3 Blast.",
+                "Hold for 11 bolts. 1 Venom (refreshes 3s), 2 Frost, 3 Blast.",
                 "Hold to draw. Fire into a wall for extra impact damage.",
-                "Send three hounds to hunt for 6.2 seconds.",
-                "Trap the first enemy caught in the net.",
+                "3 hounds, 7s. Bite for 9 every 1s. Lock heroes within 300. Retarget on death.",
+                "Trap the first enemy hero. The net ignores other units.",
                 "Place 7 traps up to 278 away. Plates and wires stun for 0.91s. 12s cooldown.",
                 "Click five times in the air. Each volley seeks all targets.",
-                "Roll with WASD. Three charges and a short speed boost.",
+                "Roll 273 units in 0.62s with WASD. 3 charges and a speed boost.",
                 "Press Space again in the air for a second jump.",
             ],
             Elder => [
@@ -416,7 +416,7 @@ impl Hero {
     fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
         let full = self.advice(slot);
         if self == Boran && slot == C && width(full, 1.) + 22. >= w {
-            return "Leap 702. Launch for 0.55s. 3.5s cooldown.";
+            return "Leap 702. Launch for 0.55s. 5.5s cooldown.";
         }
         if self == Boran && slot == R && width(full, 1.) + 22. >= w {
             return "35 burst. 12s of chain hits and 2x C/E recharge.";

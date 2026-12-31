@@ -894,19 +894,7 @@ impl<const N: usize> Battlefield<N> {
                         if !u.alive() {
                             continue;
                         }
-                        // Close blows break a formation. Projectiles can
-                        // poke safely but cannot delete a whole wave from
-                        // the maximum cast distance.
-                        let near = smooth(sat((236. - dist(f.position, u.p)) / 126.));
-                        let factor = match hero {
-                            Kumbaba => 1.16 + near * 0.29,
-                            Colossus => 1.04 + near * 0.36,
-                            StarBoy => 0.97 + near * 0.15,
-                            Abaraku | Bekonto => 0.81 + near * 0.23,
-                            Saya | Varek | Ghoul | Boran => 0.88 + near * 0.44,
-                            Scorch | Elder | WindDancer => 0.88 + near * 0.19,
-                        };
-                        let power = u.hurt(damage * factor);
+                        let power = u.hurt(damage);
                         let p = u.p;
                         if strike.pull {
                             u.draw_in(strike);

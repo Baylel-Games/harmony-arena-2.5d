@@ -46,7 +46,7 @@ async function clients(mf) {
       const url = new URL("/v1/afor",await mf.ready);
       const response = await mf.dispatchFetch(url, {
         method:"POST", headers:{ Origin:"http://127.0.0.1:8080", Authorization:"Bearer " + id },
-        body:JSON.stringify({protocol:"45",op,...args}),
+        body:JSON.stringify({protocol:"46",op,...args}),
       });
       if (![200,409].includes(response.status)) throw Error(await response.text());
       return response.json();
@@ -149,12 +149,18 @@ test("real worker fills the fourth and sixth seats without splitting friends", a
   } finally { await mf.dispose(); }
 });
 
-test("protocol upgrade drains old rounds without mixing queues or losing completion credit", async t => {
-  const mf = local(0, {protocol:"44"});
+for (const protocol of ["44", "45"]) {
+  test(`protocol ${protocol} upgrade drains old rounds without mixing queues or losing completion credit`, async t => {
+    await upgrade(t, protocol);
+  });
+}
+
+async function upgrade(t, protocol) {
+  const mf = local(0, {protocol});
   t.after(() => mf.dispose());
   const player = await clients(mf);
   const a = player(), b = player(), c = player(), d = player();
-  const old = {protocol:"44"};
+  const old = {protocol};
   for (const [i,p] of [a,b,c,d].entries()) {
     await p("save", {...old, hero:i, name:"Player"+i});
   }
@@ -176,6 +182,8 @@ test("protocol upgrade drains old rounds without mixing queues or losing complet
   assert.ok(next.match && next.match !== match);
   assert.ok((await c("exit", {...old, match:next.match})).error);
   assert.equal((await c("poll")).match, next.match);
+  assert.ok((await a("poll", {protocol:protocol === "44" ? "45" : "44", match})).error);
+  assert.ok((await a("poll", {match})).error);
   assert.equal((await a("poll", {...old, match})).state, "playing");
   assert.ok((await a("finish", {match, winner:1})).error);
   for (const p of [a,b]) await p("finish", {...old, match, winner:1});
@@ -183,4 +191,4 @@ test("protocol upgrade drains old rounds without mixing queues or losing complet
   await a("exit", {...old, match});
   assert.equal((await a("profile")).me.level, 2);
   assert.ok((await a("poll", {...old, match})).error);
-});
+}

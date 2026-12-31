@@ -100,6 +100,17 @@ fn four_point_push_then_ballistic_flight_and_one_contact_in_both_forms() {
 }
 
 #[test]
+fn leap_recharges_after_five_and_a_half_seconds_at_base_speed() {
+    let mut r = Rig::new(Form::Base, RANGE);
+    r.frames(329);
+    r.leap.request(HOME);
+    assert!(!r.leap.busy());
+    r.frames(1);
+    r.leap.request(HOME);
+    assert!(r.leap.busy());
+}
+
+#[test]
 fn target_is_locked_in_world_space_while_waiting_for_a_punch() {
     let mut r = Rig::new(Form::Base, 321.);
     r.tick(false, 0.1);

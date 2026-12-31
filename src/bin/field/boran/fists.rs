@@ -93,7 +93,10 @@ impl Swing {
         let mut mask: crate::HitMask = 0;
         let mut closest = None;
         for (i, t) in court.targets.iter().enumerate() {
-            if t.hp <= 0. || self.hit & (1 << i) != 0 {
+            if t.hp <= 0.
+                || self.hit & (1 << i) != 0
+                || t.height() > crate::tempo::MELEE_HEIGHT * scale
+            {
                 continue;
             }
             let v = delta(t.pos, body.pos);
@@ -272,7 +275,7 @@ impl Combo {
         // Intentional WASD movement remains independent of the facing.
         if let Some(court) = court.as_deref() {
             for target in &court.targets {
-                if target.hp <= 0. {
+                if target.hp <= 0. || target.height() > crate::tempo::MELEE_HEIGHT * input.scale {
                     continue;
                 }
                 let v = delta(target.pos, body.pos);

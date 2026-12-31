@@ -33,7 +33,7 @@ fn tg_stone(world:vec2<f32>,size:vec2<f32>,shade:vec3<f32>,grain:f32,light:f32)-
 fn twin_floor(world:vec2<f32>)->vec3<f32> {
   let u=world-vec2<f32>(1000.);
   let a=abs(u);
-  let t=g.shadow.z;
+  let t=g.game_fx.y;
   let wisps=vnoise(world+vec2<f32>(71.,-82.),131.);
   let micro=hash2(vec2<i32>(floor(world/1.6)));
   let growth=vnoise(world,45.);
@@ -41,7 +41,7 @@ fn twin_floor(world:vec2<f32>)->vec3<f32> {
   let slate=vec3<f32>(96.,118.,128.) + vec3<f32>(floor(wisps*5.)*2.-4.);
   let charcoal=vec3<f32>(46.,59.,66.);
   let edge_gold=vec3<f32>(198.,163.,100.);
-  let team=select(vec3<f32>(65.,206.,200.),vec3<f32>(248.,98.,76.),(u.x>0.)!=(g.shadow.w>0.5));
+  let team=select(vec3<f32>(65.,206.,200.),vec3<f32>(248.,98.,76.),(u.x>0.)!=(g.game_fx.z>0.5));
   let border=max(max(a.x-4650.,a.y-2075.),(a.x+a.y-5510.)*.7071);
   let bridge=min(a.x,abs(a.x-1422.));
   let island=tg_water(vec2<f32>(a.x,u.y))+growth*7.-3.5+grain*.19;

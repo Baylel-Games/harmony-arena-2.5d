@@ -66,6 +66,7 @@ struct Flare {
 pub struct Fire {
     pub(crate) targets: Vec<V>,
     pub(crate) aim_height: [f32; MAX_TARGETS],
+    pub(crate) target_z: [[f32; 2]; MAX_TARGETS],
     pub(crate) ground_immune: HitMask,
     pool: Vec<Flare>,
     pub(super) pieces: Vec<Object>,
@@ -123,6 +124,7 @@ impl Fire {
             pool: Vec::with_capacity(CAPACITY),
             targets: TARGETS.to_vec(),
             aim_height: [42.; MAX_TARGETS],
+            target_z: [[0., 68.]; MAX_TARGETS],
             ground_immune: 0,
             pieces: Vec::with_capacity(150),
             sun: def("sun")?,
@@ -225,8 +227,14 @@ impl Fire {
             }
         }
     }
+    pub(crate) fn above(&self, i: usize, top: f32) -> bool {
+        self.target_z[i][0] > top
+    }
+
     pub(super) fn retire_target(&mut self, i: usize, p: V) {
         self.targets[i] = p;
+        self.target_z[i] = [0., 68.];
+        self.aim_height[i] = 42.;
         self.heat[i] = 0.;
         self.sand_hit[i] = 0.;
         self.contacts[i] = Default::default();
@@ -543,6 +551,9 @@ impl Fire {
             }
         }
     }
+    pub(super) fn inferno_height(open: f32) -> f32 {
+        39. + tempo::court(105.) * open
+    }
     pub fn inferno(&mut self, origin: V, axis: V, distance: f32, fade: Option<f32>) {
         use tempo::{court, inferno as fist};
         let yaw = facing(axis);
@@ -556,7 +567,7 @@ impl Fire {
         let open = fist::expansion(distance);
         let r = fist::radius(distance);
         let size = r / 43.;
-        let z = 39. + court(105.) * open;
+        let z = Self::inferno_height(open);
         let age = fade.unwrap_or(0.);
         let strength = (1. - age / fist::AFTERGLOW).max(0.);
         let p = at(distance, 0., z);

@@ -574,7 +574,11 @@ impl Master {
                         .push(Burst::new(xy(mouth), mouth[2], Kind::Voice));
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
-                        if dist(f.p, a.p) <= kit::WAIL_RADIUS && !f.structure && a.clear(a.p, f.p) {
+                        if !f.structure
+                            && !f.above(tempo::MELEE_HEIGHT)
+                            && dist(f.p, a.p) <= kit::WAIL_RADIUS
+                            && a.clear(a.p, f.p)
+                        {
                             a.foes[i].stun = f.stun.max(2.25 - t);
                             a.hit(i, 4., SOUL);
                         }

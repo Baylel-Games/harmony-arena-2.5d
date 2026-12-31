@@ -361,7 +361,8 @@ impl Shadow {
             }
         }
         for i in 0..a.foes.len() {
-            if a.foes[i].structure || a.foes[i].ground_immune {
+            if a.foes[i].structure || a.foes[i].ground_immune || a.foes[i].above(tempo::FLOOR_HEIGHT)
+            {
                 continue;
             }
             let p = a.foes[i].p;
@@ -568,10 +569,12 @@ impl Shadow {
                 // a disc, while the rest of the beam can still hit a back row.
                 let end = a.reach(a.p, a.aim, LASER_RANGE, 3.);
                 let span = dist(a.p, end);
-                let center = a.first(a.p, a.aim, span, LASER_WIDTH).map_or(end, |i| {
-                    let along = dot(sub(a.foes[i].p, a.p), a.aim).clamp(0., span);
-                    offset(a.p, a.aim, along)
-                });
+                let center = a
+                    .first_below(a.p, a.aim, span, LASER_WIDTH, tempo::MELEE_HEIGHT)
+                    .map_or(end, |i| {
+                        let along = dot(sub(a.foes[i].p, a.p), a.aim).clamp(0., span);
+                        offset(a.p, a.aim, along)
+                    });
                 let q = pt(end, 28.);
                 Self::jet(a, start, q);
                 a.fx.streak(pt(a.p, 4.), pt(end, 4.), LASER_WIDTH * 2., VOID, 0.31);
@@ -580,11 +583,15 @@ impl Shadow {
                     a.fx.shock(center, LASER_BLAST, VOID, 0.18);
                     for i in 0..a.foes.len() {
                         let p = a.foes[i].p;
-                        if dist(a.p, p) > LASER_RANGE + 0.001 {
+                        if a.foes[i].above(tempo::MELEE_HEIGHT)
+                            || dist(a.p, p) > LASER_RANGE + 0.001
+                        {
                             continue;
                         }
                         let beam = near_segment(a.p, end, p) <= 15. + LASER_WIDTH;
-                        let splash = dist(center, p) <= LASER_BLAST + 15. && a.clear(center, p);
+                        let splash = !a.foes[i].above(tempo::FLOOR_HEIGHT)
+                            && dist(center, p) <= LASER_BLAST + 15.
+                            && a.clear(center, p);
                         if (beam || splash) && a.clear(a.p, p) {
                             a.strike(i, 3., LILAC, Strike::touch(a.aim));
                             a.fx.flash(a.foes[i].body(47.), 27., VOID)
@@ -865,6 +872,29 @@ mod tests {
         assert_eq!(f.roster.voids.eclipse, 0.);
         assert_eq!(f.roster.a.scale, 1.);
         assert_eq!(f.roster.a.reduction, 1.);
+    }
+
+    #[test]
+    fn eclipse_passes_under_a_flyer_and_detonates_at_the_ground_target() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), Abaraku, true);
+        let a = &mut f.roster.a;
+        a.walls = World::new(vec![]);
+        a.p = HOME;
+        a.aim = [1., 0.];
+        a.buttons.fire = true;
+        a.foes[0].p = add(HOME, [120., 0.]);
+        a.foes[0].z = 165.;
+        a.foes[1].p = add(HOME, [320., 0.]);
+        let mut side = a.foes[1];
+        side.p[1] += 60.;
+        a.foes.push(side);
+        let shadow = &mut f.roster.voids;
+        shadow.eclipse = 11.9;
+        shadow.eclipse(a);
+        assert_eq!(a.foes[0].damage, 0.);
+        assert_eq!(a.foes[1].damage, 3.);
+        assert_eq!(a.foes[2].damage, 3.);
     }
 
     #[test]

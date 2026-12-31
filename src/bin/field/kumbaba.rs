@@ -582,7 +582,7 @@ impl Ward {
                 self.pending.clear();
                 // A troop or an empty click cannot spend R or break stealth.
                 // The live target masks have been refreshed by this substep.
-                if a == Flurry && self.flurry_target(p, d).is_none() {
+                if a == Flurry && self.flurry_target(p, d, &combat.fire).is_none() {
                     return;
                 }
                 let wish = if mv == [0.; 2] { saved } else { mv };
@@ -641,10 +641,13 @@ impl Ward {
     }
     // Resolve the swept leading edge, not the index of the first opponent in the
     // lobby. A large tick may intersect two heroes at slightly different times.
-    fn whirl_contact(&self, from: V, to: V, ground_immune: HitMask) -> Option<(usize, f32)> {
+    fn whirl_contact(&self, from: V, to: V, fire: &Fire) -> Option<(usize, f32)> {
         let span = len(sub(to, from));
         (0..self.targets.len())
-            .filter(|&i| self.hero_targets & !ground_immune & (1 << i) != 0)
+            .filter(|&i| {
+                self.hero_targets & !fire.ground_immune & (1 << i) != 0
+                    && !fire.above(i, tempo::MELEE_HEIGHT)
+            })
             .filter_map(|i| {
                 let t = self.targets[i];
                 let delta = sub(t, from);
@@ -676,6 +679,7 @@ impl Ward {
             let distance = len(delta);
             // A body in the front row can be cleaved through. Cover cannot.
             if self.struck & bit != 0
+                || c.fire.above(i, tempo::MELEE_HEIGHT)
                 || distance > reach
                 || dot(delta, self.axis) <= distance * 0.20
                 || !clear(&self.terrain, p, t, 2.)
@@ -726,6 +730,7 @@ impl Ward {
                 continue;
             }
             if self.struck & (1 << i) == 0
+                && !c.fire.above(i, self.height + tempo::MELEE_HEIGHT)
                 && len(delta) <= r + 14.
                 && clear(
                     if self.act == Whirl {
@@ -771,7 +776,7 @@ impl Ward {
 
     // Only a reachable, visible enemy hero can anchor the five cuts.
     // Aim breaks ties between heroes at the same distance.
-    fn flurry_target(&self, origin: V, press: V) -> Option<(usize, V, V)> {
+    fn flurry_target(&self, origin: V, press: V, fire: &Fire) -> Option<(usize, V, V)> {
         let mut best = (FLURRY_RANGE, -2.);
         let mut target = None;
         let visible = self.hero_targets & !self.hidden_targets & !self.flurry_locks.missed;
@@ -780,7 +785,7 @@ impl Ward {
             .iter()
             .copied()
             .enumerate()
-            .filter(|(i, _)| visible & (1 << i) != 0)
+            .filter(|(i, _)| visible & (1 << i) != 0 && !fire.above(*i, tempo::MELEE_HEIGHT))
         {
             let gap = sub(q, origin);
             let d = unit(gap);
@@ -856,7 +861,8 @@ impl Ward {
         if crossed(t, FLURRY_LAUNCH) {
             // The target may have left range or vanished during the windup.
             // Never replace a lost hero with a dash to the aimed location.
-            let Some((primary, center, direction)) = self.flurry_target(self.origin, self.axis)
+            let Some((primary, center, direction)) =
+                self.flurry_target(self.origin, self.axis, &c.fire)
             else {
                 self.finish();
                 return;
@@ -915,6 +921,7 @@ impl Ward {
                         let q = self.targets[i];
                         if self.flurry_locks.held & bit == 0
                             && (self.hidden_targets & bit != 0
+                                || c.fire.above(i, tempo::MELEE_HEIGHT)
                                 || len(sub(q, self.origin)) > FLURRY_RANGE)
                         {
                             continue;
@@ -1041,10 +1048,11 @@ impl Ward {
                 let open = [0.19, 0.18, 0.06][n] / 1.25;
                 let close = [0.42, 0.44, 0.34][n] / 1.25;
                 if t >= open - 0.06 && t <= close {
-                    let space = self
-                        .targets
-                        .iter()
-                        .all(|&q| len(sub(*p, q)) > 34. || dot(sub(q, *p), axis) < 0.);
+                    let space = self.targets.iter().enumerate().all(|(i, &q)| {
+                        c.fire.above(i, tempo::MELEE_HEIGHT)
+                            || len(sub(*p, q)) > 34.
+                            || dot(sub(q, *p), axis) < 0.
+                    });
                     if space {
                         travel(world, p, axis, [128., 149., 253.][n] * STEP);
                     }
@@ -1085,7 +1093,7 @@ impl Ward {
                 let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
                 let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
                 if active {
-                    if let Some((i, entry)) = self.whirl_contact(from, *p, c.fire.ground_immune) {
+                    if let Some((i, entry)) = self.whirl_contact(from, *p, &c.fire) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
                         self.hit(c, i, WHIRL_DAMAGE, Strike::blow(delta, 2, 112., 1140.));

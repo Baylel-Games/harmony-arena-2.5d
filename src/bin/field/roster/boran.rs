@@ -179,7 +179,7 @@ impl Kit {
         for (i, t) in targets.iter_mut().enumerate() {
             let foe = &a.foes[i];
             let hero = a.hero_target(i) && !foe.lane_unit && !foe.structure;
-            t.bind(foe.p, foe.p != duel::ABSENT, hero);
+            t.bind(foe.p, foe.z, foe.p != duel::ABSENT, hero);
         }
     }
 

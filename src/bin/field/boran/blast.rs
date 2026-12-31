@@ -32,6 +32,7 @@ fn contact(origin: V, pos: V) -> Option<Contact> {
 pub(crate) struct Target {
     pub(crate) hero: bool,
     pub(crate) pos: V,
+    z: f32,
     pub(crate) previous: V,
     pub(crate) slow: f32,
     pub(crate) launch_age: Option<f32>,
@@ -47,9 +48,10 @@ pub(crate) struct Target {
 impl Target {
     // Keep the previous position for Thunderclap's swept front. Vacant
     // slots do not leave a trail to a newly spawned hero, soldier or pet.
-    pub(crate) fn bind(&mut self, pos: V, present: bool, hero: bool) {
+    pub(crate) fn bind(&mut self, pos: V, z: f32, present: bool, hero: bool) {
         *self = Self {
             pos,
+            z,
             previous: if self.hp > 0. { self.pos } else { pos },
             hero,
             hp: if present { HP } else { 0. },
@@ -71,7 +73,17 @@ impl Target {
     // the hit flash, but cannot move the apex or postpone the landing.
     pub(crate) fn height(&self) -> f32 {
         let u = self.air_left() / AIRTIME;
-        4. * APEX * u * (1. - u)
+        self.z + 4. * APEX * u * (1. - u)
+    }
+
+    fn blast(&mut self, origin: V) {
+        // The burst reaches a short backflip but passes beneath high flight.
+        if self.hp <= 0. || self.height() > crate::tempo::MELEE_HEIGHT {
+            return;
+        }
+        if let Some(hit) = contact(origin, self.pos) {
+            self.receive(hit);
+        }
     }
 
     fn advance(&mut self, dt: f32, strafe: Option<V>) {
@@ -192,10 +204,8 @@ impl Court {
     // the previous position used by a travelling Thunderclap.
     pub(crate) fn arena_blast(&mut self, form: Form, origin: V, dt: f32) {
         if self.impact_age(form, dt).is_some() {
-            for t in self.targets.iter_mut().filter(|t| t.hp > 0.) {
-                if let Some(hit) = contact(origin, t.pos) {
-                    t.receive(hit);
-                }
+            for t in &mut self.targets {
+                t.blast(origin);
             }
         }
     }
@@ -210,9 +220,7 @@ impl Court {
                 // Resolve respawns on the correct side of the impact, even
                 // when the render clock jumps across both instants.
                 target.advance(dt - age, strafe);
-                if let Some(hit) = contact(origin, target.pos) {
-                    target.receive(hit);
-                }
+                target.blast(origin);
                 target.advance(age, strafe);
             } else {
                 target.advance(dt, strafe);

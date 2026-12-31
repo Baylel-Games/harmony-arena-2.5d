@@ -143,9 +143,9 @@ Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi va
 | Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
 | Diğer altı kahraman | ×0,34 | ×0,72 | ×1,00 |
 
-Kumbaba’nın koridor minyonlarına verdiği hasar 110 birime kadar ×1,45’tir. Mesafe arttıkça bu çarpan kademeli olarak düşer ve 236 birimden itibaren ×1,16 olur. Kahraman düelloları bu çarpanlardan etkilenmez.
-
 ## Minyonlar
+
+Tüm kahramanların koridor minyonlarına verdiği hasar, saldırı menzili içinde mesafeye göre değişmez. Bir ok havadayken hedefe yaklaşmak veya hedeften uzaklaşmak da isabetin hasarını değiştirmez. Seviye bonusları ve yeteneklerin kendi hasar kuralları geçerlidir.
 
 Her takım iki koridora da üç yakın dövüşçü ve bir okçu yollar. İlk dalga önden başladığı için ikinci dalga 3 saniye sonra üsten çıkar. Devamında her **18 saniyede** bir yeni birlik gelir. Bir koridorda rakibin kulesini yıkmak yalnızca o koridordaki sonraki dalgalarını güçlendirir.
 

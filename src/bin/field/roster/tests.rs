@@ -375,24 +375,27 @@ fn colossus_cover_absorbs_an_incoming_shot() {
     close(f.roster.a.hp, 288.);
 }
 #[test]
-fn bekonto_nine_bolts_then_reload() {
+fn bekonto_eleven_bolts_then_reload() {
     let (mut s, mut f) = practice(Bekonto);
     f.combat.target = Some(1);
     let mut k = press(L);
     k.hero.attack_held = true;
     repeat(&mut s, &mut f, k, 463);
-    assert!(f.roster.hunter.info().starts_with("0 / 9"));
+    assert!(f.roster.hunter.info().starts_with("2 / 11"));
     assert_eq!(f.roster.hunter.shots, 9);
-    // The ninth bolt has left the bow. Let it finish travelling from the
+    repeat(&mut s, &mut f, k, 108);
+    assert!(f.roster.hunter.info().starts_with("0 / 11"));
+    assert_eq!(f.roster.hunter.shots, 11);
+    // The last bolt has left the bow. Let it finish travelling from the
     // muzzle after the 110 ms raise, independently of the reload.
     idle(&mut s, &mut f, 26);
-    close(f.roster.a.foes[1].damage, 9. * 32. * 0.52 * 0.85);
+    close(f.roster.a.foes[1].damage, 11. * 32. * 0.52 * 0.85);
     idle(&mut s, &mut f, 160);
-    assert!(f.roster.hunter.info().starts_with("9 / 9"));
+    assert!(f.roster.hunter.info().starts_with("11 / 11"));
     repeat(&mut s, &mut f, press(L), 14);
-    assert_eq!(f.roster.hunter.shots, 10);
+    assert_eq!(f.roster.hunter.shots, 12);
     idle(&mut s, &mut f, 30);
-    assert_eq!(f.combat.hits, [0, 10]);
+    assert_eq!(f.combat.hits, [0, 12]);
 }
 #[test]
 fn bekonto_four_frost_bolts_freeze_once_through_immunity() {
@@ -445,9 +448,12 @@ fn hounds_stagger_their_first_three_bites() {
     assert_eq!(f.roster.hunter.bites, 0);
     idle(&mut s, &mut f, 66);
     assert_eq!(f.roster.hunter.bites, 1);
-    idle(&mut s, &mut f, 133);
+    idle(&mut s, &mut f, 80);
     assert_eq!(f.roster.hunter.bites, 3);
-    close(f.roster.a.foes[1].damage, 21.);
+    close(f.roster.a.foes[1].damage, 27.);
+    idle(&mut s, &mut f, 53);
+    assert_eq!(f.roster.hunter.bites, 4);
+    close(f.roster.a.foes[1].damage, 36.);
 }
 #[test]
 fn net_holds_then_releases_and_a_trap_cannot_hit_twice() {
@@ -708,44 +714,50 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
         let folder = Path::new(root);
         let manifest: serde_json::Value =
             serde_json::from_str(&files::read_text(&folder.join("objects.json")).unwrap()).unwrap();
-        let objects = manifest["objects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|o| o["indexed"] == true);
-        let mut count = 0;
-        for o in objects {
+        let paints = manifest["objects"].as_array().unwrap().iter().flat_map(|o| {
             let def = &a.defs[a.def(o["id"].as_str().unwrap()).unwrap()];
-            let paint = &o["paints"][0];
+            assert_eq!(def.pack, pack);
+            let source = o["paints"].as_array().unwrap();
+            assert_eq!(source.len(), def.paints.len());
+            source
+                .iter()
+                .zip(&def.paints)
+                .map(move |(paint, loaded)| (def, paint, loaded))
+        });
+        let mut count = 0;
+        for (def, paint, loaded) in paints {
             let beacons = paint["blink"].as_array().unwrap();
             let colours = paint["emissive"].as_array().unwrap();
-            for (frame, sheet) in def.paints[0].frames.iter().enumerate() {
+            assert_eq!(paint["frames"].as_array().unwrap().len(), loaded.frames.len());
+            for (frame, sheet) in loaded.frames.iter().enumerate() {
                 let (px, width, _) =
                     read_png(&folder.join(paint["frames"][frame].as_str().unwrap())).unwrap();
                 for (z, slice) in sheet.slices.iter().enumerate() {
                     if slice.w == 0 {
                         continue;
                     }
+                    // Auto chooses a bank per paint and can store the paint as RGBA.
+                    // Decode the packed coordinates independently of Assets::slice_pixel.
+                    let indexed = slice.x & 0x8000 != 0;
                     let bank = ((slice.x >> 13) & 3) | ((slice.y >> 12) & 12);
-                    assert_ne!(slice.x & 0x8000, 0);
-                    assert_eq!(
-                        bank as usize,
-                        o["paletteBank"].as_u64().map_or(pack, |b| b as usize)
-                    );
                     let x = (slice.x & 8191) as u32;
-                    let origin = 4 * ((slice.y & 16383) as u32 * ATLAS_W + x);
+                    let y = if indexed { slice.y & 16383 } else { slice.y };
+                    let origin = 4 * (y as u32 * ATLAS_W + x);
                     let w = slice.w as u32;
                     let h = slice.h as u32;
-                    if 4 * x + w * h > 4 * ATLAS_W {
-                        wrap += 1;
+                    let compact = indexed && x & 1 == 1;
+                    if indexed {
+                        formats[compact as usize] += 1;
+                        if 4 * x + w * h > 4 * ATLAS_W {
+                            wrap += 1;
+                        }
+                    } else {
+                        assert!(x + w <= ATLAS_W && y as u32 + h <= a.atlas_h);
                     }
                     let x0 = z as u32 * def.w + (def.w as i32 / 2 + slice.ox as i32) as u32;
                     let y0 = (def.h as i32 / 2 + slice.oy as i32) as u32;
-                    let compact = x & 1 == 1;
-                    formats[compact as usize] += 1;
                     for i in 0..w * h {
                         let at = ((y0 + i / w) * width + x0 + i % w) as usize * 4;
-                        // Independent CPU reconstruction of either GPU path.
                         let ix = if compact {
                             let head = (origin + 4 * (i / w)) as usize;
                             let row = &a.atlas[head..head + 4];
@@ -763,8 +775,12 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
                         } else {
                             i
                         };
-                        let code = a.atlas[(origin + ix) as usize] as usize;
-                        let rgba = (bank as usize * 256 + code) * 4;
+                        let rgba = if indexed {
+                            let code = a.atlas[(origin + ix) as usize] as usize;
+                            (bank as usize * 256 + code) * 4
+                        } else {
+                            (origin + 4 * ((i / w) * ATLAS_W + i % w)) as usize
+                        };
                         let expected = if px[at + 3] == 0 {
                             clear += 1;
                             [0; 4]
@@ -790,7 +806,7 @@ fn indexed_sheets_recover_sprite_colours_glow_and_transparency_in_every_bank() {
                 }
             }
         }
-        assert!(count > 0, "empty bank {pack}");
+        assert!(count > 0, "empty pack {pack}");
     }
     assert!(wrap > 0 && light > 0 && clear > 0);
     assert!(formats.iter().all(|&n| n > 0));
@@ -1256,20 +1272,21 @@ fn repeater_raises_and_only_buffers_an_actual_late_press() {
 }
 #[test]
 fn a_released_hold_and_a_click_during_reload_do_not_fire_the_next_round() {
-    for count in [62, 474] {
+    for count in [62, 600] {
         let (mut s, mut f) = practice(Bekonto);
         let mut fire = press(L);
         fire.hero.attack_held = true;
         repeat(&mut s, &mut f, fire, count);
         if count > 100 {
+            assert!(f.roster.hunter.reload > 0.);
             repeat(&mut s, &mut f, press(L), 1);
         }
         idle(&mut s, &mut f, 254);
-        assert_eq!(f.roster.hunter.shots, if count > 100 { 9 } else { 1 });
+        assert_eq!(f.roster.hunter.shots, if count > 100 { 11 } else { 1 });
     }
 }
 #[test]
-fn dodge_roll_follows_the_850_cm_curve_in_every_direction() {
+fn dodge_roll_scales_speed_and_range_without_extending_the_roll() {
     for d in [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]] {
         let (mut s, mut f) = practice(Bekonto);
         let start = f.position;
@@ -1279,12 +1296,16 @@ fn dodge_roll_follows_the_850_cm_curve_in_every_direction() {
         let t = 21. * STEP / 0.62;
         close(
             dist(start, f.position),
-            tempo::court(850.) * (0.231 + 1.3 * (t - 0.28)) / 1.032,
+            273.4875 * (0.231 + 1.3 * (t - 0.28)) / 1.032,
         );
         assert!(f.roster.a.immune);
-        idle(&mut s, &mut f, 54);
-        close(dist(start, f.position), tempo::court(850.));
+        let at_speed = f.position;
+        idle(&mut s, &mut f, 12);
+        close(dist(at_speed, f.position) / (12. * STEP), 555.6604);
+        idle(&mut s, &mut f, 42);
+        close(dist(start, f.position), 273.4875);
         assert!(!f.roster.a.immune);
+        assert_eq!(f.roster.hunter.rolls, 2);
     }
 }
 #[test]
@@ -1295,7 +1316,7 @@ fn hound_cannot_redirect_a_committed_bite_to_a_sidestepping_target() {
     f.roster.a.foes[1].p = add(TARGETS[1], [51., -23.]);
     idle(&mut s, &mut f, 49);
     assert_eq!(f.roster.hunter.bites, 0);
-    idle(&mut s, &mut f, 91);
+    idle(&mut s, &mut f, 61);
     assert_eq!(f.roster.hunter.bites, 1);
 }
 #[test]

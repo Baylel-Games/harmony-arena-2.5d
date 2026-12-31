@@ -812,7 +812,7 @@ impl Play for Practice {
         g.light[0] = -0.54;
         g.light[1] = 0.60;
         g.ground2 = [self.pos[0], self.pos[1], meadow::LIMIT, 0x469cff as f32];
-        g.shadow[1] = 0.;
+        g.game_fx[0] = 0.;
         g.world[3] = 1.;
         g.player_fx[0] = self.visuals().lighting(self.pet.map(|p| (p.pos, p.flash)));
         let z = g.player_fx[0][0][2];

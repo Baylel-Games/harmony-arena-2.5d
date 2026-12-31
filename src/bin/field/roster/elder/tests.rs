@@ -412,6 +412,20 @@ fn forest_is_independent_of_c_and_expires_as_one_group() {
 }
 
 #[test]
+fn forest_roots_only_grounded_heroes_on_summon() {
+    let (_, mut f) = practice();
+    let a = &mut f.roster.a;
+    for (i, z) in [0., 165.].into_iter().enumerate() {
+        a.foes[i].form = Some(Bekonto);
+        a.foes[i].p = add(HOME, [40., 0.]);
+        a.foes[i].z = z;
+    }
+    f.roster.grove.garden.summon(a, HOME);
+    assert!(a.foes[0].net > 0.);
+    assert_eq!(a.foes[1].net, 0.);
+}
+
+#[test]
 fn forest_ignores_nonheroes_and_never_shortens_a_longer_root() {
     let (_, mut f) = practice();
     let a = &mut f.roster.a;

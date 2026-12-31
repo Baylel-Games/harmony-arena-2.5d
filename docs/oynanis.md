@@ -36,7 +36,8 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 
 - Avluda **Y** ile karşı ateşi aç. Kahraman isabetin yönüne göre gövdesini büker. Koşarken ayaklar yürüyüşe devam eder. Üst üste gelen atışlar yeterli etki biriktirince karakter havalanır, yere iner ve ayağa kalkar.
 - Bir arkadaşınla düelloda **Scorch R**, **Colossus R** veya **Bekonto’nun yüklü sağ tıkını** dene. Vuruş yönü, duvarlar, savunma ve koruma süresi sonucu değiştirir. Savrulma sırasında yeni komutlar birikmez. Toparlanmanın ardından kısa süre yeniden fırlatılamazsın.
-- **Bekonto Q** açılarak ilerler. İsabet 9 hasar verir. Ağ yaklaşık 0,26 saniyede sıkılaşır ve normalde 1,8 saniye tutar. Yerde kalan bir ağ daha sonra içine giren hedefi yakalayabilir. Yüksekten üzerinden geçebilirsin. Tam kalkanla karşılanan bir ağ hedefi sabitlemez. Savrulma veya bağlama noktasından yeterince uzağa kaçış, ağı erken çözer.
+- **Havadaki hedeflere** yalnızca o yüksekliğe ulaşan saldırılar isabet eder. Örneğin Bekonto’nun kapanı yerde kalır, Colossus’un omuz hücumu ve buz blokları yüksekten uçan bir rakibin altından geçer. Yukarı nişanlanan mermiler, Colossus’un Fault Line ultisi ve Elder’ın havadan indirme etkileri uçan rakibe ulaşabilir. Önceden başlayan zehir ve yanma uçuş sırasında sürer.
+- **Bekonto Q** açılarak ilerler. İsabet 9 hasar verir. Ağ yaklaşık 0,26 saniyede sıkılaşır ve normalde 1,8 saniye tutar. Yerde kalan bir ağ daha sonra içine giren hedefi yakalayabilir. Yüksekten üzerinden geçebilirsin. Colossus’un Heart of Winter kalkanı dışında, hasarın tamamını emen bir kalkan ağın hedefi sabitlemesini engeller. Savrulma veya bağlama noktasından yeterince uzağa kaçış, ağı erken çözer.
 
 ## Hızlı deneme
 
@@ -124,26 +125,34 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 - **Sol tık** ile üç saldırıyı zincirle. İlk yumruk 151,2 birimlik 145° yayı, ikinci yumruk 158,4 birimlik 155° yayı tarar. Son saldırı 48 birim önünde, 136,8 birim yarıçaplı bir alana üç kez vurur. Yumrukların buz şok dalgası isabet alanını gösterir. Vururken Silver Storm ile aynı hızda ilerlersin. **WASD** ile saniyede **99 birim**, **Ctrl** basılıyken **30,6 birim** hareket edebilirsin. **Sağ tık** omuz hücumudur. Her iki saldırıyla da U ile kurulan siperi kırabilirsin.
 - **C · Permafrost Fist** ile en fazla 420 birim uzaktaki zemini işaretle. 0,45 saniye sonra 85 birim yarıçaplı alandan bir buz yumruğu çıkar. 26 temel hasar verir ve rakipleri en fazla 140 birim sana doğru çeker. Yakındaki rakipler yumruk menzilinde durur. Ön sıradaki minyonlar hedef seçimini engellemez. Rakip işaretten çıkarak veya yeterince yükseğe zıplayarak kaçabilir. Bekleme süresi 8 saniye.
-- **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Diğerleri yerinde kalır. Bekleme süresi 8,25 saniye.
+- **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Ayakları yerden 100 birimden yüksekte olan hedeflerin altından geçer. Diğer bloklar yerinde kalır. Bekleme süresi 8,25 saniye.
 - **E · Heart of Winter** 4 saniyeliğine 45 canlık kalkan verir. 210 birim içindeki rakipler %20 yavaşlar. Kendi koşu hızın değişmez. Yumrukların isabet ettikçe her hedefte ayrı ayrı en fazla üç Frost yükü birikir. Kombonun üç temaslı son yumruğu hedef başına tek yük verir.
+  - Kalkan hasarın tamamını emse bile Bekonto’nun ağı seni 1,8 saniye sabitler ve Varek’in Gümüş Kazığı 0,8 saniye sersemletir. Kazık canını azaltmadığında Varek kalkan kazanmaz ve seni itmez.
   - **E’ye tekrar basarak** kalan kalkanı harcar ve yakındaki düşmanlara vurursun. Kalkan kırılmış olsa bile E’yi patlatabilirsin. Dört saniye dolunca kendiliğinden patlar. 16 saniyelik bekleme süresi ilk basışta başlar.
   - Yüksüz patlama 10 hasar verir. Bir yükte 15 hasar ve bir saniye %25 yavaşlatma, iki yükte 20 hasar ve bir saniye %40 yavaşlatma uygular. Üç yükte 25 hasar verir ve 0,75 saniye dondurur. Yapılar yük almaz ve patlamadan etkilenmez.
   - **Skyfall ile yaklaşmak için** Boşluk tuşunu basılı tutup bırak, havadayken imleci hedefe götür ve sol tıkla. İnişin ardından C ile rakibi geri çekebilir, E açıkken yumruklarla yük biriktirebilirsin. Skyfall kendi başına Frost yükü vermez.
 - **R ve şarjlı sıçrama** hazırlanırken normal vuruşlar ve zamanla gelen hasar canını azaltır. Yavaşlatma da hazırlığı kesmez. Sersemleme, donma, ağa yakalanma, tutulma, çekilme veya doğrudan havaya fırlatılma hazırlığı keser. R dalgası çıktıktan sonra ilerlemeye devam eder.
-- **R** Fault Line, çatlak boyunca sırayla buz yükseltir. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
+- **R** Fault Line, 1.023,3 birim boyunca sırayla buz yükseltir. Tam isabette rakibi 877,5 birim uzağa fırlatır. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
 - **Shift** ile yuvarlanırken WASD ile yön ver. Hasar alırsın ama darbe veya savrulma yuvarlanmayı kesmez. Sersemletme, donma veya yakalanma keser. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Tıkladığında iniş noktası sabitlenir. Normal ve çift zıplama hasarlı iniş hakkı vermez.
   - **Skyfall’dan kaçarken** beyaz halkanın turuncu merkeze ulaşmasına dikkat et. Hedef en az 0,34 saniye önceden sabitlenir. Turuncu alandan hızla çık. Mavi sınır içindeki dış dalgayı zıplamayla veya kilitlendikten sonra en az 80 birimlik bir atılışla geçebilirsin. Normal koşu için mavi alanın dışına çıkmalısın. Tam güçte merkeze doğrudan isabet 43,7, dış dalga ise uzaklığa göre 39,1–26,6 hasar verir. Kaçan kahraman savrulmaz.
 
 ### Bekonto
 
-- **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+- **Sol tık** ile Repeater’ın 11 okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+  - **1 · Zehir** aynı hedefte birikmez. İsabet eden zehirli ok süreyi 3 saniyeye yeniler. Taklayla atlatılan ok zehir uygulamaz ve mevcut zehrin süresini uzatmaz. Zehir her 0,5 saniyede bir, isabet eden son zehirli okun türüne göre hasar verir. Yeni bir isabet sıradaki hasarı geciktirmez.
 - **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
-- **C** Sun Hounds üç av köpeğini yaklaşık 6,2 saniyeliğine hedefe yollar. Bekleme süresi 16 saniye. **Q** Hunter Net ile ağ atar.
+- **C** Sun Hounds üç av köpeğini 7 saniyeliğine hedefe yollar. Bekleme süresi 16 saniye.
+  - Sürü bir kahramana kilitlenene kadar köpeklerden birinin 300 birim yakınına giren görünür rakip kahramanlara öncelik verir. Daha yakın bir kahraman gelse bile ilk kahramanı ölene kadar takip eder.
+  - Hedef ölürse sürü kalan süresinde menzildeki en yakın rakip kahramana, kahraman yoksa en yakın düşman birimine yönelir. Yakında hedef yoksa bekleyip aramayı sürdürür.
+  - Köpekler açık alanda saniyede 291, 300 ve 309 birim koşar. Hedefe 78 birim kala yavaşlamaya başlarlar.
+  - Her köpek saniyede bir saldırabilir. Isırık 0,2 saniye sonra 9 hasar verir. Köpekler kaçan hedefin önüne atlar. Sıçradıktan sonra yana kaçarak ısırıktan kurtulabilirsin.
+- **Q** Hunter Net yalnızca rakip kahramanları yakalar. Minyonlar, kamp yaratıkları ve çağrılan birimler ağı tetiklemez. Bu kural yerde bekleyen ağ için de geçerlidir.
 - **E · Steel Traps** ile en fazla **277,875 birim** uzakta bir nokta seç. Açık zeminde bir kapan merkeze, altı kapan da merkezden **126,4 birim** uzağa yerleşir. Kapanlar ve aralarındaki teller 0,37 saniyede etkinleşir. Bekleme süresi **12 saniye**.
   - Her plakanın tetiklenme yarıçapı **30,8 birim**. Tellerin iki yanında da **13,8 birim** temas payı var. Bir plakayı veya teli tetikleyen rakip kahraman 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
 - **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık 675 birim içindeki düşmanlara birer ok gönderir. Atıştan sonra bu çemberin dışına kaçan rakibe ok yetişmez. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
   - Arena düellosunda ok havadayken Kumbaba Mirage kullanırsa önceden atılmış ok onu takip eder. Twin Gates ve serbest Arena’da gizlenmek takibi keser. Daha önce çağrılan birimler bu kuralı değiştirmez.
-- **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+  - Havadayken hasar alabilirsin. Yüksekliğine ulaşan menzilli saldırılar ve Colossus’un Fault Line ultisi sana isabet edebilir. Yeterince yükseldiğinde Colossus’un fırlattığı buz blokları altından geçer.
+- **Shift** ile WASD yönünde 0,62 saniyede 273,49 birim takla atarsın. Üç hakkın vardır. Takladan sonra 2 saniye boyunca %30 daha hızlı koşarsın. **Boşluk** havada ikinci kez zıplatır.
 
 | Ok seçimi | Sol tık isabeti | R isabeti |
 | --- | ---: | ---: |
@@ -177,7 +186,7 @@ C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakını
 
 Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan sonraki **1,1 saniye** içinde **E**’ye tekrar basıp ucuna gidebilirsin. Böylece geri çekilmek için de kullanabilirsin. Sarmaşık durduğunda yürümeye başlarsan dalış fırsatını kapatıp hemen hareket edersin. E’nin 6 saniyelik bekleme süresi ilk basışta başlar. İkinci basış süreyi sıfırlamaz.
 
-- **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir.
+- **Sol tık** ile sırayla taş, kök topu ve dikenli meyve atarsın. Vuruşlar 10, 10 ve 16 hasar verir. Son atış kahramanı 4 saniye işaretler. Bu sürede hızla atılırsa durduğu yerde dikenler belirir. Rakip 0,35 saniyede alandan çıkamazsa 15 hasar alır ve 0,75 saniye köklenir. Colossus’un E kalkanı 15 hasarın tamamını emerse dikenler onu sabitlemez.
 - **Sağ tık** ile önünde dokuz dala kadar büyüyen bir duvar örersin. Sen ve takım arkadaşların içinden geçebilirsiniz. Sağlam dallar rakipleri ve atışlarını durdurur. Sağ tuşu basılı tutarsan ortadaki daldan başlayarak ortalama 0,486 saniyede bir dal fırlatırsın. Dallar saniyede 1.269 birim ilerler. Her dal 12 hasar verir ve duvarda bir boşluk açar. Bırakınca atış durur. Duvar ayaktayken tekrar basarak devam edebilirsin. Duvarın bekleme süresi 12 saniye.
   - Düşmanla arana tek bir dal girmesi yeterli. Dal vuruş hattını keserse hasar ve o vuruşun sersemletme ya da sabitleme etkisi engellenir. Fırlattığın dalın bıraktığı boşluktan veya yandan gelen atışlar geçer. Daha önce başlayan yanma ve zehir sürer.
   - Dost kule ve minyonlar dalların arasından ateş edebilir. Rakip kuleler ve minyonlar duvarın arkasındaki hedefi göremez. İsabetten önce araya duvar girmesi de atışı durdurur.
@@ -224,7 +233,7 @@ Masaüstünde ve tarayıcıda **B** ile Silver Storm’u seç. Arena ve antrenma
 
 - **Sol tık · Primal Fists** için sol tuşu basılı tut. Sağ yumruğun 151,2 birime, sol ters vuruşun 158,4 birime ulaşır. Üçüncü vuruşta iki elinle yere vurursun. Darbenin merkezi 48 birim önündedir, etki alanının yarıçapı 136,8 birimdir. Her isabet rakibin gövdesini darbe yönünde sarsar. Rakip hareket etmeye ve yetenek kullanmaya devam edebilir. Vururken normal hızının %45’iyle ilerleyebilirsin.
 - **Sağ tık · Thunderclap** ile önündeki 120° koni boyunca 360 birim ilerleyen bir şok dalgası gönder. İsabet alan rakipler 20 hasar alır ve 2 saniyeliğine %40 yavaşlar.
-- **C · Primal Leap** ile imleç yönünde en fazla 702 birim sıçra. İndiğin noktanın 165 birim çevresindeki her rakibe 22 hasar verir ve rakipleri 0,55 saniye havaya kaldırırsın. Bekleme süresi **3,5 saniye**.
+- **C · Primal Leap** ile imleç yönünde en fazla 702 birim sıçra. İndiğin noktanın 165 birim çevresindeki her rakibe 22 hasar verir ve rakipleri 0,55 saniye havaya kaldırırsın. Bekleme süresi **5,5 saniye**. Ulti boyunca iki kat hızlı dolar.
 - **Q · War Cry** ile anında **30 kalkan** kazanırsın. Tuşa bastığın anda çevrendeki 360 birim içinde bulunan her canlı rakip kahraman için 15 ek kalkan alırsın. Ulti formunda bu yarıçap 424,8 birime çıkar. Kalkan 7 saniye sürer. Bekleme süresi 9 saniye.
 - **E · Primal Grab** ile rakibi yakalayıp normal hızında taşı. **1 saniye** içinde imleçle nişan alıp sol tıkla veya yeniden E’ye bas. Sol tuş zaten basılıysa önce bırak. Fırlattığın rakip 22 hasar alır. Başka bir rakibe çarparsa ikisi de 16 ek hasar alır.
 - **Shift · Rampage** ile imlecin yönüne doğru dört ayak üzerinde koş. WASD basılıyken de yönü Shift’e bastığın andaki fare konumu belirler. Normal formda **600**, ulti formunda **708 birim** ilerlersin. Omzunla çarptığın her rakibe bir kez 18 hasar verir ve onu yana doğru 144 birim savurursun. Duvara çarparsan durursun. Normal formda omuzlarının isabet alanı koşu çizgisinin iki yanında 80,5 birime kadar uzanır. Bekleme süresi **8 saniye**.

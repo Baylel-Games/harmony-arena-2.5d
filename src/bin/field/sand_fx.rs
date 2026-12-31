@@ -285,8 +285,15 @@ impl Ward {
     }
     // Returns true if a wind sphere consumed this projectile.
     fn contacts(&mut self, c: &mut Combat, e: &mut Effect, p: V, r: f32) -> bool {
+        // The falling blades deal their area damage only on landing.
+        let top = match e.kind {
+            BladeShot { .. } => tempo::FLOOR_HEIGHT,
+            _ => tempo::MELEE_HEIGHT,
+        };
         for i in 0..self.targets.len() {
-            if matches!(e.kind, Ridge) && c.fire.ground_immune & (1 << i) != 0 {
+            if c.fire.above(i, top)
+                || (matches!(e.kind, Ridge) && c.fire.ground_immune & (1 << i) != 0)
+            {
                 continue;
             }
             let q = self.targets[i];
@@ -312,12 +319,12 @@ impl Ward {
 
     // A soft steer toward a visible runner in the original forward cone.
     // Keeping the launch axis avoids U-turns when a hero passes the double.
-    fn mirage_heading(&self, e: Effect) -> V {
+    fn mirage_heading(&self, e: Effect, fire: &Fire) -> V {
         let eligible = self.hero_targets & !self.hidden_targets;
         let mut nearest = 560.;
         let mut goal = e.d;
         for (i, &q) in self.targets.iter().enumerate() {
-            if eligible & (1 << i) == 0 {
+            if eligible & (1 << i) == 0 || fire.above(i, tempo::MELEE_HEIGHT) {
                 continue;
             }
             let v = sub(q, e.pos);
@@ -348,7 +355,7 @@ impl Ward {
             let t = e.age;
             let u = sat(t / e.life);
             if matches!(e.kind, Double) {
-                e.d = self.mirage_heading(e);
+                e.d = self.mirage_heading(e, &c.fire);
             }
             let d = e.d;
             let p = e.pos;
@@ -491,7 +498,9 @@ impl Ward {
                     let mut travel = dt * MIRAGE_SPEED * E_RATE;
                     let mut first = None;
                     for i in 0..self.targets.len() {
-                        if self.hero_targets & (1 << i) == 0 {
+                        if self.hero_targets & (1 << i) == 0
+                            || c.fire.above(i, tempo::MELEE_HEIGHT)
+                        {
                             continue;
                         }
                         let q = self.targets[i];

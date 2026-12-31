@@ -102,7 +102,7 @@ impl PlayerSwitch {
                     h.ammo = ammo;
                     if ammo == 0 {
                         if reload <= frame {
-                            h.ammo = 9;
+                            h.ammo = bekonto::QUIVER_CAPACITY;
                         } else {
                             h.reload = (1.15 - left(reload)).max(0.);
                         }

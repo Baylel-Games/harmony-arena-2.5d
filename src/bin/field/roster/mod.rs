@@ -339,6 +339,14 @@ struct Dummy {
     armor: f32,
 }
 impl Dummy {
+    fn above(&self, top: f32) -> bool {
+        self.z > top
+    }
+
+    fn overlaps_height(&self, base: f32, top: f32) -> bool {
+        !self.above(top) && self.body(66.)[2] >= base
+    }
+
     fn clear_frost(&mut self) {
         self.frost = 0;
         self.frost_swing = 0;
@@ -1041,10 +1049,14 @@ impl Arena {
             .is_some_and(|t| t.p != duel::ABSENT && (!self.dueling || t.form.is_some()))
     }
     fn first(&self, a: V, d: V, r: f32, width: f32) -> Option<usize> {
+        self.first_below(a, d, r, width, f32::INFINITY)
+    }
+
+    fn first_below(&self, a: V, d: V, r: f32, width: f32, top: f32) -> Option<usize> {
         let b = offset(a, d, r);
         (0..self.foes.len())
             .filter(|&i| {
-                if self.foes[i].hidden {
+                if self.foes[i].hidden || self.foes[i].above(top) {
                     return false;
                 }
                 let p = self.foes[i].p;
@@ -1083,17 +1095,20 @@ impl Arena {
             if !self.free(xy(p), radius) {
                 return (last, None, true);
             }
+            // Exclude bodies above or below the ray before choosing the nearest.
+            // Otherwise a flying opponent can screen a ground target behind it.
+            let overlaps = |body: &Dummy| body.overlaps_height(p[2] - radius, p[2] + radius);
             let candidate = match mark {
                 Some(id) => {
-                    (near_segment(xy(last), xy(p), self.foes[id].p) <= 15. + radius).then_some(id)
+                    (overlaps(&self.foes[id])
+                        && near_segment(xy(last), xy(p), self.foes[id].p) <= 15. + radius)
+                        .then_some(id)
                 }
-                None => self.contact(xy(last), xy(p), radius),
+                None => self.contact(xy(last), xy(p), radius, overlaps),
             };
             if let Some(id) = candidate {
                 let body = &self.foes[id];
                 if limit.is_none_or(|(origin, reach)| dist(origin, body.p) <= reach + 0.001)
-                    && p[2] + radius >= body.z
-                    && p[2] <= body.body(66.)[2] + radius
                     && self.clear(xy(last), body.p)
                 {
                     return (p, Some(id), false);
@@ -1104,9 +1119,17 @@ impl Arena {
         (to, None, false)
     }
 
-    fn contact(&self, from: V, to: V, width: f32) -> Option<usize> {
+    fn contact(
+        &self,
+        from: V,
+        to: V,
+        width: f32,
+        eligible: impl Fn(&Dummy) -> bool,
+    ) -> Option<usize> {
         (0..self.foes.len())
-            .filter(|&i| near_segment(from, to, self.foes[i].p) <= 15. + width)
+            .filter(|&i| {
+                eligible(&self.foes[i]) && near_segment(from, to, self.foes[i].p) <= 15. + width
+            })
             .min_by(|&i, &j| dist(from, self.foes[i].p).total_cmp(&dist(from, self.foes[j].p)))
     }
     fn hit(&mut self, i: usize, damage: f32, c: Tint) {
@@ -1167,7 +1190,9 @@ impl Arena {
     }
     fn splash(&mut self, p: V, r: f32, damage: f32, launch: f32, c: Tint, ground_only: bool) {
         for i in 0..self.foes.len() {
-            if ground_only && self.foes[i].ground_immune {
+            if ground_only
+                && (self.foes[i].ground_immune || self.foes[i].above(tempo::MELEE_HEIGHT))
+            {
                 continue;
             }
             let q = self.foes[i].p;

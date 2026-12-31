@@ -266,13 +266,16 @@ impl Hunter {
     pub(super) fn pending_stake(&self) -> Option<usize> {
         self.cast.filter(|c| c.kind == Stake && c.hit)?.target
     }
+    pub(super) fn stun_with_stake(t: &mut Dummy) {
+        t.stun = t.stun.max(STAKE_STUN);
+        t.tag("STUNNED", t.stun);
+    }
     pub(super) fn confirm_stake(a: &mut Arena, slot: usize) {
         let t = &mut a.foes[slot];
         if t.structure {
             return;
         }
-        t.stun = t.stun.max(STAKE_STUN);
-        t.tag("STUNNED", t.stun);
+        Self::stun_with_stake(t);
         a.shield = a.shield.max(a.level_bonus.apply(STAKE_SHIELD));
         let chest = a.chest();
         a.fx.flash(chest, 22., GOLD);

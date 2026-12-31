@@ -154,7 +154,7 @@ fn one_attack_hits_each_map_target_with_the_same_level_bonus() {
     let m = d.siege.as_ref().unwrap();
     near(m.posts[tower].max - m.posts[tower].hp, 22. * 0.34);
     near(FOUNTAIN_HP - m.fountains[WELLS].hp, 22.);
-    near(m.units[TROOPS].max() - m.units[TROOPS].hp, 22. * 0.88);
+    near(m.units[TROOPS].max() - m.units[TROOPS].hp, 22.);
     near(m.wild[0].max() - m.wild[0].hp, 22.);
 }
 

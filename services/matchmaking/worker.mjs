@@ -112,7 +112,8 @@ export class GamePool extends DurableObject {
     // Previous clients may only service their own existing reservation.
     // They cannot queue, change a profile, join a party or start a new round.
     const current = body.protocol === game.protocol;
-    if (!current && (!game.untaggedProtocol || body.protocol !== game.untaggedProtocol ||
+    const previous = body.protocol && (body.protocol === game.previousProtocol || body.protocol === game.untaggedProtocol);
+    if (!current && (!previous ||
         !body.match || !["poll","offer","play","finish","exit"].includes(body.op))) {
       return fail("Please refresh the game.");
     }
