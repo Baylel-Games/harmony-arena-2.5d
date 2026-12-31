@@ -3,16 +3,22 @@ use super::*;
 mod web;
 use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
+pub(super) const QUIVER_CAPACITY: usize = 11;
+const VENOM_DURATION: f32 = 3.;
+const VENOM_INTERVAL: f32 = 0.5;
 const HOUND_LIFETIME: f32 = 7.;
+const HOUND_DAMAGE: f32 = 9.;
 const HOUND_INTERVAL: f32 = 1.;
 const HOUND_WINDUP: f32 = 0.20;
 const HOUND_BITE: f32 = HOUND_WINDUP * 2.;
+const HOUND_ALERT_RANGE: f32 = 300.;
 const HOUND_POUNCE_RANGE: f32 = 78.;
 const HOUND_BITE_RANGE: f32 = 40.;
 const HOUND_MAX_LEAD: f32 = 40.;
 const HOUND_CRUISE: f32 = tempo::RUN * 1.25;
 const HOUND_APPROACH_SCALE: f32 = 1.15;
-const ROLL_RANGE: f32 = tempo::court(850.);
+const ROLL_RANGE: f32 = tempo::court(850.) * 1.30 * 1.10;
+const ROLL_DURATION: f32 = 0.62;
 const NET_RANGE: f32 = tempo::SKILL_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
 const TRAP_RANGE: f32 = tempo::court(950.) * 1.30;
@@ -23,9 +29,9 @@ const PLATE_RADIUS: f32 = tempo::area(154.) * TRAP_SCALE;
 const WIRE: f32 = tempo::area(69.) * TRAP_SCALE;
 const TRAP_STUN: f32 = 0.91;
 // Integrate the four keys of USwordHunterRollProfile. Sampling the
-// difference of this integral keeps the final step inside the 8.5 m roll.
+// difference of this integral scales travel speed with range at fixed duration.
 fn roll_distance(time: f32) -> f32 {
-    let t = sat(time / 0.62);
+    let t = sat(time / ROLL_DURATION);
     let load = t.min(0.28);
     let plant = (t - 0.64).max(0.);
     let area = load * (0.35 + 0.5 * 0.95 * load / 0.28) + 1.3 * (t - 0.28).max(0.)
@@ -78,19 +84,52 @@ struct Arrow {
     bend: V,
 }
 #[derive(Clone, Default)]
+struct Venom {
+    damage: f32,
+    remaining: f32,
+    next: f32,
+}
+
+impl Venom {
+    fn apply(&mut self, damage: f32) {
+        // Refresh a single poison without delaying a pending tick.
+        if self.remaining == 0. {
+            self.next = VENOM_INTERVAL;
+        }
+        self.remaining = VENOM_DURATION;
+        self.damage = damage;
+    }
+
+    fn tick(&mut self) -> Option<f32> {
+        if self.remaining == 0. {
+            return None;
+        }
+        dec(&mut self.remaining);
+        dec(&mut self.next);
+        let damage = if self.next == 0. {
+            self.next = VENOM_INTERVAL;
+            Some(self.damage)
+        } else {
+            None
+        };
+        if self.remaining == 0. {
+            *self = Self::default();
+        }
+        damage
+    }
+}
+
+#[derive(Clone, Default)]
 struct Status {
     bolts: usize,
     frost: usize,
     immune: f32,
-    poison: usize,
-    venom: f32,
-    next: f32,
+    venom: Venom,
     wall: f32,
 }
 #[derive(Clone)]
 struct Dog {
     p: V,
-    target: usize,
     last_seen: V,
     tracked: bool,
     age: f32,
@@ -110,6 +149,14 @@ struct Dog {
     wake: std::collections::VecDeque<(f32, [Point; 2])>,
 }
 impl Dog {
+    fn draw(&mut self, a: &mut Arena, id: &str, phase: f32, lift: f32) {
+        let mut o = a.fx.pose(id, phase, pt(self.p, lift), self.axis, 1.);
+        o.opacity = sat((HOUND_LIFETIME - self.age) * 3.);
+        self.harness(&mut a.fx, id, phase, lift, o.opacity);
+        a.fx.still.push(o);
+        a.fx.ring(self.p, 14., GOLD, 0.63);
+    }
+
     // Each harness leaves its own short wake in world coordinates. Pin
     // both ribbons to the sampled neck instead of the simulated root.
     fn harness(&mut self, fx: &mut Effects, id: &str, phase: f32, lift: f32, alpha: f32) {
@@ -315,6 +362,7 @@ pub(super) struct Hunter {
     bolts: Vec<Arrow>,
     status: [Status; MAX_TARGETS],
     pack: Vec<Dog>,
+    hound_target: Option<usize>,
     nets: Vec<Net>,
     traps: Vec<Trap>,
     trapped: crate::HitMask,
@@ -327,7 +375,7 @@ impl Default for Hunter {
         Self {
             tip: Tip::Blast,
             swap: 0.,
-            ammo: 9,
+            ammo: QUIVER_CAPACITY,
             rolls: 3,
             refill: 0.,
             haste: 0.,
@@ -342,6 +390,7 @@ impl Default for Hunter {
             bolts: vec![],
             status: std::array::from_fn(|_| Status::default()),
             pack: vec![],
+            hound_target: None,
             nets: Vec::new(),
             traps: vec![],
             trapped: 0,
@@ -357,7 +406,9 @@ impl Hunter {
     pub(super) fn retire_target(&mut self, slot: usize) {
         self.status[slot] = Status::default();
         self.trapped &= !(1 << slot);
-        self.pack.retain(|dog| dog.target != slot);
+        if self.hound_target == Some(slot) {
+            self.hound_target = None;
+        }
         for bolt in &mut self.bolts {
             if bolt.sky == Some(slot) {
                 bolt.lost = true;
@@ -422,17 +473,24 @@ impl Hunter {
         } else {
             muzzle
         };
-        let to = if a.unassisted && aim.is_none() {
-            // Aim through the estimated point at chest height, then keep
-            // flying straight to the ground or range limit. The muzzle can
-            // be higher than a hero's head. No target is read in flight.
-            let delta = sub(xy(to), xy(start));
+        // A normal bolt aims through the body at release. Stopping at that
+        // point loses a retreating target even if it stays on the same ray.
+        // Keep point-blank shots inside the contact radius and Sky Volley
+        // on its own arc. Only the volley can follow a target in flight.
+        let delta = sub(xy(to), xy(start));
+        let through_body = sky.is_none() && aim.is_some() && len(delta) > 18.;
+        let to = if through_body || (a.unassisted && aim.is_none()) {
             let axis = if dot(delta, a.aim) > 0. {
                 dir(delta)
             } else {
                 a.aim
             };
-            let slope = (start[2] - to[2]).max(0.) / len(delta).max(16.);
+            let drop = start[2] - to[2];
+            let slope = if through_body {
+                drop / len(delta) // Preserve the angle to airborne targets.
+            } else {
+                drop.max(0.) / len(delta).max(16.)
+            };
             // Intersect the actual muzzle ray with the circle around the
             // archer. This preserves off-centre aim without adding bow length.
             let delta = sub(xy(start), a.p);
@@ -601,12 +659,8 @@ impl Hunter {
                         }
                     }
                     Tip::Poison if !a.foes[i].structure => {
-                        if st.poison == 0 {
-                            st.next = 0.5
-                        }
-                        st.poison = 6;
-                        st.venom = 3. * multiplier;
-                        a.foes[i].tag("POISON", 3.);
+                        st.venom.apply(3. * multiplier);
+                        a.foes[i].tag("POISON", VENOM_DURATION);
                     }
                     Tip::Blast => {
                         a.fx.shock(a.foes[i].p, 49. + 34. * b.draw.max(0.), AMBER, 0.17);
@@ -625,25 +679,25 @@ impl Hunter {
         });
         for (i, s) in self.status.iter_mut().take(a.foes.len()).enumerate() {
             if a.foes[i].p == duel::ABSENT {
-                if s.bolts != 0 || s.frost != 0 || s.immune > 0. || s.poison != 0 || s.wall > 0. {
+                if s.bolts != 0
+                    || s.frost != 0
+                    || s.immune > 0.
+                    || s.venom.remaining > 0.
+                    || s.wall > 0.
+                {
                     *s = Status::default();
                 }
                 self.trapped &= !(1 << i);
                 continue;
             }
             dec(&mut s.immune);
-            dec(&mut s.next);
             dec(&mut s.wall);
-            if s.poison > 0 {
-                if s.next <= 0. {
-                    s.next = 0.5;
-                    s.poison -= 1;
-                    let tick = Strike::touch(sub(a.foes[i].p, a.p)).sounding(HitSound::PoisonTick);
-                    a.strike(i, s.venom, GREEN, tick);
-                }
-                if pulse(a.time, 0.1) {
-                    a.fx.burst(a.foes[i].body(30.), 2, GREEN, 61.)
-                }
+            if s.venom.remaining > 0. && pulse(a.time, 0.1) {
+                a.fx.burst(a.foes[i].body(30.), 2, GREEN, 61.)
+            }
+            if let Some(damage) = s.venom.tick() {
+                let tick = Strike::touch(sub(a.foes[i].p, a.p)).sounding(HitSound::PoisonTick);
+                a.strike(i, damage, GREEN, tick);
             }
             let f = a.foes[i];
             if s.wall > 0. && len(f.vel) > 4. && !a.free(f.p, 16.) {
@@ -667,6 +721,7 @@ impl Hunter {
         }
         let d = towards(a.p, a.foes[i].p);
         a.start(C, 16., "SUN HOUNDS");
+        self.hound_target = Some(i);
         for j in 0..3 {
             let p = offset(
                 offset(a.p, d, if j == 1 { 32. } else { 7. }),
@@ -677,7 +732,6 @@ impl Hunter {
             self.pack.push(Dog {
                 p,
                 age: 0.,
-                target: i,
                 last_seen: a.foes[i].p,
                 tracked: true,
                 slot: j,
@@ -699,25 +753,74 @@ impl Hunter {
             a.fx.burst(pt(p, 5.), 9, GOLD, 59.)
         }
     }
+
+    fn quarry(&self, a: &Arena) -> Option<usize> {
+        let current = self
+            .hound_target
+            .filter(|&i| a.foes.get(i).is_some_and(|foe| foe.p != duel::ABSENT));
+        // A living hero keeps the entire pack, even while concealed or out of range.
+        if current.is_some_and(|i| a.hero_target(i)) {
+            return current;
+        }
+        // Any hound can spot a hero. Only look for another non-hero after a death.
+        // Equal distances keep the earlier arena slot for deterministic replays.
+        let nearest = |heroes: bool| {
+            let mut slot = None;
+            let mut best = f32::INFINITY;
+            for (i, foe) in a.foes.iter().enumerate() {
+                if foe.hidden || foe.p == duel::ABSENT || a.hero_target(i) != heroes {
+                    continue;
+                }
+                for dog in &self.pack {
+                    let gap = dist(dog.p, foe.p);
+                    if gap <= HOUND_ALERT_RANGE && gap < best && a.clear(dog.p, foe.p) {
+                        slot = Some(i);
+                        best = gap;
+                    }
+                }
+            }
+            slot
+        };
+        nearest(true).or(current).or_else(|| nearest(false))
+    }
+
     fn hounds(&mut self, a: &mut Arena) {
+        if self.pack.is_empty() {
+            return;
+        }
+        let quarry = self.quarry(a);
+        let redirected = quarry != self.hound_target;
+        self.hound_target = quarry;
         self.pack.retain_mut(|dog| {
             dog.age += STEP;
             if dog.age + STEP * 0.5 >= HOUND_LIFETIME {
                 return false;
             }
-            if a.foes[dog.target].p == duel::ABSENT {
-                a.fx.burst(pt(dog.p, 13.), 7, GOLD, 57.);
-                return false;
+            dec(&mut dog.bite_cd);
+            let Some(i) = quarry else {
+                dog.pace = 0.;
+                dog.bite = 0.;
+                dog.tracked = false;
+                dog.draw(a, "hound-idle", (dog.age / 3.2).fract(), 0.);
+                return true;
+            };
+            if redirected {
+                // A committed bite and its velocity prediction belong to the old
+                // target. The original attack timer and lifetime keep running.
+                dog.bite = 0.;
+                dog.tracked = false;
+                dog.bearing = facing(towards(dog.p, a.foes[i].p));
+                dog.next_scan = 0.;
             }
-            let visible = !a.foes[dog.target].hidden;
+            let visible = !a.foes[i].hidden;
             let travel = if visible && dog.tracked {
-                sub(a.foes[dog.target].p, dog.last_seen)
+                sub(a.foes[i].p, dog.last_seen)
             } else {
                 O
             };
             dog.tracked = visible;
             if visible {
-                dog.last_seen = a.foes[dog.target].p;
+                dog.last_seen = a.foes[i].p;
             }
             let target = dog.last_seen;
             let d = towards(dog.p, target);
@@ -730,9 +833,9 @@ impl Hunter {
                 HEIGHT,
             );
             let gap = dist(dog.p, target);
+            let in_reach = visible && !a.foes[i].above(tempo::MELEE_HEIGHT);
             // A ready hound can pounce immediately after catching up.
-            dec(&mut dog.bite_cd);
-            if visible
+            if in_reach
                 && gap < HOUND_POUNCE_RANGE
                 && dog.bite_cd == 0.
                 && dog.bite == 0.
@@ -757,17 +860,17 @@ impl Hunter {
                 let last = dog.p;
                 dog.p = a.walls.move_circle(last, sub(at, last), 8., HEIGHT).pos;
                 let lift = 13. * (PI * phase).sin().max(0.);
-                if visible
+                if in_reach
                     && cross_at(t, HOUND_WINDUP)
                     && dist(dog.p, target) < HOUND_BITE_RANGE
                     && dot(polar(dog.axis), towards(dog.p, target)) > 0.29
                     && a.clear(dog.p, target)
                 {
                     a.strike(
-                        dog.target,
-                        7.,
+                        i,
+                        HOUND_DAMAGE,
                         GOLD,
-                        Strike::touch(sub(a.foes[dog.target].p, dog.p))
+                        Strike::touch(sub(a.foes[i].p, dog.p))
                             .from(dog.p)
                             .sounding(HitSound::Hound),
                     );
@@ -798,13 +901,12 @@ impl Hunter {
                 dog.axis += delta.clamp(-9.3 * STEP, 9.3 * STEP);
                 ("hound-idle", (dog.age / 3.2).fract(), 0.)
             };
-            let mut o = a.fx.pose(id, phase, pt(dog.p, lift), dog.axis, 1.);
-            o.opacity = sat((HOUND_LIFETIME - dog.age) * 3.);
-            dog.harness(&mut a.fx, id, phase, lift, o.opacity);
-            a.fx.still.push(o);
-            a.fx.ring(dog.p, 14., GOLD, 0.63);
+            dog.draw(a, id, phase, lift);
             true
-        })
+        });
+        if self.pack.is_empty() {
+            self.hound_target = None;
+        }
     }
     fn throws(&mut self, a: &mut Arena) {
         self.nets.retain_mut(|net| net.tick(a));
@@ -817,7 +919,11 @@ impl Hunter {
         }
         for i in 0..a.foes.len() {
             let strike = a.foes[i].p;
-            if a.foes[i].structure || a.foes[i].ground_immune || self.trapped & (1 << i) != 0 {
+            if a.foes[i].structure
+                || a.foes[i].ground_immune
+                || a.foes[i].above(tempo::FLOOR_HEIGHT)
+                || self.trapped & (1 << i) != 0
+            {
                 continue;
             }
             if let Some(n) = self
@@ -987,7 +1093,7 @@ impl Hunter {
     fn dodge(&mut self, a: &mut Arena) {
         let r = self.roll.as_mut().unwrap();
         r.age += STEP;
-        let u = sat(r.age / 0.62);
+        let u = sat(r.age / ROLL_DURATION);
         let speed = roll_distance(r.age) - roll_distance(r.age - STEP);
         a.move_by(mul(r.d, speed));
         a.set(r.clip, u);
@@ -996,7 +1102,7 @@ impl Hunter {
             a.trail(GOLD, 0.43, 0.155);
             a.fx.burst(a.feet(), 4, GOLD, 67.)
         }
-        if r.age >= 0.62 {
+        if r.age >= ROLL_DURATION {
             self.roll = None;
             self.haste = 2.
         }
@@ -1212,7 +1318,7 @@ impl Hunter {
             a.set("hunt-reload", self.reload / 1.15);
             a.meter("RELOAD", self.reload / 1.15);
             if self.reload >= 1.15 {
-                self.ammo = 9;
+                self.ammo = QUIVER_CAPACITY;
                 self.reload = 0.
             }
         } else if trigger && self.raised < 0.11 {
@@ -1242,7 +1348,12 @@ impl Hunter {
         } else {
             String::new()
         };
-        format!("{} / 9   {}{}", self.ammo, self.tip.name(), cooldown)
+        format!(
+            "{} / {QUIVER_CAPACITY}   {}{}",
+            self.ammo,
+            self.tip.name(),
+            cooldown
+        )
     }
 }
 
@@ -1316,6 +1427,156 @@ mod tests {
     }
 
     #[test]
+    fn venom_arrows_refresh_without_stacking_or_skipping_ticks() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.aim = towards(a.p, a.foes[1].p);
+        hunter.tip = Tip::Poison;
+        let mut ticks = Vec::new();
+        for frame in 0..700 {
+            if matches!(frame, 0 | 80 | 160 | 260) {
+                hunter.shoot(a, -1., None, 0.);
+            }
+            a.fx.tick();
+            let before = a.foes[1].hit_count;
+            hunter.flights(a);
+            if a.foes[1].hit_count > before && a.foes[1].latest_sound == HitSound::PoisonTick {
+                ticks.push((frame, a.foes[1].latest));
+            }
+        }
+        // The fourth arrow refreshes the duration between ticks four and five.
+        assert_eq!(a.foes[1].hit_count, 14);
+        assert_eq!(ticks.len(), 10);
+        for (i, &(frame, damage)) in ticks.iter().enumerate() {
+            assert_eq!(frame, ticks[0].0 + 60 * i);
+            assert!((damage - 1.326).abs() < 0.001);
+        }
+        assert_eq!(a.foes[0].damage, 0.);
+    }
+
+    #[test]
+    fn venom_uses_the_latest_arrow_for_three_seconds_after_refresh() {
+        let mut venom = Venom::default();
+        venom.apply(1.326);
+        for _ in 0..55 {
+            assert_eq!(venom.tick(), None);
+        }
+        venom.apply(1.56);
+        for frame in 1..=360 {
+            let damage = venom.tick();
+            if frame % 60 == 5 {
+                assert_eq!(damage, Some(1.56));
+            } else {
+                assert_eq!(damage, None);
+            }
+            assert_eq!(venom.remaining > 0., frame < 360);
+        }
+        venom.apply(1.326);
+        assert_eq!(venom.damage, 1.326);
+        assert_eq!(venom.next, 0.5);
+    }
+
+    #[test]
+    fn hounds_leave_a_minion_for_the_first_visible_hero_and_keep_the_lock() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.dueling = true;
+        a.target = Some(1);
+        a.foes[1].p = add(a.p, [200., 0.]);
+        a.foes[1].form = None;
+        a.foes[1].lane_unit = true;
+        a.foes[0].form = Some(Scorch);
+        hunter.hunt(a);
+        // Only one flanker sees the hero at the detection boundary.
+        a.foes[0].p = add(hunter.pack[0].p, [0., 301.]);
+        assert_eq!(hunter.quarry(a), Some(1));
+        a.foes[0].p = add(hunter.pack[0].p, [0., 300.]);
+        a.foes[0].hidden = true;
+        assert_eq!(hunter.quarry(a), Some(1));
+        a.foes[0].hidden = false;
+        hunter.hounds(a);
+        assert_eq!(hunter.hound_target, Some(0));
+        assert!(hunter.pack.iter().all(|dog| dog.last_seen == a.foes[0].p));
+
+        let mut rival = a.foes[0];
+        rival.p = add(hunter.pack[1].p, [20., 0.]);
+        a.foes.push(rival);
+        a.foes[0].p = add(a.p, [600., 0.]);
+        a.foes[0].hidden = true;
+        hunter.hounds(a);
+        assert_eq!(hunter.hound_target, Some(0));
+        assert!(hunter.pack.iter().all(|dog| dog.last_seen != a.foes[0].p));
+        a.foes[0].p = duel::ABSENT;
+        hunter.hounds(a);
+        assert_eq!(hunter.hound_target, Some(2));
+        a.foes[2].p = duel::ABSENT;
+        hunter.hounds(a);
+        assert_eq!(hunter.hound_target, Some(1));
+    }
+
+    #[test]
+    fn hounds_wait_after_a_death_and_reacquire_without_extending_their_life() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.target = Some(1);
+        hunter.hunt(a);
+        a.foes[1].p = duel::ABSENT;
+        a.foes[0].p = duel::ABSENT;
+        for _ in 0..360 {
+            a.fx.tick();
+            hunter.hounds(a);
+        }
+        assert_eq!(hunter.pack.len(), 3);
+        assert_eq!(hunter.hound_target, None);
+        assert_eq!(hunter.bites, 0);
+        a.foes[0].p = add(a.p, [125., 0.]);
+        for _ in 360..839 {
+            a.fx.tick();
+            hunter.hounds(a);
+        }
+        assert_eq!(hunter.hound_target, Some(0));
+        assert!(hunter.bites > 0);
+        hunter.hounds(a);
+        assert!(hunter.pack.is_empty());
+        assert_eq!(hunter.hound_target, None);
+    }
+
+    #[test]
+    fn a_replaced_summon_does_not_inherit_the_old_bite_or_reset_its_timer() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.dueling = true;
+        a.target = Some(1);
+        a.foes[0].p = duel::ABSENT;
+        a.foes[1].form = None;
+        a.foes[1].p = add(a.p, [86., 0.]);
+        hunter.hunt(a);
+        hunter.pack[1].bite_cd = 0.;
+        hunter.hounds(a);
+        assert!(hunter.pack[1].bite > 0.);
+        hunter.retire_target(1);
+        for _ in 0..30 {
+            a.fx.tick();
+            hunter.hounds(a);
+        }
+        assert_eq!(hunter.hound_target, Some(1));
+        assert_eq!(hunter.pack.len(), 3);
+        assert_eq!(hunter.bites, 0);
+        assert!((hunter.pack[1].bite_cd - 0.75).abs() < 0.001);
+    }
+
+    #[test]
     fn hounds_average_a_quarter_above_hero_run_speed_on_an_open_path() {
         let (mut scene, mut field) = start();
         field.select(&mut scene, art(), Bekonto, true);
@@ -1352,7 +1613,7 @@ mod tests {
         assert_eq!(hunter.pack.len(), 3);
         let bites = hunter.bites;
         assert_eq!(bites, 16);
-        assert_eq!(a.foes[1].damage, 7. * bites as f32);
+        assert_eq!(a.foes[1].damage, 9. * bites as f32);
         hunter.hounds(a);
         assert!(hunter.pack.is_empty());
         for _ in 0..360 {
@@ -1380,7 +1641,7 @@ mod tests {
             hunter.hounds(a);
             assert_eq!(hunter.bites, usize::from(frame >= 24) + usize::from(frame == 144));
         }
-        assert_eq!(a.foes[1].damage, 14.);
+        assert_eq!(a.foes[1].damage, 18.);
     }
 
     #[test]
@@ -1402,7 +1663,7 @@ mod tests {
             }
             println!("runner at {speed}, {} bites, {} damage", hunter.bites, a.foes[1].damage);
             assert!((3..=16).contains(&hunter.bites), "runner at {speed}, {} bites", hunter.bites);
-            assert_eq!(a.foes[1].damage, 7. * hunter.bites as f32);
+            assert_eq!(a.foes[1].damage, 9. * hunter.bites as f32);
         }
     }
 

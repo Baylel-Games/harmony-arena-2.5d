@@ -392,7 +392,9 @@ impl Forest {
             dec(&mut s.reset);
             let t = a.foes[i];
             let inside = Self::inside(self.p, &t);
-            if inside {
+            // The roots stay on the ground. The trees catch flyers only
+            // after the separate warning below.
+            if inside && !t.ground_immune && !t.above(tempo::FLOOR_HEIGHT) {
                 a.foes[i].hinder(0.20, STEP * 2.);
             }
             if !inside || !a.hero_target(i) || t.z < 12. || t.held() {
@@ -527,7 +529,11 @@ impl Garden {
                 continue;
             }
             let t = &mut a.foes[i];
-            if !t.snare_blocked && Forest::inside(p, t) {
+            if !t.snare_blocked
+                && !t.ground_immune
+                && !t.above(tempo::FLOOR_HEIGHT)
+                && Forest::inside(p, t)
+            {
                 t.net = t.net.max(FOREST_ROOT);
                 t.tag("ROOTED", FOREST_ROOT);
             }

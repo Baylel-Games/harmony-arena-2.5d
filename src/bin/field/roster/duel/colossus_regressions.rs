@@ -103,22 +103,27 @@ fn colossus_hard_control_interrupts_both_windups_without_restarting_on_hold() {
 }
 
 #[test]
-fn colossus_net_that_breaks_through_shield_interrupts_but_an_absorbed_net_does_not() {
+fn colossus_net_interrupts_both_windups_through_winter_but_not_an_ordinary_shield() {
     for slot in [R, JUMP] {
-        for shield in [true, false] {
+        for (shield, winter) in [(false, false), (true, false), (true, true)] {
             let (mut d, mut b) = fight([Bekonto, Colossus], 230.);
-            if shield {
+            if winter {
+                d.step(&mut b, art(), [IDLE, attack(E)]);
+                assert!(d.players[1].roster.ice.winter_live());
+            } else if shield {
                 d.players[1].roster.a.shield = 45.;
             }
             for n in 0..40 {
                 let fire = if n == 0 { attack(Q) } else { IDLE };
                 d.step(&mut b, art(), [fire, channel(slot, n)]);
             }
-            assert_eq!(d.control(1).net > 0., !shield);
+            let blocked = shield && !winter;
+            assert_eq!(d.control(1).net > 0., !blocked);
+            assert_eq!(d.players[1].roster.a.shield, if shield { 36. } else { 0. });
             assert_eq!(
                 d.players[1].roster.ice.channeling(),
-                shield,
-                "{slot} shield {shield}"
+                blocked,
+                "{slot} shield {shield} winter {winter}"
             );
         }
     }

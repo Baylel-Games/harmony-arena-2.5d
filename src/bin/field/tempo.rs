@@ -8,6 +8,11 @@ pub const fn body(cm: f32) -> f32 {
     cm * 0.40
 }
 
+// Heights use the same vertical units as the fighters' feet. Use a skill's
+// own reach for taller effects, airborne moves and projectiles.
+pub const FLOOR_HEIGHT: f32 = 24.;
+pub const MELEE_HEIGHT: f32 = 80.;
+
 /// Half a screen is roughly 18 m at 800x450. This is also the conversion
 /// for an attack's lateral reach and the art that shows that reach.
 pub const fn court(cm: f32) -> f32 {

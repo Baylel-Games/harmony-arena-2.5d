@@ -91,7 +91,7 @@ impl Flight {
     }
     fn land(&self, court: &mut Court) {
         for t in &mut court.targets {
-            if t.hp <= 0. {
+            if t.hp <= 0. || t.height() > crate::tempo::FLOOR_HEIGHT {
                 continue;
             }
             let delta = [t.pos[0] - self.end[0], t.pos[1] - self.end[1]];

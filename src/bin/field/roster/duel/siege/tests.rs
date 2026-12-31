@@ -1008,42 +1008,38 @@ fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
 }
 
 #[test]
-fn varek_first_lash_applies_the_near_and_midrange_minion_rates_on_both_sides() {
-    // At 173 the lane falloff is halfway between its two endpoints.
-    // The target's body radius must not turn a 336-unit miss into a hit.
-    for side in [0, 1] {
-        let foe = 1 - side;
-        let (initial, mut boards) = match_with([Varek; 2]);
+fn lash_and_blast_deal_full_minion_damage_up_to_their_range_on_both_sides() {
+    for (hero, reach, damage) in [(Varek, 335., 14.), (Bekonto, 450., 14.144)] {
+        let (initial, mut boards) = match_with([hero; 2]);
         let target = at(0., -ROAD);
-        for (range, expected) in [
-            (110., 14. * 1.32),
-            (173., 14. * 1.10),
-            (335., 14. * 0.88),
-            (336., 0.),
-        ] {
-            let mut d = initial.clone();
-            let mut start = [base(0), base(1)];
-            start[side] = add(target, [range * sign(side), 0.]);
-            d.stage(start);
+        for side in [0, 1] {
+            let foe = 1 - side;
             let id = (foe + 1) * TROOPS - 1;
-            d.siege.as_mut().unwrap().units[id] = Unit {
-                team: foe,
-                hp: MAX_SWORD_HP,
-                held: u8::MAX,
-                p: target,
-                ..Default::default()
-            };
-            for frame in 0..25 {
-                let mut commands = [Command::default(); 2];
-                commands[side] = attack(start[side], target, frame);
-                d.step(&mut boards, art(), commands);
+            for range in [110., 173., 236., reach, reach + 1.] {
+                let mut d = initial.clone();
+                let mut start = [base(0), base(1)];
+                start[side] = add(target, [range * sign(side), 0.]);
+                d.stage(start);
+                d.siege.as_mut().unwrap().units[id] = Unit {
+                    team: foe,
+                    hp: MAX_SWORD_HP,
+                    held: u8::MAX,
+                    p: target,
+                    ..Default::default()
+                };
+                for frame in 0..25 {
+                    let mut commands = [Command::default(); 2];
+                    commands[side] = attack(start[side], target, frame);
+                    d.step(&mut boards, art(), commands);
+                }
+                let dealt = MAX_SWORD_HP - d.siege.as_ref().unwrap().units[id].hp;
+                let expected = if range <= reach { damage } else { 0. };
+                assert!(
+                    (dealt - expected).abs() < 0.001,
+                    "{hero:?} side {side}, {range} dealt {dealt}"
+                );
+                assert_eq!(d.players[side].action_counts()[L], 1);
             }
-            let dealt = MAX_SWORD_HP - d.siege.as_ref().unwrap().units[id].hp;
-            assert!(
-                (dealt - expected).abs() < 0.01,
-                "side {side}, {range} dealt {dealt}"
-            );
-            assert_eq!(d.players[side].action_counts()[L], 1);
         }
     }
 }
@@ -1076,7 +1072,7 @@ fn varek_bot_saves_whipnado_for_a_wave_and_hits_both_sides_of_the_lane() {
     }
     assert_eq!(d.players[0].roster.a.uses[B], 1);
     for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 2] {
-        assert!((MAX_SWORD_HP - soldier.hp - 2. * 11. * 1.32).abs() < 0.0001);
+        assert!((MAX_SWORD_HP - soldier.hp - 2. * 11.).abs() < 0.0001);
     }
 }
 
@@ -1134,28 +1130,31 @@ fn varek_lethal_stake_detaches_from_the_vacant_slot_but_keeps_the_flip() {
 }
 
 #[test]
-fn kumbaba_close_wave_bonus_falls_off_without_changing_distant_hits() {
-    let (mut d, _) = match_with([Kumbaba, Scorch]);
-    let origin = at(0., -ROAD);
-    d.stage([origin, base(1)]);
-    let m = d.siege.as_mut().unwrap();
-    for (i, range) in [85., 173., 250.].into_iter().enumerate() {
-        let id = TROOPS + i;
-        m.units[id] = Unit {
-            team: 1,
-            p: add(origin, [range, 0.]),
-            hp: MAX_SWORD_HP,
-            ..Unit::default()
-        };
+fn minion_hits_keep_their_damage_at_every_distance_for_all_heroes() {
+    let ranges = [85., 173., 250., 450.];
+    for hero in HEROES {
+        let (mut d, _) = match_with([hero, Scorch]);
+        let origin = at(0., -ROAD);
+        d.stage([origin, base(1)]);
+        let m = d.siege.as_mut().unwrap();
         let a = &mut d.players[0].roster.a;
-        let slot = Target::Unit(id).slot();
-        a.foes[slot].p = m.units[id].p;
-        a.hit(slot, 10., [255; 3]);
-    }
-    m.after_strikes(&mut d.players);
-    for (i, expected) in [14.5, 13.05, 11.6].into_iter().enumerate() {
-        let dealt = MAX_SWORD_HP - m.units[TROOPS + i].hp;
-        assert!((dealt - expected).abs() < 0.01, "slot {i} dealt {dealt}");
+        for (i, range) in ranges.into_iter().enumerate() {
+            let id = TROOPS + i;
+            m.units[id] = Unit {
+                team: 1,
+                p: add(origin, [range, 0.]),
+                hp: MAX_SWORD_HP,
+                ..Unit::default()
+            };
+            let slot = Target::Unit(id).slot();
+            a.foes[slot].p = m.units[id].p;
+            a.hit(slot, 10., [255; 3]);
+        }
+        m.after_strikes(&mut d.players);
+        for (i, range) in ranges.into_iter().enumerate() {
+            let dealt = MAX_SWORD_HP - m.units[TROOPS + i].hp;
+            assert!((dealt - 10.).abs() < 0.001, "{hero:?} at {range} dealt {dealt}");
+        }
     }
 }
 
@@ -1189,7 +1188,7 @@ fn melee_splash_reaches_both_edges_of_a_pack_without_repeated_contact() {
     for id in indexes {
         let u = m.units[id];
         assert!(
-            (MAX_SWORD_HP - u.hp - 13. * 1.4).abs() < 0.1,
+            (MAX_SWORD_HP - u.hp - 13.).abs() < 0.1,
             "id {id} hp {}",
             u.hp
         );
@@ -1439,7 +1438,7 @@ fn saya_level_one_can_use_the_enemy_wave_to_land_on_a_hero() {
         let q = d.siege.as_ref().unwrap().units[TROOPS + j].p;
         play(&mut d, &mut boards, 0, cast(L, q), 16);
         let unit = &d.siege.as_ref().unwrap().units[TROOPS + j];
-        assert!((unit.hp - (MAX_SWORD_HP - 16. * 1.32)).abs() < 0.01);
+        assert!((unit.hp - (MAX_SWORD_HP - 16.)).abs() < 0.01);
         assert!(d.players[0].roster.a.z > 0.);
         assert_eq!(d.players[0].roster.swallow.rebounds, j as u32 + 1);
     }
@@ -2049,9 +2048,7 @@ fn kumbaba_auto_hits_the_nearest_hero_or_minion_and_cleaves_the_rest() {
         }
         let map = d.siege.as_ref().unwrap();
         let hero = Scorch.hp() - d.players[1].roster.a.hp;
-        // All three are in the close range band. Remove its standard lane
-        // multiplier to compare the original damage across target types.
-        let soldier = |i: usize| (MAX_SWORD_HP - map.units[TROOPS + i].hp) / 1.45;
+        let soldier = |i: usize| MAX_SWORD_HP - map.units[TROOPS + i].hp;
         let (full, cleave) = if first_hero {
             (hero, soldier(1))
         } else {
@@ -2336,7 +2333,8 @@ fn elder_bot_uses_a_leaf_to_dive_on_a_packed_wave() {
     assert_eq!(f.a.uses[SHIFT], 1);
     assert_eq!(f.grove.dives, 1);
     for soldier in &d.siege.as_ref().unwrap().units[TROOPS..TROOPS + 3] {
-        assert!(soldier.hp <= MAX_SWORD_HP - 25.);
+        // The wave's maximum health grows at frame 60.
+        assert!(soldier.max() - soldier.hp >= 25.);
     }
 }
 

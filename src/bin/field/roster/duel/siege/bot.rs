@@ -1367,7 +1367,7 @@ impl Fight {
                         };
                         keys.hero.giant = kind == Focus::Rival && chance(period);
                         keys.skills[0] =
-                            in_skill_reach && kind != Focus::Building && chance(period + 10);
+                            in_skill_reach && kind == Focus::Rival && chance(period + 10);
                         keys.skills[1] = kind == Focus::Rival && chance(period + 15);
                         // Break a wave or cover a push. Waiting for a hero
                         // alone wastes the volley after winning a duel.

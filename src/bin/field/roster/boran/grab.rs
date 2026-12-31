@@ -251,6 +251,7 @@ impl Grab {
                 .filter(|(i, t)| {
                     a.hero_target(*i)
                         && !t.hidden
+                        && !t.above(65. * scale)
                         && dot(sub(t.p, p), aim) > 0.
                         && dot(sub(t.p, p), side(aim)).abs() < 40. * scale
                 })

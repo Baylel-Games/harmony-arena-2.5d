@@ -5,6 +5,8 @@ const HALF_WIDTH: f32 = 43.;
 const HP: f32 = 70.;
 const LIFE: f32 = 6.;
 const SPEED: f32 = tempo::court(3650.);
+// The tallest ice tip is 87 units high at 0.97 scale, plus up to 15 of lift.
+const FLYING_TOP: f32 = 100.;
 
 #[derive(Clone, Copy)]
 struct Block {
@@ -30,7 +32,8 @@ impl Block {
         let last = self.at;
         self.at = offset(self.at, self.d, SPEED * STEP);
         self.travel += SPEED * STEP;
-        if let Some(i) = a.contact(last, self.at, 34.) {
+        // A body above the ice must not consume the block before a ground target.
+        if let Some(i) = a.contact(last, self.at, 34., |foe| !foe.above(FLYING_TOP)) {
             if a.deflections.intercept(i, 36., self.at) {
                 return false;
             }

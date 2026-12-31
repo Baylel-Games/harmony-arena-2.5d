@@ -328,8 +328,13 @@ impl Combat {
                 if !shot_contact(world, &self.fire.targets, self.lane_targets, p, radius) {
                     continue;
                 }
-                if let Some(i) = self.fire.targets.iter().position(|q| {
+                // Two bodies at different heights can share the same footprint.
+                if let Some(i) = self.fire.targets.iter().enumerate().position(|(i, q)| {
                     (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius
+                        && susuki::collide::overlap(
+                            [p[2] - radius, p[2] + radius],
+                            self.fire.target_z[i],
+                        )
                         && in_reach(shot.origin, *q, shot.kind.range())
                 }) {
                     let d = [p[0] - prev[0], p[1] - prev[1]];
@@ -607,6 +612,32 @@ impl Combat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scorch_hits_only_the_body_at_the_fireballs_height() {
+        use susuki::{assets::Solid, collide::Collider};
+        let (_, f) = crate::tests::start();
+        let pos = [260., 0.];
+        let high = [165., 233.];
+        let low = [0., 68.];
+        let world = World::new(
+            [high, low]
+                .map(|z| Collider::new(Solid::Round(15.), pos, 0., 1., z, 1))
+                .to_vec(),
+        );
+        for (z, bounds) in [(42., [high, low]), (207., [low, high])] {
+            let mut c = f.combat.clone();
+            c.fire.targets = vec![pos; 2];
+            c.fire.target_z[..2].copy_from_slice(&bounds);
+            let mut shot = Shot::new([0.; 2], [0., 0., z], pos, &c.tracks[0], Fireball::Basic);
+            shot.aim_height = z;
+            c.shots.push(shot);
+            for _ in 0..60 {
+                c.flights(&world);
+            }
+            assert_eq!(c.hits, [0, 1], "height={z}");
+        }
+    }
 
     #[test]
     fn scorch_launches_each_fireball_with_its_own_radius_and_flight_speed() {

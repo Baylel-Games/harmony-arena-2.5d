@@ -73,7 +73,8 @@ impl Net {
         let mut best = f32::INFINITY;
         let mut victim = None;
         for (i, foe) in a.foes.iter().enumerate() {
-            if foe.snare_blocked
+            if !a.hero_target(i)
+                || foe.snare_blocked
                 || foe.net > 0.
                 || dist(self.origin, foe.p) > NET_RANGE + 0.001
                 || !a.clear(last, foe.p)
@@ -426,6 +427,39 @@ fn cord(fx: &mut Effects, from: Point, to: Point, tint: Tint, alpha: f32, shine:
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn hunter_net_passes_through_minions_and_camp_units_and_waits_for_a_hero() {
+        for on_ground in [false, true] {
+            let (mut scene, mut field) = start();
+            field.select(&mut scene, art(), Bekonto, true);
+            let a = &mut field.roster.a;
+            a.dueling = true;
+            a.walls = World::new(vec![]);
+            let goal = add(a.p, [300., 0.]);
+            let mut net = Net::new(a.p, pt(a.p, 48.), goal, [1., 0.]);
+            a.foes[0].form = None;
+            a.foes[0].lane_unit = !on_ground;
+            a.foes[0].p = if on_ground { goal } else { add(a.p, [150., 0.]) };
+            a.foes[1].form = Some(Scorch);
+            a.foes[1].p = if on_ground { add(goal, [0., 160.]) } else { goal };
+            for _ in 0..84 {
+                a.fx.tick();
+                assert!(net.tick(a));
+                if net.holding() {
+                    break;
+                }
+            }
+            if on_ground {
+                assert!(!net.holding());
+                a.foes[1].p = goal;
+                assert!(net.tick(a));
+            }
+            assert_eq!(net.caught.map(|c| c.index), Some(1));
+            assert_eq!((a.foes[0].net, a.foes[0].damage), (0., 0.));
+            assert_eq!((a.foes[1].net, a.foes[1].damage), (HOLD, 9.));
+        }
+    }
 
     #[test]
     fn a_high_jump_clears_the_mouth_but_the_landing_can_trigger_the_trap() {

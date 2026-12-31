@@ -501,7 +501,8 @@ impl Light {
                     let r = splash_radius(c.level);
                     for i in 0..a.foes.len() {
                         let q = a.foes[i].p;
-                        if dist(q, p) < r + 15.
+                        if !a.foes[i].above(tempo::FLOOR_HEIGHT)
+                            && dist(q, p) < r + 15.
                             && dist(a.p, q) <= CANNON_RANGE + 0.001
                             && a.clear(p, q)
                         {
@@ -611,6 +612,10 @@ impl Light {
                 let q = a.foes[i].p;
                 if p.hit & (1 << i) == 0
                     && near_segment(xy(previous), xy(v), q) < 21.
+                    && a.foes[i].overlaps_height(
+                        previous[2].min(v[2]) - 6.,
+                        previous[2].max(v[2]) + 6.,
+                    )
                     && a.clear(xy(previous), q)
                 {
                     p.hit |= 1 << i;
@@ -1081,6 +1086,26 @@ mod tests {
         {
             assert!((splash_radius(level) - radius).abs() < 0.001);
         }
+    }
+
+    #[test]
+    fn cannon_ground_splash_passes_under_a_flyer() {
+        let (mut scene, mut f) = start();
+        f.select(&mut scene, art(), StarBoy, true);
+        let a = &mut f.roster.a;
+        a.walls = World::new(vec![]);
+        a.p = O;
+        a.aim = [1., 0.];
+        a.goal = [300., 0.];
+        a.foes[0].p = [300., 50.];
+        a.foes[1].p = [300., -50.];
+        a.foes[1].z = 165.;
+        f.roster.light.cannon = Some(Cannon::default());
+        for _ in 0..37 {
+            f.roster.light.charge(a, false);
+        }
+        assert!(a.foes[0].damage > 0.);
+        assert_eq!(a.foes[1].damage, 0.);
     }
 
     #[test]

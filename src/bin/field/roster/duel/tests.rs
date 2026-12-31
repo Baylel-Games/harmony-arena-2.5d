@@ -1173,6 +1173,21 @@ fn local_and_remote_switches_reconcile_across_both_maps() {
 }
 
 #[test]
+fn bekonto_reload_completes_while_playing_another_hero() {
+    let (mut d, mut boards) = fight([Bekonto, Scorch], 300.);
+    d.players[0].roster.hunter.ammo = 0;
+    d.players[0].roster.hunter.reload = 0.5;
+    d.step(&mut boards, art(), [pick_live(Colossus), IDLE]);
+    for _ in 0..60 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    d.step(&mut boards, art(), [pick_live(Bekonto), IDLE]);
+    let h = &d.players[0].roster.hunter;
+    assert_eq!(h.ammo, 11);
+    assert_eq!(h.reload, 0.);
+}
+
+#[test]
 fn live_choices_keep_the_quiver_flicker_charges_and_jet_fuel_on_their_own_clocks() {
     let (mut d, mut boards) = fight([Scorch, StarBoy], 300.);
     d.players[0].combat.skills.refuel_in(5.);

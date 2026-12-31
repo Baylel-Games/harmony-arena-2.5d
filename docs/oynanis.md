@@ -36,7 +36,8 @@ Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici ola
 
 - Avluda **Y** ile karşı ateşi aç. Kahraman isabetin yönüne göre gövdesini büker. Koşarken ayaklar yürüyüşe devam eder. Üst üste gelen atışlar yeterli etki biriktirince karakter havalanır, yere iner ve ayağa kalkar.
 - Bir arkadaşınla düelloda **Scorch R**, **Colossus R** veya **Bekonto’nun yüklü sağ tıkını** dene. Vuruş yönü, duvarlar, savunma ve koruma süresi sonucu değiştirir. Savrulma sırasında yeni komutlar birikmez. Toparlanmanın ardından kısa süre yeniden fırlatılamazsın.
-- **Bekonto Q** açılarak ilerler. İsabet 9 hasar verir. Ağ yaklaşık 0,26 saniyede sıkılaşır ve normalde 1,8 saniye tutar. Yerde kalan bir ağ daha sonra içine giren hedefi yakalayabilir. Yüksekten üzerinden geçebilirsin. Tam kalkanla karşılanan bir ağ hedefi sabitlemez. Savrulma veya bağlama noktasından yeterince uzağa kaçış, ağı erken çözer.
+- **Havadaki hedeflere** yalnızca o yüksekliğe ulaşan saldırılar isabet eder. Örneğin Bekonto’nun kapanı yerde kalır, Colossus’un omuz hücumu ve buz blokları yüksekten uçan bir rakibin altından geçer. Yukarı nişanlanan mermiler, Colossus’un Fault Line ultisi ve Elder’ın havadan indirme etkileri uçan rakibe ulaşabilir. Önceden başlayan zehir ve yanma uçuş sırasında sürer.
+- **Bekonto Q** açılarak ilerler. İsabet 9 hasar verir. Ağ yaklaşık 0,26 saniyede sıkılaşır ve normalde 1,8 saniye tutar. Yerde kalan bir ağ daha sonra içine giren hedefi yakalayabilir. Yüksekten üzerinden geçebilirsin. Colossus’un Heart of Winter kalkanı dışında, hasarın tamamını emen bir kalkan ağın hedefi sabitlemesini engeller. Savrulma veya bağlama noktasından yeterince uzağa kaçış, ağı erken çözer.
 
 ## Hızlı deneme
 
@@ -124,8 +125,9 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 - **Sol tık** ile üç saldırıyı zincirle. İlk yumruk 151,2 birimlik 145° yayı, ikinci yumruk 158,4 birimlik 155° yayı tarar. Son saldırı 48 birim önünde, 136,8 birim yarıçaplı bir alana üç kez vurur. Yumrukların buz şok dalgası isabet alanını gösterir. Vururken Silver Storm ile aynı hızda ilerlersin. **WASD** ile saniyede **99 birim**, **Ctrl** basılıyken **30,6 birim** hareket edebilirsin. **Sağ tık** omuz hücumudur. Her iki saldırıyla da U ile kurulan siperi kırabilirsin.
 - **C · Permafrost Fist** ile en fazla 420 birim uzaktaki zemini işaretle. 0,45 saniye sonra 85 birim yarıçaplı alandan bir buz yumruğu çıkar. 26 temel hasar verir ve rakipleri en fazla 140 birim sana doğru çeker. Yakındaki rakipler yumruk menzilinde durur. Ön sıradaki minyonlar hedef seçimini engellemez. Rakip işaretten çıkarak veya yeterince yükseğe zıplayarak kaçabilir. Bekleme süresi 8 saniye.
-- **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Diğerleri yerinde kalır. Bekleme süresi 8,25 saniye.
+- **Q · Ice Block** ile önünde yan yana üç buz bloğu çıkar. Her bloğun 70 canı vardır ve 6 saniye dayanır. Fırlatmak istediğin bloğa nişan alıp sol tıkla. Yalnızca seçilen blok fırlar ve 36 temel hasar verir. Ayakları yerden 100 birimden yüksekte olan hedeflerin altından geçer. Diğer bloklar yerinde kalır. Bekleme süresi 8,25 saniye.
 - **E · Heart of Winter** 4 saniyeliğine 45 canlık kalkan verir. 210 birim içindeki rakipler %20 yavaşlar. Kendi koşu hızın değişmez. Yumrukların isabet ettikçe her hedefte ayrı ayrı en fazla üç Frost yükü birikir. Kombonun üç temaslı son yumruğu hedef başına tek yük verir.
+  - Kalkan hasarın tamamını emse bile Bekonto’nun ağı seni 1,8 saniye sabitler ve Varek’in Gümüş Kazığı 0,8 saniye sersemletir. Kazık canını azaltmadığında Varek kalkan kazanmaz ve seni itmez.
   - **E’ye tekrar basarak** kalan kalkanı harcar ve yakındaki düşmanlara vurursun. Kalkan kırılmış olsa bile E’yi patlatabilirsin. Dört saniye dolunca kendiliğinden patlar. 16 saniyelik bekleme süresi ilk basışta başlar.
   - Yüksüz patlama 10 hasar verir. Bir yükte 15 hasar ve bir saniye %25 yavaşlatma, iki yükte 20 hasar ve bir saniye %40 yavaşlatma uygular. Üç yükte 25 hasar verir ve 0,75 saniye dondurur. Yapılar yük almaz ve patlamadan etkilenmez.
   - **Skyfall ile yaklaşmak için** Boşluk tuşunu basılı tutup bırak, havadayken imleci hedefe götür ve sol tıkla. İnişin ardından C ile rakibi geri çekebilir, E açıkken yumruklarla yük biriktirebilirsin. Skyfall kendi başına Frost yükü vermez.
@@ -136,17 +138,21 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 
 ### Bekonto
 
-- **Sol tık** ile Repeater’ın dokuz okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+- **Sol tık** ile Repeater’ın 11 okunu sırayla ateşlersin. Şarjör boşalınca kendiliğinden dolar. Ok türünü atışlar arasında değiştirebilirsin.
+  - **1 · Zehir** aynı hedefte birikmez. Her zehirli ok süreyi 3 saniyeye yeniler. Zehir her 0,5 saniyede bir son zehirli okun türüne göre hasar verir. Yeni bir isabet sıradaki hasarı geciktirmez.
 - **Sağ tık** ile Impaler’ı ger. Bıraktığında hedefi geriye savurursun. Hedef duvara çarparsa ek hasar alır.
 - **C** Sun Hounds üç av köpeğini 7 saniyeliğine hedefe yollar. Bekleme süresi 16 saniye.
+  - Sürü bir kahramana kilitlenene kadar köpeklerden birinin 300 birim yakınına giren görünür rakip kahramanlara öncelik verir. Daha yakın bir kahraman gelse bile ilk kahramanı ölene kadar takip eder.
+  - Hedef ölürse sürü kalan süresinde menzildeki en yakın rakip kahramana, kahraman yoksa en yakın düşman birimine yönelir. Yakında hedef yoksa bekleyip aramayı sürdürür.
   - Köpekler açık alanda saniyede 291, 300 ve 309 birim koşar. Hedefe 78 birim kala yavaşlamaya başlarlar.
-  - Her köpek saniyede bir saldırabilir. Isırık 0,2 saniye sonra 7 hasar verir. Köpekler kaçan hedefin önüne atlar. Sıçradıktan sonra yana kaçarak ısırıktan kurtulabilirsin.
-- **Q** Hunter Net ile ağ atar.
+  - Her köpek saniyede bir saldırabilir. Isırık 0,2 saniye sonra 9 hasar verir. Köpekler kaçan hedefin önüne atlar. Sıçradıktan sonra yana kaçarak ısırıktan kurtulabilirsin.
+- **Q** Hunter Net yalnızca rakip kahramanları yakalar. Minyonlar, kamp yaratıkları ve çağrılan birimler ağı tetiklemez. Bu kural yerde bekleyen ağ için de geçerlidir.
 - **E · Steel Traps** ile en fazla **277,875 birim** uzakta bir nokta seç. Açık zeminde bir kapan merkeze, altı kapan da merkezden **126,4 birim** uzağa yerleşir. Kapanlar ve aralarındaki teller 0,37 saniyede etkinleşir. Bekleme süresi **12 saniye**.
   - Her plakanın tetiklenme yarıçapı **30,8 birim**. Tellerin iki yanında da **13,8 birim** temas payı var. Bir plakayı veya teli tetikleyen rakip kahraman 29 hasar alır ve 0,91 saniye sersemler. Aynı kurulum bir hedefi yalnızca bir kez yakalar.
 - **R** Sky Volley ile havada beş salvo atabilirsin. Her sol tık 675 birim içindeki düşmanlara birer ok gönderir. Atıştan sonra bu çemberin dışına kaçan rakibe ok yetişmez. Üçüncü salvodan sonra yana geçersin. Twin Gates’te kule veya core için yapıya nişan al. Kalabalıktaki her ok yalnız kendi hedefini vurur.
   - Arena düellosunda ok havadayken Kumbaba Mirage kullanırsa önceden atılmış ok onu takip eder. Twin Gates ve serbest Arena’da gizlenmek takibi keser. Daha önce çağrılan birimler bu kuralı değiştirmez.
-- **Shift** üç haklı yönlü takladır. **Boşluk** havada ikinci kez zıplatır.
+  - Havadayken hasar alabilirsin. Yüksekliğine ulaşan menzilli saldırılar ve Colossus’un Fault Line ultisi sana isabet edebilir. Yeterince yükseldiğinde Colossus’un fırlattığı buz blokları altından geçer.
+- **Shift** ile WASD yönünde 0,62 saniyede 273,49 birim takla atarsın. Üç hakkın vardır. Takladan sonra 2 saniye boyunca %30 daha hızlı koşarsın. **Boşluk** havada ikinci kez zıplatır.
 
 | Ok seçimi | Sol tık isabeti | R isabeti |
 | --- | ---: | ---: |

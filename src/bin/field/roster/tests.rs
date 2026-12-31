@@ -375,24 +375,27 @@ fn colossus_cover_absorbs_an_incoming_shot() {
     close(f.roster.a.hp, 288.);
 }
 #[test]
-fn bekonto_nine_bolts_then_reload() {
+fn bekonto_eleven_bolts_then_reload() {
     let (mut s, mut f) = practice(Bekonto);
     f.combat.target = Some(1);
     let mut k = press(L);
     k.hero.attack_held = true;
     repeat(&mut s, &mut f, k, 463);
-    assert!(f.roster.hunter.info().starts_with("0 / 9"));
+    assert!(f.roster.hunter.info().starts_with("2 / 11"));
     assert_eq!(f.roster.hunter.shots, 9);
-    // The ninth bolt has left the bow. Let it finish travelling from the
+    repeat(&mut s, &mut f, k, 108);
+    assert!(f.roster.hunter.info().starts_with("0 / 11"));
+    assert_eq!(f.roster.hunter.shots, 11);
+    // The last bolt has left the bow. Let it finish travelling from the
     // muzzle after the 110 ms raise, independently of the reload.
     idle(&mut s, &mut f, 26);
-    close(f.roster.a.foes[1].damage, 9. * 32. * 0.52 * 0.85);
+    close(f.roster.a.foes[1].damage, 11. * 32. * 0.52 * 0.85);
     idle(&mut s, &mut f, 160);
-    assert!(f.roster.hunter.info().starts_with("9 / 9"));
+    assert!(f.roster.hunter.info().starts_with("11 / 11"));
     repeat(&mut s, &mut f, press(L), 14);
-    assert_eq!(f.roster.hunter.shots, 10);
+    assert_eq!(f.roster.hunter.shots, 12);
     idle(&mut s, &mut f, 30);
-    assert_eq!(f.combat.hits, [0, 10]);
+    assert_eq!(f.combat.hits, [0, 12]);
 }
 #[test]
 fn bekonto_four_frost_bolts_freeze_once_through_immunity() {
@@ -447,10 +450,10 @@ fn hounds_stagger_their_first_three_bites() {
     assert_eq!(f.roster.hunter.bites, 1);
     idle(&mut s, &mut f, 80);
     assert_eq!(f.roster.hunter.bites, 3);
-    close(f.roster.a.foes[1].damage, 21.);
+    close(f.roster.a.foes[1].damage, 27.);
     idle(&mut s, &mut f, 53);
     assert_eq!(f.roster.hunter.bites, 4);
-    close(f.roster.a.foes[1].damage, 28.);
+    close(f.roster.a.foes[1].damage, 36.);
 }
 #[test]
 fn net_holds_then_releases_and_a_trap_cannot_hit_twice() {
@@ -1269,20 +1272,21 @@ fn repeater_raises_and_only_buffers_an_actual_late_press() {
 }
 #[test]
 fn a_released_hold_and_a_click_during_reload_do_not_fire_the_next_round() {
-    for count in [62, 474] {
+    for count in [62, 600] {
         let (mut s, mut f) = practice(Bekonto);
         let mut fire = press(L);
         fire.hero.attack_held = true;
         repeat(&mut s, &mut f, fire, count);
         if count > 100 {
+            assert!(f.roster.hunter.reload > 0.);
             repeat(&mut s, &mut f, press(L), 1);
         }
         idle(&mut s, &mut f, 254);
-        assert_eq!(f.roster.hunter.shots, if count > 100 { 9 } else { 1 });
+        assert_eq!(f.roster.hunter.shots, if count > 100 { 11 } else { 1 });
     }
 }
 #[test]
-fn dodge_roll_follows_the_850_cm_curve_in_every_direction() {
+fn dodge_roll_scales_speed_and_range_without_extending_the_roll() {
     for d in [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]] {
         let (mut s, mut f) = practice(Bekonto);
         let start = f.position;
@@ -1292,12 +1296,16 @@ fn dodge_roll_follows_the_850_cm_curve_in_every_direction() {
         let t = 21. * STEP / 0.62;
         close(
             dist(start, f.position),
-            tempo::court(850.) * (0.231 + 1.3 * (t - 0.28)) / 1.032,
+            273.4875 * (0.231 + 1.3 * (t - 0.28)) / 1.032,
         );
         assert!(f.roster.a.immune);
-        idle(&mut s, &mut f, 54);
-        close(dist(start, f.position), tempo::court(850.));
+        let at_speed = f.position;
+        idle(&mut s, &mut f, 12);
+        close(dist(at_speed, f.position) / (12. * STEP), 555.6604);
+        idle(&mut s, &mut f, 42);
+        close(dist(start, f.position), 273.4875);
         assert!(!f.roster.a.immune);
+        assert_eq!(f.roster.hunter.rolls, 2);
     }
 }
 #[test]

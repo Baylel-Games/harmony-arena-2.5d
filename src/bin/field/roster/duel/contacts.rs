@@ -309,6 +309,8 @@ fn bind<const N: usize>(
         if b.hidden {
             f.ward.hidden_targets |= 1 << slot;
         }
+        let bounds = [b.z, b.z + b.scale * 68.];
+        f.combat.fire.target_z[slot] = bounds;
         f.combat.fire.aim_height[slot] = b.z + if minion { 30. } else { b.scale * 42. };
         f.combat.fire.targets[slot] = b.p;
         f.ward.targets[slot] = b.p;
@@ -320,7 +322,7 @@ fn bind<const N: usize>(
                 b.p,
                 0.,
                 1.,
-                [b.z, b.z + b.scale * 68.],
+                bounds,
                 usize::MAX,
             ));
         }
@@ -934,6 +936,10 @@ impl<const N: usize> Contest<N> {
                 }
             }
         }
+        // Heart of Winter absorbs damage without preventing stuns or roots.
+        let winter = self.players.each_ref().map(|f| {
+            f.roster.hero() == Colossus && f.roster.ice.winter_live()
+        });
         // Grant Silver Stake's shield and stun only after parries, immunity
         // and cover have resolved. Check absorption before control can
         // interrupt a roll or a channel, using the same combined hit below.
@@ -949,6 +955,11 @@ impl<const N: usize> Contest<N> {
                 varek::Hunter::confirm_stake(&mut self.players[i].roster.a, slot);
                 interrupt[j] = true;
             } else {
+                // A fully absorbed stake still earns no shield, shove or flip.
+                if winter[j] && contacts[j].damage > 0. {
+                    varek::Hunter::stun_with_stake(&mut self.players[i].roster.a.foes[slot]);
+                    interrupt[j] = true;
+                }
                 self.players[i].roster.varek.reject_stake(slot);
             }
         }
@@ -1119,10 +1130,9 @@ impl<const N: usize> Contest<N> {
                 }
                 f.roster.check_impact(old[i].p, old[i].z);
             }
-            // Resolve shields first. A completely absorbed net does not
-            // take hold, just as a blocked grab never starts a capture.
-            let net_held =
-                slow.net > 0. && (!absorbed[i] || status.iter().any(|row| row[i].net > 0.));
+            // Use the same shield rule for the interruption and the root below.
+            let net_held = slow.net > 0.
+                && (winter[i] || !absorbed[i] || status.iter().any(|row| row[i].net > 0.));
             if f.roster.hero() == Boran && !f.roster.tumbling() && f.roster.a.hp > 0.
                 && (slow.stun > 0. || slow.freeze > 0.
                     || (net_held && (f.roster.boran.leap.busy() || f.roster.boran.charging()
@@ -1192,7 +1202,7 @@ impl<const N: usize> Contest<N> {
                     target.burn = status[i][j].burn;
                     target.burn.tick();
                 }
-                if down || (blocked && status[i][j].net <= 0.) {
+                if down || (blocked && !winter[j] && status[i][j].net <= 0.) {
                     target.net = 0.;
                 }
             }

@@ -775,6 +775,7 @@ impl Swallow {
         let other = (0..a.foes.len()).find(|&j| {
             j != i
                 && a.hero_target(j)
+                && (a.foes[j].z - a.foes[i].z).abs() <= 102.
                 && dot(sub(a.foes[j].p, start), d) > 0.
                 && near_segment(start, stop, a.foes[j].p) < 35.
         });

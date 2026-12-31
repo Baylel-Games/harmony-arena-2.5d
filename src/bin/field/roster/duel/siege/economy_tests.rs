@@ -310,7 +310,8 @@ fn burn_last_hit_pays_scorch_and_nearby_partner_without_igniting_buildings() {
     m.spawn(0);
     let victim = &mut m.units[TROOPS];
     victim.p = p;
-    victim.hp = 9.5;
+    // Leave one HP for the first burn tick after the full 10-damage hit.
+    victim.hp = 11.;
     victim.held = 80;
     let tower = Target::Post(post_id(1, 0, 0)).slot();
     let minion = Target::Unit(TROOPS).slot();
@@ -323,7 +324,7 @@ fn burn_last_hit_pays_scorch_and_nearby_partner_without_igniting_buildings() {
         d.step(&mut b, art(), [Command::default(); 4]);
         assert_eq!(d.players[0].roster.a.foes[tower].burn.signature(), 0);
     }
-    assert!(d.siege.as_ref().unwrap().units[TROOPS].alive());
+    assert_eq!(d.siege.as_ref().unwrap().units[TROOPS].hp, 1.);
     d.step(&mut b, art(), [Command::default(); 4]);
     let m = d.siege.as_ref().unwrap();
     assert!(!m.units[TROOPS].alive());
