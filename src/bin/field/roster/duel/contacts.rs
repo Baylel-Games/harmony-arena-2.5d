@@ -865,6 +865,9 @@ impl<const N: usize> Contest<N> {
                     Some(0.)
                 };
                 if stopped.is_some() || rejected[i] & (1 << slot) != 0 {
+                    if self.players[i].roster.hero() == Bekonto {
+                        self.players[i].roster.hunter.reject_arrows(slot);
+                    }
                     if self.players[i].roster.hero() == Varek {
                         self.players[i].roster.varek.reject_stake(slot);
                         self.players[i].roster.varek.reject_bell(slot);
@@ -936,10 +939,15 @@ impl<const N: usize> Contest<N> {
                 }
             }
         }
-        // Heart of Winter absorbs damage without preventing stuns or roots.
+        // Heart of Winter lets Silver Stake and Hunter Net apply control.
         let winter = self.players.each_ref().map(|f| {
             f.roster.hero() == Colossus && f.roster.ice.winter_live()
         });
+        // Elder's roots share the net timer, but not Hunter Net's shield exception.
+        let net_survives_shield = |caster: usize, victim: usize| {
+            status[caster][victim].net > 0.
+                || (winter[victim] && old[caster].hero == Some(Bekonto))
+        };
         // Grant Silver Stake's shield and stun only after parries, immunity
         // and cover have resolved. Check absorption before control can
         // interrupt a roll or a channel, using the same combined hit below.
@@ -1039,6 +1047,11 @@ impl<const N: usize> Contest<N> {
         let mut absorbed = [false; N];
         for (i, &hit) in contacts.iter().enumerate() {
             let slow = self.control(i);
+            let shielded_net = slow.net > 0. && slots.iter().enumerate().any(|(j, row)| {
+                row[i].is_some_and(|slot| {
+                    net_survives_shield(j, i) && self.players[j].roster.a.foes[slot].net > 0.
+                })
+            });
             let pinned = self.captured(i);
             let f = &mut self.players[i];
             // Rolling drives itself even with neutral input, so stun and
@@ -1131,8 +1144,7 @@ impl<const N: usize> Contest<N> {
                 f.roster.check_impact(old[i].p, old[i].z);
             }
             // Use the same shield rule for the interruption and the root below.
-            let net_held = slow.net > 0.
-                && (winter[i] || !absorbed[i] || status.iter().any(|row| row[i].net > 0.));
+            let net_held = slow.net > 0. && (!absorbed[i] || shielded_net);
             if f.roster.hero() == Boran && !f.roster.tumbling() && f.roster.a.hp > 0.
                 && (slow.stun > 0. || slow.freeze > 0.
                     || (net_held && (f.roster.boran.leap.busy() || f.roster.boran.charging()
@@ -1202,7 +1214,7 @@ impl<const N: usize> Contest<N> {
                     target.burn = status[i][j].burn;
                     target.burn.tick();
                 }
-                if down || (blocked && !winter[j] && status[i][j].net <= 0.) {
+                if down || (blocked && !net_survives_shield(i, j)) {
                     target.net = 0.;
                 }
             }

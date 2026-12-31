@@ -127,6 +127,13 @@ struct Status {
     venom: Venom,
     wall: f32,
 }
+impl Status {
+    fn tick(&mut self) -> Option<f32> {
+        dec(&mut self.immune);
+        dec(&mut self.wall);
+        self.venom.tick()
+    }
+}
 #[derive(Clone)]
 struct Dog {
     p: V,
@@ -361,6 +368,7 @@ pub(super) struct Hunter {
     sky: Option<Sky>,
     bolts: Vec<Arrow>,
     status: [Status; MAX_TARGETS],
+    before_hits: Vec<(usize, Status)>,
     pack: Vec<Dog>,
     hound_target: Option<usize>,
     nets: Vec<Net>,
@@ -389,6 +397,7 @@ impl Default for Hunter {
             sky: None,
             bolts: vec![],
             status: std::array::from_fn(|_| Status::default()),
+            before_hits: Vec::new(),
             pack: vec![],
             hound_target: None,
             nets: Vec::new(),
@@ -534,7 +543,17 @@ impl Hunter {
         a.fx.flash(start, 23. + draw.max(0.) * 19., self.tip.color());
         a.fx.burst(start, 6, self.tip.color(), 82.);
     }
+    pub(super) fn reject_arrows(&mut self, slot: usize) {
+        // All arrows against one hero resolve together. Restore the state
+        // before the first hit, but let existing effects age for this step.
+        if let Some((_, before)) = self.before_hits.iter().find(|(i, _)| *i == slot) {
+            self.status[slot] = before.clone();
+            self.status[slot].tick();
+        }
+    }
+
     fn flights(&mut self, a: &mut Arena) {
+        self.before_hits.clear();
         self.bolts.retain_mut(|b| {
             let last = b.pos;
             b.t += STEP;
@@ -608,6 +627,9 @@ impl Hunter {
                 let amount = scaled * multiplier;
                 if a.deflections.intercept(i, amount, xy(p)) {
                     return false;
+                }
+                if a.dueling && a.hero_target(i) {
+                    self.before_hits.push((i, st.clone()));
                 }
                 let tangent = sub(xy(p), xy(last));
                 let strike = if b.draw >= 0. {
@@ -690,12 +712,10 @@ impl Hunter {
                 self.trapped &= !(1 << i);
                 continue;
             }
-            dec(&mut s.immune);
-            dec(&mut s.wall);
             if s.venom.remaining > 0. && pulse(a.time, 0.1) {
                 a.fx.burst(a.foes[i].body(30.), 2, GREEN, 61.)
             }
-            if let Some(damage) = s.venom.tick() {
+            if let Some(damage) = s.tick() {
                 let tick = Strike::touch(sub(a.foes[i].p, a.p)).sounding(HitSound::PoisonTick);
                 a.strike(i, damage, GREEN, tick);
             }

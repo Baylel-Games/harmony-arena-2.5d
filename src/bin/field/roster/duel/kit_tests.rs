@@ -55,6 +55,38 @@ pub(super) fn play<const N: usize>(
 }
 
 #[test]
+fn evading_a_poison_arrow_prevents_delayed_damage() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Bekonto, Bekonto], siege, [[-150., 0.], [150., 0.]]);
+        let [caster, target] = d.players.each_ref().map(|f| f.position);
+        d.players[0].roster.hunter.tip = bekonto::Tip::Poison;
+        for poisoned in [false, true] {
+            let mut duel = d.clone();
+            if poisoned {
+                // Land one arrow, then dodge the next between two poison ticks.
+                play(&mut duel, &mut b, 0, at(L, target), 1);
+                play(&mut duel, &mut b, 0, Command::default(), 41);
+            }
+            let before = duel.players[1].roster.a.hp;
+            play(&mut duel, &mut b, 0, at(L, target), 5);
+            play(&mut duel, &mut b, 1, at(SHIFT, caster), 20);
+            assert_eq!(duel.players[0].roster.hunter.shots, 1 + usize::from(poisoned));
+            assert_eq!(duel.labels[1].hint, "EVADE");
+            if !poisoned {
+                assert_eq!(duel.players[1].roster.a.hp, before);
+            }
+            play(&mut duel, &mut b, 1, Command::default(), 195);
+            let loss = Bekonto.hp() - duel.players[1].roster.a.hp;
+            let expected = if poisoned { 11.492 + 6. * 1.326 } else { 0. };
+            assert!(
+                (loss - expected).abs() < 0.001,
+                "siege={siege} poisoned={poisoned} loss={loss}"
+            );
+        }
+    }
+}
+
+#[test]
 fn ground_attacks_hit_a_standing_hero_but_clear_sky_volley_on_both_maps() {
     let mut failures = Vec::new();
     for siege in [false, true] {
