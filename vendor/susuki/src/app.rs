@@ -326,6 +326,8 @@ pub struct HeroKeys {
     pub giant: bool,
     pub jump: bool,
     pub space_held: bool,
+    /// Local continuous input for hold-to-swing abilities.
+    pub e_held: bool,
     pub guard_held: bool,
     pub change: bool,
     /// Map selection is an edge. The match scoreboard lasts until release.
@@ -1386,6 +1388,7 @@ impl Demo {
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
         hero.tab_held = hero_mode && self.held.keys.contains(&KeyCode::Tab);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
+        hero.e_held = hero_mode && self.held.keys.contains(&KeyCode::KeyE);
         let sprint = mapped_sprint || if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0
         } else {

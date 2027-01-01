@@ -82,5 +82,7 @@ fn main() {
     arena_sheet();
     if env::var("CARGO_CFG_TARGET_ARCH").unwrap() != "wasm32" {
         bundle("field.pack", DIRS);
+        // The practice study has its own atlas, separate from the roster.
+        bundle("ze.pack", &["assets/ze", "assets/attacks", "assets/meadow"]);
     }
 }

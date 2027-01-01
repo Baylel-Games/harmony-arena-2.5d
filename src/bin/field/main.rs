@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod boran;
+#[cfg(not(target_arch = "wasm32"))]
+mod ze;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 #[cfg(target_arch = "wasm32")]
@@ -83,6 +85,9 @@ Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor f
 Tap Space to hop and spin toward the cursor. Chain spins freely. Evade for 0.15 seconds at takeoff once every 6 seconds. Tailwind grants +30% movement speed for 1.5 seconds on landing, once every 6 seconds.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
+--scene ze opens Ze's isolated practice. WASD moves, Ctrl walks, mouse aims, LMB or J chains claw strikes.
+Hold E to grapple a dummy, tree or rock. WASD selects the swing direction, RMB reels in, release E to launch. --scene ze-grapple plays a traversal demo.
+Shift dashes, Space jumps, C toggles Wild Rush, Z/X rotate, V zooms, Backspace resets. --scene ze-study and ze-demo play the model and practice reels.
 --scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.
 --scene boran-bot starts a local Arena duel against Colossus. --scene boran-arena opens standard training with Silver Storm. --scene boran-gates starts Twin Gates.
 --bench --scene boran-grab shows Primal Grab against Colossus in a 4.5s Arena preview.
@@ -1011,6 +1016,16 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let launch = app::parse_with(DIRS, std::env::args().skip(1), HELP);
+        if launch.as_ref().is_ok_and(|args| {
+            matches!(args.scene.as_deref(), Some("ze" | "ze-study" | "ze-demo" | "ze-grapple"))
+                || (args.scene.is_none()
+                    && std::env::current_exe().ok().is_some_and(|path| {
+                        path.file_stem().is_some_and(|s| s.eq_ignore_ascii_case("Ze-Practice"))
+                    }))
+        }) {
+            files::mount_static(include_bytes!(concat!(env!("OUT_DIR"), "/ze.pack"))).unwrap();
+            return app::main_with(ze::DIRS, "AFOR   /   Ze Practice", HELP, &|_| false, &ze::make);
+        }
         // The extra aerial takes are generated locally for offline film capture.
         if launch
             .as_ref()

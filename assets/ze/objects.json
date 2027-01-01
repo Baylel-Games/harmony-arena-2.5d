@@ -1,0 +1,705 @@
+{
+ "refs": [
+  {
+   "turn": 35,
+   "t": 1.3
+  },
+  {
+   "turn": 200,
+   "t": 2.7
+  },
+  {
+   "turn": 0,
+   "t": 0
+  }
+ ],
+ "background": [
+  26,
+  31,
+  39
+ ],
+ "objects": [
+  {
+   "id": "ze-idle",
+   "w": 72,
+   "h": 56,
+   "count": 55,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 2,
+   "fps": 16.5,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-idle-0.png",
+      "sheets/ze-idle-1.png",
+      "sheets/ze-idle-2.png",
+      "sheets/ze-idle-3.png",
+      "sheets/ze-idle-4.png",
+      "sheets/ze-idle-5.png",
+      "sheets/ze-idle-6.png",
+      "sheets/ze-idle-7.png",
+      "sheets/ze-idle-8.png",
+      "sheets/ze-idle-9.png",
+      "sheets/ze-idle-10.png",
+      "sheets/ze-idle-11.png",
+      "sheets/ze-idle-12.png",
+      "sheets/ze-idle-13.png",
+      "sheets/ze-idle-14.png",
+      "sheets/ze-idle-15.png",
+      "sheets/ze-idle-16.png",
+      "sheets/ze-idle-17.png",
+      "sheets/ze-idle-18.png",
+      "sheets/ze-idle-19.png",
+      "sheets/ze-idle-20.png",
+      "sheets/ze-idle-21.png",
+      "sheets/ze-idle-22.png",
+      "sheets/ze-idle-23.png",
+      "sheets/ze-idle-24.png",
+      "sheets/ze-idle-25.png",
+      "sheets/ze-idle-26.png",
+      "sheets/ze-idle-27.png",
+      "sheets/ze-idle-28.png",
+      "sheets/ze-idle-29.png",
+      "sheets/ze-idle-30.png",
+      "sheets/ze-idle-31.png",
+      "sheets/ze-idle-32.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-walk",
+   "w": 70,
+   "h": 74,
+   "count": 52,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.72,
+   "fps": 29.166666666666668,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-walk-0.png",
+      "sheets/ze-walk-1.png",
+      "sheets/ze-walk-2.png",
+      "sheets/ze-walk-3.png",
+      "sheets/ze-walk-4.png",
+      "sheets/ze-walk-5.png",
+      "sheets/ze-walk-6.png",
+      "sheets/ze-walk-7.png",
+      "sheets/ze-walk-8.png",
+      "sheets/ze-walk-9.png",
+      "sheets/ze-walk-10.png",
+      "sheets/ze-walk-11.png",
+      "sheets/ze-walk-12.png",
+      "sheets/ze-walk-13.png",
+      "sheets/ze-walk-14.png",
+      "sheets/ze-walk-15.png",
+      "sheets/ze-walk-16.png",
+      "sheets/ze-walk-17.png",
+      "sheets/ze-walk-18.png",
+      "sheets/ze-walk-19.png",
+      "sheets/ze-walk-20.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-run",
+   "w": 72,
+   "h": 92,
+   "count": 47,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.4,
+   "fps": 42.5,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-run-0.png",
+      "sheets/ze-run-1.png",
+      "sheets/ze-run-2.png",
+      "sheets/ze-run-3.png",
+      "sheets/ze-run-4.png",
+      "sheets/ze-run-5.png",
+      "sheets/ze-run-6.png",
+      "sheets/ze-run-7.png",
+      "sheets/ze-run-8.png",
+      "sheets/ze-run-9.png",
+      "sheets/ze-run-10.png",
+      "sheets/ze-run-11.png",
+      "sheets/ze-run-12.png",
+      "sheets/ze-run-13.png",
+      "sheets/ze-run-14.png",
+      "sheets/ze-run-15.png",
+      "sheets/ze-run-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-rush",
+   "w": 70,
+   "h": 82,
+   "count": 33,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.35,
+   "fps": 48.57142857142858,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-rush-0.png",
+      "sheets/ze-rush-1.png",
+      "sheets/ze-rush-2.png",
+      "sheets/ze-rush-3.png",
+      "sheets/ze-rush-4.png",
+      "sheets/ze-rush-5.png",
+      "sheets/ze-rush-6.png",
+      "sheets/ze-rush-7.png",
+      "sheets/ze-rush-8.png",
+      "sheets/ze-rush-9.png",
+      "sheets/ze-rush-10.png",
+      "sheets/ze-rush-11.png",
+      "sheets/ze-rush-12.png",
+      "sheets/ze-rush-13.png",
+      "sheets/ze-rush-14.png",
+      "sheets/ze-rush-15.png",
+      "sheets/ze-rush-16.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-dash",
+   "w": 72,
+   "h": 90,
+   "count": 53,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.18,
+   "fps": 61.111111111111114,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-dash-0.png",
+      "sheets/ze-dash-1.png",
+      "sheets/ze-dash-2.png",
+      "sheets/ze-dash-3.png",
+      "sheets/ze-dash-4.png",
+      "sheets/ze-dash-5.png",
+      "sheets/ze-dash-6.png",
+      "sheets/ze-dash-7.png",
+      "sheets/ze-dash-8.png",
+      "sheets/ze-dash-9.png",
+      "sheets/ze-dash-10.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-jump",
+   "w": 80,
+   "h": 56,
+   "count": 53,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.6,
+   "fps": 31.666666666666668,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-jump-0.png",
+      "sheets/ze-jump-1.png",
+      "sheets/ze-jump-2.png",
+      "sheets/ze-jump-3.png",
+      "sheets/ze-jump-4.png",
+      "sheets/ze-jump-5.png",
+      "sheets/ze-jump-6.png",
+      "sheets/ze-jump-7.png",
+      "sheets/ze-jump-8.png",
+      "sheets/ze-jump-9.png",
+      "sheets/ze-jump-10.png",
+      "sheets/ze-jump-11.png",
+      "sheets/ze-jump-12.png",
+      "sheets/ze-jump-13.png",
+      "sheets/ze-jump-14.png",
+      "sheets/ze-jump-15.png",
+      "sheets/ze-jump-16.png",
+      "sheets/ze-jump-17.png",
+      "sheets/ze-jump-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-slash-1",
+   "w": 86,
+   "h": 102,
+   "count": 54,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.23,
+   "fps": 56.52173913043478,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-slash-1-0.png",
+      "sheets/ze-slash-1-1.png",
+      "sheets/ze-slash-1-2.png",
+      "sheets/ze-slash-1-3.png",
+      "sheets/ze-slash-1-4.png",
+      "sheets/ze-slash-1-5.png",
+      "sheets/ze-slash-1-6.png",
+      "sheets/ze-slash-1-7.png",
+      "sheets/ze-slash-1-8.png",
+      "sheets/ze-slash-1-9.png",
+      "sheets/ze-slash-1-10.png",
+      "sheets/ze-slash-1-11.png",
+      "sheets/ze-slash-1-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-slash-2",
+   "w": 78,
+   "h": 102,
+   "count": 55,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.23,
+   "fps": 56.52173913043478,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-slash-2-0.png",
+      "sheets/ze-slash-2-1.png",
+      "sheets/ze-slash-2-2.png",
+      "sheets/ze-slash-2-3.png",
+      "sheets/ze-slash-2-4.png",
+      "sheets/ze-slash-2-5.png",
+      "sheets/ze-slash-2-6.png",
+      "sheets/ze-slash-2-7.png",
+      "sheets/ze-slash-2-8.png",
+      "sheets/ze-slash-2-9.png",
+      "sheets/ze-slash-2-10.png",
+      "sheets/ze-slash-2-11.png",
+      "sheets/ze-slash-2-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-slash-3",
+   "w": 86,
+   "h": 104,
+   "count": 54,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.23,
+   "fps": 56.52173913043478,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-slash-3-0.png",
+      "sheets/ze-slash-3-1.png",
+      "sheets/ze-slash-3-2.png",
+      "sheets/ze-slash-3-3.png",
+      "sheets/ze-slash-3-4.png",
+      "sheets/ze-slash-3-5.png",
+      "sheets/ze-slash-3-6.png",
+      "sheets/ze-slash-3-7.png",
+      "sheets/ze-slash-3-8.png",
+      "sheets/ze-slash-3-9.png",
+      "sheets/ze-slash-3-10.png",
+      "sheets/ze-slash-3-11.png",
+      "sheets/ze-slash-3-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-slash-4",
+   "w": 82,
+   "h": 96,
+   "count": 54,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.41,
+   "fps": 46.34146341463415,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-slash-4-0.png",
+      "sheets/ze-slash-4-1.png",
+      "sheets/ze-slash-4-2.png",
+      "sheets/ze-slash-4-3.png",
+      "sheets/ze-slash-4-4.png",
+      "sheets/ze-slash-4-5.png",
+      "sheets/ze-slash-4-6.png",
+      "sheets/ze-slash-4-7.png",
+      "sheets/ze-slash-4-8.png",
+      "sheets/ze-slash-4-9.png",
+      "sheets/ze-slash-4-10.png",
+      "sheets/ze-slash-4-11.png",
+      "sheets/ze-slash-4-12.png",
+      "sheets/ze-slash-4-13.png",
+      "sheets/ze-slash-4-14.png",
+      "sheets/ze-slash-4-15.png",
+      "sheets/ze-slash-4-16.png",
+      "sheets/ze-slash-4-17.png",
+      "sheets/ze-slash-4-18.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-swing-left",
+   "w": 66,
+   "h": 62,
+   "count": 50,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.65,
+   "fps": 20,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-swing-left-0.png",
+      "sheets/ze-swing-left-1.png",
+      "sheets/ze-swing-left-2.png",
+      "sheets/ze-swing-left-3.png",
+      "sheets/ze-swing-left-4.png",
+      "sheets/ze-swing-left-5.png",
+      "sheets/ze-swing-left-6.png",
+      "sheets/ze-swing-left-7.png",
+      "sheets/ze-swing-left-8.png",
+      "sheets/ze-swing-left-9.png",
+      "sheets/ze-swing-left-10.png",
+      "sheets/ze-swing-left-11.png",
+      "sheets/ze-swing-left-12.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ze-swing-right",
+   "w": 82,
+   "h": 62,
+   "count": 50,
+   "indexed": true,
+   "paletteBank": 15,
+   "view": 256,
+   "pos": [
+    128,
+    180
+   ],
+   "shadowSlice": 1,
+   "lightScale": 1,
+   "loop": 0.65,
+   "fps": 20,
+   "rate": 120,
+   "solid": 10,
+   "parts": [],
+   "paints": [
+    {
+     "emissive": [
+      [
+       131,
+       255,
+       226
+      ],
+      [
+       217,
+       255,
+       245
+      ]
+     ],
+     "blink": [],
+     "parts": [],
+     "frames": [
+      "sheets/ze-swing-right-0.png",
+      "sheets/ze-swing-right-1.png",
+      "sheets/ze-swing-right-2.png",
+      "sheets/ze-swing-right-3.png",
+      "sheets/ze-swing-right-4.png",
+      "sheets/ze-swing-right-5.png",
+      "sheets/ze-swing-right-6.png",
+      "sheets/ze-swing-right-7.png",
+      "sheets/ze-swing-right-8.png",
+      "sheets/ze-swing-right-9.png",
+      "sheets/ze-swing-right-10.png",
+      "sheets/ze-swing-right-11.png",
+      "sheets/ze-swing-right-12.png"
+     ]
+    }
+   ]
+  }
+ ]
+}
