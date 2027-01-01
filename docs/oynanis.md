@@ -111,8 +111,8 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
 - **Sağ tık** Triple Volley ile üç ateş topu gönderir. İki dış atış hedefe doğru kıvrılır. Üçü de %25 daha hızlı ilerler. Her birinin isabet yarıçapı %30 artarak 9,1 birime çıktı.
 - **C** Giant Fireball ile büyük bir ateş topu fırlatır. Uçuş hızı %35 arttı.
 - **Yanık** Sağ tık, C, Q, E ve R isabetleri kahramanları, minyonları ve kamp yaratıklarını 1,35 saniye yakar. Hedef her 0,45 saniyede 3, tek isabette toplam **9 yanık hasarı** alır. Aynı Scorch tekrar isabet ettirirse süre yenilenir ve sıradaki hasar gecikmez. Normal saldırı ve yapılara isabetler yanık hasarı vermez.
-- **Q** Bombardment seçilen alana dört meteor indirir. İlk meteor fırlatıldıktan 0,30 saniye sonra düşer. Diğerleri 0,25 saniye arayla gelir. Her meteor 81 birim yarıçap içinde 11 hasar verir. Dördü de isabet ederse yanık hariç **44 hasar** verirsin. Bekleme süresi 4,5 saniyedir.
-- **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga 675 birime kadar ilerler.
+- **Q** Bombardment seçilen alana dört meteor indirir. İlk meteor fırlatıldıktan 0,30 saniye sonra düşer. Diğerleri 0,25 saniye arayla gelir. Her meteor 81 birim yarıçap içinde 11 hasar verir. Dördü de isabet ederse yanık hariç **44 hasar** verirsin. Bekleme süresi 6 saniyedir.
+- **E** Lava Wave çarpınca kaya dikenleri çıkarır. Dalga 675 birime kadar ilerler. Bekleme süresi 8 saniyedir.
 - **R** Inferno Fist hedefleri delip geçer. Sipere çarptığında durur ve gedik açar. **Shift** Flame Dash ile atıl. **Boşluk** ile zıpla, ikinci basışta tuşu tutarak Rocket Flight’ı çalıştır. Yakıtı sol üstten izle.
 
 ### Abar’aku

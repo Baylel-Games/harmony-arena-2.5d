@@ -295,7 +295,7 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
         }
     }
     let f = &d.players[0];
-    assert_eq!(f.recharge(Q).1, 4.5);
+    assert_eq!(f.recharge(Q).1, 6.);
     assert_eq!(f.combat.skills.casts[0], 1);
     assert_eq!(f.combat.skills.landed, 4);
     assert_eq!(
@@ -313,11 +313,28 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
         "{ticks:?}"
     );
     assert_eq!(hp, Bekonto.hp() - 44. - 12.);
-    for _ in 0..8 {
-        d.step(&mut b, art(), [IDLE; 2]);
+}
+
+#[test]
+fn scorch_meteors_and_lava_wave_wait_six_and_eight_seconds_before_recasting() {
+    for (slot, seconds) in [(Q, 6), (E, 8)] {
+        let (mut d, mut b) = fight([Scorch, Bekonto], 182.);
+        let frames = seconds * 60;
+        for frame in 0..frames {
+            let cmd = if frame == 0 || frame == frames - 30 {
+                attack(slot)
+            } else {
+                IDLE
+            };
+            d.step(&mut b, art(), [cmd, IDLE]);
+            assert_eq!(d.players[0].action_counts()[slot], 1);
+        }
+        let (left, total) = d.players[0].recharge(slot);
+        assert_eq!(total, seconds as f32);
+        assert!(left < 0.02);
+        d.step(&mut b, art(), [attack(slot), IDLE]);
+        assert_eq!(d.players[0].action_counts()[slot], 2);
     }
-    d.step(&mut b, art(), [attack(Q), IDLE]);
-    assert_eq!(d.players[0].combat.skills.casts[0], 2);
 }
 
 #[test]
