@@ -252,7 +252,7 @@ pub(in super::super) fn draw(demo: &mut Visual, g: &Globals, pos: [f32; 2]) {
         mesh.pressure(frame - cry::ROAR - 6., true, radius);
     }
     mesh.scale *= size;
-    if let Some(frame) = f {
+    if let Some(frame) = demo.cry.planted_frame() {
         for i in 0..3 {
             mesh.beat(frame, i);
         }

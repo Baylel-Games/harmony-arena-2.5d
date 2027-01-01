@@ -60,9 +60,9 @@ Kurucuyla misafirlerin her biri arasında bir iroh QUIC bağlantısı var. Oyunc
 
 Tahmin sınırı 1’e 1 için 20, üç, dört ve altı kişilik maçlarda 32 komuttur. Sınır bağlantı gecikmesi için ayrılan üst paydır. Hazır komutlar hemen işlenir. Misafirler, kurucunun aldığı sıra numarasıyla kendi aldıkları sıra numarasını karşılaştırır ve komut üretim hızını kademeli olarak dengeler. Simülasyonun adım süresi her zaman sabittir. Gecikme artarsa henüz onaylanmamış hareketlerde düzeltme görülebilir.
 
-[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Özel lobiler `baylel/harmony-arena/lobby/46`, hızlı eşleşmeler `baylel/harmony-arena/quick/46`, geçici aramalar `baylel/harmony-arena/locator/2` protokolünü kullanır.
+[Taşıma biçimi](../src/bin/field/net/lobby/wire.rs) 32 bayttır. İlk sekiz bayt ileti türünü, oyuncuyu, zamanlama bilgisini ve maç sayacını taşır. Geri kalan 24 bayt komuta veya oyuncu listesine ayrılır. Özel lobiler `baylel/harmony-arena/lobby/47`, hızlı eşleşmeler `baylel/harmony-arena/quick/47`, geçici aramalar `baylel/harmony-arena/locator/2` protokolünü kullanır.
 
-[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/46`. Masaüstünde uzun davetlerin başında Arena için `HA46-`, Twin Gates için `TG47-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
+[Doğrudan bağlantı](../src/bin/field/net.rs) için protokol `baylel/harmony-arena/duel/47`. Masaüstünde uzun davetlerin başında Arena için `HA47-`, Twin Gates için `TG48-` bulunur. **F8** ile girilen 12 karakterlik lobi koduna bu ön ekleri ekleme.
 
 Yetenek seçimi tek karelik bir komuttur. Oyun puanı ve seviye koşulunu her istemcide tekrar denetler. Bir kare yeniden hesaplandığında kamp, küre taşıyıcıları, iyileşme ve XP de aynı girdilerden üretilir. Bu bilgiler [durum karşılaştırmasına](../src/bin/field/roster/duel/siege.rs) dahildir.
 

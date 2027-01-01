@@ -55,7 +55,7 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
   - **4. seviyeden** itibaren **Ctrl+R** ile Kıyamet Çanı’nı açabilirsin. Çan rakip kahramanları ve minyonları işaretler. Yapılara hasar vermez.
 - [Bekonto](oynanis.md#bekonto) ile **Ctrl+E** tuşlarına basarak kapanları aç. Köprü girişini tutmak için merkez kapanı en fazla 277,875 birim uzağa yerleştir. Dış kapanlar merkezden 126,4 birim uzağa kurulur. Ok tipini değiştirmek için puan harcamazsın.
 - Harcamadığın puanları biriktirebilirsin. 7. seviyeden sonra her **330 XP** bir seviye daha kazandırır. Bu seviyelerde ek yetenek puanı gelmez.
-- 8. seviyeden itibaren her seviyede azami canına, verdiğin hasara, kazandığın kalkanlara ve iyileştirmelerine temel değerlerinin **%5’i** eklenir. 8. seviyede toplam artış %5, 10. seviyede %15, 17. seviyede %50 olur. Örneğin Scorch’un 220 canı 10. seviyede 253’e, 16 hasarlı atışı 18,4’e çıkar. Seviye aldığında canının ve mevcut kalkanının doluluk oranı korunur.
+- 1. seviyede temel değerlerle başlarsın. Azami canın, normal saldırı ve yetenek hasarın, kalkanların ve iyileştirmelerin 2–7. seviyelerde her seviyede temel değerin **%5’i**, 8. seviyeden itibaren **%12,5’i** kadar artar. Örneğin Scorch’un 220 canı 10. seviyede 368,5’e, 16 hasarlı atışı 26,8’e çıkar. Seviye aldığında canının ve mevcut kalkanının doluluk oranı korunur.
 - Takım arkadaşınla ayrı ayrı XP kazanırsınız. Pasif olarak her saniye **2 XP** alırsın. Yeniden doğmayı beklerken bu artış devam eder. Ele geçirdiğin kamp yaratıklarının yaptığı son vuruşlar sana yazılır.
 - Hayattayken **550 birim** yakınında bir rakip minyon ölürse **8 XP** kazanırsın. Mesafe, minyon öldüğü anda yerdeki konumunuzdan ölçülür. Kule ya da dost minyon son vuruşu yapsa bile menzildeki her takım arkadaşı ayrı ayrı 8 XP alır.
 - Son vuruşu sen yaparsan mesafeden bağımsız olarak **toplam 12 XP** kazanırsın. Örneğin koridorda iki arkadaşsanız ve minyonu sen kesersen sen 12, yakındaki arkadaşın 8 XP alır. Minyon sayacı (CS) yalnızca son vuruşu yapana yazılır.
@@ -71,11 +71,10 @@ Her oyuncu **1. seviyede 1 puanla** başlar. Sol tık ve normal zıplama hep aç
 | Rakip kahramana son vuruş | 75 |
 | Kuleye son vuruş | 90 |
 
-| Seviye | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Toplam XP | 0 | 90 | 215 | 380 | 590 | 860 | 1190 |
-
-![10. seviyedeki Scorch’un %15 güç bonusu ve sonraki seviye için topladığı 32 XP](../preview/AFOR-Level.png)
+| Seviye | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Toplam XP | 0 | 90 | 215 | 380 | 590 | 860 | 1190 | 1520 | 1850 | 2180 |
+| Toplam bonus | %0 | %5 | %10 | %15 | %20 | %25 | %30 | %42,5 | %55 | %67,5 |
 
 ## Orman kampları
 
@@ -114,16 +113,16 @@ Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil k
 
 ## Yapılar
 
-Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi var. Kuzey ve güneydeki üs kuleleri ayrı hedeflere ateş edebilir. Core kendi savunmasını sürdürür. Kulelerin menzili 302, core’un menzili 278 birimdir. Toplam **16 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
+Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi var. Her üs kulesi aynı anda **iki farklı hedefe** birer mermi atar. Tek hedef varsa bir mermi atar. Koridor kuleleri ve core tek hedefe ateş eder. Kulelerin menzili 302, core’un menzili 278 birimdir. Toplam **16 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
 
 ![Üst ve alt girişi savunan üs kuleleri](../preview/AFOR-Core.png)
 
 | Yapı | Can | Kahramana tek atış hasarı | Minyona tek atış hasarı |
 |---|---:|---:|---:|
-| Dış kule | 550 | 28,75 | 31,25 |
-| Orta kule | 605 | 28,75 | 31,25 |
-| İç kule | 660 | 28,75 | 31,25 |
-| Üs kulesi | 490 | 28,75 | 31,25 |
+| Dış kule | 680 | 28,75 | 31,25 |
+| Orta kule | 745 | 28,75 | 31,25 |
+| İç kule | 815 | 28,75 | 31,25 |
+| Üs kulesi | 605 | 28,75 | 31,25 |
 | Core | 656 | 27 | 25 |
 | Çeşme | 250 | — | — |
 
@@ -136,11 +135,11 @@ Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi va
 
 ### Yapı hasarı çarpanları
 
+Çarpan, kahramana ve dalga desteğine göre belirlenir. Vuruş mesafesi çarpanı değiştirmez. Koridor ve üs kulelerinin zırhı, aşağıdaki çarpanlar uygulandıktan sonra gelen hasarı **%10** azaltır. Minyon ve kamp birliği saldırıları da bu azalmaya tabidir. Core ve çeşmelerde bu zırh yoktur.
+
 | Kahraman | Desteksiz kule | Desteksiz core | Destekli kule ve core |
 |---|---:|---:|---:|
-| Kumbaba | ×0,86 | ×1,15 | ×1,75 |
-| Colossus | ×0,86 | ×1,15 | ×2,22 |
-| Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
+| Kumbaba, Colossus, Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
 | Diğer altı kahraman | ×0,34 | ×0,72 | ×1,00 |
 
 ## Minyonlar
@@ -176,7 +175,7 @@ Bot kendi puanlarıyla yetenek açar. Kule savunması için koridor değiştirir
 
 Elder botu Q ile aynı anda iki küçük Treant çağırır. Minyonlara, orman yaratıklarına ve rakip kahramanlara karşı etçil bitkiler diker. Boş bir kuleye saldırırken elindeki dalları ve normal atışları kullanır. Dal duvarını rakip kahraman için saklar. Kule menzilinden uzakta, birbirine yakın minyonların üstüne Shift ile sıçrayıp dalış yapabilir.
 
-Bot rakibe nişan alırken yaklaşık 100–200 ms önce gördüğü konumları kullanır. Son iki gözleminden hareket yönünü tahmin eder. Aynı yönde koşarsan önüne ateş edebilir. Atıştan hemen önce yön değiştirerek Bekonto’nun normal oklarından kaçabilirsin. Colossus botu 2. seviyede şarjlı sıçramayı, 3. seviyede Heart of Winter’ı açar. Sıçradığında Skyfall’ın iniş noktası, C’de ise buz yumruğunun çıkacağı yer sabitlenir. Uyarıdan sonra yön değiştirerek kaçabilirsin. Colossus botunun R uyarısını gördüğünde buz hattından yana doğru çıkabilirsin. Çatlağın yönü ilk uyarıda sabitlenir. Colossus’u kendin oynarken hazırlık sırasında yön vermeye devam edebilirsin.
+Bot rakibe nişan alırken yaklaşık 100–200 ms önce gördüğü konumları kullanır. Son iki gözleminden hareket yönünü tahmin eder. Aynı yönde koşarsan önüne ateş edebilir. Atıştan hemen önce yön değiştirerek Bekonto’nun normal oklarından kaçabilirsin. Colossus botu 2. seviyede şarjlı sıçramayı, 3. seviyede Heart of Winter’ı açar. Colossus nişan alırken Skyfall hedefini yalnızca kendisi görür. İniş noktasını seçtiği anda halkalar görünür. Yön değiştirerek kaçabilirsin. C’de buz yumruğunun çıkacağı yer sabitlenir ve uyarı görünür. Colossus botunun R uyarısını gördüğünde buz hattından yana doğru çıkabilirsin. Çatlağın yönü ilk uyarıda sabitlenir. Colossus’u kendin oynarken hazırlık sırasında yön vermeye devam edebilirsin.
 
 Silver Storm botu sırasıyla C, Q, sağ tık, R, E, Shift ve Storm Vault’u açar. Ultiyi patlamanın 360 birimlik yarıçapına giren rakip kahramanlara saklar. E ile rakip yakaladığında yakındaki ikinci bir rakip kahramana doğru fırlatmayı dener. Shift’e basmadan önce koşu yolunun düşman kulelerinin menzilinden geçip geçmediğini kontrol eder.
 

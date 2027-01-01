@@ -12,10 +12,10 @@ use wire::Wire;
 
 pub(crate) const MAX_PLAYERS: usize = 6;
 
-const GAME: &[u8] = b"baylel/harmony-arena/lobby/46";
+const GAME: &[u8] = b"baylel/harmony-arena/lobby/47";
 // Public matches have a separate admission handshake. A private room
 // code alone can never grant a seat in a match made by the queue.
-const QUICK: &[u8] = b"baylel/harmony-arena/quick/46";
+const QUICK: &[u8] = b"baylel/harmony-arena/quick/47";
 #[derive(Clone, serde::Deserialize)]
 pub(crate) struct Lineup {
     pub heroes: Vec<u8>,

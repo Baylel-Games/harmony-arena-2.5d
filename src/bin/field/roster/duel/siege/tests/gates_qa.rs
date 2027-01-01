@@ -68,7 +68,7 @@ fn silver_storm_six_bots_learn_fight_and_replay_the_same_gate_state() {
             assert!(a.hp.is_finite() && a.shield.is_finite() && a.z.is_finite());
             moved[i] |= dist(f.position, start[i]) > 80.;
             acted[i] |= f.action_counts().iter().any(|&count| count > 0);
-            hurt |= a.hp < a.hero.hp();
+            hurt |= a.hp < a.max_hp();
         }
     }
     assert_eq!(moved, [true; 6]);
@@ -139,7 +139,7 @@ fn silver_storm_down_swaps_keep_ultimate_clock_and_respawn_without_storm() {
     assert_eq!(m.progress[5].points(), 0);
     let f = &d.players[5];
     assert_eq!(f.roster.hero(), Boran);
-    assert_eq!(f.roster.a.hp, Boran.hp());
+    assert_eq!(f.roster.a.hp, Boran.hp() * 1.30);
     assert_eq!(f.roster.a.shield, 0.);
     assert_eq!(f.roster.boran.storm_left(), 0.);
     assert_eq!(f.action_counts(), [0; 8]);

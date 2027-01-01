@@ -1,4 +1,5 @@
-use super::{kit_tests::play, *};
+use super::kit_tests::{at, game, play};
+use super::*;
 use crate::boran::motion::{RUN_SPEED, WALK_SPEED};
 use crate::tests::art;
 
@@ -20,6 +21,112 @@ fn click(aim: V) -> Command {
     keys.primary = true;
     keys.hero.attack_held = true;
     Command::from_keys(&keys, 0., Some(aim), None, false)
+}
+
+#[test]
+fn twin_gates_leap_catches_at_the_rim_and_late_in_the_arc() {
+    let (start, mut b) = game(
+        [Boran, Scorch, Saya, Varek],
+        true,
+        [[-250., 0.], [165., 0.], [-450., 0.], [470., 0.]],
+    );
+    let center = add(start.players[0].position, [250., 0.]);
+    for (radius, delay, degrees) in [
+        (0., 20, 0_f32),
+        (120., 25, 20.),
+        (150., 0, 0.),
+        (165., 9, 40.),
+        (165., 30, 0.),
+    ] {
+        let mut d = start.clone();
+        let mut seats = d.players.each_ref().map(|f| f.position);
+        seats[1] = add(center, [radius, 0.]);
+        d.stage(seats);
+        play(&mut d, &mut b, 0, at(C, center), 45 + delay);
+        assert!(d.players[1].roster.tumbling());
+        let angle = degrees.to_radians();
+        play(&mut d, &mut b, 0, grab([angle.cos(), angle.sin()]), 7);
+        assert!(
+            d.captured(1),
+            "radius {radius}, delay {delay}, angle {degrees}"
+        );
+        assert!(!d.players[1].roster.tumbling());
+        play(&mut d, &mut b, 0, click([-1., 0.]), 32);
+        assert!(!d.captured(1) && d.players[1].roster.tumbling());
+    }
+}
+
+#[test]
+fn leap_assist_does_not_extend_normal_grab_or_reach_behind_the_caster() {
+    let (mut d, mut b) = game([Boran, Scorch], false, [O, [180., 0.]]);
+    let mut normal = d.clone();
+    play(&mut normal, &mut b, 0, grab([1., 0.]), 14);
+    assert!(!normal.captured(1));
+    play(&mut d, &mut b, 0, at(C, add(HOME, [40., 0.])), 45);
+    assert!(d.players[1].roster.tumbling());
+    play(&mut d, &mut b, 0, grab([-1., 0.]), 14);
+    assert!(!d.captured(1) && d.players[1].roster.tumbling());
+}
+
+#[test]
+fn leap_prefers_the_hovered_hero_in_a_group() {
+    let (mut d, mut b) = game(
+        [Boran, Scorch, Saya, Varek],
+        true,
+        [[-250., 0.], [75., 24.], [-450., 0.], [160., 0.]],
+    );
+    let center = add(d.players[0].position, [250., 0.]);
+    play(&mut d, &mut b, 0, at(C, center), 60);
+    assert!(d.players[1].roster.tumbling() && d.players[3].roster.tumbling());
+    let mut keys = Keys::default();
+    keys.skills[1] = true;
+    let aim = d.players[3].position;
+    let cmd = Command::from_keys(&keys, 0., Some([1., 0.]), Some(aim), true);
+    play(&mut d, &mut b, 0, cmd, 7);
+    assert!(d.captured(3) && !d.captured(1));
+}
+
+#[test]
+fn primal_leap_can_chain_into_an_air_catch_and_throw() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Boran, Scorch], siege, [[-200., 0.], [90., 0.]]);
+        let landing = add(d.players[0].position, [200., 0.]);
+        play(&mut d, &mut b, 0, at(C, landing), 45);
+        assert!(d.players[1].roster.tumbling());
+        play(&mut d, &mut b, 0, grab([1., 0.]), 6);
+        assert!(d.players[1].roster.a.z > 0. && !d.captured(1));
+        play(&mut d, &mut b, 0, Command::default(), 1);
+        assert!(d.captured(1) && !d.players[1].roster.tumbling());
+        assert!(d.players[1].roster.a.carried.is_some());
+        assert!(d.players[0].position[0] > landing[0] + 30.);
+        play(&mut d, &mut b, 0, grab([-1., 0.]), 32);
+        assert!(!d.captured(1) && d.players[1].roster.tumbling());
+        assert!(d.players[1].roster.a.carried.is_none());
+        assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 44.);
+        let release = d.players[1].position;
+        play(&mut d, &mut b, 0, Command::default(), 8);
+        assert!(d.players[1].position[0] < release[0] - 30.);
+    }
+}
+
+#[test]
+fn primal_leap_catch_is_only_for_the_caster_and_only_before_touchdown() {
+    let (mut d, mut b) = game(
+        [Boran, Scorch, Boran],
+        false,
+        [[-200., 0.], [80., 0.], [210., 0.]],
+    );
+    play(&mut d, &mut b, 0, at(C, HOME), 45);
+    play(&mut d, &mut b, 2, grab([-1., 0.]), 14);
+    assert!(d.players[1].roster.a.z > 0. && !d.captured(1));
+    play(&mut d, &mut b, 0, Command::default(), 20);
+    assert_eq!(d.players[1].roster.a.z, 0.);
+    play(&mut d, &mut b, 0, grab([1., 0.]), 14);
+    assert!(d.players[1].roster.tumbling() && !d.captured(1));
+    assert_eq!(d.players[1].roster.a.z, 0.);
+    for i in [0, 2] {
+        assert_eq!(d.players[i].action_counts()[E], 1);
+    }
 }
 
 #[test]

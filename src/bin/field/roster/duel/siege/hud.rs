@@ -997,7 +997,7 @@ impl<const N: usize> Battlefield<N> {
             let c = colour(p.team, local);
             let d = dist(p.p, player);
             if p.team != local & 1 && d < p.reach() + 114. && !self.down(local) {
-                let danger = p.focus == Some(Target::Hero(local));
+                let danger = p.targets_hero(local);
                 let col = if danger {
                     [255, 79, 63, 224]
                 } else {
@@ -1031,7 +1031,7 @@ impl<const N: usize> Battlefield<N> {
                 "LOCKED"
             } else if p.core() {
                 "CORE"
-            } else if p.focus == Some(Target::Hero(local)) {
+            } else if p.targets_hero(local) {
                 "DANGER"
             } else if p.team != local & 1 && !self.pushing[i] && d < 441. {
                 "GUARDED"
@@ -1312,14 +1312,14 @@ impl<const N: usize> Battlefield<N> {
         let danger = self
             .posts
             .iter()
-            .any(|p| p.alive() && p.focus == Some(Target::Hero(local)));
+            .any(|p| p.alive() && p.targets_hero(local));
         let msg = if self.down(local) {
             self.respawn_timer(ui, local);
             None
         } else if self.posts[core_id(local & 1)].under_attack(self.time) {
             Some(("YOUR CORE IS UNDER ATTACK".to_owned(), RED))
         } else if danger {
-            let from_core = self.posts[core_id(1 - (local & 1))].focus == Some(Target::Hero(local));
+            let from_core = self.posts[core_id(1 - (local & 1))].targets_hero(local);
             Some((
                 if from_core {
                     "CORE TARGETING YOU"
@@ -1501,7 +1501,7 @@ mod tests {
             m.selected[local] = Some(Target::Post(post_id(enemy, 1, 1)));
             assert_eq!(
                 m.inspection(players, local, &sight),
-                Some(("S TOWER 2", 605., 605.))
+                Some(("S TOWER 2", TOWER_HP[1], TOWER_HP[1]))
             );
             m.spawn(0);
             let id = enemy * TROOPS + 3;

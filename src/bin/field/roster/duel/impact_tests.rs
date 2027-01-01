@@ -447,6 +447,81 @@ fn armed_traps(victim: Hero, axis: V) -> (Duel, Boards) {
 }
 
 #[test]
+fn silver_storm_triggers_steel_traps_throughout_a_normal_jump() {
+    use super::kit_tests::{at, play};
+    for frame in [11, 28, 45] {
+        let (mut d, mut b) = armed_traps(Boran, RIGHT);
+        play(&mut d, &mut b, 1, at(JUMP, HOME), frame);
+        let z = d.players[1].roster.a.z;
+        assert!(z > 0.);
+        assert_eq!(z > tempo::FLOOR_HEIGHT, frame == 28);
+        d.stage([d.players[0].position, HOME]);
+        frames(&mut d, &mut b, 1);
+        assert_eq!(d.players[1].roster.a.z, 0.);
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp() - 29.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+        assert!(d.control(1).stun > 0.);
+    }
+}
+
+#[test]
+fn silver_storm_clears_steel_traps_until_landing() {
+    use super::kit_tests::{at, play};
+    for (skill, duration) in [(C, 45), (JUMP, 30)] {
+        let (mut d, mut b) = armed_traps(Boran, RIGHT);
+        if skill == JUMP {
+            play(&mut d, &mut b, 1, at(JUMP, HOME), 28);
+        }
+        play(&mut d, &mut b, 1, at(skill, HOME), duration - 1);
+        let z = d.players[1].roster.a.z;
+        assert!(z > 0. && z < tempo::FLOOR_HEIGHT, "skill {skill}, z {z}");
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp());
+        assert_eq!(d.control(1).stun, 0.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 0);
+        frames(&mut d, &mut b, 2);
+        assert_eq!(d.players[1].roster.a.z, 0.);
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp() - 29.);
+        assert!(d.control(1).stun > 0.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+    }
+}
+
+#[test]
+fn steel_traps_can_stun_the_same_hero_once_per_plate() {
+    let (mut d, mut b) = armed_traps(Scorch, RIGHT);
+    let caster = d.players[0].position;
+    let outer = add(HOME, [110., 63.]);
+    d.stage([caster, HOME]);
+    frames(&mut d, &mut b, 1);
+    assert!(d.control(1).stun > 0.89);
+    frames(&mut d, &mut b, 65);
+    assert_eq!(d.control(1).stun, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 29.);
+    d.stage([caster, outer]);
+    frames(&mut d, &mut b, 1);
+    assert!(d.control(1).stun > 0.89);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 58.);
+    assert_eq!(d.players[0].roster.hunter.action_detail()[2], 2);
+    // Neither staying on the second plate nor returning to the first re-arms it.
+    frames(&mut d, &mut b, 65);
+    d.stage([caster, HOME]);
+    frames(&mut d, &mut b, 1);
+    assert_eq!(d.control(1).stun, 0.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 58.);
+
+    frames(&mut d, &mut b, 640);
+    d.stage([caster, HOME]);
+    let mut keys = Keys::default();
+    keys.skills[1] = true;
+    let lay = Command::from_keys(&keys, 0., Some(RIGHT), Some(HOME), false);
+    d.step(&mut b, art(), [lay, IDLE]);
+    frames(&mut d, &mut b, 24);
+    assert_eq!(d.players[0].action_counts()[E], 2);
+    assert!(d.control(1).stun > 0.);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 87.);
+}
+
+#[test]
 fn boulder_roll_takes_full_damage_without_losing_speed_or_being_launched() {
     let (mut d, mut b) = fight([Scorch, Colossus], 550.);
     let mut clean = d.clone();
@@ -500,11 +575,12 @@ fn boulder_roll_stops_on_a_trap_stun_or_freeze_and_does_not_resume() {
 }
 
 #[test]
-fn active_sandwhirl_immunity_still_blocks_the_trap() {
+fn active_sandwhirl_immunity_blocks_every_triggered_trap() {
     let (mut d, mut b) = armed_traps(Kumbaba, RIGHT);
     d.step(&mut b, art(), [IDLE, attack(C)]);
     frames(&mut d, &mut b, 24);
-    assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+    // Sandwhirl crosses three live plates or wires during its immune dash.
+    assert_eq!(d.players[0].roster.hunter.action_detail()[2], 3);
     assert_eq!(d.control(1).stun, 0.);
     assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
 }
@@ -545,12 +621,19 @@ fn running_across_an_armed_plate_or_wire_stuns_on_the_trigger_frame() {
             assert_eq!(d.players[1].position, stopped);
         }
         assert_eq!(d.players[1].action_counts()[SHIFT], 0);
+        // After the first stun the runner continues towards the centre.
+        // They must actually leave the spent trap before the next hit.
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
         for _ in 0..50 {
             d.step(&mut b, art(), [IDLE, run]);
+            if d.players[0].roster.hunter.action_detail()[2] == 2 {
+                break;
+            }
         }
-        assert_eq!(d.control(1).stun, 0.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 2);
+        assert!(d.control(1).stun > 0.89);
         assert!(dist(stopped, d.players[1].position) > 60.);
-        assert_eq!(d.players[1].roster.a.hp, victim.hp() - 29.);
+        assert_eq!(d.players[1].roster.a.hp, victim.hp() - 58.);
     }
 }
 

@@ -618,7 +618,7 @@ impl<const N: usize> Battlefield<N> {
                 && (1 - team..N).step_by(2).all(|j| self.respawn[j] > 101))
             || (fort.core() && a.hp > 0.41 * a.max_hp());
         let waiting = !press && dist_to_post < fort.reach() + 75.;
-        let danger = fort.focus == Some(Target::Hero(i))
+        let danger = fort.targets_hero(i)
             && dist_to_post < fort.reach() + 32.
             && !(press && (fort.core() || a.hp > a.max_hp() * 0.45));
         let period = self.time + 17 * i as u32;
@@ -684,7 +684,7 @@ impl<const N: usize> Battlefield<N> {
             let dive = hero == Saya
                 && dist(q, fort.p) < fort.reach() + 30.
                 && enemy_dist > 112.
-                && (!escorted || a.hp < a.max_hp() * 0.6 || fort.focus == Some(Target::Hero(i)));
+                && (!escorted || a.hp < a.max_hp() * 0.6 || fort.targets_hero(i));
             let nearby = enemy_dist < if melee { 429. } else { 421. }
                 && (enemy_dist < best + 91. || kind == Focus::Building);
             if !dive && nearby && a.clear(p, q) {

@@ -14,7 +14,7 @@ pub(super) struct PlayerSwitch {
     rolls: [u32; 3],
     scissors: [u32; 2],
     pursuit: [u32; 2],
-    flickers: [u32; 3],
+    flickers: [u32; star_boy::FLICKER_CHARGES],
     detonations: [u32; 3],
 }
 
@@ -46,14 +46,14 @@ impl PlayerSwitch {
         self.at = frame;
         let deadline = |time: f32| frame + (time * 60.).round() as u32;
         let left = |until: u32| until.saturating_sub(frame) as f32 / 60.;
-        let queue = |spent: usize, first: f32, period: f32| {
-            std::array::from_fn(|i| {
-                if i < spent {
+        let queue = |slots: &mut [u32], spent: usize, first: f32, period: f32| {
+            for (i, slot) in slots.iter_mut().enumerate() {
+                *slot = if i < spent {
                     deadline(first + period * i as f32)
                 } else {
                     0
-                }
-            })
+                };
+            }
         };
         match old.roster.hero() {
             Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
@@ -62,11 +62,16 @@ impl PlayerSwitch {
             Elder => self.blooms = (old.roster.grove.spent, deadline(old.roster.grove.refill)),
             StarBoy => {
                 let light = &old.roster.light;
-                self.flickers = queue(light.spent, light.refill, 3.5);
+                queue(
+                    &mut self.flickers,
+                    light.spent,
+                    light.refill,
+                    star_boy::FLICKER_REFILL,
+                );
             }
             Bekonto => {
                 let h = &old.roster.hunter;
-                self.rolls = queue(3 - h.rolls, h.refill, 5.);
+                queue(&mut self.rolls, 3 - h.rolls, h.refill, bekonto::ROLL_REFILL);
                 self.bolts = Some((h.tip, h.ammo, deadline(h.swap), deadline(1.15 - h.reload)));
             }
             Abaraku => {

@@ -19,7 +19,7 @@ pub(super) fn game<const N: usize>(
             .as_mut()
             .unwrap()
             .progress
-            .fill(progression::Progress::complete());
+            .fill(progression::Progress::base_kit());
     }
     d.stage(pos.map(|p| add(center, p)));
     d.phase = Phase::Live(LIMIT);
@@ -282,4 +282,39 @@ fn star_boy_barrage_takes_exactly_ten_hits_from_a_shield_in_both_modes() {
             assert_eq!(game.players[1].roster.a.hp, Saya.hp());
         }
     }
+}
+
+#[test]
+fn tempest_braces_only_the_first_of_two_independent_primal_leaps() {
+    let (mut d, mut boards) = game(
+        [Boran, WindDancer, Boran],
+        false,
+        [[-400., 0.], O, [400., 0.]],
+    );
+    // Both land within reach of Liora, five frames apart and too far
+    // apart to hit each other. Only the second should get a follow-up.
+    for frame in 0..53 {
+        let mut cmds = [Command::default(); 3];
+        match frame {
+            0 => cmds[0] = at(C, add(HOME, [-140., 0.])),
+            5 => cmds[2] = at(C, add(HOME, [140., 0.])),
+            38 => cmds[1] = at(R, add(HOME, [0., 400.])),
+            40 => cmds[1] = at(Q, add(HOME, [0., 400.])),
+            _ => {}
+        }
+        d.step(&mut boards, art(), cmds);
+        let a = &d.players[1].roster.a;
+        if frame == 43 {
+            assert!(a.tempest_brace > 0);
+        }
+        if frame == 45 {
+            assert_eq!(a.tempest_brace, 0);
+            assert!(!a.tumbling());
+            assert_eq!(a.hp, WindDancer.hp() - 22.);
+        }
+    }
+    let a = &d.players[1].roster.a;
+    assert_eq!(a.hp, WindDancer.hp() - 44.);
+    assert!(a.response.can_catch_leap(2));
+    assert!(!a.response.can_catch_leap(0));
 }

@@ -59,8 +59,9 @@ fn respawn_ticks(match_ticks: u32) -> u32 {
     let minutes = match_ticks / (60 * 60);
     BASE_RESPAWN + minutes * 60
 }
-const TOWER_HP: [f32; 3] = [550., 605., 660.];
-const BASTION_HP: f32 = 490.;
+const TOWER_HP: [f32; 3] = [680., 745., 815.];
+const BASTION_HP: f32 = 605.;
+const TOWER_ARMOR: f32 = 0.10;
 const TURRET_RANGE: f32 = 302.;
 const MINION_XP_RADIUS: f32 = 550.;
 const CORE_RANGE: f32 = 278.;
@@ -172,6 +173,7 @@ pub(super) struct Post {
     pub shot: u8,
     pub cooldown: u16,
     pub focus: Option<Target>,
+    secondary: Option<Target>,
     pub aggro: u16,
     aggressor: Option<usize>,
 }
@@ -203,6 +205,7 @@ impl Post {
             shot: 0,
             cooldown: 0,
             focus: None,
+            secondary: None,
             aggro: 0,
             aggressor: None,
         }
@@ -235,6 +238,10 @@ impl Post {
     }
     pub fn core(self) -> bool {
         self.index == CORE
+    }
+    fn targets_hero(&self, player: usize) -> bool {
+        let target = Some(Target::Hero(player));
+        self.focus == target || self.secondary == target
     }
     fn lane(self) -> Option<usize> {
         match self.index {
@@ -1018,17 +1025,16 @@ impl<const N: usize> Battlefield<N> {
         // much faster and keeps a ranged hero from sniping across the map.
         let rate = match attacker {
             None => 1.,
-            Some((Kumbaba, _)) if self.pushing[id] => 1.75,
-            Some((Saya | Varek | Ghoul | Boran, _)) if self.pushing[id] => 1.40,
-            Some((Colossus, _)) if self.pushing[id] => 2.22,
-            Some(_) if self.pushing[id] => 1.,
             Some((Kumbaba | Colossus | Saya | Varek | Ghoul | Boran, _)) => {
-                if p.core() {
+                if self.pushing[id] {
+                    1.40
+                } else if p.core() {
                     1.15
                 } else {
                     0.86
                 }
             }
+            Some(_) if self.pushing[id] => 1.,
             Some(_) => {
                 if p.core() {
                     0.72
@@ -1037,7 +1043,9 @@ impl<const N: usize> Battlefield<N> {
                 }
             }
         };
-        let hp = (damage * rate).min(p.hp);
+        // Lane and base towers resist all sources, after the escort bonus.
+        let armor = if p.core() { 0. } else { TOWER_ARMOR };
+        let hp = (damage * rate * (1. - armor)).min(p.hp);
         self.posts[id].hp -= hp;
         self.posts[id].flash = 8;
         if hp > 0. {
@@ -1172,6 +1180,7 @@ impl<const N: usize> Battlefield<N> {
                 add(p.aggressor.map_or(0, |i| i as u32 + 1));
             }
             add(p.focus.map_or(0, Target::tag));
+            add(p.secondary.map_or(0, Target::tag));
         }
         for u in self.units.iter().chain(&self.wild) {
             add(q(u.hp));

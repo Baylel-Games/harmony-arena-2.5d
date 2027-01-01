@@ -137,8 +137,8 @@ impl Skills {
             clips.push(t);
         }
         let total = [
-            clips[0].cooldown + 1.5, // Bombardment
-            clips[1].cooldown,
+            6., // Bombardment
+            8., // Lava Wave
             clips[2].cooldown,
             6.,
             9.,

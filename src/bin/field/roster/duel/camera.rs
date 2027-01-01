@@ -311,6 +311,13 @@ impl View {
             p.draw_carried(src, assets);
             p.reveal_fighters(src, self.angle);
             p.reveal_grove(src, assets, self.angle, &subjects);
+            if self.viewer == Some(i) && !p.roster.a.fx.owner_aim.is_empty() {
+                let rise = self.tilt.to_radians().cos();
+                src.objects.extend(p.roster.a.fx.owner_aim.iter().cloned().map(|mut o| {
+                    o.alt *= rise;
+                    o
+                }));
+            }
             p.tilt = TILT;
             let vanished = p.ward.concealed() && !p.roster.knocked_out();
             let hidden = vanished
@@ -333,7 +340,7 @@ impl View {
                 o.alt *= self.zoom;
                 scene.objects.push(o);
             }
-            // Temporary articulated head and weapon pieces are local to this view.
+            // Articulated parts and aiming guides are local to this view.
             src.objects.truncate(pool_len);
             if vanished && !hidden {
                 if let Some(mut weapon) = p.ward.private_blade.clone() {

@@ -18,7 +18,7 @@ export function localOptions(port = 0, {bindings = {}, outboundService, secondGa
       ...(name === "rules.mjs" ? {
         contents:readFileSync(resolve(root,name),"utf8")
           + (protocol ? "\ngames.afor.protocol = " + JSON.stringify(protocol) + ";" : "")
-          + (secondGame ? "\ngames.demo = {...games.afor,protocol:'1',previousProtocol:undefined,untaggedProtocol:undefined};" : ""),
+          + (secondGame ? "\ngames.demo = {...games.afor,protocol:'1',previousProtocols:undefined,untaggedProtocol:undefined};" : ""),
       } : {}),
       // Reproduce the original protocol 44 storage format before upgrading the worker.
       ...(name === "worker.mjs" && protocol === "44" ? {

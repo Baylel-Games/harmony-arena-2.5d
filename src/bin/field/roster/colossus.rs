@@ -407,6 +407,7 @@ impl Ice {
             let end = Self::projected_landing(a, launch, vz);
             self.landing_preview = Some(end);
             if dist(end, a.p) > 40. {
+                let preview = a.fx.still.len();
                 let n = (dist(end, a.p) / 17.).ceil() as usize;
                 for j in 1..n {
                     let u = j as f32 / n as f32;
@@ -414,7 +415,8 @@ impl Ice {
                     a.fx.piece("mote", pt(mix(a.p, end, u), 2.), size, a.yaw, ICE, 0.8);
                 }
                 a.fx.sight(end, 24., ICE, -a.time * 2.);
-                a.fx.piece("snow", pt(end, 1.8), 0.65, -a.time, WHITE, 0.9)
+                a.fx.piece("snow", pt(end, 1.8), 0.65, -a.time, WHITE, 0.9);
+                a.aim_for_owner(preview);
             }
             if pulse(held, 0.09) {
                 a.fx.debris("shard", pt(a.p, 2.), 2, ICE, 65.)
@@ -450,6 +452,7 @@ impl Ice {
             let range = (a.z * 3.6).min(tempo::court(3600.));
             let d = dir(delta);
             let goal = a.reach(a.p, d, range.min(len(delta)), 11.);
+            let preview = a.fx.still.len();
             a.fx.sight(goal, 26., SNOW, a.time * 2.);
             a.fx.piece("snow", pt(goal, 2.), 0.81, -a.time, ICE, 0.98);
             let r = skyfall_radius(sat(a.z / 140.));
@@ -457,6 +460,7 @@ impl Ice {
                 a.fx.ring(goal, r + BODY_MARGIN, ICE, 0.57);
                 a.fx.ring(goal, r * CORE_FRACTION, IMPACT_TINT, 0.64);
             }
+            a.aim_for_owner(preview);
             if a.buttons.tap[L] {
                 self.charged_leap = false;
                 let duration = (a.z / tempo::court(3950.))
@@ -494,16 +498,18 @@ impl Ice {
             let edge = r + BODY_MARGIN;
             let core = r * CORE_FRACTION;
             drop.track(a);
-            // Once committed, both damage boundaries stay fixed. Only the
-            // white countdown ring contracts, reaching the core at impact.
+            // Share the locked impact area from the first dive tick.
+            // Only the white countdown ring contracts as impact approaches.
             a.fx.ring(drop.goal, edge, ICE, 0.94);
             a.fx.ring(drop.goal, core, IMPACT_TINT, 1.);
             a.fx.ring(drop.goal, core + (edge - core) * (1. - u), SNOW, 0.8);
             a.fx.sight(drop.goal, core * 0.56, IMPACT_TINT, -a.time * 2.);
+            let guide = a.fx.still.len();
+            a.fx.streak(a.chest(), pt(drop.goal, 1.), 3., SNOW, 0.5);
+            a.aim_for_owner(guide);
             if pulse(a.time, 0.05) {
                 a.trail(ICE, 0.48, 0.21)
             }
-            a.fx.streak(a.chest(), pt(drop.goal, 1.), 3., SNOW, 0.5);
             if u >= 1. {
                 a.land_now();
                 a.vel = O;

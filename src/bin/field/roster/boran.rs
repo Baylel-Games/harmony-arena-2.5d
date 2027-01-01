@@ -23,6 +23,7 @@ mod rampage;
 mod rampage_sound;
 
 pub(super) const STORM_DURATION: f32 = 12.;
+const LEAP_KNOCKBACK_CM: f32 = 200.;
 const STORM_TICKS: u16 = (STORM_DURATION * 120.) as u16;
 const STORM_COOLDOWN: f32 = 30.;
 
@@ -200,7 +201,17 @@ impl Kit {
             } else if t.launch_age.is_some() {
                 // Use the short arena launch so guard, immunity, full shield
                 // absorption and knockdown recovery all resolve normally.
-                Strike::blow(d, 3, 0., 200.)
+                if !a.dueling && t.hero {
+                    let arc = impact::LaunchArc::new(LEAP_KNOCKBACK_CM);
+                    let foe = &mut a.foes[i];
+                    foe.leap_left = arc.time();
+                    foe.flinch = foe.flinch.max(foe.leap_left);
+                    a.push_post(i, d, arc.distance);
+                }
+                Strike {
+                    primal_leap: true,
+                    ..Strike::blow(d, 3, 0., LEAP_KNOCKBACK_CM)
+                }
             } else {
                 Strike::touch(d)
             };
@@ -281,7 +292,14 @@ impl Kit {
         if a.buttons.tap[L] {
             self.combo.press();
         }
-        if self.storm.busy() || self.clap.busy() || self.leap.busy() || self.cry.busy() {
+        if self.storm.busy() || self.clap.busy() || self.cry.busy() {
+            return;
+        }
+        // Only Grab can follow the landing hit before Leap's recovery ends.
+        if self.leap.busy() {
+            if a.want(E) && self.leap.frame().is_some_and(|f| f >= primal::LAND) {
+                self.grab.request(a.aim);
+            }
             return;
         }
         if a.want(SHIFT) {
@@ -307,6 +325,17 @@ impl Kit {
         // authoritative position independently of the animation controller.
         self.body.pos = a.p;
         self.body.yaw = a.yaw;
+        // A match supplies each caster's own window from the defender.
+        // In practice each post keeps its window until caught or grounded.
+        if !a.dueling {
+            let arc = impact::LaunchArc::new(LEAP_KNOCKBACK_CM);
+            for t in &mut a.foes {
+                if t.leap_left > 0. {
+                    dec(&mut t.leap_left);
+                    t.z = arc.height(t.leap_left);
+                }
+            }
+        }
         self.bind(a);
         self.lightning.tick(a);
         // Let existing cooldowns benefit as well. Arena::prepare already
@@ -376,10 +405,11 @@ impl Kit {
             }
         }
         let available = !down && !punching;
-        if available
+        if available && self.cry.busy() {
+            self.cry.stride(&mut self.body, &a.walls, a.mv, walk, STEP);
+        } else if available
             && !self.clap.busy()
             && !self.leap.busy()
-            && !self.cry.busy()
             && !self.grab.busy()
             && !self.brace.busy()
             && !self.rampage.busy()
@@ -597,6 +627,49 @@ mod tests {
         let victim = &d.players[1].roster;
         assert_eq!(victim.a.shield, 45. - 11.);
         assert!(victim.draw_impact(&mut Object::default(), 40.).is_none());
+    }
+
+    #[test]
+    fn practice_leap_catches_the_rim_post_and_lands_the_other() {
+        // Immediate grab on fixed posts and a late grab during sparring.
+        for (spar, press, caught) in [(false, 90, 103), (true, 150, 156)] {
+            let (mut scene, mut f) = crate::tests::start();
+            f.select(&mut scene, art(), Boran, true);
+            f.roster.a.spar = spar;
+            f.roster.a.timer = 5.;
+            let center = add(HOME, [250., 0.]);
+            // Beyond the ordinary grab even after stepping in. The second post
+            // is inside the blast but outside the forward catch cone.
+            f.roster.a.foes[0].p = add(center, [165., 0.]);
+            f.roster.a.foes[1].p = add(center, [0., 140.]);
+            f.combat.aim = Some([1., 0.]);
+            f.combat.skills.ground = Some(center);
+            for half in 0..=160 {
+                f.roster.a.buttons.tap[C] = half == 0;
+                f.roster.a.buttons.tap[E] = half == press;
+                f.roster.step(&mut f.combat, &Keys::default(), 0.);
+                let a = &f.roster.a;
+                if half == 89 {
+                    for t in &a.foes[..2] {
+                        assert_eq!(t.damage, 22.);
+                        assert!(t.leap_left > 0.);
+                    }
+                }
+                if half == caught {
+                    assert!(f.roster.boran.grab.hold_left().is_some());
+                    assert_eq!(a.foes[0].leap_left, 0.);
+                    assert!(a.foes[1].leap_left > 0.);
+                }
+                if half == 120 {
+                    assert!(a.foes[1].z > 30.);
+                    assert_eq!(a.foes[1].p[1] > center[1] + 140., spar);
+                }
+            }
+            let a = &f.roster.a;
+            assert_eq!(a.uses[E], 1);
+            assert_eq!(a.foes[1].z, 0.);
+            assert_eq!(a.foes[1].leap_left, 0.);
+        }
     }
 
     #[test]

@@ -73,7 +73,9 @@ impl Demo {
             let clapping = !punching && self.clap.busy();
             let jumping = !punching && self.leap.busy();
             let crying = !punching && self.cry.busy();
-            if !punching && !clapping && !jumping && !crying {
+            if crying {
+                self.cry.stride(&mut self.body, &self.world, direction, walk, tick);
+            } else if !punching && !clapping && !jumping {
                 self.storm
                     .advance(&mut self.body, &self.world, direction, walk, tick);
             }

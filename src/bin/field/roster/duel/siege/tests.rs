@@ -12,15 +12,14 @@ fn match_with(heroes: [Hero; 2]) -> (Duel, Boards) {
     (d, b)
 }
 
-// Late-game combat cases deliberately exercise the entire kit. Simulated
-// matches, opening, economy and rematch tests still start at level one.
+// Isolate each ability's base numbers from XP-based stat bonuses.
 fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
     let (mut d, b) = match_with(heroes);
     d.siege
         .as_mut()
         .unwrap()
         .progress
-        .fill(Progress::complete());
+        .fill(Progress::base_kit());
     (d, b)
 }
 
@@ -175,7 +174,9 @@ fn each_lane_has_stronger_towers_but_cores_keep_their_own_stats() {
         assert_eq!(core.shot_damage(hero), 27.);
         assert_eq!(core.shot_damage(minion), 25.);
         for lane in 0..2 {
-            for (tier, hp) in [550., 605., 660.].into_iter().enumerate() {
+            let bastion = m.posts[bastion_id(team, lane)];
+            assert_eq!((bastion.hp, bastion.max), (605., 605.));
+            for (tier, hp) in [680., 745., 815.].into_iter().enumerate() {
                 let tower = m.posts[post_id(team, lane, tier)];
                 assert_eq!((tower.hp, tower.max), (hp, hp));
                 assert_eq!(tower.shot_damage(hero), 28.75);
@@ -366,7 +367,8 @@ fn respawn_gains_one_second_per_full_match_minute_at_death() {
         }
         assert_eq!(d.siege.as_ref().unwrap().respawn, [0; 2]);
         for (i, player) in d.players.iter().enumerate() {
-            assert_eq!(player.roster.a.hp, player.roster.hero().hp());
+            // Passive XP can cross level two during a long respawn.
+            assert_eq!(player.roster.a.hp, player.roster.a.max_hp());
             assert_eq!(player.position, base(i));
         }
     }
@@ -981,23 +983,46 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
 }
 
 #[test]
+fn tower_armor_reduces_minion_hits_on_both_lanes_and_at_base_but_not_the_core() {
+    let mut m = Siege::default();
+    for team in 0..2 {
+        for lane in 0..2 {
+            for id in (0..3).map(|tier| post_id(team, lane, tier))
+                .chain([bastion_id(team, lane)])
+            {
+                let before = m.posts[id].hp;
+                m.damage_post(id, 100., None);
+                assert_eq!(m.posts[id].hp, before - 90.);
+                m.damage_post(id, 1000., None);
+            }
+        }
+        let core = core_id(team);
+        let before = m.posts[core].hp;
+        m.damage_post(core, 100., None);
+        assert_eq!(m.posts[core].hp, before - 100.);
+    }
+}
+
+#[test]
 fn escorted_and_solo_post_damage_stays_specific_to_the_hero() {
     for hero in HEROES {
         let (solo, core, wave) = match hero {
-            Kumbaba => (0.86, 1.15, 1.75),
-            Colossus => (0.86, 1.15, 2.22),
-            Saya | Varek | Ghoul | Boran => (0.86, 1.15, 1.40),
+            Kumbaba | Colossus | Saya | Varek | Ghoul | Boran => (0.86, 1.15, 1.40),
             Scorch | Abaraku | Bekonto | StarBoy | Elder | WindDancer => (0.34, 0.72, 1.),
         };
         for supported in [false, true] {
             let mut m = Siege::default();
             m.posts[post_id(1, 1, 2)].hp = 0.;
-            for (id, rate) in [(post_id(1, 0, 0), solo), (core_id(1), core)] {
+            for (id, rate, received) in [
+                (post_id(1, 0, 0), solo, 0.90),
+                (bastion_id(1, 0), solo, 0.90),
+                (core_id(1), core, 1.),
+            ] {
                 m.pushing[id] = supported;
                 let before = m.posts[id].hp;
                 m.damage_post(id, 100., Some((hero, HitSound::Normal)));
                 let dealt = before - m.posts[id].hp;
-                let expected = 100. * if supported { wave } else { rate };
+                let expected = 100. * received * if supported { wave } else { rate };
                 assert!(
                     (dealt - expected).abs() < 0.01,
                     "{hero:?} {id} dealt {dealt}"
@@ -1095,7 +1120,7 @@ fn varek_stake_flips_only_after_the_inner_post_is_exposed() {
         assert_eq!(c.hit, exposed);
         assert_eq!(c.target, exposed.then_some(Target::Post(post).slot()));
         let damage = before - d.siege.as_ref().unwrap().posts[post].hp;
-        let expected = if exposed { 34. * 0.86 } else { 0. };
+        let expected = if exposed { 34. * 0.86 * 0.90 } else { 0. };
         assert!((damage - expected).abs() < 0.01);
         play(&mut d, &mut boards, 0, Command::default(), 27);
         assert_eq!(d.players[0].roster.a.z, if exposed { 74. } else { 0. });
@@ -1252,7 +1277,7 @@ fn the_map_flashes_only_damaged_living_structures() {
     assert!(tower.under_attack(153));
     assert!(!tower.under_attack(154));
     m.time = 155;
-    m.damage_post(outer, tower.hp - 0.25, None);
+    m.damage_post(outer, (tower.hp - 0.25) / (1. - TOWER_ARMOR), None);
     assert_eq!(m.posts[outer].percent(), 1);
     assert!(m.posts[outer].under_attack(156));
     m.damage_post(outer, 5., None);
@@ -1408,7 +1433,7 @@ fn poisoned_arrows_cannot_keep_ticking_on_stone() {
     let lost = fort.hp - d.siege.as_ref().unwrap().posts[id].hp;
     // One unescorted hit. Poison would otherwise inflict six more ticks.
     assert!(
-        (lost - 26. * 0.52 * 0.85 * 0.34).abs() < 0.02,
+        (lost - 26. * 0.52 * 0.85 * 0.34 * 0.90).abs() < 0.02,
         "stone took {lost}"
     );
 }
@@ -1612,12 +1637,13 @@ fn each_quarter_cracks_once_and_only_the_first_lane_breaks_the_seal() {
         // Locked and zero damage contacts should not leave scars.
         m.damage_post(heart, 800., None);
         assert_eq!(cracks(&m, true), 0);
-        m.damage_post(outer, TOWER_HP[0] * 0.25 - 1., None);
+        let quarter = TOWER_HP[0] * 0.25 / (1. - TOWER_ARMOR);
+        m.damage_post(outer, quarter - 1., None);
         assert_eq!(cracks(&m, false), 0);
         m.damage_post(outer, 1., None);
         m.damage_post(outer, 3., None);
         assert_eq!(cracks(&m, false), 1);
-        m.damage_post(outer, TOWER_HP[0] * 0.5, None);
+        m.damage_post(outer, 2. * quarter, None);
         assert_eq!(m.posts[outer].damage_stage(), 3);
         assert_eq!(cracks(&m, false), 2);
         for lane in 0..2 {
@@ -2293,7 +2319,7 @@ fn treant_pushes_the_correct_lane_without_granting_itself_structure_support() {
         assert!(d.players[owner].roster.grove.pet(elder::SAPLING).is_none());
         // The first Treant gets one supported swing before the lethal shot.
         // Its sibling remains in the lane for two more.
-        assert_eq!(m.posts[id].hp, post.hp - 3. * 9.);
+        assert!((m.posts[id].hp - (post.hp - 3. * 9. * 0.90)).abs() < 0.001);
         assert_eq!(m.posts[id + 1].hp, m.posts[id + 1].max);
     }
 }
@@ -2466,7 +2492,7 @@ fn flurry_passes_the_tower_and_soldier_to_catch_only_the_second_enemy() {
         .as_mut()
         .unwrap()
         .progress
-        .fill(Progress::complete());
+        .fill(Progress::base_kit());
     game.phase = Phase::Live(LIMIT);
     let fort = post_id(1, 0, 0);
     let m = game.siege.as_mut().unwrap();

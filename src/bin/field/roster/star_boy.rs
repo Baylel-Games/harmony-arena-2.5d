@@ -19,6 +19,8 @@ const CANNON_DAMAGE: [f32; 5] = [25., 35., 47., 53., 60.];
 const CANNON_SHOVE_CM: f32 = 160.;
 const SHOT_SPEED: f32 = tempo::court(14500.);
 const FLICKER: f32 = tempo::court(900.);
+pub(super) const FLICKER_CHARGES: usize = 2;
+pub(super) const FLICKER_REFILL: f32 = 4.5;
 fn splash_radius(level: usize) -> f32 {
     // Keep the blast and its warning independent of the direct-hit balance.
     tempo::area(450.) * [35., 41., 47., 53., 60.][level] / 35.
@@ -325,7 +327,7 @@ impl Light {
         self.barrage = (emitted < BARRAGE_COUNT).then_some((age, emitted))
     }
     fn warp(&mut self, a: &mut Arena, up: bool) {
-        if self.spent == 3 || !a.ready(SHIFT) || self.warp.is_some() {
+        if self.spent >= FLICKER_CHARGES || !a.ready(SHIFT) || self.warp.is_some() {
             return;
         }
         let from = a.feet();
@@ -355,7 +357,7 @@ impl Light {
             up,
         });
         if self.spent == 0 {
-            self.refill = 3.5
+            self.refill = FLICKER_REFILL
         }
         self.spent += 1;
         a.start(SHIFT, 0.18, if up { "VERTICAL FLICKER" } else { "FLICKER" });
@@ -486,7 +488,8 @@ impl Light {
                 let dmg = CANNON_DAMAGE[c.level];
                 // Check the live occupants of the fixed ray, not the hero
                 // who happened to be under the cursor at commitment.
-                let end = if let Some(i) = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH) {
+                let direct = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH);
+                let end = if let Some(i) = direct {
                     if c.level < 2 {
                         // Only the second charge pip (1.2s) unlocks a launch.
                         // Taps do not build or spend stagger points.
@@ -498,30 +501,33 @@ impl Light {
                     }
                     a.foes[i].body(38.)
                 } else {
-                    let r = splash_radius(c.level);
-                    for i in 0..a.foes.len() {
-                        let q = a.foes[i].p;
-                        if !a.foes[i].above(tempo::FLOOR_HEIGHT)
-                            && dist(q, p) < r + 15.
-                            && dist(a.p, q) <= CANNON_RANGE + 0.001
-                            && a.clear(p, q)
-                        {
-                            a.strike(
-                                i,
-                                dmg * 15. / 35.,
-                                GOLD,
-                                Strike::touch(towards(p, q)).from(p),
-                            );
-                            a.foes[i].flinch = 0.2;
-                        }
-                    }
-                    a.fx.shock(p, r, GOLD, 0.27);
                     pt(p, 3.)
                 };
+                // The direct target already took its hit at the beam endpoint.
+                let center = xy(end);
+                let r = splash_radius(c.level);
+                for i in 0..a.foes.len() {
+                    let q = a.foes[i].p;
+                    if Some(i) != direct
+                        && !a.foes[i].above(tempo::FLOOR_HEIGHT)
+                        && dist(q, center) < r + 15.
+                        && dist(a.p, q) <= CANNON_RANGE + 0.001
+                        && a.clear(center, q)
+                    {
+                        a.strike(
+                            i,
+                            dmg * 15. / 35.,
+                            GOLD,
+                            Strike::touch(towards(center, q)).from(center),
+                        );
+                        a.foes[i].flinch = 0.2;
+                    }
+                }
+                a.fx.shock(center, r, GOLD, 0.27);
                 self.beams
                     .push(Beam::new(foot, end, 13. + power * 4.5, Ray::Cannon));
                 a.fx.glow(end, sunlight::AURA, 1.33 + power * 0.08);
-                a.start(B, 2., "STAR CANNON");
+                a.start(B, 5., "STAR CANNON");
             }
         }
         if c.fired && t >= release + 0.32 {
@@ -896,13 +902,13 @@ impl Light {
             dec(&mut self.refill);
             if self.refill <= 0. {
                 self.spent -= 1;
-                self.refill = 3.5
+                self.refill = FLICKER_REFILL
             }
         }
-        a.charges[SHIFT] = Some(3 - self.spent);
-        if self.spent == 3 && a.cd[SHIFT] <= self.refill {
+        a.charges[SHIFT] = Some(FLICKER_CHARGES - self.spent);
+        if self.spent >= FLICKER_CHARGES && a.cd[SHIFT] <= self.refill {
             a.cd[SHIFT] = self.refill;
-            a.total[SHIFT] = 3.5
+            a.total[SHIFT] = FLICKER_REFILL
         }
         if a.tumbling() {
             return;
@@ -1011,7 +1017,7 @@ impl Light {
             }
         }
         self.tick_orbs(a, self.warp.is_some());
-        a.charges[SHIFT] = Some(3 - self.spent);
+        a.charges[SHIFT] = Some(FLICKER_CHARGES - self.spent);
         if a.pose.is_none() && a.mv == O && a.z == 0. {
             let t = a.time;
             let p = raise(a.socket(1), 11. + 2.5 * (t * 3.).sin());
@@ -1221,7 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn star_cannon_waits_two_seconds_after_a_tap_or_full_charge_fires() {
+    fn star_cannon_waits_five_seconds_after_a_tap_or_full_charge_fires() {
         for held_ticks in [0, 288] {
             let (mut scene, mut f) = start();
             f.select(&mut scene, art(), StarBoy, true);
@@ -1237,10 +1243,10 @@ mod tests {
             }
             assert_eq!(f.roster.a.uses[B], 1);
             assert_eq!(f.roster.light.cannon_level, held_ticks / 72);
-            assert_eq!(f.recharge(B), (2., 2.));
+            assert_eq!(f.recharge(B), (5., 5.));
 
             k.hero.guard_held = true;
-            for _ in 1..240 {
+            for _ in 1..600 {
                 f.update(&mut scene, art(), &k, 0., STEP);
                 assert!(!f.roster.a.ready(B));
                 assert!(!f.roster.light.tracks_aim());
@@ -1256,7 +1262,7 @@ mod tests {
         let (mut scene, mut f) = start();
         f.select(&mut scene, art(), StarBoy, true);
         f.combat.target = Some(1);
-        for tick in 0..400 {
+        for tick in 0..700 {
             let mut k = Keys::default();
             k.skills[2] = matches!(tick, 0 | 60 | 65);
             k.skills[0] = tick == 60;

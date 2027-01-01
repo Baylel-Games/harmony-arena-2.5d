@@ -19,6 +19,7 @@ const HOUND_CRUISE: f32 = tempo::RUN * 1.25;
 const HOUND_APPROACH_SCALE: f32 = 1.15;
 const ROLL_RANGE: f32 = tempo::court(850.) * 1.30 * 1.10;
 const ROLL_DURATION: f32 = 0.62;
+pub(super) const ROLL_REFILL: f32 = 6.5;
 const NET_RANGE: f32 = tempo::SKILL_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
 const TRAP_RANGE: f32 = tempo::court(950.) * 1.30;
@@ -373,7 +374,8 @@ pub(super) struct Hunter {
     hound_target: Option<usize>,
     nets: Vec<Net>,
     traps: Vec<Trap>,
-    trapped: crate::HitMask,
+    pub(super) normal_jumps: crate::HitMask,
+    sprung_traps: u32,
     pub(super) shots: usize,
     pub(super) salvos: usize,
     pub(super) bites: usize,
@@ -402,7 +404,8 @@ impl Default for Hunter {
             hound_target: None,
             nets: Vec::new(),
             traps: vec![],
-            trapped: 0,
+            normal_jumps: 0,
+            sprung_traps: 0,
             shots: 0,
             salvos: 0,
             bites: 0,
@@ -414,7 +417,6 @@ impl Hunter {
     // finish their old arc harmlessly, just as when their target disappears.
     pub(super) fn retire_target(&mut self, slot: usize) {
         self.status[slot] = Status::default();
-        self.trapped &= !(1 << slot);
         if self.hound_target == Some(slot) {
             self.hound_target = None;
         }
@@ -432,7 +434,7 @@ impl Hunter {
         [
             self.draw.is_some_and(|t| t > 0.13) as u32,
             (self.reload > 0.) as u32,
-            self.trapped.count_ones(),
+            self.sprung_traps,
         ]
     }
     pub(super) fn airborne_volley(&self) -> bool {
@@ -709,7 +711,6 @@ impl Hunter {
                 {
                     *s = Status::default();
                 }
-                self.trapped &= !(1 << i);
                 continue;
             }
             if s.venom.remaining > 0. && pulse(a.time, 0.1) {
@@ -938,14 +939,18 @@ impl Hunter {
             plate.t += STEP;
         }
         for i in 0..a.foes.len() {
-            let strike = a.foes[i].p;
-            if a.foes[i].structure
-                || a.foes[i].ground_immune
-                || a.foes[i].above(tempo::FLOOR_HEIGHT)
-                || self.trapped & (1 << i) != 0
-            {
+            let foe = &a.foes[i];
+            // Silver Storm's first jump trips wires even at its apex.
+            // Vault and Primal Leap clear them until touchdown.
+            let clears_wire = if foe.form == Some(Boran) {
+                self.normal_jumps & (1 << i) == 0 && foe.above(0.)
+            } else {
+                foe.above(tempo::FLOOR_HEIGHT)
+            };
+            if foe.structure || foe.ground_immune || clears_wire {
                 continue;
             }
+            let strike = foe.p;
             if let Some(n) = self
                 .traps
                 .iter()
@@ -953,7 +958,9 @@ impl Hunter {
             {
                 let plate = &mut self.traps[n];
                 plate.snap = Some(Snap { strike, t: 0. });
-                self.trapped |= 1 << i;
+                // Only this plate and its wires are spent. Other plates
+                // can still catch this hero, even in the same cast.
+                self.sprung_traps += 1;
                 // Resolve contact now. The closing jaws are visual only:
                 // a running hero travels farther than the jaws during CLOSE.
                 a.strike(
@@ -1124,7 +1131,7 @@ impl Hunter {
         }
         if r.age >= ROLL_DURATION {
             self.roll = None;
-            self.haste = 2.
+            self.haste = 1.
         }
     }
     pub(super) fn interrupt(&mut self) {
@@ -1154,11 +1161,11 @@ impl Hunter {
             dec(&mut self.refill);
             if self.refill <= 0. {
                 self.rolls += 1;
-                self.refill = 5.
+                self.refill = ROLL_REFILL;
             }
             if self.rolls == 0 && a.cd[SHIFT] <= self.refill {
                 a.cd[SHIFT] = self.refill;
-                a.total[SHIFT] = 5.
+                a.total[SHIFT] = ROLL_REFILL;
             }
         }
         a.charges[SHIFT] = Some(self.rolls);
@@ -1187,7 +1194,7 @@ impl Hunter {
                     "hunt-left"
                 };
                 if self.rolls == 3 {
-                    self.refill = 5.
+                    self.refill = ROLL_REFILL;
                 }
                 self.rolls -= 1;
                 self.draw = None;
@@ -1307,7 +1314,7 @@ impl Hunter {
             let center = limited(a.p, a.goal, TRAP_RANGE);
             if a.free(center, 5.) && a.clear(a.p, center) {
                 self.traps.clear();
-                self.trapped = 0;
+                self.sprung_traps = 0;
                 for i in 0..7 {
                     let at = if i == 0 {
                         center
@@ -1381,6 +1388,41 @@ impl Hunter {
 mod tests {
     use super::*;
     use crate::tests::{art, start};
+
+    #[test]
+    fn roll_haste_lasts_one_second_from_the_end_of_the_roll() {
+        let (mut scene, mut field) = start();
+        field.select(&mut scene, art(), Bekonto, true);
+        let a = &mut field.roster.a;
+        let hunter = &mut field.roster.hunter;
+        a.walls = World::new(vec![]);
+        a.mv = [1., 0.];
+        a.buttons.tap[SHIFT] = true;
+        for tick in 0..195 {
+            a.fx.tick();
+            hunter.step(a);
+            a.buttons.tap[SHIFT] = false;
+            match tick {
+                73 => assert_eq!(hunter.haste, 0.),
+                74 => assert_eq!(hunter.haste, 1.),
+                75 => assert_eq!(a.total[SHIFT], 0.75),
+                193 => {
+                    assert!(hunter.haste > 0.);
+                    assert!((len(a.vel) - a.speed * 1.3).abs() < 0.01);
+                }
+                194 => assert_eq!(hunter.haste, 0.),
+                _ => {}
+            }
+        }
+        assert_eq!(hunter.rolls, 2);
+        for _ in 195..780 {
+            a.fx.tick();
+            hunter.step(a);
+        }
+        assert_eq!(hunter.rolls, 2);
+        hunter.step(a);
+        assert_eq!(hunter.rolls, 3);
+    }
 
     #[test]
     fn steel_traps_clamp_the_center_and_scale_each_part_of_the_hexagon() {

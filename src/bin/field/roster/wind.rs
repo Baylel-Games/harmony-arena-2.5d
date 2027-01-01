@@ -21,7 +21,7 @@ const BLOOM: Tint = [255, 79, 149];
 const RADIUS: f32 = 22.;
 pub(super) const BLAST_SPEED: f32 = 1980.;
 const CHAIN_RANGE: f32 = 450.;
-const DAMAGE: [f32; 3] = [13., 9., 6.];
+const DAMAGE: [f32; 3] = [13., 5.4, 3.6];
 const HEIGHT: f32 = 42.;
 const FOLLOW_UP: u8 = 66;
 const RETURN: u8 = 24;
@@ -38,7 +38,7 @@ fn activating(a: &Arena, slot: usize) -> bool {
                 && matches!(a.casts.clone().tick(), Some((key, _)) if key == slot)))
 }
 
-// Each 40 fps pose is visible for three combat ticks. Shared boundary
+// Each pose lasts four combat ticks (30 fps). Shared boundary
 // poses allow the held sequence to carry through without a reset to idle.
 struct Beat {
     clip: &'static str,
@@ -54,32 +54,32 @@ const BEATS: [Beat; 4] = [
         upper: "wind-forehand-upper",
         rest: Some(["wind-forehand-rest", "wind-forehand-rest-upper"]),
         name: "I   FOREHAND",
-        duration: 48,
-        release: 21,
+        duration: 64,
+        release: 28,
     },
     Beat {
         clip: "wind-backhand",
         upper: "wind-backhand-upper",
         rest: Some(["wind-backhand-rest", "wind-backhand-rest-upper"]),
         name: "II   BACKHAND",
-        duration: 48,
-        release: 21,
+        duration: 64,
+        release: 28,
     },
     Beat {
         clip: "wind-downstroke",
         upper: "wind-downstroke-upper",
         rest: Some(["wind-downstroke-rest", "wind-downstroke-rest-upper"]),
         name: "III   DOWNSTROKE",
-        duration: 54,
-        release: 27,
+        duration: 72,
+        release: 36,
     },
     Beat {
         clip: "wind-upswing",
         upper: "wind-upswing-upper",
         rest: None,
         name: "IV   UPSWING",
-        duration: 54,
-        release: 27,
+        duration: 72,
+        release: 36,
     },
 ];
 

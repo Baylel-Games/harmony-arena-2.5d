@@ -569,7 +569,9 @@ impl<const N: usize> Contest<N> {
                 continue;
             };
             let victim = &self.players[j].roster.a;
-            if caster.a.hp <= 0. || victim.hp <= 0. || victim.tumbling() || victim.knock.is_some() {
+            if caster.a.hp <= 0. || victim.hp <= 0. || victim.knock.is_some()
+                || (victim.tumbling() && !victim.response.can_catch_leap(i))
+            {
                 self.players[i].roster.boran.grab.reject();
                 continue;
             }
@@ -579,6 +581,9 @@ impl<const N: usize> Contest<N> {
             let hand = caster.a.walls.move_circle(p, reach, RADIUS, HEIGHT).pos;
             grip.hand = pt(hand, grip.hand[2]);
             grips[j] = Some(grip);
+            // Only a confirmed grip replaces the arc. A rejected grab
+            // leaves the original flight and get-up sequence intact.
+            self.players[j].roster.a.response.catch_leap(i);
         }
         for (f, grip) in self.players.iter_mut().zip(grips) {
             let a = &mut f.roster.a;
@@ -613,6 +618,7 @@ impl<const N: usize> Contest<N> {
             matches!(self.players[i].roster.hero(), Elder | Varek) && self.control(i).held()
         });
         let growth = Growth::sample(&self.players);
+        let leaps = self.players.each_ref().map(|f| f.roster.a.response.leap_window());
         let base = base_slots::<N>(siege);
         let mut pet_damage = [[0.; elder::PETS]; N];
         let guarding = self.players.each_ref().map(|f| {
@@ -620,6 +626,9 @@ impl<const N: usize> Contest<N> {
         });
         // Snapshot before moving either player. Ignore only floor contacts,
         // before the attacker consumes a trap, moves a body or adds a debuff.
+        let normal_jumps = self.players.each_ref().map(|f| {
+            f.roster.hero() == Boran && f.roster.boran.brace_ready()
+        });
         let airborne = self.players.each_ref().map(|f| {
             live && f.roster.hero() == WindDancer
                 && (f.roster.wind.jete.clears_ground(&f.roster.a)
@@ -641,8 +650,16 @@ impl<const N: usize> Contest<N> {
             f.roster.grove.spring_blocked = mobility_blocked[i];
             f.roster.varek.mobility_blocked = mobility_blocked[i];
             let mut above_ground = 0;
+            f.roster.hunter.normal_jumps = 0;
             for (j, &slot) in slots[i].iter().enumerate() {
-                if let Some(s) = slot.filter(|_| airborne[j]) {
+                let Some(s) = slot else { continue };
+                f.roster.a.foes[s].leap_left = leaps[j]
+                    .filter(|&(owner, _)| owner == i)
+                    .map_or(0., |(_, left)| left);
+                if normal_jumps[j] {
+                    f.roster.hunter.normal_jumps |= 1 << s;
+                }
+                if airborne[j] {
                     above_ground |= 1 << s;
                 }
             }
@@ -764,6 +781,7 @@ impl<const N: usize> Contest<N> {
         }
         let mut interrupt = [false; N];
         let mut contacts = [Contact::default(); N];
+        let mut displacement_source = [0; N];
         let mut source = [0; N];
         let mut loudest = [0.; N];
         let mut pull = [O; N];
@@ -774,7 +792,9 @@ impl<const N: usize> Contest<N> {
         let bonuses = self.players.each_ref().map(|f| f.roster.a.level_bonus);
         let mut record = |attacker: usize, victim: usize, damage: f32, strike: Strike| {
             let damage = bonuses[attacker].apply(damage);
-            contacts[victim].add(damage, strike);
+            if contacts[victim].add_ranked(damage, strike) {
+                displacement_source[victim] = attacker;
+            }
             if damage > loudest[victim] {
                 source[victim] = attacker;
                 loudest[victim] = damage;
@@ -832,7 +852,8 @@ impl<const N: usize> Contest<N> {
                 if catching && a.hero == Boran {
                     // A body can have only one carrier. Two simultaneous
                     // grabs of the same target cancel each other.
-                    if self.players[j].roster.tumbling() || (0..N).any(|k| {
+                    let victim = &self.players[j].roster.a;
+                    if (victim.tumbling() && !victim.response.can_catch_leap(i)) || (0..N).any(|k| {
                         k != i && slots[k][j].is_some_and(|s| self.players[k].combo_holds() & (1 << s) != 0)
                     }) {
                         rejected[i] |= 1 << slot;
@@ -1136,6 +1157,9 @@ impl<const N: usize> Contest<N> {
                 }
                 a.fx.burst(a.chest(), 9, if absorb > 0. { LILAC } else { PINK }, 104.);
                 if !flying && a.tumbling() && a.hp > 0. {
+                    if hit.strike.primal_leap {
+                        a.response.mark_leap(displacement_source[i]);
+                    }
                     if matches!(hit.strike.group, crate::strike::Group::Bicycle | crate::strike::Group::PrimalThrow) {
                         a.response.kick_owner = Some(j);
                     }

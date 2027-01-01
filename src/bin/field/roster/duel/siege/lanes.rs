@@ -543,67 +543,80 @@ impl<const N: usize> Battlefield<N> {
             p.aggro = p.aggro.saturating_sub(1);
             p.flash = p.flash.saturating_sub(1);
             p.shot = p.shot.saturating_sub(1);
-            let seen = (rival..N)
-                .step_by(2)
-                .filter(|&j| {
-                    let enemy = players[j].position;
-                    self.visible(players, j) && dist(enemy, p.p) <= p.reach() && clear(enemy)
-                })
-                .min_by(|&a, &b| {
-                    let best = |j: usize| {
-                        if p.aggro > 0 && p.aggressor == Some(j) {
-                            -1.
-                        } else {
-                            dist(players[j].position, p.p)
-                        }
-                    };
-                    best(a).total_cmp(&best(b))
-                });
-            let mut focus = None;
-            let mut nearest = p.reach();
+            // Visit each body once. Retaliation comes first, then troops
+            // and summons, then heroes. Break ties by distance and seat.
+            let mut targets = [None; 2];
+            let mut ranks = [(u8::MAX, f32::INFINITY, usize::MAX); 2];
+            let mut order = 0;
+            let count = if p.index >= BASTION { 2 } else { 1 };
+            let mut consider = |target, at, priority: u8| {
+                let d = dist(p.p, at);
+                // Keep the original visit order even when a higher-priority
+                // target pushes the first of two tied heroes into slot two.
+                let rank = (priority, d, order);
+                order += 1;
+                if d > p.reach()
+                    || (priority == 1 && d == p.reach())
+                    || rank >= ranks[count - 1]
+                    || !clear(at)
+                {
+                    return;
+                }
+                let mut candidate = Some(target);
+                let mut score = rank;
+                for k in 0..count {
+                    if score < ranks[k] {
+                        std::mem::swap(&mut score, &mut ranks[k]);
+                        std::mem::swap(&mut candidate, &mut targets[k]);
+                    }
+                }
+            };
+            for j in (rival..N).step_by(2) {
+                if self.visible(players, j) {
+                    let retaliate = p.aggro > 0 && p.aggressor == Some(j);
+                    consider(
+                        Target::Hero(j),
+                        players[j].position,
+                        if retaliate { 0 } else { 2 },
+                    );
+                }
+            }
             for (j, u) in self.units.iter().enumerate() {
                 if u.team == rival && u.alive() {
-                    let d = dist(p.p, u.p);
-                    if d < nearest && clear(u.p) {
-                        nearest = d;
-                        focus = Some(Target::Unit(j));
-                    }
+                    consider(Target::Unit(j), u.p, 1);
                 }
             }
             for (target, at) in self.enemy_saplings(players, rival) {
-                let d = dist(p.p, at);
-                if d < nearest && clear(at) {
-                    nearest = d;
-                    focus = Some(target);
-                }
+                consider(target, at, 1);
             }
-            if let Some(j) =
-                seen.filter(|&j| (p.aggro > 0 && p.aggressor == Some(j)) || focus.is_none())
-            {
-                focus = Some(Target::Hero(j));
-            }
-            if p.focus.is_none() && focus.is_some() {
+            if p.focus.is_none() && targets[0].is_some() {
                 p.cooldown = p.cooldown.max(31);
             }
-            if let Some(Target::Hero(j)) = focus.filter(|_| p.focus != focus) {
-                self.event(p.p, EventKind::Targeted, j, 0.);
+            for target in targets.into_iter().flatten() {
+                if let Target::Hero(j) = target {
+                    if !p.targets_hero(j) {
+                        self.event(p.p, EventKind::Targeted, j, 0.);
+                    }
+                }
             }
-            p.focus = focus;
-            if let Some(target) = focus.filter(|_| p.cooldown == 0) {
-                let to = self.destination(players, target).unwrap();
+            [p.focus, p.secondary] = targets;
+            if p.focus.is_some() && p.cooldown == 0 {
                 p.cooldown = if p.core() { 57 } else { 68 };
                 p.shot = 16;
-                self.shots.push(Missile {
-                    source: Actor::Post(i),
-                    team: p.team,
-                    start: pt(p.p, if p.core() { 102. } else { 119. }),
-                    to,
-                    target,
-                    kind: EventKind::Tower,
-                    age: 0,
-                    travel: (dist(p.p, to) / 9. + 7.).round() as u16,
-                    force: p.shot_damage(target),
-                });
+                for target in targets.into_iter().flatten() {
+                    let to = self.destination(players, target).unwrap();
+                    self.shots.push(Missile {
+                        source: Actor::Post(i),
+                        team: p.team,
+                        start: pt(p.p, if p.core() { 102. } else { 119. }),
+                        to,
+                        target,
+                        kind: EventKind::Tower,
+                        age: 0,
+                        travel: (dist(p.p, to) / 9. + 7.).round() as u16,
+                        force: p.shot_damage(target),
+                    });
+                }
                 self.event(p.p, EventKind::Tower, p.team, 0.);
             }
             self.posts[i] = p;
@@ -709,4 +722,36 @@ impl<const N: usize> Battlefield<N> {
         });
         self.shots = shots;
     }
+}
+
+#[test]
+fn bastion_keeps_the_earlier_seat_when_a_minion_displaces_tied_heroes() {
+    let (mut d, _) = Contest::new(crate::tests::art(), [Scorch; 4]).unwrap();
+    d.set_siege();
+    d.phase = Phase::Live(LIMIT);
+    let id = bastion_id(0, 0);
+    let p = d.siege.as_ref().unwrap().posts[id].p;
+    d.stage([base(0), add(p, [-90., -45.]), base(0), add(p, [-90., 45.])]);
+    let m = d.siege.as_mut().unwrap();
+    m.towers(&d.players);
+    assert_eq!(m.posts[id].focus, Some(Target::Hero(1)));
+    assert_eq!(m.posts[id].secondary, Some(Target::Hero(3)));
+    // A minion enters on the firing tick. Only one hero can remain.
+    m.posts[id].cooldown = 1;
+    m.units[TROOPS] = Unit {
+        team: 1,
+        p: add(p, [-80., 0.]),
+        lane: 0,
+        file: 1,
+        hp: MAX_SWORD_HP,
+        ..Default::default()
+    };
+    m.towers(&d.players);
+    let volley: Vec<_> = m
+        .shots
+        .iter()
+        .filter(|b| matches!(b.source, Actor::Post(i) if i == id))
+        .map(|b| b.target)
+        .collect();
+    assert_eq!(volley, [Target::Unit(TROOPS), Target::Hero(1)]);
 }

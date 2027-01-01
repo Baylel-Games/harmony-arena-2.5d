@@ -190,6 +190,26 @@ fn star_boy_rebounds_through_one_target_hovers_and_releases_at_full_power() {
     }
 }
 #[test]
+fn star_boy_flicker_has_two_charges_and_refills_one_every_four_and_a_half_seconds() {
+    const REFILL_TICKS: usize = 540; // 4.5 seconds at 120 Hz
+    let (mut s, mut f) = practice(StarBoy);
+    idle(&mut s, &mut f, 1);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(2));
+    repeat(&mut s, &mut f, press(SHIFT), 40);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(1));
+    repeat(&mut s, &mut f, press(SHIFT), 40);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(0));
+    repeat(&mut s, &mut f, press(SHIFT), REFILL_TICKS - 80 - 2);
+    assert_eq!(f.roster.a.uses[SHIFT], 2);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(0));
+    idle(&mut s, &mut f, 6);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(1));
+    idle(&mut s, &mut f, REFILL_TICKS - 6);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(1));
+    idle(&mut s, &mut f, 6);
+    assert_eq!(f.roster.a.charges[SHIFT], Some(2));
+}
+#[test]
 fn star_boy_transfer_keeps_charge_and_all_ten_photons() {
     let (mut s, mut f) = practice(StarBoy);
     f.combat.target = Some(1);
@@ -201,7 +221,7 @@ fn star_boy_transfer_keeps_charge_and_all_ten_photons() {
     k.hero.guard_held = true;
     repeat(&mut s, &mut f, k, 245);
     close(dist(f.position, HOME), dist(HOME, TARGETS[1]) - 25.);
-    assert_eq!(f.roster.a.charges[SHIFT], Some(2));
+    assert_eq!(f.roster.a.charges[SHIFT], Some(1));
     assert_eq!(f.roster.light.orbs, 10);
     close(f.roster.a.foes[1].damage, 50.);
     idle(&mut s, &mut f, 77);
