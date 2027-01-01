@@ -298,6 +298,8 @@ struct Dummy {
     z: f32,
     lift: Option<impact::Lift>,
     ground_immune: bool,
+    // Remaining flight from this attacker's Primal Leap, in seconds.
+    leap_left: f32,
     scale: f32,
     vel: V,
     stun: f32,

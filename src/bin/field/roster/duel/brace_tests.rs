@@ -51,6 +51,37 @@ fn vault_cannot_cross_a_wall_and_a_net_still_grounds_it() {
 }
 
 #[test]
+fn war_cry_releases_movement_after_half_a_second_in_both_forms() {
+    for form in [Form::Base, Form::Charged] {
+        for siege in [false, true] {
+            let (mut d, mut b) = game([Boran, Scorch], siege, [O, [240., 0.]]);
+            d.players[0].roster.boran.storm.form = form;
+            let start = d.players[0].position;
+            let mut q = at(Q, start);
+            q.mv = [127, 0];
+            play(&mut d, &mut b, 0, q, 1);
+            assert_eq!(d.players[0].roster.a.shield, 45.);
+            play(&mut d, &mut b, 0, q.hold(), 29);
+            let r = &d.players[0].roster;
+            assert_eq!(r.a.p, start);
+            assert_eq!(r.boran.body.pose().0, crate::boran::Clip::Idle);
+            assert!((r.boran.cry.remaining() - 6.5).abs() < 0.001);
+            assert!((r.a.cd[Q] - 8.5).abs() < 0.001);
+            play(&mut d, &mut b, 0, q.hold(), 1);
+            assert_ne!(
+                d.players[0].roster.boran.body.pose().0,
+                crate::boran::Clip::Idle
+            );
+            play(&mut d, &mut b, 0, q.hold(), 14);
+            let r = &d.players[0].roster;
+            assert!(r.a.p[0] > start[0] + 1.);
+            assert_eq!(r.a.shield, 45.);
+            assert!(r.boran.cry.busy());
+        }
+    }
+}
+
+#[test]
 fn storm_burst_matches_war_cry_and_halves_the_five_and_a_half_second_leap_recharge() {
     let reach = crate::boran::cry::radius(Form::Base);
     let (mut d, mut b) = game(

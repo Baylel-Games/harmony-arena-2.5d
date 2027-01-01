@@ -447,6 +447,46 @@ fn armed_traps(victim: Hero, axis: V) -> (Duel, Boards) {
 }
 
 #[test]
+fn silver_storm_triggers_steel_traps_throughout_a_normal_jump() {
+    use super::kit_tests::{at, play};
+    for frame in [11, 28, 45] {
+        let (mut d, mut b) = armed_traps(Boran, RIGHT);
+        play(&mut d, &mut b, 1, at(JUMP, HOME), frame);
+        let z = d.players[1].roster.a.z;
+        assert!(z > 0.);
+        assert_eq!(z > tempo::FLOOR_HEIGHT, frame == 28);
+        d.stage([d.players[0].position, HOME]);
+        frames(&mut d, &mut b, 1);
+        assert_eq!(d.players[1].roster.a.z, 0.);
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp() - 29.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+        assert!(d.control(1).stun > 0.);
+    }
+}
+
+#[test]
+fn silver_storm_clears_steel_traps_until_landing() {
+    use super::kit_tests::{at, play};
+    for (skill, duration) in [(C, 45), (JUMP, 30)] {
+        let (mut d, mut b) = armed_traps(Boran, RIGHT);
+        if skill == JUMP {
+            play(&mut d, &mut b, 1, at(JUMP, HOME), 28);
+        }
+        play(&mut d, &mut b, 1, at(skill, HOME), duration - 1);
+        let z = d.players[1].roster.a.z;
+        assert!(z > 0. && z < tempo::FLOOR_HEIGHT, "skill {skill}, z {z}");
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp());
+        assert_eq!(d.control(1).stun, 0.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 0);
+        frames(&mut d, &mut b, 2);
+        assert_eq!(d.players[1].roster.a.z, 0.);
+        assert_eq!(d.players[1].roster.a.hp, Boran.hp() - 29.);
+        assert!(d.control(1).stun > 0.);
+        assert_eq!(d.players[0].roster.hunter.action_detail()[2], 1);
+    }
+}
+
+#[test]
 fn steel_traps_can_stun_the_same_hero_once_per_plate() {
     let (mut d, mut b) = armed_traps(Scorch, RIGHT);
     let caster = d.players[0].position;

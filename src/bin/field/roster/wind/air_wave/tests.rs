@@ -194,8 +194,16 @@ fn held_attacks_resume_after_e_at_all_render_rates() {
             f.update(&mut s, art(), &k, 0., 1. / hz as f32);
         }
         assert_eq!(f.action_counts()[E], 1);
-        assert_eq!(f.action_counts()[L], 3);
+        // E interrupts the opening attack. The resumed 64-tick forehand
+        // is still in progress at 1 s, with the backhand starting by 1.1 s.
+        assert_eq!(f.action_counts()[L], 2, "{hz} Hz");
         assert!(f.roster.a.foes[1].lift.is_some());
+        let mut held = Keys::default();
+        held.hero.attack_held = true;
+        for _ in 0..hz / 10 {
+            f.update(&mut s, art(), &held, 0., 1. / hz as f32);
+        }
+        assert_eq!(f.action_counts()[L], 3, "{hz} Hz");
     }
 }
 

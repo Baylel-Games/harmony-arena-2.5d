@@ -1,10 +1,11 @@
 //! War Cry protects on press. Only the animation waits for a punch to end.
-use super::{blast::Court, clap, Body, CastClips, Form, V};
+use super::{blast::Court, clap, Body, CastClips, Clip, Form, World, V};
 
 pub(crate) const BEATS: [f32; 3] = [12., 23., 33.];
 pub(crate) const ROAR: f32 = 42.;
 pub(crate) const JOIN: f32 = 8.;
 pub(crate) const END: f32 = 78.;
+const MOVE_UNLOCK: f32 = 0.5 * 60.;
 pub(crate) const BASE: f32 = 30.;
 pub(crate) const PER_HERO: f32 = 15.;
 pub(crate) const DURATION: f32 = 7.;
@@ -16,6 +17,7 @@ struct Cast {
     f: f32,
     entry: usize,
     form: Form,
+    moving: bool,
 }
 
 #[derive(Default, Clone)]
@@ -70,8 +72,23 @@ impl Cry {
         self.cast.as_ref().map(|cast| cast.f)
     }
 
+    // Let footwork replace the planted pose without cutting off the roar
+    // or changing when another attack can start.
+    pub(crate) fn stride(&mut self, body: &mut Body, world: &World, dir: V, walk: bool, dt: f32) {
+        let Some(c) = &mut self.cast else { return };
+        if c.f < MOVE_UNLOCK - EPS {
+            return;
+        }
+        body.stride(world, dir, walk, dt, c.form.scale());
+        c.moving |= body.pose().0 != Clip::Idle;
+    }
+
+    pub(super) fn planted_frame(&self) -> Option<f32> {
+        self.cast.as_ref().filter(|c| !c.moving).map(|c| c.f)
+    }
+
     pub(crate) fn pose(&self, clips: &CastClips) -> Option<(usize, f32)> {
-        let c = self.cast.as_ref()?;
+        let c = self.cast.as_ref().filter(|c| !c.moving)?;
         Some(clips.pose(c.form, c.entry, c.f, JOIN, END))
     }
 
@@ -120,7 +137,12 @@ impl Cry {
             *body = Body::new();
             body.pos = origin;
             body.yaw = yaw;
-            self.cast = Some(Cast { f: 0., entry, form });
+            self.cast = Some(Cast {
+                f: 0.,
+                entry,
+                form,
+                moving: false,
+            });
             self.pending = false;
         }
         self.cooldown -= dt;

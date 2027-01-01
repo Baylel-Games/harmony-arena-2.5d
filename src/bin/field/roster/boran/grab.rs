@@ -11,6 +11,7 @@ const WINDOW: f32 = 60.;
 const REACH: f32 = 128.;
 const STEP_IN: f32 = 34.;
 pub(in crate::roster) const MAX_REACH: f32 = REACH + STEP_IN;
+const LEAP_REACH: f32 = primal::RADIUS + crate::tempo::court(LEAP_KNOCKBACK_CM);
 const COOLDOWN: f32 = 10.;
 const THROW_CM: f32 = 1800.;
 const DAMAGE: f32 = 22.;
@@ -64,6 +65,7 @@ struct Cast {
     yaw: f32,
     aim: V,
     step: f32,
+    follow: Option<usize>,
     row: usize,
     slot: Option<usize>,
     held: f32,
@@ -134,7 +136,41 @@ impl Cast {
         self.frame = 0.;
     }
 
+    // Select only a hero launched by this caster. Keep the normal forward
+    // cone but allow the full knockback arc, even near the edge of the leap.
+    fn leap_target(a: &Arena, p: V, aim: V) -> Option<usize> {
+        a.foes
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| {
+                if t.leap_left <= 0. || !a.hero_target(*i) || t.hidden || t.pass_through {
+                    return false;
+                }
+                let v = sub(t.p, p);
+                len(v) <= LEAP_REACH && dot(v, aim) >= len(v) * 0.62 && a.clear(p, t.p)
+            })
+            .min_by(|(i, t), (j, u)| {
+                let cost = |at: V| dist(p, at) + 1.35 * dot(sub(at, p), side(aim)).abs();
+                (Some(*j) == a.target)
+                    .cmp(&(Some(*i) == a.target))
+                    .then_with(|| cost(t.p).total_cmp(&cost(u.p)))
+            })
+            .map(|(i, _)| i)
+    }
+
     fn target(&self, a: &Arena, p: V, scale: f32) -> Option<usize> {
+        if let Some(i) = self.follow {
+            let t = a.foes.get(i)?;
+            // Recheck the selected hero and line of sight at contact. Never
+            // transfer the extra reach to a bystander or a grounded hero.
+            return (t.leap_left > 0.
+                && a.hero_target(i)
+                && !t.hidden
+                && !t.pass_through
+                && dist(p, t.p) <= LEAP_REACH - self.step + 0.1
+                && a.clear(p, t.p))
+            .then_some(i);
+        }
         let limit = REACH * scale;
         a.foes
             .iter()
@@ -239,6 +275,8 @@ impl Grab {
         let scale = form.scale();
         if let Some(aim) = self.pending.take() {
             let p = body.pos;
+            let follow = Cast::leap_target(a, p, aim);
+            let aim = follow.map_or(aim, |i| towards(p, a.foes[i].p));
             let yaw = body.yaw;
             *body = Body::new();
             body.pos = p;
@@ -265,6 +303,7 @@ impl Grab {
                 yaw,
                 aim,
                 step,
+                follow,
                 row: usize::from(form == Form::Charged),
                 slot: None,
                 held: 0.,
@@ -278,7 +317,18 @@ impl Grab {
         let Some(c) = &mut self.cast else { return };
         let dt = STEP * 60.;
         let before = c.frame;
-        c.frame += dt;
+        if let Some(i) = c
+            .follow
+            .filter(|_| c.take == Take::Snatch && before < CONTACT)
+        {
+            // Play the reach twice as fast. For a late press, fit the
+            // remaining motion into the ticks before the victim lands.
+            let left = a.foes.get(i).map_or(0., |t| t.leap_left);
+            let ticks = ((left / STEP).floor() - 1.).max(1.);
+            c.frame = (before + (dt * 2.).max((CONTACT - before) / ticks)).min(CONTACT);
+        } else {
+            c.frame += dt;
+        }
         if c.slot.is_some() {
             c.held += dt;
             if c.queued.is_none() && c.take != Take::Throw {

@@ -4,7 +4,7 @@
 
 | Tuş | Yetenek | Kullanım |
 |---|---|---|
-| Sol tık | Kinetic Blast | Dört vuruşluk seri için basılı tut. Her atış 450 birim menzilli ve saniyede 1980 birim hızla ilerler. İlk isabet 13, sonraki iki isabet 9 ve 6 hasar verir. Duvara çarpmak ilk isabet hasarını düşürmez. |
+| Sol tık | Kinetic Blast | Yaklaşık 2,27 saniyelik dört vuruşluk seri için basılı tut. Her atış 450 birim menzilli ve saniyede 1980 birim hızla ilerler. İlk isabet 13, sonraki iki isabet 5,4 ve 3,6 hasar verir. Duvara çarpmak ilk isabet hasarını düşürmez. |
 | Sağ tık | Air Crescent | Tek dokunuşla geniş bir rüzgâr hilali gönder. Yön basış anında sabitlenir. Her düşmana bir kez 28 hasar verir. |
 | C | Wind Tether | Hedefi üç saniyeliğine yakındaki düşman kahramana veya minyona bağla. Birbirlerine doğru çekilirler. Bağı koparırlarsa her biri 24 hasar alır. Tek hedef varsa bir rüzgâr çapası oluşur. Atışını çapadan sektirip aynı hedefi tekrar vurabilirsin. |
 | Q | Wind Sphere | 1,2 saniye boyunca gelen atışları gönderen kişiye geri yansıt. |

@@ -294,7 +294,7 @@ impl Hero {
             Boran => [
                 "Punch, backhand, slam. Each hit makes foes flinch.",
                 "Shock a cone for 20. Slow by 40% for 2s.",
-                "Jump up to 702. Deal 22 and launch for 0.55s. 5.5s cooldown.",
+                "Jump up to 702. Deal 22 and launch for 0.55s. Use E to catch them midair. 5.5s cooldown.",
                 "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
                 "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
                 "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
@@ -383,12 +383,12 @@ impl Hero {
             ],
             StarBoy => [
                 "Hold to fire alternating pulses from both hands.",
-                "Push for 25/35. Charge 1.2s to launch for 47/53/60.",
+                "Push for 25/35. Charge 1.2s to launch for 47/53/60. Splash hits nearby foes. 5s CD.",
                 "The beam holds the target until your kick lands.",
                 "Aim at the ground to rebound, then hold RMB to hover.",
                 "Send ten photons. Flicker preserves the remaining shots.",
                 "Land the beam to hold your target through four hits.",
-                "Blink with WASD. Keeps your current cannon charge.",
+                "Blink with WASD. 2 charges, 4.5s each. Keeps your cannon charge.",
                 "Jump again to blink upward using a Flicker charge.",
             ],
             Saya => [

@@ -374,6 +374,7 @@ pub(super) struct Hunter {
     hound_target: Option<usize>,
     nets: Vec<Net>,
     traps: Vec<Trap>,
+    pub(super) normal_jumps: crate::HitMask,
     sprung_traps: u32,
     pub(super) shots: usize,
     pub(super) salvos: usize,
@@ -403,6 +404,7 @@ impl Default for Hunter {
             hound_target: None,
             nets: Vec::new(),
             traps: vec![],
+            normal_jumps: 0,
             sprung_traps: 0,
             shots: 0,
             salvos: 0,
@@ -937,13 +939,18 @@ impl Hunter {
             plate.t += STEP;
         }
         for i in 0..a.foes.len() {
-            let strike = a.foes[i].p;
-            if a.foes[i].structure
-                || a.foes[i].ground_immune
-                || a.foes[i].above(tempo::FLOOR_HEIGHT)
-            {
+            let foe = &a.foes[i];
+            // Silver Storm's first jump trips wires even at its apex.
+            // Vault and Primal Leap clear them until touchdown.
+            let clears_wire = if foe.form == Some(Boran) {
+                self.normal_jumps & (1 << i) == 0 && foe.above(0.)
+            } else {
+                foe.above(tempo::FLOOR_HEIGHT)
+            };
+            if foe.structure || foe.ground_immune || clears_wire {
                 continue;
             }
+            let strike = foe.p;
             if let Some(n) = self
                 .traps
                 .iter()

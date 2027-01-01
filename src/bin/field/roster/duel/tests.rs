@@ -165,6 +165,42 @@ fn cannon_needs_a_lead_to_hit_a_strafing_hero_directly() {
 }
 
 #[test]
+fn star_cannon_splashes_around_the_first_hit_without_double_damage_or_collateral_launch() {
+    for (held, damage) in [(0, 25.), (36, 35.), (72, 47.), (108, 53.), (144, 60.)] {
+        let (mut game, mut boards) = Contest::new(art(), [StarBoy, Scorch, Saya]).unwrap();
+        game.phase = Phase::Live(LIMIT);
+        let nearby = add(HOME, [0., 60.]);
+        game.stage([add(HOME, [-220., 0.]), HOME, nearby]);
+        // Aim beyond both enemies so a blast at the cursor would miss them.
+        let aim = add(HOME, [200., 0.]);
+        for frame in 0..held + 20 {
+            let mut keys = Keys::default();
+            keys.skills[2] = frame == 0;
+            keys.hero.guard_held = frame < held;
+            game.step(
+                &mut boards,
+                art(),
+                [Command::free_point(&keys, aim), IDLE, IDLE],
+            );
+            if game.players[0].action_counts()[B] == 1 {
+                break;
+            }
+        }
+        assert_eq!(game.players[1].roster.a.hp, Scorch.hp() - damage);
+        let splash = Saya.hp() - game.players[2].roster.a.hp;
+        assert!(
+            (splash - damage * 15. / 35.).abs() < 0.001,
+            "held={held} splash={splash}"
+        );
+        assert!(!game.players[2].roster.tumbling());
+        for _ in 0..8 {
+            game.step(&mut boards, art(), [IDLE; 3]);
+        }
+        assert!(dist(game.players[2].position, nearby) < 0.01);
+    }
+}
+
+#[test]
 fn star_cannon_needs_two_charges_to_launch_or_prevent_an_immediate_escape() {
     // At 60 Hz the launch becomes available at exactly frame 72.
     for (held, damage) in [
@@ -191,7 +227,7 @@ fn star_cannon_needs_two_charges_to_launch_or_prevent_an_immediate_escape() {
             }
         }
         let launch = held >= 72;
-        assert_eq!(game.players[0].recharge(B).1, 2.);
+        assert_eq!(game.players[0].recharge(B).1, 5.);
         assert_eq!(
             game.players[1].roster.a.hp,
             Saya.hp() - damage,
@@ -1191,7 +1227,7 @@ fn bekonto_reload_completes_while_playing_another_hero() {
 fn live_choices_keep_the_quiver_flicker_charges_and_jet_fuel_on_their_own_clocks() {
     let (mut d, mut boards) = fight([Scorch, StarBoy], 300.);
     d.players[0].combat.skills.refuel_in(5.);
-    d.players[1].roster.light.spent = 3;
+    d.players[1].roster.light.spent = 2;
     d.players[1].roster.light.refill = 2.5;
     d.step(&mut boards, art(), [pick_live(Bekonto), pick_live(Scorch)]);
     let hunter = &mut d.players[0].roster.hunter;
@@ -1205,7 +1241,7 @@ fn live_choices_keep_the_quiver_flicker_charges_and_jet_fuel_on_their_own_clocks
     d.players[1].roster.a.cd[SHIFT] = 5.;
     d.step(&mut boards, art(), [pick_live(Scorch), pick_live(StarBoy)]);
     assert!((3.86..4.05).contains(&d.players[0].combat.skills.refuel_time()));
-    assert_eq!(d.players[1].roster.light.spent, 3);
+    assert_eq!(d.players[1].roster.light.spent, 2);
     assert!((1.3..1.55).contains(&d.players[1].roster.light.refill));
     assert!(d.players[1].recharge(SHIFT).0 > 4.9);
     d.step(&mut boards, art(), [pick_live(Bekonto), IDLE]);
@@ -1213,6 +1249,21 @@ fn live_choices_keep_the_quiver_flicker_charges_and_jet_fuel_on_their_own_clocks
     assert_eq!(h.ammo, 2);
     assert!(h.tip == bekonto::Tip::Frost);
     assert!((0.37..0.55).contains(&h.swap));
+}
+
+#[test]
+fn flicker_second_charge_keeps_its_full_interval_while_switched_out() {
+    let (mut d, mut boards) = fight([Scorch, StarBoy], 300.);
+    d.players[1].roster.light.spent = 2;
+    d.players[1].roster.light.refill = 0.5;
+    d.step(&mut boards, art(), [IDLE, pick_live(Colossus)]);
+    for _ in 0..60 {
+        d.step(&mut boards, art(), [IDLE; 2]);
+    }
+    d.step(&mut boards, art(), [IDLE, pick_live(StarBoy)]);
+    let light = &d.players[1].roster.light;
+    assert_eq!(light.spent, 1);
+    assert!((light.refill - 4.).abs() < 0.06);
 }
 
 #[test]

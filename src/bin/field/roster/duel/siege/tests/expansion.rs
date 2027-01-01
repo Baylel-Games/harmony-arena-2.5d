@@ -150,6 +150,52 @@ fn two_independent_bastions_cover_each_core_without_changing_the_breach_rule() {
 }
 
 #[test]
+fn bastions_fire_once_per_distinct_target_and_keep_the_normal_cadence() {
+    for team in 0..2 {
+        let rival = 1 - team;
+        for (tower, count) in [
+            (bastion_id(team, 0), 2),
+            (bastion_id(team, 1), 2),
+            (post_id(team, 0, 2), 1),
+            (core_id(team), 1),
+        ] {
+            let (mut d, _) = Contest::new(art(), [Scorch; 4]).unwrap();
+            d.set_siege();
+            d.phase = Phase::Live(LIMIT);
+            let p = d.siege.as_ref().unwrap().posts[tower].p;
+            let mut seats = [base(0), base(1), base(0), base(1)];
+            seats[rival] = add(p, [-sign(team) * 90., 0.]);
+            seats[rival + 2] = add(p, [-sign(team) * 145., 0.]);
+            d.stage(seats);
+            let m = d.siege.as_mut().unwrap();
+            for _ in 0..32 {
+                m.advance(&mut d.players);
+            }
+            let volley = |shots: &[Missile]| {
+                shots
+                    .iter()
+                    .filter(|b| matches!(b.source, Actor::Post(i) if i == tower))
+                    .map(|b| b.target)
+                    .collect::<Vec<_>>()
+            };
+            let expected = [Target::Hero(rival), Target::Hero(rival + 2)];
+            assert_eq!(volley(&m.shots), &expected[..count]);
+            assert!(m.posts[tower].targets_hero(rival));
+            assert_eq!(m.posts[tower].targets_hero(rival + 2), count == 2);
+            let interval = if tower == core_id(team) { 57 } else { 68 };
+            assert_eq!(m.posts[tower].cooldown, interval);
+            // Removing one opponent must not redirect its shot to the other.
+            m.safe[rival] = 100;
+            for _ in 0..interval {
+                m.advance(&mut d.players);
+            }
+            assert_eq!(volley(&m.shots), [Target::Hero(rival + 2)]);
+            assert!(m.posts[tower].secondary.is_none());
+        }
+    }
+}
+
+#[test]
 fn linear_troop_growth_preserves_injuries_and_applies_to_birth_capture_and_respawn() {
     let (mut d, _) = match_with([Scorch; 2]);
     let m = d.siege.as_mut().unwrap();

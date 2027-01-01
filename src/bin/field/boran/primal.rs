@@ -183,7 +183,8 @@ impl Leap {
         let Some(c) = &mut self.flight else { return };
         let before = c.f;
         c.f += 60. * dt;
-        if before >= RECOVER - EPS {
+        // Keep the landing effect, but let a follow-up grab move the body.
+        if before >= LAND - EPS {
             if c.f >= LAND + 38. {
                 self.flight = None;
             }

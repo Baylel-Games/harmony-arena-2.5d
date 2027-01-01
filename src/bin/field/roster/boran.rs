@@ -23,6 +23,7 @@ mod rampage;
 mod rampage_sound;
 
 pub(super) const STORM_DURATION: f32 = 12.;
+const LEAP_KNOCKBACK_CM: f32 = 200.;
 const STORM_TICKS: u16 = (STORM_DURATION * 120.) as u16;
 const STORM_COOLDOWN: f32 = 30.;
 
@@ -200,7 +201,7 @@ impl Kit {
             } else if t.launch_age.is_some() {
                 // Use the short arena launch so guard, immunity, full shield
                 // absorption and knockdown recovery all resolve normally.
-                Strike::blow(d, 3, 0., 200.)
+                Strike::blow(d, 3, 0., LEAP_KNOCKBACK_CM).once(crate::strike::Group::PrimalLeap)
             } else {
                 Strike::touch(d)
             };
@@ -281,7 +282,14 @@ impl Kit {
         if a.buttons.tap[L] {
             self.combo.press();
         }
-        if self.storm.busy() || self.clap.busy() || self.leap.busy() || self.cry.busy() {
+        if self.storm.busy() || self.clap.busy() || self.cry.busy() {
+            return;
+        }
+        // Only Grab can follow the landing hit before Leap's recovery ends.
+        if self.leap.busy() {
+            if a.want(E) && self.leap.frame().is_some_and(|f| f >= primal::LAND) {
+                self.grab.request(a.aim);
+            }
             return;
         }
         if a.want(SHIFT) {
@@ -376,10 +384,11 @@ impl Kit {
             }
         }
         let available = !down && !punching;
-        if available
+        if available && self.cry.busy() {
+            self.cry.stride(&mut self.body, &a.walls, a.mv, walk, STEP);
+        } else if available
             && !self.clap.busy()
             && !self.leap.busy()
-            && !self.cry.busy()
             && !self.grab.busy()
             && !self.brace.busy()
             && !self.rampage.busy()

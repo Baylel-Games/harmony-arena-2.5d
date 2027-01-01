@@ -33,6 +33,7 @@ const STONE: Tint = [224, 193, 149];
 
 #[derive(Clone, Copy)]
 pub(super) struct Flight {
+    pub leap_owner: Option<usize>,
     pub age: f32,
     pub velocity: V,
     pub along: V,
@@ -52,6 +53,7 @@ impl Flight {
         let height = a.z.max(0.);
         let apex = 34. + 59. * weight;
         Self {
+            leap_owner: None,
             age: 0.,
             velocity: mul(along, tempo::court(range) / duration),
             along,

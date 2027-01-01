@@ -170,11 +170,11 @@ C ve R’nin ilk ışını, hedefin merkezi nişan çizgisinin 25 birim yakını
 
 - **Sol tık** Twin Pulse iki elden sırayla ateş eder. Menzili 450 birimdir. Her isabet 8 hasar verir. Ateş ederken normal hızının %75’iyle hareket edersin.
 - **Sağ tık · Star Cannon** her 0,6 saniyede bir kademe dolar. Doğrudan isabette şarjsız atış 25 hasar verir. Sonraki dört kademe sırasıyla 35, 47, 53 ve 60 hasar verir. İlk 1,2 saniyede bırakırsan hedefi yerde 36 birim itersin. İkinci kademeden itibaren doğrudan isabet rakibi havaya savurur. Tam şarj 2,4 saniye sürer.
-  Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın doğrudan isabet etmezse patlama yakındaki rakiplere kısmi hasar verir. Atıştan sonra yeniden şarj etmeye başlamak için 2 saniye beklersin.
+  Atıştan 125 ms önce nişan noktası sabitlenir ve yerde altın bir halka belirir. Flicker kullansan bile halka atışa kadar görünür. Hareketli rakibin önünü hedefle. Işın ilk vurduğu hedefte patlar. Kimseye isabet etmezse nişan noktasında patlar. Doğrudan vurulan hedef yalnızca ana hasarı alır. Patlama yakındaki diğer rakiplere ana hasarın yaklaşık %42,9’unu verir, onları itmez veya havaya savurmaz. Atıştan sonra yeniden şarj etmeye başlamak için 5 saniye beklersin.
 - **Q** Lightpath zeminden sektirerek yükseltir, sipere çarparsa yön değiştirir. Sağ tıkı basılı tutmak düşüşü yavaşlatır. Nişan çizgisi atış yönünü gösterir. İmleci oynatmazsan Q öncesi seçtiğin hedef korunur.
 - **C** Light Volley ile ışının tuttuğu hedefin yanına ışınlanıp tekme atarsın. Bu hareket dolan atışı iptal eder. **E** Photon Barrage on ışık atışı yollar. Her biri 5 hasar verir.
 - **R** Divine Punishment ile ışının yakaladığı hedefe havada dört vuruş yaparsın. Sırasıyla 15, 20, 20 ve 35 hasar veren vuruşların toplamı 90’dır.
-- **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak aynı üç haktan biriyle yukarı ışınlanırsın.
+- **Shift** Flicker ile yönlü ışınlanma sırasında biriken güç korunur. **Boşluk** tuşuna havada tekrar basarak yukarı ışınlanırsın. İki hareket aynı **2 hakkı** paylaşır. Her 4,5 saniyede bir hak yenilenir.
 
 ### Elder
 
@@ -233,12 +233,14 @@ Masaüstünde ve tarayıcıda **B** ile Silver Storm’u seç. Arena ve antrenma
 
 - **Sol tık · Primal Fists** için sol tuşu basılı tut. Sağ yumruğun 151,2 birime, sol ters vuruşun 158,4 birime ulaşır. Üçüncü vuruşta iki elinle yere vurursun. Darbenin merkezi 48 birim önündedir, etki alanının yarıçapı 136,8 birimdir. Her isabet rakibin gövdesini darbe yönünde sarsar. Rakip hareket etmeye ve yetenek kullanmaya devam edebilir. Vururken normal hızının %45’iyle ilerleyebilirsin.
 - **Sağ tık · Thunderclap** ile önündeki 120° koni boyunca 360 birim ilerleyen bir şok dalgası gönder. İsabet alan rakipler 20 hasar alır ve 2 saniyeliğine %40 yavaşlar.
-- **C · Primal Leap** ile imleç yönünde en fazla 702 birim sıçra. İndiğin noktanın 165 birim çevresindeki her rakibe 22 hasar verir ve rakipleri 0,55 saniye havaya kaldırırsın. Bekleme süresi **5,5 saniye**. Ulti boyunca iki kat hızlı dolar.
-- **Q · War Cry** ile anında **30 kalkan** kazanırsın. Tuşa bastığın anda çevrendeki 360 birim içinde bulunan her canlı rakip kahraman için 15 ek kalkan alırsın. Ulti formunda bu yarıçap 424,8 birime çıkar. Kalkan 7 saniye sürer. Bekleme süresi 9 saniye.
+- **C · Primal Leap** ile imleç yönünde en fazla 702 birim sıçra. İndiğin noktanın 165 birim çevresindeki her rakibe 22 hasar verir ve rakipleri 0,55 saniye havaya kaldırırsın. Savurduğun rakip havadayken ona nişan alıp **E**’ye bas. Bu komboda E, savrulan hedefi 210 birime kadar takip eder ve daha hızlı yakalar. Birden fazla rakip havadaysa imlecin altındaki rakibe öncelik verilir. Bekleme süresi **5,5 saniye**. Ulti boyunca iki kat hızlı dolar.
+- **Q · War Cry** ile anında **30 kalkan** kazanırsın. Tuşa bastığın anda çevrendeki 360 birim içinde bulunan her canlı rakip kahraman için 15 ek kalkan alırsın. Ulti formunda bu yarıçap 424,8 birime çıkar. Nara başladıktan **0,5 saniye** sonra tekrar hareket edebilirsin. Kalkan 7 saniye sürer. Bekleme süresi 9 saniye.
 - **E · Primal Grab** ile rakibi yakalayıp normal hızında taşı. **1 saniye** içinde imleçle nişan alıp sol tıkla veya yeniden E’ye bas. Sol tuş zaten basılıysa önce bırak. Fırlattığın rakip 22 hasar alır. Başka bir rakibe çarparsa ikisi de 16 ek hasar alır.
 - **Shift · Rampage** ile imlecin yönüne doğru dört ayak üzerinde koş. WASD basılıyken de yönü Shift’e bastığın andaki fare konumu belirler. Normal formda **600**, ulti formunda **708 birim** ilerlersin. Omzunla çarptığın her rakibe bir kez 18 hasar verir ve onu yana doğru 144 birim savurursun. Duvara çarparsan durursun. Normal formda omuzlarının isabet alanı koşu çizgisinin iki yanında 80,5 birime kadar uzanır. Bekleme süresi **8 saniye**.
 - **Boşluk · Storm Vault** ile WASD yönünde sıçra. Havadayken imleci inmek istediğin yere götür ve **Boşluk** tuşuna tekrar bas. İkinci sıçrayışın hedefi o anda sabitlenir. Menzil sağ tıkla aynıdır. Normal formda **360**, ulti formunda **424,8 birime** kadar sıçrayabilirsin. İnişte hasar azaltma etkisi kazanmazsın. İkinci sıçrayış **6 saniyede** yenilenirken normal sıçramayı kullanabilirsin.
 - **R · Wrath of the Storm** ile dönüşürken hasar alırsın, fakat rakipler dönüşümünü kontrol etkileriyle kesemez. Patlama normal formdaki Q ile aynı **360 birim** yarıçap içinde 35 hasar verir. Dönüşüm tamamlanınca **12 saniyeliğine** güçlenirsin. Normal saldırıyla bir kahramana doğrudan vurduğunda yıldırım, hedefin 200 birim yakınındaki başka bir rakip kahramana 6 hasar verir. **C ve E iki kat hızlı yenilenir.** Bu hızlanma bekleme süresi devam eden yetenekleri de kapsar. R simgesi önce formun kalan süresini gösterir. Form bittiğinde **30 saniyelik bekleme süresi** başlar.
+
+Silver Storm’un normal sıçrayışı sırasında Bekonto’nun tuzaklarına ve tellerine yakalanırsın. **İkinci sıçrayışla** veya **C** ile üzerlerinden geçebilirsin. Etki alanlarına inersen tuzaklar tetiklenir.
 
 ### Yakalanınca ne olur?
 

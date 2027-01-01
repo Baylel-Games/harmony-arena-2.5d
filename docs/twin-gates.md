@@ -113,16 +113,16 @@ Her takımın her koridora gönderdiği dalgada rastgele **bir** minyon yeşil k
 
 ## Yapılar
 
-Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi var. Kuzey ve güneydeki üs kuleleri ayrı hedeflere ateş edebilir. Core kendi savunmasını sürdürür. Kulelerin menzili 302, core’un menzili 278 birimdir. Toplam **16 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
+Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi var. Her üs kulesi aynı anda **iki farklı hedefe** birer mermi atar. Tek hedef varsa bir mermi atar. Koridor kuleleri ve core tek hedefe ateş eder. Kulelerin menzili 302, core’un menzili 278 birimdir. Toplam **16 kule, 2 core ve 8 çeşme** bulunur. Turkuaz kendi takımını, mercan rakibi gösterir.
 
 ![Üst ve alt girişi savunan üs kuleleri](../preview/AFOR-Core.png)
 
 | Yapı | Can | Kahramana tek atış hasarı | Minyona tek atış hasarı |
 |---|---:|---:|---:|
-| Dış kule | 550 | 28,75 | 31,25 |
-| Orta kule | 605 | 28,75 | 31,25 |
-| İç kule | 660 | 28,75 | 31,25 |
-| Üs kulesi | 490 | 28,75 | 31,25 |
+| Dış kule | 680 | 28,75 | 31,25 |
+| Orta kule | 745 | 28,75 | 31,25 |
+| İç kule | 815 | 28,75 | 31,25 |
+| Üs kulesi | 605 | 28,75 | 31,25 |
 | Core | 656 | 27 | 25 |
 | Çeşme | 250 | — | — |
 
@@ -135,11 +135,11 @@ Her takımın koridor başına üç kulesi ve core çevresinde iki üs kulesi va
 
 ### Yapı hasarı çarpanları
 
+Çarpan, kahramana ve dalga desteğine göre belirlenir. Vuruş mesafesi çarpanı değiştirmez. Koridor ve üs kulelerinin zırhı, aşağıdaki çarpanlar uygulandıktan sonra gelen hasarı **%10** azaltır. Minyon ve kamp birliği saldırıları da bu azalmaya tabidir. Core ve çeşmelerde bu zırh yoktur.
+
 | Kahraman | Desteksiz kule | Desteksiz core | Destekli kule ve core |
 |---|---:|---:|---:|
-| Kumbaba | ×0,86 | ×1,15 | ×1,75 |
-| Colossus | ×0,86 | ×1,15 | ×2,22 |
-| Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
+| Kumbaba, Colossus, Saya, Varek, Master Ghoul ve Silver Storm | ×0,86 | ×1,15 | ×1,40 |
 | Diğer altı kahraman | ×0,34 | ×0,72 | ×1,00 |
 
 ## Minyonlar

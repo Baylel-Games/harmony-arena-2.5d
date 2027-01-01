@@ -283,6 +283,31 @@ impl Response {
         self.group == Group::PrimalThrow
     }
 
+    pub(super) fn mark_leap(&mut self, caster: usize) {
+        if let Some(f) = &mut self.flight {
+            f.leap_owner = Some(caster);
+        }
+    }
+
+    // Include the brief impact pause when aiming, but require actual
+    // flight when the hand makes contact.
+    pub(super) fn leap_window(&self) -> Option<(usize, f32)> {
+        let f = self.flight?;
+        let left = f.hold + f.duration - f.age;
+        (left > 0.).then_some((f.leap_owner?, left))
+    }
+
+    pub(super) fn can_catch_leap(&self, caster: usize) -> bool {
+        self.leap_window().is_some_and(|(owner, _)| owner == caster)
+            && self.flight.is_some_and(|f| f.age > f.hold)
+    }
+
+    pub(super) fn catch_leap(&mut self, caster: usize) {
+        if self.can_catch_leap(caster) {
+            self.flight = None;
+        }
+    }
+
     fn qualifies(&mut self, hit: Strike) -> bool {
         if hit.points == 0 {
             return false;
@@ -324,6 +349,7 @@ impl Response {
             add(lift.start.to_bits());
         } else if let Some(f) = self.flight {
             add(1 + f.wall as u32);
+            add(f.leap_owner.map_or(0, |v| v as u32 + 1));
             for v in [
                 f.age,
                 f.duration,

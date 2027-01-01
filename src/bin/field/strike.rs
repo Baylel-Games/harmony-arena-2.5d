@@ -33,6 +33,7 @@ pub enum Group {
     Feathers,
     Bicycle,
     PrimalThrow,
+    PrimalLeap,
 }
 
 /// Presentation only. A delayed hit must keep the material of the
@@ -174,14 +175,21 @@ pub struct Contact {
 }
 impl Contact {
     pub fn add(&mut self, damage: f32, strike: Strike) {
+        self.add_ranked(damage, strike);
+    }
+
+    /// Returns true when this strike supplies the combined hit's displacement.
+    pub fn add_ranked(&mut self, damage: f32, strike: Strike) -> bool {
         if damage <= 0. {
-            return;
+            return false;
         }
         let rank = |s: Strike, d: f32| (s.knock_up, s.points, s.launch, s.push, d);
-        if rank(strike, damage) > rank(self.strike, self.strongest) {
+        let wins = rank(strike, damage) > rank(self.strike, self.strongest);
+        if wins {
             self.strike = strike;
             self.strongest = damage;
         }
         self.damage += damage;
+        wins
     }
 }
