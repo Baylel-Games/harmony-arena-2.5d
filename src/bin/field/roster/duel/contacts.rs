@@ -1157,7 +1157,7 @@ impl<const N: usize> Contest<N> {
                 }
                 a.fx.burst(a.chest(), 9, if absorb > 0. { LILAC } else { PINK }, 104.);
                 if !flying && a.tumbling() && a.hp > 0. {
-                    if hit.strike.group == crate::strike::Group::PrimalLeap {
+                    if hit.strike.primal_leap {
                         a.response.mark_leap(displacement_source[i]);
                     }
                     if matches!(hit.strike.group, crate::strike::Group::Bicycle | crate::strike::Group::PrimalThrow) {

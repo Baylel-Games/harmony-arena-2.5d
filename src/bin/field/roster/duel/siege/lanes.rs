@@ -546,11 +546,15 @@ impl<const N: usize> Battlefield<N> {
             // Visit each body once. Retaliation comes first, then troops
             // and summons, then heroes. Break ties by distance and seat.
             let mut targets = [None; 2];
-            let mut ranks = [(u8::MAX, f32::INFINITY); 2];
+            let mut ranks = [(u8::MAX, f32::INFINITY, usize::MAX); 2];
+            let mut order = 0;
             let count = if p.index >= BASTION { 2 } else { 1 };
             let mut consider = |target, at, priority: u8| {
                 let d = dist(p.p, at);
-                let rank = (priority, d);
+                // Keep the original visit order even when a higher-priority
+                // target pushes the first of two tied heroes into slot two.
+                let rank = (priority, d, order);
+                order += 1;
                 if d > p.reach()
                     || (priority == 1 && d == p.reach())
                     || rank >= ranks[count - 1]
@@ -718,4 +722,36 @@ impl<const N: usize> Battlefield<N> {
         });
         self.shots = shots;
     }
+}
+
+#[test]
+fn bastion_keeps_the_earlier_seat_when_a_minion_displaces_tied_heroes() {
+    let (mut d, _) = Contest::new(crate::tests::art(), [Scorch; 4]).unwrap();
+    d.set_siege();
+    d.phase = Phase::Live(LIMIT);
+    let id = bastion_id(0, 0);
+    let p = d.siege.as_ref().unwrap().posts[id].p;
+    d.stage([base(0), add(p, [-90., -45.]), base(0), add(p, [-90., 45.])]);
+    let m = d.siege.as_mut().unwrap();
+    m.towers(&d.players);
+    assert_eq!(m.posts[id].focus, Some(Target::Hero(1)));
+    assert_eq!(m.posts[id].secondary, Some(Target::Hero(3)));
+    // A minion enters on the firing tick. Only one hero can remain.
+    m.posts[id].cooldown = 1;
+    m.units[TROOPS] = Unit {
+        team: 1,
+        p: add(p, [-80., 0.]),
+        lane: 0,
+        file: 1,
+        hp: MAX_SWORD_HP,
+        ..Default::default()
+    };
+    m.towers(&d.players);
+    let volley: Vec<_> = m
+        .shots
+        .iter()
+        .filter(|b| matches!(b.source, Actor::Post(i) if i == id))
+        .map(|b| b.target)
+        .collect();
+    assert_eq!(volley, [Target::Unit(TROOPS), Target::Hero(1)]);
 }

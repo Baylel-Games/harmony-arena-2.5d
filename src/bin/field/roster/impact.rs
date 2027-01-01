@@ -4,6 +4,7 @@
 use super::*;
 mod motion;
 mod recoil;
+pub(super) use motion::LaunchArc;
 use motion::{Flight, DOWN};
 use recoil::Recoil;
 const RETURN: f32 = 3.;

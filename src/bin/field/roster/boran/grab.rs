@@ -351,6 +351,7 @@ impl Grab {
                         // Confirmation against evasion, guard and other captures
                         // happens in the same substep as all other heroes.
                         if !a.dueling {
+                            a.foes[i].leap_left = 0.;
                             self.audio.catch();
                         }
                     } else {

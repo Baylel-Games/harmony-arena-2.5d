@@ -31,6 +31,38 @@ const RISE: [&str; STOCK_HEROES.len()] = [
 const STAND: f32 = 0.375;
 const STONE: Tint = [224, 193, 149];
 
+// Practice posts and live defenders share the impact pause and flight arc.
+pub(in crate::roster) struct LaunchArc {
+    pub distance: f32,
+    weight: f32,
+    hold: f32,
+    duration: f32,
+    apex: f32,
+}
+
+impl LaunchArc {
+    pub fn new(cm: f32) -> Self {
+        let range = cm.clamp(200., 7800.);
+        let weight = (0.20 + range / 3000.).clamp(0.30, 1.);
+        Self {
+            distance: tempo::court(range),
+            weight,
+            hold: 0.035 + 0.022 * weight,
+            duration: 0.55 + 0.16 * weight - 0.08,
+            apex: 34. + 59. * weight,
+        }
+    }
+
+    pub fn time(&self) -> f32 {
+        self.hold + self.duration
+    }
+
+    pub fn height(&self, left: f32) -> f32 {
+        let u = sat(left / self.duration);
+        4. * self.apex * u * (1. - u)
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct Flight {
     pub leap_owner: Option<usize>,
@@ -47,21 +79,17 @@ pub(super) struct Flight {
 }
 impl Flight {
     pub fn new(a: &Arena, along: V, cm: f32) -> Self {
-        let range = cm.clamp(200., 7800.);
-        let weight = (0.20 + range / 3000.).clamp(0.30, 1.);
-        let duration = 0.55 + 0.16 * weight - 0.08;
-        let height = a.z.max(0.);
-        let apex = 34. + 59. * weight;
+        let arc = LaunchArc::new(cm);
         Self {
             leap_owner: None,
             age: 0.,
-            velocity: mul(along, tempo::court(range) / duration),
+            velocity: mul(along, arc.distance / arc.duration),
             along,
-            height,
-            apex,
-            duration,
-            weight,
-            hold: 0.035 + 0.022 * weight,
+            height: a.z.max(0.),
+            apex: arc.apex,
+            duration: arc.duration,
+            weight: arc.weight,
+            hold: arc.hold,
             yaw: a.yaw,
             wall: false,
         }

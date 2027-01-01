@@ -33,7 +33,6 @@ pub enum Group {
     Feathers,
     Bicycle,
     PrimalThrow,
-    PrimalLeap,
 }
 
 /// Presentation only. A delayed hit must keep the material of the
@@ -107,6 +106,8 @@ pub struct Strike {
     /// A vertical lift wins over ordinary hit reactions on the same tick.
     pub knock_up: bool,
     pub group: Group,
+    /// Identifies a catchable launch without grouping different casters' hits.
+    pub primal_leap: bool,
     pub heavy: bool,
     pub sound: HitSound,
 }
@@ -129,6 +130,7 @@ impl Strike {
             knock_up: false,
             heavy: launch > 0.,
             group: Group::Single,
+            primal_leap: false,
             sound: if launch > 0. {
                 HitSound::Heavy
             } else {

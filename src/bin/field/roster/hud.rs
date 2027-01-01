@@ -415,38 +415,32 @@ impl Hero {
     }
     fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
         let full = self.advice(slot);
-        if self == Boran && slot == C && width(full, 1.) + 22. >= w {
-            return "Leap 702. Launch for 0.55s. 5.5s cooldown.";
-        }
-        if self == Boran && slot == R && width(full, 1.) + 22. >= w {
-            return "35 burst. 12s of chain hits and 2x C/E recharge.";
-        }
-        if self == Boran && slot == JUMP && width(full, 1.) + 22. >= w {
-            return "Jump again toward cursor. Thunderclap range.";
-        }
-        if self == Boran && slot == Q && width(full, 1.) + 22. >= w {
-            return "7s shield now. 30 +15/enemy hero in RMB range.";
-        }
-        if self == Boran && slot == E && width(full, 1.) + 22. >= w {
-            return "Carry for 1s. Aim and press LMB or E to throw.";
-        }
-        if self == Boran && slot == SHIFT && width(full, 1.) + 22. >= w {
-            return "Charge 600/708 toward cursor. Hit for 18.";
-        }
-        if self != Varek || width(full, 1.) + 22. < w {
+        if width(full, 1.) + 22. < w {
             return full;
         }
         // Both the picker and the match HUD can fit 49 characters at 320px.
-        [
-            "Hit one foe for 14 then 16. Sweep for 24.",
-            "Spin 3s for 6 x 11. Take 25% less damage.",
-            "Invulnerable leap. Stun 0.8s, gain 45 shield.",
-            "Strike within 105 of your aim.",
-            "45 over 3s, 40% slow or shatter for 36.",
-            "Mark foes within 480 for 20. Seals hit for 55.",
-            "Dash 262.5 with WASD or aim. Two charges.",
-            "Jump again in air. Vault ready 4s after landing.",
-        ][slot]
+        match (self, slot) {
+            (StarBoy, B) => "Splash damage. Charge 1.2s to launch. 5s CD.",
+            (StarBoy, SHIFT) => "Blink. 2 charges, 4.5s each. Keep cannon charge.",
+            (Bekonto, SHIFT) => "Roll. 3 charges, 6.5s each. +30% speed for 1s.",
+            (Boran, C) => "Leap 702. Launch 0.55s. E to catch. 5.5s CD.",
+            (Boran, R) => "35 burst. 12s of chain hits and 2x C/E recharge.",
+            (Boran, JUMP) => "Jump again toward cursor. Thunderclap range.",
+            (Boran, Q) => "7s shield now. 30 +15/enemy hero in RMB range.",
+            (Boran, E) => "Carry for 1s. Aim and press LMB or E to throw.",
+            (Boran, SHIFT) => "Charge 600/708 toward cursor. Hit for 18.",
+            (Varek, _) => [
+                "Hit one foe for 14 then 16. Sweep for 24.",
+                "Spin 3s for 6 x 11. Take 25% less damage.",
+                "Invulnerable leap. Stun 0.8s, gain 45 shield.",
+                "Strike within 105 of your aim.",
+                "45 over 3s, 40% slow or shatter for 36.",
+                "Mark foes within 480 for 20. Seals hit for 55.",
+                "Dash 262.5 with WASD or aim. Two charges.",
+                "Jump again in air. Vault ready 4s after landing.",
+            ][slot],
+            _ => full,
+        }
     }
     fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
         if self == Boran {
@@ -1932,6 +1926,23 @@ fn varek_bell_hud_tracks_marks_and_ground_judgment() {
     assert_eq!(bell_status(66., 2).as_deref(), Some("JUDGMENT   0.35S"));
     assert_eq!(bell_status(86.5, 2).as_deref(), Some("JUDGMENT   0.05S"));
     assert_eq!(bell_status(87., 2), None);
+}
+
+#[test]
+fn compact_ability_tips_keep_cast_and_recharge_details() {
+    for (hero, slot, details) in [
+        (StarBoy, B, ["Splash", "1.2s", "5s CD"]),
+        (StarBoy, SHIFT, ["2 charges", "4.5s", "cannon charge"]),
+        (Bekonto, SHIFT, ["3 charges", "6.5s", "+30% speed for 1s"]),
+        (Boran, C, ["702", "0.55s", "E to catch"]),
+    ] {
+        for w in [320., 384., 480., 800.] {
+            let hint = hero.advice_for_width(slot, w);
+            assert!(width(hint, 1.) + 22. < w, "{w}px: {hint}");
+            assert!(details.iter().all(|&part| hint.contains(part)), "{hint}");
+        }
+        assert_eq!(hero.advice_for_width(slot, 800.), hero.advice(slot));
+    }
 }
 
 #[test]
