@@ -11,7 +11,7 @@ fn channel(slot: usize, n: usize) -> Command {
 }
 
 #[test]
-fn only_the_jumping_colossus_sees_leap_and_skyfall_guides() {
+fn skyfall_keeps_aim_private_and_shares_the_rings_as_soon_as_the_dive_is_committed() {
     use crate::roster::duel::kit_tests::{at, game};
     for siege in [false, true] {
         let (mut d, mut b) = game(
@@ -21,6 +21,7 @@ fn only_the_jumping_colossus_sees_leap_and_skyfall_guides() {
         );
         let mut scene = meadow::arena().scene;
         let target = d.players[0].position;
+        let mut locked = None;
         for n in 0..110 {
             let mut input = [IDLE; 4];
             if n < 52 {
@@ -29,28 +30,50 @@ fn only_the_jumping_colossus_sees_leap_and_skyfall_guides() {
                 input[1] = at(L, target);
             }
             d.step(&mut b, art(), input);
-            if !matches!(n, 50 | 66 | 73) {
+            if !matches!(n, 50 | 66 | 69 | 70 | 73 | 88) {
                 continue;
             }
             let fx = &d.players[1].roster.a.fx;
-            let markers = fx.owner_aim.clone();
+            let private = fx.owner_aim.clone();
             let expected = fx.def_for(match n {
                 50 => "mote",
-                66 => "snow",
+                66 | 69 => "snow",
                 _ => "ray",
             });
-            assert!(markers.iter().any(|o| o.def == expected), "frame {n}");
+            assert!(private.iter().any(|o| o.def == expected), "frame {n}");
+            let ring_defs = [fx.def_for("ring"), fx.def_for("rim")];
+            // Exclude the faint position ring under every airborne fighter.
+            let public: Vec<_> = fx
+                .still
+                .iter()
+                .filter(|o| ring_defs.contains(&o.def) && o.opacity >= 0.8)
+                .cloned()
+                .collect();
+            assert_eq!(public.len(), if n >= 70 { 3 } else { 0 }, "frame {n}");
+            if n >= 70 {
+                let center = *locked.get_or_insert(public[0].pos);
+                assert!(public.iter().all(|o| dist(o.pos, center) < 0.01));
+            }
             let before = d.signature();
             // Paint the same frame repeatedly, including an ally and a spectator.
             for viewer in [Some(1), Some(0), Some(3), None] {
-                let view = camera::View { viewer, ..Default::default() };
+                let view = camera::View {
+                    viewer,
+                    ..Default::default()
+                };
                 view.paint(&mut d, &mut b, art(), &mut scene);
-                for marker in &markers {
+                for marker in private.iter().chain(&public) {
                     let visible = scene.objects.iter().any(|o| {
-                        o.def == marker.def && dist(o.pos, marker.pos) < 0.01
+                        o.def == marker.def
+                            && dist(o.pos, marker.pos) < 0.01
                             && (o.scale - marker.scale).abs() < 0.001
                     });
-                    assert_eq!(visible, viewer == Some(1), "frame {n}, viewer {viewer:?}");
+                    let shared = n >= 70 && ring_defs.contains(&marker.def);
+                    assert_eq!(
+                        visible,
+                        shared || viewer == Some(1),
+                        "frame {n}, viewer {viewer:?}"
+                    );
                 }
             }
             assert_eq!(before, d.signature());

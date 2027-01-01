@@ -498,15 +498,15 @@ impl Ice {
             let edge = r + BODY_MARGIN;
             let core = r * CORE_FRACTION;
             drop.track(a);
-            // Once committed, both damage boundaries stay fixed. Only the
-            // white countdown ring contracts, reaching the core at impact.
-            let preview = a.fx.still.len();
+            // Share the locked impact area from the first dive tick.
+            // Only the white countdown ring contracts as impact approaches.
             a.fx.ring(drop.goal, edge, ICE, 0.94);
             a.fx.ring(drop.goal, core, IMPACT_TINT, 1.);
             a.fx.ring(drop.goal, core + (edge - core) * (1. - u), SNOW, 0.8);
             a.fx.sight(drop.goal, core * 0.56, IMPACT_TINT, -a.time * 2.);
+            let guide = a.fx.still.len();
             a.fx.streak(a.chest(), pt(drop.goal, 1.), 3., SNOW, 0.5);
-            a.aim_for_owner(preview);
+            a.aim_for_owner(guide);
             if pulse(a.time, 0.05) {
                 a.trail(ICE, 0.48, 0.21)
             }
