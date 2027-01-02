@@ -116,10 +116,11 @@ pub(super) fn advice(hero: Hero, slot: usize, compact: bool) -> String {
         }
         (WindDancer, L) if compact => "Hold LMB. Bank shots off walls or a C anchor.".into(),
         (WindDancer, L) => format!(
-            "Hold LMB for {} casts. Bank shots off walls or a C anchor.",
+            "Hold for {} shots. First bounce hits minions and camps harder.",
             wind::COMBO_LEN
         ),
-        (WindDancer, B) => "Send a wide backhand wave through enemies.".into(),
+        (WindDancer, B) if compact => "Hold to charge. Release to lock aim and fire.".into(),
+        (WindDancer, B) => "Hold for range and damage. Release to lock aim and fire.".into(),
         (WindDancer, C) if !compact => format!(
             "Link foes or anchor a lone foe for {}s. Snap the tether to deal damage.",
             number(tether::DURATION as f32 * STEP)
@@ -147,8 +148,9 @@ pub(super) fn advice(hero: Hero, slot: usize, compact: bool) -> String {
             "Evade, aim for {}s, then push foes away.",
             number(jete::COMMIT as f32 * STEP)
         ),
+        (WindDancer, JUMP) if compact => "Hop freely. Dash to cursor when ready.".into(),
         (WindDancer, JUMP) => format!(
-            "Hop freely. Dodge for {}s when ready.",
+            "Hop freely. When ready, dash to cursor and dodge for {}s.",
             number(pirouette::DODGE_TICKS as f32 * STEP)
         ),
         _ => unreachable!(),
@@ -309,15 +311,15 @@ pub(super) fn kit(hero: Hero) -> [SkillInfo; 8] {
                     wind::DAMAGE[1],
                     wind::DAMAGE[2]
                 ),
-                "Bounces",
-                fixed(wind::BOUNCES as f32),
+                "1st vs mobs",
+                wind::TROOP_RICOCHET,
             ),
             skill(
                 secs(crescent::COOLDOWN),
-                fixed(tempo::RANGED_REACH),
-                crescent::DAMAGE,
-                "Windup",
-                secs(crescent::WINDUP),
+                fmt_stat!("{}-{}", number(tempo::RANGED_REACH), number(tempo::SKILL_REACH)),
+                scaled!("{}-{}", crescent::DAMAGE, crescent::FULL_DAMAGE),
+                "Charge",
+                secs(crescent::FULL_CHARGE),
             ),
             skill(
                 secs(tether::COOLDOWN),
@@ -362,7 +364,7 @@ pub(super) fn kit(hero: Hero) -> [SkillInfo; 8] {
                 fixed(jete::BLAST),
             ),
             skill(
-                fmt_stat!("{}s dodge", number(pirouette::RECHARGE as f32 * STEP)),
+                fmt_stat!("{}s dash", number(pirouette::RECHARGE as f32 * STEP)),
                 fixed(pirouette::REACH),
                 "",
                 "Speed",

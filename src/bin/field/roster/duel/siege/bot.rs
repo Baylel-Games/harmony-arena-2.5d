@@ -736,6 +736,9 @@ impl<const N: usize> Battlefield<N> {
                 Saya | Ghoul | Boran => 74.,
                 Varek => varek_stop(f, kind != Focus::Building && self.progress[i].has(B)),
                 _ if kind == Focus::Building => fort.reach() + 36.,
+                WindDancer if kind == Focus::Rival && f.roster.wind.storm.fraction() > 0. => {
+                    wind::TEMPEST_FOLLOW_RANGE
+                }
                 Scorch => 407.,
                 _ => 366.,
             };
@@ -1234,7 +1237,7 @@ impl Fight {
                                 keys.hero.dash = true;
                                 point = away;
                             } else if fighting && d < 155. && escape && has(JUMP)
-                                && dancer.footwork.dodge_in() <= 0. {
+                                && dancer.footwork.ready_in() <= 0. {
                                 keys.hero.jump = true;
                                 point = away;
                             } else if fighting && has(C) && a.ready(C) && !screened {
@@ -1243,7 +1246,7 @@ impl Fight {
                             } else if fighting && has(E) && a.ready(E) && !screened {
                                 keys.skills[1] = true;
                             } else if fighting && has(R) && a.ready(R) && !danger
-                                && !screened && a.clear(p, q) && d > 175. {
+                                && !screened && a.clear(p, q) && d > 175. && d <= wind::storm::RANGE {
                                 keys.secondary = true;
                             } else if kind != Focus::Building && has(B) && a.ready(B) {
                                 keys.skills[2] = true;

@@ -295,7 +295,7 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
         }
     }
     let f = &d.players[0];
-    assert_eq!(f.recharge(Q).1, 6.);
+    assert_eq!(f.recharge(Q).1, 8.);
     assert_eq!(f.combat.skills.casts[0], 1);
     assert_eq!(f.combat.skills.landed, 4);
     assert_eq!(
@@ -316,8 +316,9 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
 }
 
 #[test]
-fn scorch_meteors_and_lava_wave_wait_six_and_eight_seconds_before_recasting() {
-    for (slot, seconds) in [(Q, 6), (E, 8)] {
+fn scorch_meteors_and_lava_wave_both_wait_eight_seconds_before_recasting() {
+    let seconds = 8;
+    for slot in [Q, E] {
         let (mut d, mut b) = fight([Scorch, Bekonto], 182.);
         let frames = seconds * 60;
         for frame in 0..frames {
@@ -1442,7 +1443,7 @@ fn wind_tether_snaps_on_separation_in_a_three_hero_match() {
 }
 
 #[test]
-fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
+fn tempest_after_lift_keeps_an_idle_star_boy_tethered() {
     let (mut game, mut boards) = fight([WindDancer, StarBoy], 342.);
     let start = game.players[1].position;
     let mut lifted = false;
@@ -1452,6 +1453,10 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         k.hero.giant = tick == 0;
         k.skills[1] = tick == 4;
         k.secondary = tick == 8;
+        // Follow the push to keep Star Boy in range of the finishing burst.
+        if tick >= 8 {
+            k.mv = [1., 0.];
+        }
         let cmd = Command::from_keys(&k, 0., Some([1., 0.]), Some(start), true);
         game.step(&mut boards, art(), [cmd, IDLE]);
         lifted |= game.players[1].roster.a.z > 72.;
@@ -1462,12 +1467,7 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         assert_eq!(game.players[0].action_counts()[i], 1);
     }
     assert!(lifted);
-    assert!(
-        snapped,
-        "movement {}, hp {}",
-        dist(start, target.position),
-        target.roster.a.hp
-    );
-    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 24. - 110.);
-    assert!(dist(start, target.position) > 500.);
+    assert!(!snapped);
+    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 80.);
+    assert!(dist(start, target.position) < 300.);
 }

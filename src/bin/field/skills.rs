@@ -145,7 +145,7 @@ fn spell_data() -> Result<&'static SpellData, String> {
             clips.push(data.remove(n).ok_or_else(|| format!("Missing {n} track"))?);
         }
         let total = [
-            6., // Bombardment
+            8., // Bombardment
             8., // Lava Wave
             clips[2].cooldown,
             6.,

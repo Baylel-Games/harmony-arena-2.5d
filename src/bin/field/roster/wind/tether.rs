@@ -8,8 +8,8 @@ const PICK: f32 = 90.;
 pub(in crate::roster) const LINK: f32 = 380.;
 // Leave room for a blast to hit the near edge before measuring its rebound.
 const BREAK: f32 = 410.;
-// Solo targets can cross the anchor during a channel. A shorter leash
-// gives the outward push time to break it even after Air Wave's lift.
+// A solo target can cross the anchor. Retreating far enough breaks the
+// leash, while the wind stream alone leaves the link intact.
 const SOLO_BREAK: f32 = 245.;
 pub(in crate::roster) const SNAP: f32 = 24.;
 const PULL: f32 = tempo::RUN * 0.15; // per endpoint

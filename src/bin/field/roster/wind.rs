@@ -11,6 +11,7 @@ pub(super) mod sphere;
 pub(super) mod storm;
 pub(super) mod tether;
 pub(super) use sphere::{Sphere, INTERCEPT};
+pub(super) use storm::TEMPEST_FOLLOW_RANGE;
 #[cfg(test)]
 mod tests;
 
@@ -21,8 +22,9 @@ const BLOOM: Tint = [255, 79, 149];
 const RADIUS: f32 = 22.;
 pub(super) const BLAST_SPEED: f32 = 1980.;
 const CHAIN_RANGE: f32 = 450.;
-pub(super) const DAMAGE: [f32; 3] = [13., 5.4, 3.6];
+pub(super) const DAMAGE: [f32; 3] = [11., 4.5, 2.];
 pub(super) const BOUNCES: usize = DAMAGE.len() - 1;
+pub(super) const TROOP_RICOCHET: f32 = 7.;
 const HEIGHT: f32 = 42.;
 const FOLLOW_UP: u8 = 66;
 const RETURN: u8 = 24;
@@ -39,8 +41,8 @@ fn activating(a: &Arena, slot: usize) -> bool {
                 && matches!(a.casts.clone().tick(), Some((key, _)) if key == slot)))
 }
 
-// Each pose lasts four combat ticks (30 fps). Shared boundary
-// poses allow the held sequence to carry through without a reset to idle.
+// Four strokes take 252 ticks (2.1s). Release on the nearest tick to
+// the forward wand pose, at 7/16 of each side swing and 1/2 of each vertical swing.
 struct Beat {
     clip: &'static str,
     upper: &'static str,
@@ -55,32 +57,32 @@ const BEATS: [Beat; 4] = [
         upper: "wind-forehand-upper",
         rest: Some(["wind-forehand-rest", "wind-forehand-rest-upper"]),
         name: "I   FOREHAND",
-        duration: 64,
-        release: 28,
+        duration: 60,
+        release: 26,
     },
     Beat {
         clip: "wind-backhand",
         upper: "wind-backhand-upper",
         rest: Some(["wind-backhand-rest", "wind-backhand-rest-upper"]),
         name: "II   BACKHAND",
-        duration: 64,
-        release: 28,
+        duration: 60,
+        release: 26,
     },
     Beat {
         clip: "wind-downstroke",
         upper: "wind-downstroke-upper",
         rest: Some(["wind-downstroke-rest", "wind-downstroke-rest-upper"]),
         name: "III   DOWNSTROKE",
-        duration: 72,
-        release: 36,
+        duration: 66,
+        release: 33,
     },
     Beat {
         clip: "wind-upswing",
         upper: "wind-upswing-upper",
         rest: None,
         name: "IV   UPSWING",
-        duration: 72,
-        release: 36,
+        duration: 66,
+        release: 33,
     },
 ];
 
@@ -426,7 +428,15 @@ impl Blast {
                     }
                     continue;
                 };
-                let damage = DAMAGE[self.hit.count_ones() as usize];
+                // Only the receiving unit gets the bonus. A shot that
+                // bounces off a minion onto a hero keeps its normal damage.
+                let tier = self.hit.count_ones() as usize;
+                let target = &a.foes[i];
+                let damage = if tier == 1 && (target.lane_unit || target.camp_unit) {
+                    TROOP_RICOCHET
+                } else {
+                    DAMAGE[tier]
+                };
                 if a.deflections.intercept(i, damage, self.p) {
                     return false;
                 }

@@ -1003,10 +1003,11 @@ impl Hunter {
         }
         for i in 0..a.foes.len() {
             let foe = &a.foes[i];
-            // Silver Storm's first jump trips wires even at its apex.
-            // Vault and Primal Leap clear them until touchdown.
-            let clears_wire = if foe.form == Some(Boran) {
-                self.normal_jumps & (1 << i) == 0 && foe.above(0.)
+            // Boran's first jump and Liora's uncharged hop still trip wires at their apex.
+            let clears_wire = if self.normal_jumps & (1 << i) != 0 {
+                false
+            } else if foe.form == Some(Boran) {
+                foe.above(0.)
             } else {
                 foe.above(tempo::FLOOR_HEIGHT)
             };

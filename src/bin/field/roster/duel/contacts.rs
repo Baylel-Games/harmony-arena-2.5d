@@ -297,6 +297,7 @@ fn bind<const N: usize>(
         target.pass_through = b.pass_through;
         let minion = !structure && b.hero.is_none();
         target.lane_unit = !pet && minion && slot <= siege::PER_SIDE + siege::TROOPS;
+        target.camp_unit = !pet && minion && !target.lane_unit;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;
@@ -633,7 +634,11 @@ impl<const N: usize> Contest<N> {
         // Snapshot before moving either player. Ignore only floor contacts,
         // before the attacker consumes a trap, moves a body or adds a debuff.
         let normal_jumps = self.players.each_ref().map(|f| {
-            f.roster.hero() == Boran && f.roster.boran.brace_ready()
+            match f.roster.hero() {
+                Boran => f.roster.boran.brace_ready(),
+                WindDancer => f.roster.wind.footwork.turning() && !f.roster.wind.footwork.empowered(),
+                _ => false,
+            }
         });
         let airborne = self.players.each_ref().map(|f| {
             live && f.roster.hero() == WindDancer

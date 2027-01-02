@@ -73,8 +73,8 @@ Bekonto uses 1/2/3 for venom, frost or blast. E places linked traps. Colossus ho
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
---scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB to chain Kinetic Blasts. Ricochets deal reduced damage.
-Tap RMB for Air Crescent. The backhand locks direction on press.
+--scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB for four shots. The first ricochet hits lane units and neutral monsters harder.
+Hold RMB to increase Air Crescent damage and range. Release to lock direction and swing.
 Aim at a hero and press C to tether the nearest enemy hero or minion. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether damages linked enemies.
 In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.
 Tap Q to surround yourself with a Wind Sphere that returns incoming shots. Y toggles firing dummies.
@@ -83,7 +83,7 @@ Press R for Breath of the Tempest. Steer the torrent with the cursor and move at
 Tap Q during R just before a launch to resist it once. You still take damage.
 --scene wind-duel opens a practice duel with Star Boy. Move or cast to begin. Backspace restarts.
 Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor, then push nearby enemies outward on impact.
-Tap Space to hop and spin toward the cursor. Chain spins freely. When ready, evade at takeoff and gain Tailwind speed on landing.
+Tap Space to hop with WASD. When ready, spin toward the cursor, evade at takeoff and gain Tailwind speed on landing.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 --scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.

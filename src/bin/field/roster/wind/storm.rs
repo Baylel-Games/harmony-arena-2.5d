@@ -7,17 +7,22 @@ pub(in crate::roster) const CHANNEL: u16 = 360;
 const PERIOD: u16 = 12;
 // Pulse at age zero and then every PERIOD, reserving the last step for the finisher.
 pub(in crate::roster) const PULSES: u16 = (CHANNEL - 1).div_ceil(PERIOD);
-pub(in crate::roster) const PULSE_DAMAGE: f32 = 3.;
+pub(in crate::roster) const PULSE_DAMAGE: f32 = 2.;
 pub(in crate::roster) const FINISH_DAMAGE: f32 = 20.;
 pub(in crate::roster) const COOLDOWN: f32 = 40.;
 pub(in crate::roster) const BRACE: u8 = 42;
 pub(in crate::roster) const WALK_SPEED: f32 = 0.4;
-pub(in crate::roster) const RANGE: f32 = 1350.;
+pub(in crate::roster) const RANGE: f32 = 550.;
 const TURN: f32 = PI * 0.48 * STEP;
-const FORCE: f32 = 265.;
+// Opponents can walk into the wind and stay close enough to interrupt.
+const FORCE: f32 = 40.;
+const FINISH_CM: f32 = 600.;
+// Leave room for all three seconds of push when following a target.
+pub(in crate::roster) const TEMPEST_FOLLOW_RANGE: f32 = RANGE - FORCE * CHANNEL as f32 * STEP;
 
 fn width(distance: f32) -> f32 {
-    90. + 210. * distance / RANGE
+    // Keep the existing cone angle as the stream ends earlier.
+    90. + 70. * distance / tempo::RANGED_REACH
 }
 
 #[derive(Clone, Default)]
@@ -134,7 +139,7 @@ impl Storm {
                     i,
                     FINISH_DAMAGE,
                     PEARL,
-                    Strike::blow(axis, 3, 0., 1600.).sounding(HitSound::Heavy),
+                    Strike::blow(axis, 3, 0., FINISH_CM).sounding(HitSound::Heavy),
                 );
                 a.fx.burst(at, 14, ROSE, 230.);
                 a.fx.flash(at, 26., PEARL);
@@ -151,7 +156,7 @@ impl Storm {
                 15.
             };
             let shove = if last && !a.dueling {
-                175.
+                tempo::court(FINISH_CM)
             } else {
                 FORCE * STEP
             };

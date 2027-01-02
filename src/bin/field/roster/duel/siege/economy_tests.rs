@@ -569,6 +569,23 @@ fn globe_is_reserved_then_open_heals_over_time_and_only_shares_with_nearby_allie
 }
 
 #[test]
+fn liora_first_ricochet_hits_the_second_camp_guard_for_seven() {
+    let (mut d, mut boards) = match_with([WindDancer, Colossus]);
+    let camp = 3;
+    let start = add(camp_center(camp), [0., 170.]);
+    d.stage([start, base(1)]);
+    let first = 2 * camp;
+    let target = d.siege.as_ref().unwrap().wild[first].p;
+    d.step(&mut boards, art(), [attack(start, target, 0), Command::default()]);
+    for _ in 1..30 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let guards = &d.siege.as_ref().unwrap().wild[first..first + 2];
+    assert_eq!(guards[0].max() - guards[0].hp, 11.);
+    assert_eq!(guards[1].max() - guards[1].hp, 7.);
+}
+
+#[test]
 fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
     for (camp, h) in [3, 7]
         .into_iter()
