@@ -35,7 +35,9 @@ pub(crate) use boran_kit::audition::StormSink;
 pub(crate) use camera::MotionLevel;
 
 fn play_zoom(size: V) -> f32 {
-    0.85 * (size[0] / 800.).min(size[1] / 450.).max(0.01)
+    // Expand the visible world span by 15% on both axes at the same HUD scale.
+    const BASE_ZOOM: f32 = 0.85 / 1.15;
+    BASE_ZOOM * (size[0] / 800.).min(size[1] / 450.).max(0.01)
 }
 #[cfg(test)]
 mod tests;

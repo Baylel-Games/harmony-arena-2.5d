@@ -140,7 +140,7 @@ fn edge_pan_stays_put_until_follow_and_keeps_ground_aim() {
     g.solo.position[0] += 115.;
     step(&mut g, &mut scene, angle);
     assert_eq!(g.focus(), old);
-    assert_eq!(g.solo.court_zoom, 0.85);
+    assert_eq!(g.solo.court_zoom, 0.85 / 1.15);
     ui.clear([800., 450.]);
     ui.view.center = app::whole(g.focus());
     ui.view.angle = angle;
@@ -282,7 +282,8 @@ fn rotated_drag_and_respawn_work_in_arena_and_twin_gates_without_changing_simula
             g.draw_match(&mut m, &mut scene, art(), angle);
         }
         let squash = g.camera.tilt.to_radians().sin();
-        let delta = screen_to_world([60. / 0.85, -20. / (0.85 * squash)], angle);
+        let zoom = g.camera.zoom;
+        let delta = screen_to_world([60. / zoom, -20. / (zoom * squash)], angle);
         assert!(dist(g.camera.center, add(initial, delta)) < 0.1);
         assert_eq!(m.view.signature(), before);
         let panned = g.camera.center;
@@ -292,11 +293,11 @@ fn rotated_drag_and_respawn_work_in_arena_and_twin_gates_without_changing_simula
         m.view.players[m.local].roster.a.hp = 100.;
         g.draw_match(&mut m, &mut scene, art(), angle);
         assert_eq!(g.camera.center, initial);
-        assert_eq!(g.camera.zoom, 0.85);
+        assert_eq!(g.camera.zoom, 0.85 / 1.15);
         g.size = [1600., 900.];
         m.view.players[m.local].roster.a.z = 240.;
         g.draw_match(&mut m, &mut scene, art(), angle);
         assert_eq!(g.camera.center, initial);
-        assert_eq!(g.camera.zoom, 1.7);
+        assert_eq!(g.camera.zoom, 1.7 / 1.15);
     }
 }
