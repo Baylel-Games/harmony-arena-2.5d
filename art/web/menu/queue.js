@@ -3,7 +3,7 @@
 import { baylelID } from "./baylel-id.js?v=id1";
 const $ = id => document.getElementById("q-" + id);
 const local = ["127.0.0.1", "localhost"].includes(location.hostname);
-const id = baylelID({game:"afor",protocol:"47",
+const id = baylelID({game:"afor",protocol:"48",
   origin:local ? "http://" + location.hostname + ":8787" : "https://match.baylel.games"});
 const {request} = id;
 const labels = {arena: "Arena 1v1", gates2: "Twin Gates 2v2", gates3: "Twin Gates 3v3"};
@@ -255,6 +255,7 @@ export function matchmaking(start, startSolo, portraitURL) {
     dialog.close();
     $("overlay").hidden = false;
     $("panel").hidden = false;
+    $("main").hidden = true;
     $("title").textContent = labels[s.mode];
     $("message").textContent = "Connecting players…";
     $("return").hidden = false;
@@ -329,6 +330,7 @@ export function matchmaking(start, startSolo, portraitURL) {
       if (!started && ["playing","reporting","done"].includes(s.state)) {
         // A refresh loses the in-memory peer connection.
         $("message").textContent = s.state === "done" ? "Match complete · Level " + s.level : "The previous session is no longer connected.";
+        $("main").hidden = false;
         $("return").textContent = "Back to matchmaking";
         return;
       }
@@ -338,6 +340,7 @@ export function matchmaking(start, startSolo, portraitURL) {
       } else if (s.state === "done") {
         $("message").textContent = s.credit ? "Match complete · Level " + s.level : "Results disagreed · No level awarded";
         $("return").disabled = false;
+        $("main").hidden = false;
       }
     }
     schedule();
@@ -472,6 +475,17 @@ export function matchmaking(start, startSolo, portraitURL) {
   };
   $("close").onclick = close;
   dialog.oncancel = e => { e.preventDefault(); close(); };
+  // Keep the result submission alive until the server has settled the match.
+  $("main").onclick = () => {
+    back = false;
+    stop();
+  };
+  window.addEventListener("keydown", e => {
+    if (e.code !== "F9" || e.repeat || $("overlay").hidden || $("panel").hidden || $("main").hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    $("main").click();
+  }, true);
   $("return").onclick = () => {
     back = !!state?.match;
     stop();
@@ -507,6 +521,7 @@ export function matchmaking(start, startSolo, portraitURL) {
       $("message").textContent = "Confirming result…";
       $("panel").hidden = false;
       $("return").hidden = false;
+      $("main").hidden = true;
       $("return").disabled = true;
       $("return").textContent = "Back to matchmaking";
       send("finish",{winner:outcome});

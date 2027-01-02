@@ -448,8 +448,10 @@ impl Settings {
         let bw = if l.small { 92. } else { 114. };
         let exit = if context.hosting {
             "F9  CLOSE"
-        } else if context.room {
+        } else if context.online {
             "F9  LEAVE"
+        } else if !context.picker {
+            "F9 MAIN MENU"
         } else if self.confirm_quit {
             "QUIT NOW?"
         } else {
@@ -464,7 +466,7 @@ impl Settings {
             ROSE,
             exit,
         ) {
-            if context.room {
+            if !context.picker {
                 self.close();
                 action = Action::Leave;
             } else if self.confirm_quit {

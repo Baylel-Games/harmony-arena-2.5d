@@ -323,7 +323,11 @@ impl Grove {
             let angle = facing(sub(xy(s.to), xy(s.from)));
             if let Some(i) = hit {
                 let strike = Strike::touch(sub(xy(p), xy(prev))).from(xy(prev));
-                a.strike(i, [10., 10., 16., 12.][k], tint, strike);
+                let damage = [10., 10., 16., 12.][k];
+                if a.deflections.intercept_sand(i, damage, xy(p)) {
+                    return false;
+                }
+                a.strike(i, damage, tint, strike);
                 if k == 2 && a.hero_target(i) {
                     // A defended hit must not replace the existing seed.
                     // Practice has no defender pass, so plant immediately.

@@ -14,6 +14,9 @@ pub(super) const BOTS_2V2: u8 = 7;
 
 #[derive(Default)]
 pub(super) struct Cursor {
+    // Before hero and lane hover assistance. Ground casts use the displayed cursor.
+    pub ground: Option<V>,
+    pub over_self: bool,
     pub heading: Option<V>,
     pub point: Option<V>,
     pub lock: bool,
@@ -592,8 +595,10 @@ impl Game {
         #[cfg(target_arch = "wasm32")]
         if self.room.as_ref().is_some_and(|r| r.quick_humans.is_some()) {
             web_menu::quick("left", "");
-            self.settings.close();
         }
+        self.settings.close();
+        self.settings.pending_hero = None;
+        self.action = 0;
         // Keep the latest choice when reselecting a bot after a hero swap.
         if self.room.as_ref().is_some_and(|r| r.offline) {
             if let Some((hero, _)) = self.local_match() {
@@ -956,9 +961,19 @@ impl Game {
             } else {
                 (self.aim.heading, self.aim.point)
             };
-            let mut next = Command::from_keys(
-                k, angle, heading, point, self.aim.lock && !hurl && !spring && !rampage,
-            );
+            let grasp = roster.hero() == Ghoul && k.hero.giant;
+            let point = if grasp { self.aim.ground.or(point) } else { point };
+            // A live Frostbone's self order is an untargeted RMB press.
+            // A delayed packet should still follow the owner after they move.
+            let follow = roster.hero() == Ghoul && roster.master.pet.is_some()
+                && k.skills[2] && self.aim.over_self && !grasp;
+            let mut next = if follow {
+                Command::from_keys(k, angle, None, None, false)
+            } else {
+                Command::from_keys(
+                    k, angle, heading, point, self.aim.lock && !hurl && !spring && !rampage && !grasp,
+                )
+            };
             if self.aim.point.is_some() && recast {
                 next.heading = FREE_POINT;
             }
@@ -992,7 +1007,7 @@ impl Game {
                 && self.input.buttons & (VOTE | TAP_MASK) == 1 << R
                 && next.buttons & (VOTE | TAP_MASK) == 0;
             let keep_ghoul = roster.hero() == Ghoul
-                && self.input.buttons & ((1 << Q) | (1 << E) | (1 << C)) != 0
+                && self.input.buttons & ((1 << B) | (1 << Q) | (1 << E) | (1 << C)) != 0
                 && next.buttons & (VOTE | TAP_MASK) == 0;
             let keep_spring = spring
                 && self.input.buttons & (VOTE | 1 << JUMP) == 1 << JUMP
@@ -1238,7 +1253,7 @@ impl Play for Game {
             {
                 keys.hero.choose = k.hero.choose;
                 self.settings.close();
-            } else if (k.hero.online == 3 && ctx.room) || (k.hero.online == 2 && ctx.hosting) {
+            } else if (k.hero.online == 3 && !ctx.picker) || (k.hero.online == 2 && ctx.hosting) {
                 keys.hero.online = k.hero.online;
                 self.settings.close();
             } else if !ctx.online {
@@ -1308,7 +1323,18 @@ impl Play for Game {
             }
             return;
         }
-        if action != 0 && (action != 3 || self.room.is_some()) {
+        if action == 3 && self.room.is_none() {
+            if self.has_menu() && !self.solo.roster.picking {
+                // Practice has no room. End even an uninterruptible attack
+                // before the picker starts accepting hero selections again.
+                let hero = self.solo.roster.hero();
+                self.solo.select(scene, assets, hero, true);
+                self.solo.roster.cursor = hero;
+                self.leave(scene);
+            }
+            return;
+        }
+        if action != 0 {
             self.select_room(scene, action);
             return;
         }
@@ -2154,6 +2180,8 @@ mod wire_tests {
                 k = c.learn_slot().map_or_else(|| c.keys(), learn_input);
                 k.mv = screen_to_world(k.mv, -angle);
                 game.aim = Cursor {
+                    ground: None,
+                    over_self: false,
                     heading: c.aim_from(d.players[side].position),
                     point: (c.buttons & AIM != 0)
                         .then(|| add(HOME, c.point.map(|v| v as f32 / POINT_SCALE))),
@@ -3102,6 +3130,93 @@ mod menu_tests {
         assert_eq!(g.solo.roster.hero(), Saya);
     }
 
+    fn open_pause_and_click_menu(g: &mut Game, size: V, pointer: V) {
+        let mut ui = Ui::default();
+        ui.clear(size);
+        let back = UiInput { back: true, ..Default::default() };
+        assert!(g.ui(&mut ui, &back) == app::Ask::Nothing);
+        assert!(g.settings.open);
+        ui.clear(size);
+        let click = UiInput { click: true, pointer: Some(pointer), ..Default::default() };
+        assert!(g.ui(&mut ui, &click) == app::Ask::Nothing);
+        assert!(!g.settings.open);
+        assert_eq!(g.action, 3);
+    }
+
+    #[test]
+    fn practice_menu_returns_to_picker_and_can_start_again() {
+        let (mut g, mut scene) = start_game();
+        let dt = 1. / 60.;
+        let mut keys = Keys::default();
+        for hero in HEROES {
+            keys.hero.number = hero as u8 + 1;
+            g.update(&mut scene, art(), &keys, 0., dt);
+            assert_eq!(g.options().hero, Some(hero));
+            assert!(g.room.is_none());
+            open_pause_and_click_menu(&mut g, [320., 180.], [62., 162.]);
+            let mut held = Keys::default();
+            held.hero.attack_held = true;
+            held.primary = true;
+            g.update(&mut scene, art(), &held, 0., dt);
+            assert!(g.options().picker && g.solo.roster.wait_click);
+            assert_eq!(g.solo.roster.cursor, hero);
+            g.update(&mut scene, art(), &Keys::default(), 0., dt);
+            assert!(g.options().picker && g.solo.roster.queued.is_none());
+        }
+    }
+
+    #[test]
+    fn f9_leaves_live_or_paused_practice_even_during_flurry() {
+        for paused in [true, false] {
+            let (mut g, mut scene) = start_game();
+            let mut keys = Keys::default();
+            keys.hero.number = Kumbaba as u8 + 1;
+            g.update(&mut scene, art(), &keys, 0., STEP);
+            keys = Keys::default();
+            keys.secondary = true;
+            g.solo.combat.target = Some(1);
+            g.update(&mut scene, art(), &keys, 0., STEP);
+            assert!(g.solo.ward.flurry_active());
+            g.settings.open = paused;
+            keys = Keys::default();
+            keys.hero.online = 3;
+            g.update(&mut scene, art(), &keys, 0., STEP);
+            assert!(g.options().picker && !g.settings.open);
+            assert!(!g.solo.ward.flurry_active());
+            keys = Keys::default();
+            keys.hero.number = Ghoul as u8 + 1;
+            g.update(&mut scene, art(), &keys, 0., STEP);
+            assert_eq!(g.options().hero, Some(Ghoul));
+        }
+    }
+
+    #[test]
+    fn pause_menu_leaves_bot_matches_join_screen_and_results() {
+        let (mut g, mut scene) = start_game();
+        for (twin, mode) in [(false, 0), (true, 0), (true, BOTS_2V2), (true, BOTS_3V3), (false, 2)] {
+            g.twin = twin;
+            g.arena_opponent = Some(Scorch);
+            let mut keys = Keys::default();
+            if mode == 0 {
+                keys.hero.number = 1;
+            } else {
+                g.action = mode;
+            }
+            g.update(&mut scene, art(), &keys, 0., STEP);
+            assert!(g.room.is_some());
+            match mode {
+                BOTS_2V2 => g.four.as_mut().unwrap().view.phase = Phase::Won(0),
+                BOTS_3V3 => g.six.as_mut().unwrap().view.phase = Phase::Live(LIMIT),
+                2 => assert!(g.options().online && !g.in_match()),
+                _ => assert!(g.battle.is_some()),
+            }
+            let y = if g.options().hero.is_some() { 365. } else { 318. };
+            open_pause_and_click_menu(&mut g, [800., 450.], [261., y]);
+            g.update(&mut scene, art(), &Keys::default(), 0., STEP);
+            assert!(g.options().picker && !g.in_match() && g.saved.is_none());
+        }
+    }
+
     #[test]
     fn audio_menu_pauses_bot_play_and_a_held_portrait_click_never_shoots() {
         let (mut game, mut scene) = start_game();
@@ -3908,26 +4023,90 @@ mod menu_tests {
     }
 
     #[test]
+    fn ghoul_self_margin_accepts_near_misses_but_yields_to_enemy_clicks() {
+        let mut m = Match::new(art(), [Ghoul, Scorch], 0).unwrap();
+        let me = &mut m.view.players[0].combat;
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        ui.view.center = HOME;
+        (ui.view.squash, ui.view.rise) = app::tilted(33.);
+        for zoom in [0.8, 1., 1.3] {
+            ui.zoom = zoom;
+            let chest = ui.over(HOME, 42. / susuki::scene::SLICE_THICK);
+            let mut hover = |offset: V, target: V| {
+                let input = UiInput {
+                    pointer: Some(add(chest, mul(offset, zoom))),
+                    moved: true,
+                    ..Default::default()
+                };
+                me.pointer_at(&mut ui, &input, HOME, [target], false);
+                (me.over_self, me.direct_self)
+            };
+            for delta in [[38., 0.], [-38., 0.], [0., -46.], [0., 54.]] {
+                assert_eq!(hover(delta, ABSENT), (true, false));
+            }
+            assert_eq!(hover([38., 0.], add(HOME, [38., 0.])), (false, false));
+            assert_eq!(hover([46., 0.], ABSENT), (false, false));
+        }
+    }
+
+    #[test]
+    fn ghoul_self_order_survives_overlap_and_a_later_cursor_move() {
+        let (mut g, _) = start_game();
+        let mut m = Match::new(art(), [Ghoul, Scorch], 0).unwrap();
+        let target = add(HOME, [16., 0.]);
+        m.view.phase = Phase::Live(LIMIT);
+        m.view.stage([HOME, target]);
+        let order = kit_tests::at(B, target);
+        kit_tests::play(&mut m.view, &mut m.boards, 0, order, 48);
+        let mut ui = Ui::default();
+        ui.clear([800., 450.]);
+        ui.view.center = HOME;
+        ui.view.angle = 0.52;
+        (ui.view.squash, ui.view.rise) = app::tilted(33.);
+        ui.zoom = 1.3;
+        let chest = ui.over(HOME, 42. / susuki::scene::SLICE_THICK);
+        let me = &mut m.view.players[0];
+        me.combat.pointer_at(&mut ui, &UiInput { pointer: Some(chest), moved: true, ..Default::default() }, HOME, [target], false);
+        assert_eq!(me.combat.target, Some(0));
+        assert!(me.combat.over_self);
+        g.aim.over_self = me.combat.over_self;
+        g.aim.lock = true;
+        g.aim.point = Some(target);
+        g.gather(&m, &order.keys(), 0.);
+        g.aim.over_self = false;
+        g.gather(&m, &Keys::default(), 0.);
+        let cmd = Command::decode(g.input.encode(7, 0, 0), 7).unwrap().0;
+        assert_eq!(cmd.buttons & (LOCK | AIM), 0);
+        kit_tests::play(&mut m.view, &mut m.boards, 0, cmd, 1);
+        assert!(m.view.players[0].roster.master.hunt_ready());
+        assert_eq!(m.view.players[0].roster.a.last, "FOLLOW");
+    }
+
+    #[test]
     fn ghoul_keeps_the_pressed_target_and_direction_until_the_wire_tick() {
         let (mut g, _) = start_game();
         let mut m = Match::new(art(), [Ghoul, Scorch], 0).unwrap();
         let target = add(HOME, [193., 37.]);
         m.view.phase = Phase::Live(LIMIT);
         m.view.stage([HOME, target]);
-        for slot in [Q, E, C] {
+        for slot in [B, Q, E, C] {
             let k = kit_tests::at(slot, target).keys();
             g.input = Command::default();
             g.aim.heading = Some(towards(HOME, target));
             g.aim.point = Some(target);
             g.aim.lock = slot != E;
+            let floor = add(target, [14., -47.]);
+            g.aim.ground = Some(floor);
             g.gather(&m, &k, 0.);
+            g.aim.ground = None;
             g.aim.point = Some(add(HOME, [-200., 30.]));
             g.aim.lock = !g.aim.lock;
             g.gather(&m, &Keys::default(), 0.);
             let cmd = Command::decode(g.input.encode(7, 0, 0), 7).unwrap().0;
             assert_ne!(cmd.buttons & (1 << slot), 0);
-            assert_eq!(cmd.buttons & LOCK != 0, slot != E);
-            assert_eq!(add(HOME, cmd.point.map(|d| d as f32 / POINT_SCALE)), target);
+            assert_eq!(cmd.buttons & LOCK != 0, !matches!(slot, E | C));
+            assert_eq!(add(HOME, cmd.point.map(|d| d as f32 / POINT_SCALE)), if slot == C { floor } else { target });
         }
     }
 
@@ -4054,7 +4233,7 @@ mod menu_tests {
             };
             let mut recast = |m: &sync::Simulation<N>, keys: Keys| {
                 let at = add(origin, [0., 160.]);
-                game.aim = Cursor { point: Some(at), heading: Some([-1., 0.]), lock: true };
+                game.aim = Cursor { ground: None, over_self: false, point: Some(at), heading: Some([-1., 0.]), lock: true };
                 game.gather(m, &keys, 0.);
                 // A faster render loop can move the cursor before the next network frame.
                 game.aim.point = Some(add(origin, [300., 0.]));

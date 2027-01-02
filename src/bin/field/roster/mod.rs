@@ -110,7 +110,7 @@ impl Hero {
     pub(super) fn move_speed(self, base: f32) -> f32 {
         match self {
             Colossus => base * 0.9,
-            Kumbaba | Saya | Varek => base * 1.05,
+            Kumbaba | Saya | Varek | Ghoul => base * 1.05,
             _ => base,
         }
     }
@@ -120,13 +120,12 @@ impl Hero {
     }
     fn hp(self) -> f32 {
         match self {
-            Kumbaba => 250.,
+            Kumbaba | Ghoul => 250.,
             Colossus | Boran => 300.,
             Scorch | Bekonto => 220.,
             Elder => 225.,
             Saya => 210.,
             Varek => 240.,
-            Ghoul => 235.,
             _ => 200.,
         }
     }
@@ -642,7 +641,7 @@ impl Arena {
             self.casts.clear();
             if self.cd[slot] <= tempo::BUFFER_TIME {
                 // Preserve the original ground point or facing across recovery.
-                let vector = if matches!((self.hero, slot), (Varek, E) | (Boran, C)) {
+                let vector = if matches!((self.hero, slot), (Varek, E) | (Boran, C) | (Ghoul, C)) {
                     self.goal
                 } else if matches!((self.hero, slot), (Varek, R) | (Ghoul, E)) {
                     self.aim
@@ -679,7 +678,7 @@ impl Arena {
             self.buttons.tap[slot] = true;
             if slot == SHIFT {
                 self.dash_direction = vector;
-            } else if matches!((self.hero, slot), (Varek, E) | (Boran, C)) {
+            } else if matches!((self.hero, slot), (Varek, E) | (Boran, C) | (Ghoul, C)) {
                 self.goal = vector;
             } else if matches!((self.hero, slot), (Varek, R) | (Ghoul, E)) && self.want(slot) {
                 self.aim = vector;
@@ -918,7 +917,7 @@ impl Arena {
         let pose = self.current();
         let stride = self.aimed_stride(pose);
         if let Some(s) = &stride {
-            if let Some(pair) = s.split.as_ref().filter(|_| matches!(slot, 2 | 3)) {
+            if let Some(pair) = s.split.as_ref().filter(|_| self.hero == Varek && matches!(slot, 2 | 3)) {
                 let origin = pt(s.legs.pos, s.legs.alt);
                 return self.fx.socket(
                     pair.gait,
@@ -1261,11 +1260,10 @@ impl Arena {
             if t.p == duel::ABSENT {
                 continue;
             }
-            if t.burn.pulsed() {
+            if t.burn.pulsed() && self.hero != Ghoul {
                 self.strike(
                     i,
-                    // Grave Swarm shares the pulse clock, but its decay is independent of Scorch.
-                    if self.hero == Ghoul { master::DECAY_DAMAGE } else { crate::fire::BURN_DAMAGE },
+                    crate::fire::BURN_DAMAGE,
                     self.hero.color(),
                     Strike::touch(O).sounding(HitSound::BurnTick),
                 );
@@ -1474,20 +1472,10 @@ impl Roster {
             combat.target = None;
         }
         a.prepare(k, angle, combat);
+        if a.hero == Ghoul {
+            self.master.prepare(a, combat);
+        }
         if !a.tumbling() {
-            if a.hero == Ghoul {
-                if a.buttons.tap[C] {
-                    self.master.aim_hunt(a);
-                }
-                if a.buttons.tap[Q] {
-                    self.master.aim_leap(a, combat.skills.ground);
-                }
-                if a.buttons.tap[E] && a.target.is_none() {
-                    if let Some(p) = combat.skills.ground.filter(|&p| dist(p, a.p) > 0.1) {
-                        a.aim = towards(a.p, p);
-                    }
-                }
-            }
             a.recovery_input();
         }
         match a.hero {

@@ -1,6 +1,6 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
-import { matchmaking } from "./queue.js?v=lobby1-p47";
+import { matchmaking } from "./queue.js?v=lobby2-p48";
 import { scoreboard } from "./scores.js?v=score44";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");

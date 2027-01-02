@@ -46,7 +46,7 @@ async function clients(mf) {
       const url = new URL("/v1/afor",await mf.ready);
       const response = await mf.dispatchFetch(url, {
         method:"POST", headers:{ Origin:"http://127.0.0.1:8080", Authorization:"Bearer " + id },
-        body:JSON.stringify({protocol:"47",op,...args}),
+        body:JSON.stringify({protocol:"48",op,...args}),
       });
       if (![200,409].includes(response.status)) throw Error(await response.text());
       return response.json();
@@ -149,7 +149,7 @@ test("real worker fills the fourth and sixth seats without splitting friends", a
   } finally { await mf.dispose(); }
 });
 
-for (const protocol of ["44", "45", "46"]) {
+for (const protocol of ["44", "45", "46", "47"]) {
   test(`protocol ${protocol} upgrade drains old rounds without mixing queues or losing completion credit`, async t => {
     await upgrade(t, protocol);
   });

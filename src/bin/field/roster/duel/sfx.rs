@@ -20,7 +20,7 @@ fn action(hero: Hero, slot: usize) -> Fx {
         Ghoul => [
             RakeLeft,
             FrostboneCall,
-            FrostboneHunt,
+            BlackGrasp,
             GhoulPounce,
             GraveSwarm,
             DeathWail,
@@ -263,7 +263,7 @@ fn casts(
         let r = &player.roster;
         match (hero, i) {
             (Ghoul, L) if n.is_multiple_of(2) => fx = RakeRight,
-            (Ghoul, B) if r.master.pet.is_some() => fx = FrostboneRecall,
+            (Ghoul, B) if r.master.pet.is_some() => fx = FrostboneHunt,
             (WindDancer, L) => {
                 rate = [1.11, 1.21, 1.32, 0.94][r.wind.beat];
                 gain = 0.32;

@@ -229,7 +229,96 @@ fn summoned_guardian_deals_owners_damage_and_takes_opponents_damage() {
     d.players[1].roster.a.hit(slot, 20., SUN);
     d.step(&mut boards, art(), [Command::default(); 2]);
     let (_, fraction, _) = d.players[0].roster.summon(elder::SAPLING).unwrap();
-    near(fraction * 200., 200. - 28.5);
+    near(fraction * 310., 310. - 28.5);
+    let owner = &d.players[0].roster;
+    assert_eq!(owner.master.info(&owner.a), "FROSTBONE  282");
+    d.siege.as_mut().unwrap().progress[0].gain(0, 330);
+    play(&mut d, &mut boards, 0, cast(B, target), 48);
+    let owner = &d.players[0].roster;
+    near(owner.summon(elder::SAPLING).unwrap().1, fraction);
+    assert_eq!(owner.master.info(&owner.a), "FROSTBONE  305");
+}
+
+#[test]
+fn elder_summon_attacks_receive_the_same_level_bonus_once() {
+    for slot in [Q, C, R] {
+        let (mut base, mut boards) = game([Elder, Scorch], true, [[-230., 0.], O]);
+        let mut leveled = base.clone();
+        leveled.siege.as_mut().unwrap().progress[0] = Progress::complete();
+        let target = base.players[1].position;
+        for run in [&mut base, &mut leveled] {
+            play(run, &mut boards, 0, cast(slot, target), 144);
+        }
+        let damage = Scorch.hp() - base.players[1].roster.a.hp;
+        assert!(damage > 0., "no damage from slot {slot}");
+        near(Scorch.hp() - leveled.players[1].roster.a.hp, damage * 1.30);
+    }
+}
+
+#[test]
+fn elder_summons_scale_together_and_keep_missing_health_on_level_up() {
+    let (mut d, mut boards) = level_seven_game([Scorch, Elder], [[-325., -115.], [245., -145.]]);
+    let goal = add(d.players[1].position, [-159., 0.]);
+    for (slot, frames) in [(C, 27), (C, 27), (Q, 32), (R, 81)] {
+        play(&mut d, &mut boards, 1, cast(slot, goal), frames);
+    }
+    let base_hp = [46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65.];
+    for (i, hp) in base_hp.into_iter().enumerate() {
+        let owner = &mut d.players[1].roster;
+        near(owner.summon(i).unwrap().1, 1.);
+        owner.hurt_summon(i, hp * 1.30 * 0.5);
+        near(owner.summon(i).unwrap().1, 0.5);
+    }
+    d.siege.as_mut().unwrap().progress[1].gain(0, 8 * 330);
+    d.step(&mut boards, art(), [Command::default(); 2]);
+    for (i, hp) in base_hp.into_iter().enumerate() {
+        let owner = &mut d.players[1].roster;
+        near(owner.summon(i).unwrap().1, 0.5);
+        owner.hurt_summon(i, hp * 2.30 * 0.25);
+        near(owner.summon(i).unwrap().1, 0.25);
+        owner.hurt_summon(i, hp * 2.30 * 0.25);
+        assert!(owner.summon(i).is_none(), "slot {i} survived lethal damage");
+    }
+}
+
+#[test]
+fn early_levels_scale_an_existing_frostbone_and_its_next_bolt() {
+    let (mut d, mut boards) = game([Ghoul, Scorch], true, [[-175., 0.], O]);
+    let target = d.players[1].position;
+    play(&mut d, &mut boards, 0, cast(B, target), 45);
+    d.players[0].roster.hurt_summon(elder::SAPLING, 100.);
+    d.siege.as_mut().unwrap().progress[0].gain(0, 90);
+    play(&mut d, &mut boards, 0, Command::default(), 100);
+    let owner = &d.players[0].roster;
+    assert_eq!(owner.master.info(&owner.a), "FROSTBONE  105");
+    near(Scorch.hp() - d.players[1].roster.a.hp, 12. * 1.05);
+}
+
+#[test]
+fn sandstorm_guard_stops_tower_and_ranged_shots_but_not_minion_swords() {
+    let (mut d, mut boards) = level_seven_game([Scorch, Kumbaba], [[-194., 0.], O]);
+    let mut guard = cast(B, d.players[0].position);
+    guard.buttons |= 1 << 9;
+    play(&mut d, &mut boards, 1, guard, 10);
+    let p = d.players[1].position;
+    let before = d.players[1].roster.a.hp;
+    let m = d.siege.as_mut().unwrap();
+    for kind in [EventKind::Tower, EventKind::Arrow, EventKind::Boulder, EventKind::Sword] {
+        m.shots.push(Missile {
+            source: Actor::Minion(0),
+            kind,
+            team: 0,
+            target: Target::Hero(1),
+            start: pt(add(p, [-50., 0.]), 30.),
+            to: p,
+            age: 0,
+            travel: 1,
+            force: 10.,
+        });
+        m.advance(&mut d.players);
+        let lost = before - d.players[1].roster.a.hp;
+        near(lost, if kind == EventKind::Sword { 10. } else { 0. });
+    }
 }
 
 #[test]
@@ -242,11 +331,14 @@ fn reflected_hits_use_only_the_reflectors_bonus() {
     guard.buttons |= 1 << 9;
     play(&mut d, &mut boards, 1, guard, 10);
     assert!(d.players[1].ward.guarding());
-    d.players[0].roster.a.hit(0, 20., SUN);
-    play(&mut d, &mut boards, 1, guard.hold(), 1);
+    let shot = cast(L, d.players[1].position);
+    for tick in 0..55 {
+        let input = if tick == 0 { shot } else { shot.hold() };
+        d.step(&mut boards, art(), [input, guard.hold()]);
+    }
     near(
         Scorch.hp() * 1.55 - d.players[0].roster.a.hp,
-        20. * 0.65 * 1.425,
+        16. * 0.65 * 1.425,
     );
     near(d.players[1].roster.a.hp, Kumbaba.hp() * 1.425);
 }

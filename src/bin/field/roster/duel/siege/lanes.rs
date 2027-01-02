@@ -658,8 +658,9 @@ impl<const N: usize> Battlefield<N> {
                 let a = &mut f.roster.a;
                 let tower = b.kind == EventKind::Tower;
                 let covered = a.ice_wall.intercept(xy(b.start), a.p);
-                let guarded =
-                    f.ward.guarding() && dot(towards(a.p, xy(b.start)), polar(a.yaw)) > 0.05;
+                let guarded = matches!(b.kind, EventKind::Arrow | EventKind::Boulder | EventKind::Tower)
+                    && f.ward.guarding()
+                    && dot(towards(a.p, xy(b.start)), polar(a.yaw)) > 0.05;
                 if a.immune || f.ward.phasing() || a.knock.is_some() || a.hp <= 0. {
                     return;
                 }

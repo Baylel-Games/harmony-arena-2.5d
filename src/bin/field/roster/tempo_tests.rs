@@ -136,7 +136,7 @@ fn each_hero_runs_at_their_base_speed_and_brakes_promptly() {
         let expected = match hero {
             Boran => brawler::RUN_SPEED,
             Colossus => 216.,
-            Kumbaba | Saya | Varek => 252.,
+            Kumbaba | Saya | Varek | Ghoul => 252.,
             _ => 240.,
         };
         assert!((dist(f.position, start) - expected).abs() < 0.1, "{hero:?}");

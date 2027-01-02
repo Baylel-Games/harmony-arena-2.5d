@@ -222,7 +222,7 @@ fn all_six_fly_land_rise_and_resume_control_without_resetting_hp() {
 }
 
 #[test]
-fn full_shield_parry_and_the_armor_window_prevent_knockdown() {
+fn shield_and_armor_prevent_knockdown_but_sandstorm_guard_allows_a_direct_blow() {
     let (mut d, mut b) = fight([Scorch, Abaraku], 230.);
     d.step(&mut b, art(), [IDLE, attack(Q)]);
     let heavy = Strike::blow(RIGHT, 3, 165., 1840.);
@@ -247,9 +247,9 @@ fn full_shield_parry_and_the_armor_window_prevent_knockdown() {
             },
         ],
     );
-    assert!(!d.players[1].roster.tumbling());
-    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
-    assert!(d.players[0].roster.a.hp < Scorch.hp());
+    assert!(d.players[1].roster.tumbling());
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 50.);
+    assert_eq!(d.players[0].roster.a.hp, Scorch.hp());
 
     let (mut d, mut b) = fight([Scorch, Colossus], 390.);
     d.step(&mut b, art(), [IDLE, attack(B)]);
@@ -531,9 +531,14 @@ fn boulder_roll_takes_full_damage_without_losing_speed_or_being_launched() {
         if matches!(frame, 0 | 15 | 27) {
             d.players[0].roster.a.dealt.add(30., heavy);
         }
+        let before = d.players[1].position;
         d.step(&mut b, art(), input);
         clean.step(&mut b, art(), input);
         assert!(d.players[1].roster.ice.rolling());
+        if (20..30).contains(&frame) {
+            let speed = dist(before, d.players[1].position) * 60.;
+            assert!((speed - 579.6).abs() < 0.1, "speed {speed}");
+        }
         assert!(!d.players[1].roster.tumbling());
         assert_eq!(d.players[1].position, clean.players[1].position);
     }

@@ -400,7 +400,7 @@ fn thornfruit_punishes_a_real_flicker_but_not_running_or_switching_out() {
 }
 
 #[test]
-fn sapling_parry_faces_the_swing_not_the_distant_elder() {
+fn sapling_swings_pass_through_sandstorm_guard_from_both_sides() {
     for face_treant in [true, false] {
         let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
         let owner = d.players[0].position;
@@ -412,18 +412,15 @@ fn sapling_parry_faces_the_swing_not_the_distant_elder() {
         let guard = Command::free_point(&keys, if face_treant { site } else { owner });
         play(&mut d, &mut b, 1, guard, 46);
         assert!(d.players[1].ward.guarding());
-        assert_eq!(
-            d.players[1].roster.a.hp,
-            Kumbaba.hp() - if face_treant { 0. } else { 18. }
-        );
+        assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 18.);
         assert_eq!(d.players[0].roster.a.hp, Elder.hp());
         assert_eq!(d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
-        assert_eq!(d.labels[1].hint == "PARRY", face_treant);
+        assert_ne!(d.labels[1].hint, "PARRY");
     }
 }
 
 #[test]
-fn parry_at_the_edge_of_a_treants_swing_reflects_to_the_treant() {
+fn even_the_outer_edge_of_a_treant_swing_is_melee() {
     let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
     let site = add(HOME, [60., 0.]);
     play(&mut d, &mut b, 0, at(Q, site), 49);
@@ -434,15 +431,15 @@ fn parry_at_the_edge_of_a_treants_swing_reflects_to_the_treant() {
     keys.hero.guard_held = true;
     keys.skills[2] = true;
     play(&mut d, &mut b, 1, Command::free_point(&keys, site), 27);
-    assert_eq!(d.labels[1].hint, "PARRY");
-    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
+    assert_ne!(d.labels[1].hint, "PARRY");
+    // Both Treants land their nine-damage swings.
+    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 18.);
     assert_eq!(d.players[0].roster.a.hp, Elder.hp());
-    let hp = d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1 * 65.;
-    assert!((hp - (65. - 9. * 0.65)).abs() < 0.001);
+    assert_eq!(d.players[0].roster.grove.pet(elder::SAPLING).unwrap().1, 1.);
 }
 
 #[test]
-fn elder_and_sapling_striking_on_the_same_substep_are_parried_independently() {
+fn only_a_front_projectile_is_parried_during_a_simultaneous_treant_swing() {
     for face_treant in [false, true] {
         let (mut d, mut b) = game([Elder, Kumbaba], false, [[-300., 0.], [0., 0.]]);
         let owner = d.players[0].position;
@@ -454,12 +451,14 @@ fn elder_and_sapling_striking_on_the_same_substep_are_parried_independently() {
         let guard = Command::free_point(&keys, if face_treant { site } else { owner });
         play(&mut d, &mut b, 1, guard, 10);
         let a = &mut d.players[0].roster.a;
-        a.hit(0, 10., SUN);
+        if !a.deflections.intercept_sand(0, 10., HOME) {
+            a.hit(0, 10., SUN);
+        }
         a.sapling_hit[0] = Some((0, site, 9.));
         d.substep(&mut b, true);
         assert_eq!(
             d.players[1].roster.a.hp,
-            Kumbaba.hp() - if face_treant { 10. } else { 9. }
+            Kumbaba.hp() - if face_treant { 19. } else { 9. }
         );
         assert_eq!(
             d.players[0].roster.a.hp,
@@ -496,7 +495,7 @@ fn replacing_a_sapling_drops_damage_already_queued_for_the_old_body() {
 }
 
 #[test]
-fn parrying_a_detonating_thornfruit_reflects_exactly_once() {
+fn a_planted_thornfruit_explodes_through_sandstorm_guard() {
     let (mut d, mut b) = game([Elder, StarBoy], false, [[-95., 0.], [95., 0.]]);
     let [me, them] = d.players.each_ref().map(|p| p.position);
     let mut basic = Keys::default();
@@ -514,11 +513,12 @@ fn parrying_a_detonating_thornfruit_reflects_exactly_once() {
     guard.hero.guard_held = true;
     guard.skills[2] = true;
     play(&mut d, &mut b, 1, Command::free_point(&guard, me), 48);
-    assert_eq!(d.players[0].roster.a.hp, Elder.hp() - 15. * 0.65);
+    assert_eq!(d.players[0].roster.a.hp, Elder.hp());
+    assert_eq!(d.players[1].roster.a.hp, before - 15.);
+    assert!(d.control(1).net > 0.);
     play(&mut d, &mut b, 1, Command::default(), 40);
-    assert_eq!(d.players[0].roster.a.hp, 215.25);
-    assert_eq!(d.players[1].roster.a.hp, before);
-    assert_eq!(d.control(1).net, 0.);
+    assert_eq!(d.players[0].roster.a.hp, Elder.hp());
+    assert_eq!(d.players[1].roster.a.hp, before - 15.);
 }
 
 #[test]
@@ -693,7 +693,7 @@ fn three_and_four_way_plants_keep_their_owners_through_a_hero_swap() {
     check([[-265., 160.], [265., 160.], [-265., -160.], [265., -160.]]);
 }
 #[test]
-fn facing_parry_denies_an_opening_vine_without_killing_the_next_cast() {
+fn sandstorm_guard_cannot_deny_an_opening_vine() {
     let (mut d, mut b) = game([Elder, Kumbaba], false, [[-82., 0.], [82., 0.]]);
     let [me, them] = d.players.each_ref().map(|p| p.position);
     let vine = at(E, them);
@@ -701,27 +701,10 @@ fn facing_parry_denies_an_opening_vine_without_killing_the_next_cast() {
     keys.hero.guard_held = true;
     keys.skills[2] = true;
     let guard = Command::free_point(&keys, me);
-    for t in 0..110 {
-        d.step(
-            &mut b,
-            art(),
-            [
-                if t == 0 { vine } else { vine.hold() },
-                if t < 26 {
-                    Command::default()
-                } else if t == 26 {
-                    guard
-                } else {
-                    guard.hold()
-                },
-            ],
-        );
-        assert!(!d.captured(1));
+    for t in 0..39 {
+        let input = if t == 0 { guard } else { guard.hold() };
+        d.step(&mut b, art(), [if t == 0 { vine } else { vine.hold() }, input]);
     }
-    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
-    assert_eq!(d.players[0].roster.grove.dives, 0);
-    play(&mut d, &mut b, 0, Command::default(), 258);
-    play(&mut d, &mut b, 0, vine, 39);
     assert!(d.captured(1));
 }
 
@@ -823,7 +806,7 @@ fn forest_boundary_includes_the_extra_ten_percent_without_extending_beyond_it() 
 }
 
 #[test]
-fn both_sapling_swings_can_be_reflected_independently_on_the_same_tick() {
+fn simultaneous_treant_swings_both_pass_through_projectile_guard() {
     for facing_right in [false, true] {
         let (mut d, mut b) = game([Elder, Kumbaba], false, [[-290., 0.], [0., 0.]]);
         play(&mut d, &mut b, 0, at(Q, add(HOME, [70., 0.])), 20);
@@ -841,7 +824,7 @@ fn both_sapling_swings_can_be_reflected_independently_on_the_same_tick() {
         );
         d.players[0].roster.a.sapling_hit = flanks.map(|p| Some((0, p, 9.)));
         d.substep(&mut b, true);
-        assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 9.);
+        assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 18.);
         assert_eq!(d.players[0].roster.a.hp, Elder.hp());
         for index in 0..elder::SAPLINGS {
             let hp = d.players[0]
@@ -851,12 +834,7 @@ fn both_sapling_swings_can_be_reflected_independently_on_the_same_tick() {
                 .unwrap()
                 .1
                 * 65.;
-            let expected = if index == guarded {
-                65. - 9. * 0.65
-            } else {
-                65.
-            };
-            assert!((hp - expected).abs() < 0.001, "index {index} hp {hp}");
+            assert_eq!(hp, 65., "index {index}");
         }
     }
 }

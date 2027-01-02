@@ -2,7 +2,7 @@
 // queues. Wire versions are allowlisted; changing a game never mixes builds.
 export const games = {
   afor: {
-    protocol: "47", previousProtocols: ["45", "46"], untaggedProtocol: "44",
+    protocol: "48", previousProtocols: ["45", "46", "47"], untaggedProtocol: "44",
     heroes: 12, maxParty: 3, unique: true,
     invite: /^[2-9A-HJ-NP-Z]{4}(?:-[2-9A-HJ-NP-Z]{4}){2}$/,
     modes: {

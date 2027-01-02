@@ -350,13 +350,14 @@ impl Field {
             Colossus => {
                 k.mv = match n {
                     0..=32 => [-1., 0.],
-                    118..=160 => [-1., 0.15],
+                    118..=155 => [-1., 0.15],
                     260..=302 => [-1., 0.],
                     385..=446 => [1., 0.],
                     _ => O,
                 };
                 k.skills[2] = n == 32;
-                k.hero.dash = matches!(n, 118 | 161);
+                // Stop the faster Boulder Roll at the original combo position.
+                k.hero.dash = matches!(n, 118 | 156);
                 if (115..390).contains(&n) {
                     lock = Some(0);
                 }

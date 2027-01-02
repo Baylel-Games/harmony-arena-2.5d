@@ -226,6 +226,8 @@ pub struct Combat {
     feet: footwork::Footwork,
     current: Option<Swing>,
     pub held: bool,
+    pub over_self: bool,
+    pub direct_self: bool,
     pub target: Option<usize>,
     pub aim: Option<V>,
     buffer: f32,
@@ -254,6 +256,8 @@ impl Combat {
             ],
             current: None,
             held: false,
+            over_self: false,
+            direct_self: false,
             target: None,
             aim: None,
             buffer: 0.,
@@ -564,6 +568,8 @@ impl Combat {
     ) {
         let Some(p) = input.pointer else {
             self.held = false;
+            self.over_self = false;
+            self.direct_self = false;
             self.skills.ground = None;
             self.aim = None;
             self.target = None;
@@ -588,6 +594,19 @@ impl Combat {
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(i, _)| i);
         }
+        // Only Frostbone uses the extra margin. A direct click on an
+        // opponent beats the margin, and overlapping bodies use the nearer one.
+        let chest = over(pos);
+        let other = self.target
+            .and_then(|i| targets.get(i))
+            .and_then(|&at| pointer_hit(p, over(at), zoom, false));
+        self.direct_self = pointer_hit(p, chest, zoom, false)
+            .is_some_and(|(_, own)| other.is_none_or(|(_, score)| own <= score));
+        let scale = zoom.max(0.65);
+        self.over_self = self.direct_self
+            || (other.is_none()
+                && (p[0] - chest[0]).abs() < 40. * scale
+                && (p[1] - chest[1] - 4. * zoom).abs() < 52. * scale);
         self.held = input.held;
     }
 

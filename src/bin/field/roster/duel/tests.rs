@@ -691,6 +691,42 @@ fn the_whole_roster_including_mirror_matches_stays_inside_the_arena() {
     assert_eq!(fights, (HEROES.len() * (HEROES.len() + 1) / 2) as u64);
 }
 #[test]
+fn sandstorm_guard_lasts_up_to_three_seconds_and_ends_on_release() {
+    for held_frames in [20, 210] {
+        let (mut d, mut b) = fight([Scorch, Kumbaba], 194.);
+        for frame in 0..=185 {
+            let guard = Command {
+                buttons: LOCK | if frame < held_frames { 1 << 9 } else { 0 }
+                    | if frame == 0 { 1 << B } else { 0 },
+                ..IDLE
+            };
+            d.step(&mut b, art(), [IDLE, guard]);
+            assert_eq!(d.players[1].ward.guarding(), frame < held_frames.min(179), "frame {frame}");
+            assert_eq!(d.players[1].recharge(B).1, 14.);
+        }
+    }
+}
+
+#[test]
+fn sandstorm_guard_only_stops_front_projectiles_and_never_ground_meteors() {
+    for (spell, facing, blocked) in [(L, true, true), (L, false, false), (Q, true, false)] {
+        let (mut d, mut boards) = fight([Scorch, Kumbaba], 194.);
+        let mut keys = Keys::default();
+        keys.skills[2] = true;
+        keys.hero.guard_held = true;
+        let direction = if facing { [-1., 0.] } else { [1., 0.] };
+        let guard = Command::from_keys(&keys, 0., Some(direction), None, false);
+        for n in 0..135 {
+            let shot = if n == 4 { attack(spell) } else { IDLE };
+            let block = if n == 0 { guard } else { guard.hold() };
+            d.step(&mut boards, art(), [shot, block]);
+        }
+        assert_eq!(d.players[1].roster.a.hp == Kumbaba.hp(), blocked);
+        assert_eq!(d.players[0].roster.a.hp < Scorch.hp(), blocked);
+    }
+}
+
+#[test]
 fn parry_and_invulnerability_protect_the_player_in_both_slots() {
     for host in 0..2 {
         let mut heroes = [Kumbaba; 2];

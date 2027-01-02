@@ -3,6 +3,7 @@
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs'
 import {load,setup,names} from './mesh.mjs'
 import {master,settle} from './master.mjs'
+import {ghoulStride} from './stride.mjs'
 import {effects} from './effects.mjs'
 import {tank,prepareTank,imp} from './minions.mjs'
 import {sculpt,swatch,dz} from '../volume.mjs'
@@ -126,5 +127,6 @@ const ghoul=load(names[0])
 setup(ghoul)
 for (const gait of ['walk','run']) bakeClip(0,ghoul,gait+'-ease',36)
 effects(objects)
+ghoulStride(objects,tracks)
 write(root+'tracks.json',JSON.stringify(tracks)+'\n')
 write(root+'objects.json',JSON.stringify({refs,background,objects},null,2)+'\n')

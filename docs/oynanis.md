@@ -26,6 +26,8 @@ Twin Gates’te öldüğünde yetenek çubuğunun üstünde yeniden doğmana ka�
 
 ## Ses ayarları
 
+**F9** ile antrenmandan veya bot maçından ana menüye dön. Aynı işlem için **Esc** tuşuna basıp **F9 MAIN MENU** düğmesine tıklayabilirsin. Antrenman sona erer ve son kahramanın seçili kalır. Tanıtım videosunu **Space** ile geçebilirsin.
+
 **Esc** veya seçim ekranının sağ üstündeki **Audio** düğmesi menüyü açar. **Master** tüm sesleri, **Music** arka plandaki *Crossing* parçasını, **Effects** oynanış efektlerini ayarlar. Fareyle sürükle veya yukarı ve aşağı oklarla satırı seçip sol ve sağ oklarla değiştir. **Test SFX** ya da Enter, seçili kahramanın Q sesini çalar. **Defaults** seviyeleri sırasıyla %100, %36 ve %100’e döndürür.
 
 Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici olarak kapatır veya açar. Menüdeyken bot maçı ve antrenman duraklar. **Çevrim içi maç devam eder.** Esc ile geri dön. F10 tanıtımının müzik ve efektleri tek kayıttadır. Onun sesini Master ile ayarlayabilirsin.
@@ -54,7 +56,7 @@ Seçim ekranında **1–9**, **N**, **B** veya **L** tuşlarını kullan. Silver
 | 7 | Elder | 225 | Q ile iki küçük Treant çağır. Sağ tıkla duvar kur, basılı tutarak dalları fırlat. E ile sarmaşığı yönlendirip ilk rakip kahramanı yakala. |
 | 8 | [Saya](saya.md) | 210 | Q ile yüksel. Havada sol tıkla farklı rakiplerin üzerinden sek. R ile birini duvara vur. |
 | 9 | [Varek](#varek) | 240 | R ile önündeki düşmanları işaretle. İlk çandan sonra C ile rakibini sersemletip Hüküm alanında tut. |
-| N | [Master Ghoul](ghoul.md) | 235 | Sağ tıkla Frostbone’u çağır. C ile işaretlediğin rakibe ilk pençe darben 5 ek hasar verir. |
+| N | [Master Ghoul](ghoul.md) | 250 | Sağ tıkla Frostbone’u çağır. Vurduğun hedefe saldırır. Ayrı hedef için rakibe, takibe dönmek için kendine sağ tıkla. C ile sabitle, Q ile atla. |
 | B | [Silver Storm](../art/boran/README.md) | 300 | Shift ile rakiplerin arasına dal. Q ile anında 30 kalkan ve yakındaki her rakip kahraman için 15 ek kalkan kazan. E ile yakaladığın rakibi sol tık veya E ile fırlat. |
 | L | [Liora](liora.md) | 200 | C ile rakibi bağla. Sol tıkla atışını rüzgâr çapasından sektir. |
 
@@ -67,7 +69,7 @@ Seçim ekranında kartın altındaki yetenek simgesine tıkla. Sesini duyarsın.
 | Sol tık veya J | Normal saldırı. Çoğu saldırıda basılı tutarak devam edebilirsin. |
 | 0 | Antrenmanda seçim ekranını aç veya kapat. Oklarla gezip Enter ile de seçebilirsin. |
 | F1–F6, 7–9, N, B, L, H | İlk altı kahramanı F1–F6 ile, Elder’ı 7, Saya’yı 8, Varek’i 9, Master Ghoul’u N, Silver Storm’u B, Liora’yı L ile seç. H antrenmanda sıradakine geçer. |
-| F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 ayrılır. |
+| F7, F8, F9 | F7 lobi açar veya kodu kopyalar. F8 kod girişini açar. Maç sırasında kurucu F8 ile herkesi lobiye döndürür. F9 antrenmandan, maçtan veya lobiden ayrılıp ana menüye döner. |
 | F10, M | Seçim ekranında veya avluda tanıtımı izle. M ile sesi aç veya kapat. |
 | Backspace | Antrenmanda aynı kahramanla ortaya dön. Canı, bekleme sürelerini ve sahayı sıfırla. |
 | Y | Antrenmanda mankenler ateş eder. Tekrar basınca hedefler başlangıç konumuna döner. |
@@ -98,7 +100,7 @@ Sol tık ve normal zıplama başlangıçta açık. Geri sayımda veya maçta alt
 Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 252 birim koşar, Ctrl basılıyken 66,15 birim yürür.
 
 - **Sol tık** ile üçlü kılıç kombosu yap. Tuşu basılı tutarsan her 0,4 saniyede yeni bir savuruş başlar. Üçüncü darbeden sonra aynı ritimle ilk darbeye dönersin. Yerdeki üç darbenin temel yarıçapı sırasıyla 112,5, 118,5 ve 124,5 birimdir. Her savuruşta menzile giren en yakın minyon veya rakip kahraman tam hasar alır. Aynı savuruşun diğer hedefleri hasarın %40’ını alır. Koşarken dolan Momentum kılıcı uzatır ve isabette harcanır. Tam Momentum, isabet eden tek bir savuruşun hasarını %100 artırır. Bonus ilk veya ikinci vuruşa denk gelirse ana hedefe verilen hasar 12’den 24’e, üçüncü vuruşa denk gelirse 18’den 36’ya çıkar. Havada sol tıkla nişan aldığın noktaya altı kum kılıcı gönderirsin. Menzil 1.417,5 birimdir. Kılıçlar %25 daha hızlı uçar. Her birinin yere çarptığında hasar verdiği alan %20 büyüdü.
-- **Sağ tık** basılıyken Sandstorm Guard gelen atışları kaynağına yansıtır. Y ile deneyebilirsin.
+- **Sağ tık** basılıyken Sandstorm Guard en fazla 3 saniye boyunca önden gelen mermileri savuşturur. Tuşu bıraktığında koruma biter. 80 birimden uzaktaki kahramanlara ve Frostbone’a mermi hasarının %65’i yansır. Yakın dövüş darbeleri, yakalamalar, ışınlar ve alan hasarı savuşturulmaz. Bekleme süresi 14 saniyedir.
 - **C** Sandwhirl ile kum dalgasının üzerinde ilerle. Dalganın isabet yarıçapı %20 artarak yaklaşık 65,2 birime çıktı. Hazırlık dahil hareket boyunca hasar almazsın. İlk rakip kahramana çarptığında durursun. Dalga merkezden kenara kadar her hedefe bir kez 24 temel hasar verir. Minyonlar ve kuleler bu hareketi kesmez.
 - **Q** Sand Eruption, nişan aldığın yöne bir sıra kum sütunu çıkarır. Birden fazla sütun aynı hedefe isabet etse bile Q yalnızca bir kez hasar verir. Temel hasarı 28’dir. Her sütunun zemin halkası ve isabet yarıçapı %20 büyüyerek yaklaşık 45,2 birime çıktı. Bekleme süresi 8 saniyedir.
 - **E** Mirage ile 2,4 saniye gizlenir ve bir kopya bırakırsın. Shift bu gizliliği bozmaz veya süresini uzatmaz. Normal saldırı yaptığında görünür olursun. Kopya temas ettiği ilk rakip kahramana 20 hasar verir ve kaybolur. Önündeki görüş alanına bir kahraman girerse ona doğru hafifçe kıvrılır. Arkandaki düşmana dönmez.
@@ -133,7 +135,7 @@ Kumbaba’nın temel hareket hızı standart değerden %5 yüksektir. Saniyede 2
   - **Skyfall ile yaklaşmak için** Boşluk tuşunu basılı tutup bırak, havadayken imleci hedefe götür ve sol tıkla. İnişin ardından C ile rakibi geri çekebilir, E açıkken yumruklarla yük biriktirebilirsin. Skyfall kendi başına Frost yükü vermez.
 - **R ve şarjlı sıçrama** hazırlanırken normal vuruşlar ve zamanla gelen hasar canını azaltır. Yavaşlatma da hazırlığı kesmez. Sersemleme, donma, ağa yakalanma, tutulma, çekilme veya doğrudan havaya fırlatılma hazırlığı keser. R dalgası çıktıktan sonra ilerlemeye devam eder.
 - **R** Fault Line, 1.023,3 birim boyunca sırayla buz yükseltir. Tam isabette rakibi 877,5 birim uzağa fırlatır. Yönü yere vurduğunda kilitlenir. Twin Gates’te ağaçların ve yapıların altından geçer. Suya veya harita sınırına ulaşınca durur. Koruma altındaki yapılara hasar vermez.
-- **Shift** ile yuvarlanırken WASD ile yön ver. Hasar alırsın ama darbe veya savrulma yuvarlanmayı kesmez. Sersemletme, donma veya yakalanma keser. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Nişan alırken sıçrama rotasını ve iniş hedefini yalnızca sen görürsün. Sol tıkladığında iniş noktası sabitlenir ve etki alanı ile geri sayım halkaları rakiplerine de görünür. Normal ve çift zıplama hasarlı iniş hakkı vermez.
+- **Shift** ile yuvarlanırken WASD ile yön ver. En yüksek hızın 579,6 birim/sn olur. Hasar alırsın ama darbe veya savrulma yuvarlanmayı kesmez. Sersemletme, donma veya yakalanma keser. Tekrar Shift ile dur. **Boşluk** kısa basışta zıplatır, basılı tutunca sıçramayı güçlendirir. Yön vermiyorsan nişan yönü kullanılır. Yalnızca şarjlı sıçramanın ardından havada sol tıklayarak Skyfall yapabilirsin. Nişan alırken sıçrama rotasını ve iniş hedefini yalnızca sen görürsün. Sol tıkladığında iniş noktası sabitlenir ve etki alanı ile geri sayım halkaları rakiplerine de görünür. Normal ve çift zıplama hasarlı iniş hakkı vermez.
   - **Skyfall’dan kaçarken** Dalış başladığında beliren halkaları izle. İniş hedefi en az 0,34 saniye önceden sabitlenir. Hızla yön değiştirerek merkezden uzaklaş. Dış dalgayı zıplamayla veya dalış başladıktan sonra en az 80 birimlik bir atılışla geçebilirsin. Normal koşuyla kaçmak için etki alanının dışına çıkmalısın. Tam güçte merkeze doğrudan isabet 43,7, dış dalga ise uzaklığa göre 39,1–26,6 hasar verir. Kaçan kahraman savrulmaz.
 
 ### Bekonto
@@ -191,15 +193,15 @@ Hedefi kaçırırsan dalmak sana kalır. Sarmaşık ilerlerken veya durduktan so
   - Düşmanla arana tek bir dal girmesi yeterli. Dal vuruş hattını keserse hasar ve o vuruşun sersemletme ya da sabitleme etkisi engellenir. Fırlattığın dalın bıraktığı boşluktan veya yandan gelen atışlar geçer. Daha önce başlayan yanma ve zehir sürer.
   - Dost kule ve minyonlar dalların arasından ateş edebilir. Rakip kuleler ve minyonlar duvarın arkasındaki hedefi göremez. İsabetten önce araya duvar girmesi de atışı durdurur.
   - Dost minyonlar duvardan geçebilir. Sağlam dallar rakip minyonları itildiklerinde bile durdurur. Tarafsız kamp yaratıkları iki takımın da dallarına takılır.
-- **Q** ile en fazla 500 birim uzağa aynı anda iki küçük Treant çağır. Her birinin 65 canı vardır, 12 saniye yaşar ve her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki çağrının yerini yeni ikili alır. R ile çağırdığın büyük Treant ayrı kalır.
+- **Q** ile en fazla 500 birim uzağa aynı anda iki küçük Treant çağır. Her Treant 65 temel cana sahiptir, 12 saniye yaşar ve her 1,2 saniyede bir 9 temel hasarla saldırır. Q 10 saniyede yenilenir. Tekrar kullanırsan önceki çağrının yerini yeni ikili alır. R ile çağırdığın büyük Treant ayrı kalır.
   - **LINK** sırasında Treant ile aranda en fazla 550 birim var. Bir rakibe, minyona veya kamp yaratığına nişan alarak Treant’ı o hedefe yönlendir.
   - Twin Gates’te uzaklaştığında Treant **PUSH** durumuna geçer. En yakın koridordan ilerler. Geçerli bir hedef göstermediğinde de koridordaki rakiplere saldırır. Kule ve core’a ancak yapı açıksa ve dost dalga desteği varsa vurabilir. Tek başına bu desteği sağlayamaz.
   - Rakip kahramanlar, minyonlar ve kuleler küçük Treant’a saldırabilir. Öldüğünde XP vermez, küre düşürmez.
-  - Yeni Treant 65 canla başlar. Öncekini takip eden oklar ve üzerindeki zehir yeni Treant’a geçmez.
-  - Kumbaba, küçük Treant’ın darbesini ona dönükken savuşturabilir. Vuruş anında aralarındaki mesafe 80 birimi aşarsa hasarın %65’i küçük Treant’a döner.
+  - Yeni Treant tam canla başlar. Öncekini takip eden oklar ve üzerindeki zehir yeni Treant’a geçmez.
+  - Küçük Treant’ın yakın dövüş darbeleri Kumbaba’nın Sandstorm Guard savunmasından geçer.
   - Arena’da koridor yok. Uzaklaştığında **GUARD** durumunda yakınındaki rakiplerle savaşır, ortalık sakinse sana döner.
-- **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitki 10 saniye yaşar. Isırık 10 hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
-- **R** ile 369,6 birim yarıçaplı bir ormanda 15 saniyeliğine beş etçil bitki ve bir ağaç devi çağırırsın. Orman oluştuğu anda içerideki düşman kahramanları **1,33 saniye kökler**. Sonradan alana girenler köklenmez. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Dev yakındaki hedefleri kovalar. Darbesi 18 hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 35 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
+- **C** ile iki etçil bitki dikebilirsin. İlk ekimden 10 saniye sonra iki hak birden yenilenir. Bitkinin temel canı 46,875’tir. Bitki 10 saniye yaşar ve ısırığı 10 temel hasar verir. Yerdeki hedefi 1,3 saniye boyunca %30 yavaşlatır, havadakini yere indirir. Isırık işareti sabitlendiğinde yana kaçarak kurtulabilirsin.
+- **R** ile 369,6 birim yarıçaplı bir ormanda 15 saniyeliğine beş etçil bitki ve bir ağaç devi çağırırsın. Orman oluştuğu anda içerideki düşman kahramanları **1,33 saniye kökler**. Sonradan alana girenler köklenmez. Orman içerideki rakipleri %20 yavaşlatır. Havada kalan kahramanları kısa bir uyarıdan sonra yere çekip 10 hasar verir ve 0,75 saniye sersemletir. Her bitkinin temel canı 37,5, ısırık hasarı 10’dur. Dev 80 temel cana sahiptir ve yakındaki hedefleri kovalar. Darbesi 18 temel hasar verir ve 2,5 saniye boyunca %50 yavaşlatır. R’nin bekleme süresi 35 saniye. Rakipler çağrılan bitkileri ve devi yok edebilir. Bunlar XP vermez.
 - **Shift · Thornbound** ayağında bir yaprak açar ve seni hemen havaya fırlatır. **WASD** ile yön ver. Havadayken **sol tıkla** en fazla 390 birim uzağa dal. İniş çevreye 25 hasar verir ve rakipleri 1,5 saniye boyunca %30 yavaşlatır. Sıçramadan önce sol tıkı basılı tutuyorsan dalmak için bırakıp tekrar tıkla. Tıklamazsan normal inersin. Bekleme süresi 10 saniye.
 - **Boşluk** ile zıpla. Havada ikinci kez yön vermeden basarsan bir daldan güç alıp yükselirsin. Yön vererek basarsan köklerin üzerinde 0,713 saniyede 289,8 birim ileri atılırsın. Yönlü atılışın bekleme süresi 5,5 saniye.
 

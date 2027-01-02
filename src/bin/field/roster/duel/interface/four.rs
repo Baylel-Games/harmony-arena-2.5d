@@ -36,6 +36,8 @@ fn aim<const N: usize>(
         .pointer_at(ui, input, me.position, marks, me.roster.tracking_shot());
     let target = me.combat.target.filter(|&slot| feet[slot] != ABSENT);
     cursor.heading = me.combat.aim;
+    cursor.ground = me.combat.skills.ground;
+    cursor.over_self = me.combat.over_self;
     cursor.point = me.combat.skills.ground;
     if free_storm_cursor(&me.roster) {
         cursor.lock = false;
@@ -51,6 +53,7 @@ fn aim<const N: usize>(
         }
     } else if let Some(map) = &d.siege {
         if let Some(p) = map.hover(ui, input.pointer, local) {
+            cursor.over_self = me.combat.direct_self;
             cursor.point = Some(p);
             cursor.heading = Some(towards(me.position, p));
         }
@@ -313,7 +316,7 @@ impl Game {
             let players = d.players.each_ref().map(Box::as_ref);
             if !self.tactical {
                 for (i, p) in players.iter().enumerate() {
-                    p.grove_bars(ui, enemy_slot(local, i, d.siege.is_some()).is_none());
+                    p.summon_bars(ui, enemy_slot(local, i, d.siege.is_some()).is_none());
                 }
             }
             if let Some(map) = &d.siege {

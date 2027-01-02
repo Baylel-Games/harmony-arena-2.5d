@@ -648,7 +648,7 @@ impl Grove {
     }
     pub(in crate::roster) fn hurt_pet(&mut self, index: usize, damage: f32) {
         if let Some(p) = &mut self.garden.pets[index] {
-            p.hp = (p.hp - damage).max(0.);
+            p.hp = Roster::summon_hp_after_hit(p.hp, damage);
             p.flash = 0.16;
         }
     }

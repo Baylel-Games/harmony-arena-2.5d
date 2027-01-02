@@ -185,6 +185,9 @@ impl ReturnShot {
                 && foe.body(68.)[2] >= at[2] - 4.
                 && near_segment(xy(old), xy(at), foe.p) < 18.
             {
+                if a.deflections.intercept_sand(self.source, self.damage, xy(at)) {
+                    return false;
+                }
                 a.strike(self.source, self.damage, ROSE, Strike::touch(d));
                 a.foes[self.source].tag("RETURN", 0.54);
                 a.fx.flash(at, 18., PEARL);

@@ -819,6 +819,9 @@ impl Swallow {
                 let bit = 1 << i;
                 let damage = if self.tagged & bit == 0 { 14. } else { 5. };
                 self.tagged |= bit;
+                if a.deflections.intercept_sand(i, damage, xy(at)) {
+                    continue;
+                }
                 a.strike(
                     i,
                     damage,

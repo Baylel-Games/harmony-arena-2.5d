@@ -108,7 +108,7 @@ const LINK: [f32; 3] = [27. / 60., 33. / 60., 76. / 60.];
 const LENGTH: [f32; 3] = [45. / 60., 51. / 60., 76. / 60.];
 const SLAM_FRAMES: [f32; 3] = [19., 32., 49.];
 const SHOULDER: f32 = tempo::court(3150.);
-const ROLL_SPEED: f32 = tempo::court(2240.);
+const ROLL_SPEED: f32 = tempo::court(2240.) * 1.15;
 const STORM_RADIUS: f32 = 210.;
 
 const DIRECT_DAMAGE: f32 = 0.95;

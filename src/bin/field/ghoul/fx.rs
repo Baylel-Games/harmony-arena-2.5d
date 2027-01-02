@@ -123,7 +123,7 @@ pub(crate) fn trail(
 }
 
 impl Burst {
-    fn draw(&self, sc: &mut Scene, a: &Assets, caster: V) {
+    fn draw(&self, sc: &mut Scene, a: &Assets) {
         let age = self.age;
         let seed = self.pos[0] * 2.2 + self.pos[1] * 1.3;
         let (life, radius, count) = match self.kind {
@@ -142,13 +142,8 @@ impl Burst {
         }
         let opacity = 1. - smooth(0.16, 1., t);
         let travel = 1. - (1. - t).powi(3);
-        // Launch each echo at the throat, then center the expanding front
-        // over the stationary caster to match the stun radius.
-        let p = if self.kind == Kind::Voice {
-            add(self.pos, mul(sub(caster, self.pos), smooth(0., 0.47, t)))
-        } else {
-            self.pos
-        };
+        // Death Wail stays anchored even when Ghoul starts moving again.
+        let p = self.pos;
         if self.kind == Kind::Voice {
             for j in 0..2 {
                 let d = t - j as f32 * 0.093;
@@ -282,6 +277,28 @@ impl Burst {
         }
     }
 }
+// Normalized to the gameplay delay. The seal warns at full radius, then
+// the outer talons erupt once. Only caught units keep the inner claws.
+pub(crate) fn grasp(sc: &mut Scene, a: &Assets, center: V, radius: f32, phase: f32) {
+    let windup = phase.min(1.);
+    let impact = smooth(1., 1.10, phase) * (1. - smooth(1.25, 2.45, phase));
+    let fade = 1. - smooth(1.1, 2.72, phase);
+    particle(sc, a, "fx-seal", center, 1.2, -windup * 1.2, 0.96 - windup * 0.56, IRIS, 0.76 * fade);
+    for j in 0..8 {
+        let angle = j as f32 * TAU / 8. + PI / 8.;
+        let edge = at(center, angle, radius - 9.);
+        let claw = at(center, angle, radius - 12. - 19. * impact);
+        if impact > 0.01 {
+            particle(sc, a, "gh-talon", claw, -39. * (1. - impact), angle + PI, 0.70, WHITE, impact);
+            sc.objects.last_mut().unwrap().roll = 0.0001;
+        }
+        let glow = 0.4 + windup * 0.6;
+        particle(sc, a, "gh-flame", edge, 0., angle, 0.61 * glow, WHITE, fade);
+        let inward = at(center, angle + (1.-windup)*0.45, (radius-16.) * (1.-windup));
+        mote(sc, a, inward, 4. + impact * 20., 0.72, ICE, fade);
+    }
+}
+
 pub(crate) fn target(
     sc: &mut Scene,
     a: &Assets,
@@ -582,7 +599,7 @@ impl Visuals<'_> {
             }
         }
         for e in self.fx {
-            e.draw(sc, a, self.pos)
+            e.draw(sc, a)
         }
     }
 }

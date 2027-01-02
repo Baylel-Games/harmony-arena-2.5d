@@ -169,7 +169,7 @@ impl Hero {
             Elder => "Steer E with the mouse. Press E again to burrow to the tip.",
             StarBoy => "Aim Q at the floor. Hold RMB to stay aloft, release to fire.",
             Saya => "Hold LMB for kicks. Q, click to dive, land and sweep. Aim R at a wall.",
-            Ghoul => "Pounce with Q, then aim E through the pack. RMB calls Frostbone.",
+            Ghoul => "Frostbone attacks your target. RMB a foe to focus it, yourself to follow.",
             Boran => "Leap into a group, then roar for a stronger shield.",
             Varek => "RMB spins the whip. Tap again to stop.",
             WindDancer => "Hold LMB for four casts. Bank shots off walls or a C anchor.",
@@ -272,7 +272,7 @@ impl Hero {
                 "Primal Grab", "Wrath of the Storm", "Rampage", "Storm Vault",
             ],
             Ghoul => [
-                "Rake", "Call / Recall", "Hunt", "Pounce",
+                "Rake", "Frostbone", "Black Grasp", "Pounce",
                 "Grave Swarm", "Death Wail", "Shadow", "Double Jump",
             ],
             Varek => [
@@ -302,13 +302,13 @@ impl Hero {
                 "Jump, aim and press again to vault to the cursor. Same range as Thunderclap. 6s cooldown.",
             ],
             Ghoul => [
-                "Hold to alternate claws. Deal 17 damage in a 150 degree arc.",
-                "Summon or recall a fast, ranged Frostbone (200 HP). Revives in 12s.",
-                "Mark a hero for 4s. Frostbone pursues them. Your first claw deals +5.",
-                "Leap to a target within 360. Deal 17 damage and slow by 70% for 2s.",
-                "Send a wave toward the cursor. Deal 20 damage plus 6 over 1.35s.",
-                "Stun foes within 320 for 1.65s. Four waves deal 4 damage each.",
-                "Sink for one second of immunity and move 25% faster.",
+                "Alternate 17 damage claws while moving at 75% speed.",
+                "RMB self to assist, ground to guard, foe to focus. Hunt +15% for 5s, 8s CD.",
+                "After 0.35s, deal 15 in the circle and root for 1s. 8s cooldown.",
+                "Leap for 17 and slow 70% for 2s. Frostbone joins on marked foes.",
+                "Wave deals 20 + 6 over 1.35s. Heal Frostbone 15 per hero hit.",
+                "0.35s windup. 35 damage, 1.65s stun. Pet attacks 40% faster for 4s.",
+                "1.75s immune, +40% speed. 6s cooldown starts after rising.",
                 "Press Space again in the air for a second jump.",
             ],
             WindDancer => [
@@ -323,7 +323,7 @@ impl Hero {
             ],
             Kumbaba => [
                 "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
-                "Hold to reflect shots back to their source.",
+                "Hold up to 3s to parry projectiles from the front.",
                 "Invulnerable. Deal 24 across the whirl. Stop at the first hero.",
                 "Sand pillars deal 28 once per target. 8s cooldown.",
                 "Vanish. Your double ignores troops and hits the first hero for 20.",
@@ -375,7 +375,7 @@ impl Hero {
                 "Third hit plants a parasite. A dash triggers a root.",
                 "Tap to grow a wall. Hold RMB to throw its branches.",
                 "Plant two biting blooms. Both recharge together.",
-                "Two Treants, 65 HP each. Follow your aim within 550 or push.",
+                "Two Treants, 65 base HP each. Follow your aim within 550 or push.",
                 "Catch a hero. Press E again within 1.5s to burrow.",
                 "Summon a giant Treant and five blooms. Root heroes inside for 1.33s.",
                 "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
@@ -420,6 +420,9 @@ impl Hero {
         }
         // Both the picker and the match HUD can fit 49 characters at 320px.
         match (self, slot) {
+            (Ghoul, B) => "RMB self to assist. Hunt +15% for 5s. 8s CD.",
+            (Ghoul, C) => "After 0.35s hit for 15 and root 1s. 8s CD.",
+            (Ghoul, R) => "0.35s windup. 35 damage and 1.65s stun.",
             (StarBoy, B) => "Splash damage. Charge 1.2s to launch. 5s CD.",
             (StarBoy, SHIFT) => "Blink. 2 charges, 4.5s each. Keep cannon charge.",
             (Bekonto, SHIFT) => "Roll. 3 charges, 6.5s each. +30% speed for 1s.",
@@ -459,7 +462,12 @@ impl Hero {
             pixel_mark(ui, x, y, d, c, &FIST_MARK);
             return;
         }
-        let n = ICON[i];
+        // Reuse the grasping claw for Black Grasp and the target for Pounce.
+        let n = match (self, i) {
+            (Ghoul, C) => ICON[Q],
+            (Ghoul, Q) => ICON[C],
+            _ => ICON[i],
+        };
         ui.image(
             [x, y, d, d],
             [
@@ -1122,21 +1130,26 @@ impl Field {
             mid(ui, cx, tip_y, 1., MILK, hint)
         }
     }
-    pub(super) fn grove_bars(&self, ui: &mut Ui, ally: bool) {
-        let g = &self.roster.grove;
-        if !g.pets_alive() {
-            return;
-        }
+    pub(super) fn summon_bars(&self, ui: &mut Ui, ally: bool) {
+        let r = &self.roster;
+        let (slots, elevation) = match r.hero() {
+            Ghoul if r.a.hp > 0. => {
+                let Some(pet) = &r.master.pet else { return };
+                (elder::SAPLING..elder::SAPLING + 1, pet.elevation)
+            }
+            Elder if r.grove.pets_alive() => (0..elder::PETS, 0.),
+            _ => return,
+        };
         let color = if ally {
             [129, 224, 129, 255]
         } else {
             [251, 98, 106, 255]
         };
-        for index in 0..elder::PETS {
-            if let Some((p, health, scale)) = g.pet(index) {
+        for index in slots {
+            if let Some((p, health, scale)) = r.summon(index) {
                 let w = if scale > 1. { 36. } else { 22. };
                 let [x, y] = ui
-                    .over(p, (scale * 94.) / susuki::scene::SLICE_THICK)
+                    .over(p, (scale * 94. + elevation) / susuki::scene::SLICE_THICK)
                     .map(f32::round);
                 if x < -w || x > ui.size[0] + w || y < 0. || y > ui.size[1] {
                     continue;
@@ -1144,7 +1157,7 @@ impl Field {
                 let left = x - w * 0.5;
                 ui.rect(left - 1., y - 1., w + 2., 5., INK);
                 ui.rect(left, y, w, 3., EDGE);
-                ui.rect(left, y, (w * health).round(), 3., color);
+                ui.rect(left, y, (w * sat(health)).round().max(1.), 3., color);
             }
         }
     }
@@ -1157,7 +1170,7 @@ impl Field {
         let a = &r.a;
         let hero = a.hero;
         if !a.dueling {
-            self.grove_bars(ui, true);
+            self.summon_bars(ui, true);
         }
         let tight = h < 295. || w < 490.;
         // Project after the final camera fit. Each spark stays at least one
@@ -1274,7 +1287,12 @@ impl Field {
                 .and_then(|b| bell_status(b.f, b.marks.len()))
                 .unwrap_or_else(|| r.varek.info(a)),
             Varek => r.varek.info(a),
-            Ghoul => r.master.info(),
+            Ghoul => {
+                if status.is_empty() || status == "HUNT" {
+                    meter = r.master.hunt_meter();
+                }
+                r.master.info(a)
+            }
             Boran if a.shield > 0. => format!("SHIELD    {:.1}S", r.boran.cry.remaining()),
             Boran if boran.storm > 0. => "C/E  2X RECHARGE".into(),
             Boran => "Q   WAR CRY".into(),
@@ -1406,7 +1424,8 @@ impl Field {
                 },
                 INK,
             );
-            ui.text(rx + 6., y + 5., 1., MILK, "0  HEROES    H  NEXT");
+            let shortcuts = if self.hero == 0 { "F9 MENU   0 HEROES" } else { "0  HEROES    H  NEXT" };
+            ui.text(rx + 6., y + 5., 1., MILK, shortcuts);
             ui.text(
                 rx + 6.,
                 y + 16.,
@@ -1931,6 +1950,9 @@ fn varek_bell_hud_tracks_marks_and_ground_judgment() {
 #[test]
 fn compact_ability_tips_keep_cast_and_recharge_details() {
     for (hero, slot, details) in [
+        (Ghoul, B, ["Hunt", "5s", "8s"]),
+        (Ghoul, C, ["0.35s", "15", "1s"]),
+        (Ghoul, R, ["0.35s", "35", "1.65s"]),
         (StarBoy, B, ["Splash", "1.2s", "5s CD"]),
         (StarBoy, SHIFT, ["2 charges", "4.5s", "cannon charge"]),
         (Bekonto, SHIFT, ["3 charges", "6.5s", "+30% speed for 1s"]),

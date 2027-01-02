@@ -207,7 +207,7 @@ fn varek_bell_stun_stops_the_windup_but_not_an_already_released_mark() {
 }
 
 #[test]
-fn varek_bell_phase_parry_and_reflection_cancel_only_the_blocked_first_mark() {
+fn varek_bell_ignores_projectile_guard_but_respects_phase_and_saya_parry() {
     for hero in [Abaraku, Saya, Kumbaba] {
         let (mut d, mut b) = game([Varek, hero, Scorch], false, [[-285., 0.], O, [0., 140.]]);
         let caster = d.players[0].position;
@@ -219,13 +219,18 @@ fn varek_bell_phase_parry_and_reflection_cancel_only_the_blocked_first_mark() {
         keys.skills[2] = hero == Kumbaba;
         keys.hero.guard_held = hero == Kumbaba;
         play(&mut d, &mut b, 1, Command::free_point(&keys, caster), 12);
-        assert_eq!(d.players[1].roster.a.hp, hero.hp(), "{hero:?}");
-        assert_eq!(bell(&d.players[0]).marks.len(), 1);
-        assert_eq!(bell(&d.players[0]).marks[0].target, Some(1));
+        if hero == Kumbaba {
+            assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp() - 20.);
+            assert_eq!(bell(&d.players[0]).marks.len(), 2);
+        } else {
+            assert_eq!(d.players[1].roster.a.hp, hero.hp(), "{hero:?}");
+            assert_eq!(bell(&d.players[0]).marks.len(), 1);
+            assert_eq!(bell(&d.players[0]).marks[0].target, Some(1));
+        }
         match hero {
             Abaraku => assert!(d.players[1].roster.a.immune),
             Saya => assert_eq!(d.players[1].roster.swallow.parries, 1),
-            Kumbaba => assert_eq!(d.players[0].roster.a.hp, Varek.hp() - 13.),
+            Kumbaba => assert_eq!(d.players[0].roster.a.hp, Varek.hp()),
             _ => unreachable!(),
         }
         play(&mut d, &mut b, 0, Command::default(), STRIKE_FRAME - 30);

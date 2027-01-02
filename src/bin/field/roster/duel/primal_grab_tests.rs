@@ -335,7 +335,7 @@ fn whiff_spends_the_cooldown_without_offering_a_throw() {
 }
 
 #[test]
-fn guard_and_awakening_reject_the_initial_grip() {
+fn awakening_rejects_the_initial_grip_but_sandstorm_guard_does_not() {
     for hero in [Kumbaba, Boran] {
         let (mut d, mut b) = Contest::new(art(), [Boran, hero]).unwrap();
         d.stage([HOME, add(HOME, [100., 0.])]);
@@ -346,13 +346,17 @@ fn guard_and_awakening_reject_the_initial_grip() {
         keys.secondary = hero == Boran;
         let mut defend = Command::from_keys(&keys, 0., Some([-1., 0.]), None, false);
         let mut cast = grab([1., 0.]);
+        let mut caught = false;
         for _ in 0..28 {
             d.step(&mut b, art(), [cast, defend]);
-            assert!(!d.captured(1), "{hero:?}");
-            assert!(d.players[1].roster.a.carried.is_none());
+            caught |= d.captured(1);
+            if hero == Boran {
+                assert!(d.players[1].roster.a.carried.is_none());
+            }
             cast = cast.hold();
             defend = defend.hold();
         }
+        assert_eq!(caught, hero == Kumbaba);
     }
 }
 

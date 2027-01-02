@@ -9,7 +9,7 @@
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./menu/menu.css?v=lobby1">
-<link rel="stylesheet" href="./menu/queue.css?v=lobby1">
+<link rel="stylesheet" href="./menu/queue.css?v=lobby2">
 <link rel="stylesheet" href="./menu/scores.css?v=score44">
 </head>
 <body>
@@ -216,12 +216,15 @@
     <h2 id="q-title"></h2>
     <div id="q-roster"></div>
     <p id="q-message" role="status"></p>
-    <button id="q-return">Cancel</button>
+    <div class="q-exits">
+      <button id="q-return">Cancel</button>
+      <button id="q-main" hidden>Main menu (F9)</button>
+    </div>
   </div>
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=lobby1-p47";
+  import { menu } from "./menu/menu.js?v=lobby2-p48";
   window.aforMenu = {
     ...menu,
     present(...args) {

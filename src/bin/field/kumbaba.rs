@@ -47,6 +47,7 @@ use Action::*;
 const ACTIVE: [Action; 8] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades,
 ];
+const GUARD_DURATION: f32 = 3.;
 const CD: [f32; 8] = [14., 6., 8., 10., 25., 8., 4., 2.5];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
@@ -492,6 +493,17 @@ impl Ward {
     pub(crate) fn rushing(&self) -> bool {
         self.act == Rush
     }
+    // Snapshot the guard before the projectile simulators step, including
+    // the initial press, regardless of which player has the earlier seat.
+    pub(crate) fn guards_step(&self, held: bool) -> bool {
+        if self.guarding() {
+            return held && self.time + STEP + 0.00001 < GUARD_DURATION;
+        }
+        self.air <= 0.
+            && self.cooldown[0] <= STEP
+            && self.can_start_action()
+            && matches!(self.pending.clone().tick(), Some((Guard, _)))
+    }
     pub(crate) fn guarding(&self) -> bool {
         self.act == Guard
     }
@@ -551,15 +563,18 @@ impl Ward {
             _ => false,
         }
     }
+    fn can_start_action(&self) -> bool {
+        matches!(self.act, Free | Recover(_))
+            || (self.act == Whirl && self.time >= WHIRL_END)
+            || self.past_hit()
+    }
     fn control(&mut self, p: V, d: V, mv: V, combat: &Combat) {
         let jump = self.jump_buffer > 0.;
         self.jump_buffer = (self.jump_buffer - STEP).max(0.);
         let action = self.pending.tick();
         // On the last frames of Sandwhirl the forward drive has finished.
         // Let the next attack or dodge interrupt only that recovery.
-        let free = matches!(self.act, Free | Recover(_))
-            || (self.act == Whirl && self.time >= WHIRL_END)
-            || self.past_hit();
+        let free = self.can_start_action();
         if jump && (free || self.act == Rush) {
             self.jump_buffer = 0.;
             if self.air <= 0. {
@@ -1081,7 +1096,7 @@ impl Ward {
                 *yaw = facing(d);
                 travel(world, p, mv, 0.75 * STEP * Hero::Kumbaba.ground_speed(keys));
                 self.art.vortex(&mut c.fire, *p, t, 0.97, 13.);
-                if t >= 5. || (!keys.hero.guard_held && t > STEP) {
+                if t + 0.00001 >= GUARD_DURATION || (!keys.hero.guard_held && t > STEP) {
                     self.finish()
                 }
             }

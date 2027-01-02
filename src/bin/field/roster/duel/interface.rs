@@ -337,6 +337,8 @@ impl Game {
                     .map(|_| 0);
             }
             self.aim.heading = me.combat.aim;
+            self.aim.ground = me.combat.skills.ground;
+            self.aim.over_self = me.combat.over_self;
             self.aim.point = me.combat.skills.ground;
             let free = free_storm_cursor(&me.roster);
             self.aim.lock = me.combat.target == Some(0) && !hidden && !free;
@@ -346,6 +348,7 @@ impl Game {
             if let Some(map) = &d.siege {
                 if !self.aim.lock && !free {
                     if let Some(p) = map.hover(ui, input.pointer, local) {
+                        self.aim.over_self = me.combat.direct_self;
                         self.aim.point = Some(p);
                         self.aim.heading = Some(towards(me.position, p));
                     }
@@ -357,8 +360,8 @@ impl Game {
         if self.hud && !(d.siege.is_some() && matches!(d.phase, Phase::Finish(..) | Phase::Won(_)))
         {
             if !self.tactical {
-                me.grove_bars(ui, true);
-                them.grove_bars(ui, false);
+                me.summon_bars(ui, true);
+                them.summon_bars(ui, false);
             }
             if let Some(map) = &d.siege {
                 let link = if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
