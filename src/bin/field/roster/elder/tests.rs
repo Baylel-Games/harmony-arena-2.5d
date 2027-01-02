@@ -412,6 +412,25 @@ fn forest_is_independent_of_c_and_expires_as_one_group() {
 }
 
 #[test]
+fn forest_cooldown_waits_for_the_last_tree_then_counts_down() {
+    let (mut s, mut f) = practice();
+    tap(&mut s, &mut f, R, 59);
+    assert!(!f.roster.grove.garden.forest_active());
+    near(f.roster.a.cd[R], 35.);
+    tick(&mut s, &mut f, Keys::default(), 2);
+    assert!(f.roster.grove.garden.forest_active());
+    tap(&mut s, &mut f, R, 1797);
+    assert_eq!(f.roster.a.uses[R], 1);
+    assert!(f.roster.grove.garden.forest_active());
+    near(f.roster.a.cd[R], 35.);
+    tick(&mut s, &mut f, Keys::default(), 4);
+    assert!(!f.roster.grove.garden.forest_active());
+    near(f.roster.a.cd[R], 35.);
+    tick(&mut s, &mut f, Keys::default(), 120);
+    near(f.roster.a.cd[R], 34.);
+}
+
+#[test]
 fn forest_roots_only_grounded_heroes_on_summon() {
     let (_, mut f) = practice();
     let a = &mut f.roster.a;

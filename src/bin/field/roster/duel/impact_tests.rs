@@ -18,7 +18,7 @@ const RIGHT: V = [1., 0.];
 fn a_throw_during_eclipse_rise_keeps_armor_and_transforms_on_schedule() {
     let (mut d, mut b) = fight([Scorch, Abaraku], 180.);
     d.step(&mut b, art(), [IDLE, attack(R)]);
-    frames(&mut d, &mut b, 190);
+    frames(&mut d, &mut b, 76);
     contact(&mut d, &mut b, 20., Strike::blow(RIGHT, 3, 0., 1200.));
     assert!(d.players[1].roster.tumbling());
     assert_eq!(d.players[1].roster.a.hp, Abaraku.hp() - 10.);

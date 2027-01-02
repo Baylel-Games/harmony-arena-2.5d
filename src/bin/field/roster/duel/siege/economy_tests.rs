@@ -650,7 +650,8 @@ fn aura_applies_the_right_incoming_factor_to_hero_and_minion_damage() {
         false,
     );
     d.step(&mut b, art(), [r, Command::default()]);
-    for (tick, factor) in [(12, 0.5), (201, 0.5), (212, 0.7), (840, 0.7), (956, 1.)] {
+    // At 60 Hz Eclipse lands at tick 90 and expires at tick 630.
+    for (tick, factor) in [(12, 0.5), (87, 0.5), (98, 0.7), (620, 0.7), (640, 1.)] {
         while d.frame < tick {
             d.step(&mut b, art(), [Command::default(); 2]);
         }

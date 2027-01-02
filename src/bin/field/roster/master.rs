@@ -25,8 +25,8 @@ const GRASP_HOLD: f32 = 1.;
 const GRASP_DAMAGE: f32 = 15.;
 const GRASP_CD: f32 = 8.;
 const WAIL_START: f32 = 0.35;
-const WAIL_LOCK: f32 = WAIL_START + 0.6;
-const WAIL_STUN: f32 = 1.65;
+const WAIL_LOCK: f32 = 0.70;
+const WAIL_STUN: f32 = 1.75;
 const WAIL_PULSES: usize = 4;
 
 // Keep the authored claws, trails and sinking poses in sync with the new contacts.

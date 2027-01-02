@@ -14,6 +14,7 @@ const LEAF: Tint = [166, 242, 87];
 const SAP: Tint = [251, 222, 99];
 const THORN: Tint = [255, 95, 119];
 const BRANCH_RATE: f32 = 1.20;
+const FOREST_CD: f32 = 35.;
 
 #[derive(Clone, Copy)]
 enum Action {
@@ -147,7 +148,7 @@ impl Grove {
             self.travel.root(a);
         } else if a.want(R) && ground {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(3200.)), 12.);
-            self.begin(a, Forest(at), R, 35., "ANCIENT FOREST");
+            self.begin(a, Forest(at), R, FOREST_CD, "ANCIENT FOREST");
         } else if a.want(C) && self.spent < 2 {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(2700.)), 12.);
             self.begin(a, Bloom(at), C, 0., "CARNIVOROUS BLOOM");
@@ -263,6 +264,11 @@ impl Grove {
         }
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        // Keep R reserved through the windup and the forest's last tick.
+        // If the cast is interrupted, the normal countdown resumes.
+        if matches!(self.cast, Some((Forest(_), _))) || self.garden.forest_active() {
+            a.cd[R] = FOREST_CD;
+        }
         dec(&mut self.combo);
         if self.combo <= 0. {
             self.next = 0;

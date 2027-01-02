@@ -13,8 +13,9 @@ const PULL_TIME: f32 = 2.;
 const PULL_WARNING: f32 = 0.30;
 const VOID_SHIELD_HP: f32 = 30.;
 const VOID_LEVEL_BUDGET: u8 = 4;
-const ECLIPSE_RISE: f32 = 3.4;
-const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + 12.;
+const ECLIPSE_RISE: f32 = 1.5;
+const ECLIPSE_ACTIVE: f32 = 9.;
+const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + ECLIPSE_ACTIVE;
 
 impl Arena {
     pub(super) fn shield_fraction(&self) -> f32 {
@@ -507,18 +508,20 @@ impl Shadow {
     }
 
     fn eclipse(&mut self, a: &mut Arena) {
-        let elapsed = ECLIPSE_DURATION - self.eclipse;
-        let t = smooth((elapsed - 0.64) / 2.3) * smooth(self.eclipse / 0.32);
+        // Stay on the simulation clock at both the landing and expiry.
+        let elapsed = ((ECLIPSE_DURATION - self.eclipse) / STEP).round() * STEP;
+        let rise = sat(elapsed / ECLIPSE_RISE);
+        let t = smooth((rise - 0.18) / 0.66) * smooth(self.eclipse / 0.32);
         a.scale = 1. + 2. * t;
         let rising = elapsed < ECLIPSE_RISE;
         if rising {
             a.reduction = 0.50;
-            a.meter("ARMOR 50%", elapsed / ECLIPSE_RISE);
+            a.meter("ARMOR 50%", rise);
         } else {
             a.reduction = 0.70;
-            a.meter("ARMOR 30%", self.eclipse / 12.);
+            a.meter("ARMOR 30%", self.eclipse / ECLIPSE_ACTIVE);
         }
-        dec(&mut self.eclipse);
+        self.eclipse = (ECLIPSE_DURATION - (elapsed + STEP)).max(0.);
         a.fx.piece("void", pt(a.p, 1.), 1. + 1.36 * t, -a.time, WHITE, 0.86);
         a.fx.piece("seal", pt(a.p, 2.), 1. + 1.64 * t, a.time, LILAC, 0.9);
         // The throw owns the body's motion and pose. Eclipse keeps its
@@ -528,7 +531,7 @@ impl Shadow {
             return;
         }
         if rising {
-            let u = sat(elapsed / ECLIPSE_RISE);
+            let u = rise;
             a.set("shadow-rise", u);
             a.z = 170.
                 * if u < 0.32 {
@@ -786,7 +789,7 @@ impl Shadow {
         self.eclipse > 0.
     }
     pub(super) fn dark(&self) -> f32 {
-        smooth((ECLIPSE_DURATION - self.eclipse) / 2.) * sat(self.eclipse)
+        smooth((ECLIPSE_DURATION - self.eclipse) / ECLIPSE_RISE) * sat(self.eclipse)
     }
 }
 
@@ -843,7 +846,7 @@ mod tests {
             assert_eq!(a.foes[0].damage, if in_range { 9.75 } else { 6.5 });
 
             a.p = HOME;
-            shadow.eclipse = 11.9;
+            shadow.eclipse = ECLIPSE_ACTIVE - 0.1;
             shadow.eclipse(a);
             assert_eq!(a.foes[0].latest, if in_range { 3. } else { 6.5 });
         }
@@ -857,7 +860,7 @@ mod tests {
             secondary: true,
             ..Default::default()
         };
-        for _ in 0..1800 {
+        for _ in 0..1212 {
             f.update(&mut scene, art(), &keys, 0., STEP);
             keys.secondary = false;
         }
@@ -890,7 +893,7 @@ mod tests {
         side.p[1] += 60.;
         a.foes.push(side);
         let shadow = &mut f.roster.voids;
-        shadow.eclipse = 11.9;
+        shadow.eclipse = ECLIPSE_ACTIVE - 0.1;
         shadow.eclipse(a);
         assert_eq!(a.foes[0].damage, 0.);
         assert_eq!(a.foes[1].damage, 3.);
@@ -928,11 +931,11 @@ mod tests {
         })
         .to_vec();
         let shadow = &mut f.roster.voids;
-        shadow.eclipse = 14.9;
+        shadow.eclipse = ECLIPSE_DURATION - 0.5;
         shadow.eclipse(a);
         assert_eq!(a.reduction, 0.5);
         assert!(a.foes.iter().all(|d| d.damage == 0.));
-        shadow.eclipse = 11.9;
+        shadow.eclipse = ECLIPSE_ACTIVE - 0.1;
         shadow.eclipse(a);
         assert_eq!(a.reduction, 0.7);
         assert_eq!(

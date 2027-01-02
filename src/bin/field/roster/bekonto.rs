@@ -3,6 +3,8 @@ use super::*;
 mod web;
 use web::Net;
 const INTERVAL: f32 = 0.31 / 0.70;
+const SKY_CANCEL_AFTER: f32 = 1.5;
+const SKY_REPRESS_GAP: f32 = 0.35;
 pub(super) const QUIVER_CAPACITY: usize = 11;
 const VENOM_DURATION: f32 = 3.;
 const VENOM_INTERVAL: f32 = 0.5;
@@ -346,10 +348,23 @@ struct Roll {
 #[derive(Clone, Default)]
 struct Sky {
     age: f32,
+    last_r: f32,
     spent: usize,
     delay: f32,
     bank: Option<(f32, V, V)>,
     dropping: bool,
+}
+impl Sky {
+    fn can_cancel(&self) -> bool {
+        !self.dropping
+            && self.age + 1e-5 >= SKY_CANCEL_AFTER
+            && self.age - self.last_r + 1e-5 >= SKY_REPRESS_GAP
+    }
+
+    fn descend(&mut self, a: &mut Arena) {
+        self.dropping = true;
+        a.vz = -tempo::area(1250.);
+    }
 }
 #[derive(Clone)]
 pub(super) struct Hunter {
@@ -1029,6 +1044,14 @@ impl Hunter {
 
     fn aerial(&mut self, a: &mut Arena) {
         let mut sky = self.sky.take().unwrap();
+        // Use the time at the press, before advancing the simulation.
+        // Early taps never queue a landing. A stream of taps stays locked out.
+        if a.buttons.tap[R] {
+            if sky.can_cancel() {
+                sky.descend(a);
+            }
+            sky.last_r = sky.age;
+        }
         sky.age += STEP;
         dec(&mut sky.delay);
         if sky.dropping {
@@ -1109,10 +1132,10 @@ impl Hunter {
             if sky.delay > 0. && sky.spent > 0 {
                 a.set(SHOTS[sky.spent - 1], 1. - sky.delay / 0.32)
             }
-            a.meter("SKY VOLLEY", (6.6 - sky.age) / 6.);
+            let hint = if sky.can_cancel() { "R TO LAND" } else { "SKY VOLLEY" };
+            a.meter(hint, (6.6 - sky.age) / 6.);
             if sky.age >= 6.6 || (sky.spent == 5 && sky.delay < 0.067) {
-                sky.dropping = true;
-                a.vz = -tempo::area(1250.)
+                sky.descend(a);
             }
         }
         self.sky = Some(sky);
@@ -1204,7 +1227,7 @@ impl Hunter {
                 a.start(SHIFT, 0.75, "DODGE ROLL");
                 a.charges[SHIFT] = Some(self.rolls);
             } else if a.want(R) {
-                a.start(R, 45., "SKY VOLLEY");
+                a.start(R, 40., "SKY VOLLEY");
                 self.sky = Some(Sky::default());
                 self.draw = None;
                 a.vz = 0.;

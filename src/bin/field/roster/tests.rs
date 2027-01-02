@@ -627,10 +627,10 @@ fn eclipse_grounding_an_airborne_phase_starts_recharge_immediately() {
 fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     let (mut s, mut f) = practice(Abaraku);
     f.combat.target = Some(1);
-    repeat(&mut s, &mut f, press(R), 214);
+    repeat(&mut s, &mut f, press(R), 90);
     close(f.roster.a.reduction, 0.5);
     close(f.roster.height(), 170.);
-    idle(&mut s, &mut f, 221);
+    idle(&mut s, &mut f, 91);
     close(f.roster.height(), 0.);
     close(f.roster.a.scale, 3.);
     close(f.roster.a.reduction, 0.7);
@@ -638,7 +638,10 @@ fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     k.hero.attack_held = true;
     repeat(&mut s, &mut f, k, 120);
     close(f.roster.a.foes[1].damage, 30.);
-    idle(&mut s, &mut f, 1320);
+    idle(&mut s, &mut f, 958);
+    assert!(f.roster.voids.eclipse_active());
+    idle(&mut s, &mut f, 2);
+    assert!(!f.roster.voids.eclipse_active());
     close(f.roster.a.scale, 1.);
     close(f.roster.a.reduction, 1.);
 }

@@ -27,7 +27,7 @@ WASD ile koş, Ctrl ile yürü. Fareyle nişan al. F ile takip kamerasını aç�
 | E | Grave Swarm | İki sıra hâlinde yerden çıkan 14 küçük gulyabani, imleç yönünde 460 birim ilerler. Geçtikleri her hedefe bir kez 20 hasar, sonraki 1,35 saniyede üç kez 2 hasar verirler. Vurdukları her rakip kahraman için Frostbone 15 temel can kazanır. Bekleme süresi 9 saniye. |
 | Shift | Shadow | 0,12 saniyede yere girer. Ardından 1,75 saniye boyunca hasar almaz ve %40 daha hızlı ilerler. Gölgesi hareket yönünü takip eder. 6 saniyelik bekleme süresi yerden çıkış animasyonu tamamlanınca başlar. |
 | Space | Double Jump | İlk sıçrayış sırasında tekrar basınca bulunduğu yükseklikten sıçrar. |
-| R | Death Wail | 0,35 saniye nefes alır, ardından 320 birim içindeki rakipleri 1,65 saniye sersemletir. Dört dalga toplam 35 hasar verir. Tuşa bastıktan 0,95 saniye sonra hareket edip saldırabilirsin. Kalan dalgalar ilk çığlığın konumunda devam eder. İlk dalgadan itibaren Frostbone’un saldırı hızı 4 saniyeliğine %40 artar. |
+| R | Death Wail | 0,35 saniye nefes alır, ardından 360 birim içindeki rakipleri 1,75 saniye sersemletir. Dört dalga toplam 35 hasar verir. Tuşa bastıktan 0,70 saniye sonra hareket edip saldırabilirsin. Kalan dalgalar ilk çığlığın konumunda devam eder. İlk dalgadan itibaren Frostbone’un saldırı hızı 4 saniyeliğine %40 artar. 36 saniyelik bekleme süresi ultiyi başlattığında işlemeye başlar. |
 
 ### Frostbone ve Hunt
 

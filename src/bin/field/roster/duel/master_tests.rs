@@ -12,7 +12,7 @@ fn master_ghoul_match_paints_the_authored_effects_without_changing_simulation() 
         (C, 22, 4, "fx-seal"),
         (Q, 8, 11, "gh-jump"),
         (E, 27, 12, "imp-run"),
-        (R, 45, 9, "gh-echo"),
+        (R, 36, 9, "gh-echo"),
     ] {
         let (mut d, mut b) = game([Ghoul, Scorch], false, [O, [88., 0.]]);
         let target = d.players[1].position;
@@ -39,6 +39,13 @@ fn master_ghoul_match_paints_the_authored_effects_without_changing_simulation() 
                 assert_eq!(visible(sc, "gh-swarm"), 0);
             }
             assert_eq!(signature, d.signature());
+        }
+        if slot == R {
+            // At 1s the cast pose is gone, but the second wave is visible.
+            play(&mut d, &mut b, 0, Command::default(), 60 - frames);
+            assert_ne!(d.players[0].roster.ghoul_lighting()[1][0], 9.);
+            d.players[0].paint(&mut b.boards[0], art());
+            assert!(visible(&b.boards[0], "gh-echo") > 0);
         }
         play(&mut d, &mut b, 0, Command::default(), 315);
         d.players[0].paint(&mut b.boards[0], art());
@@ -602,11 +609,14 @@ fn master_ghoul_wail_controls_the_enemy_team_and_releases_after_four_pulses() {
     let target = d.players[5].position;
     play(&mut d, &mut b, 0, at(R, target), 20);
     assert_eq!(d.control(5).stun, 0.);
-    play(&mut d, &mut b, 0, Command::default(), 2);
+    play(&mut d, &mut b, 0, Command::default(), 1);
     for i in 0..6 {
-        assert_eq!(d.control(i).stun > 1.6, i % 2 == 1);
+        let expected = if i % 2 == 1 { 1.75 } else { 0. };
+        assert!((d.control(i).stun - expected).abs() < 0.001);
     }
     play(&mut d, &mut b, 0, Command::default(), 104);
+    assert!(d.control(1).stun > 0.);
+    play(&mut d, &mut b, 0, Command::default(), 2);
     for (i, p) in d.players.iter().enumerate() {
         assert_eq!(d.control(i).stun, 0.);
         assert_eq!(
@@ -739,7 +749,7 @@ fn sandstorm_guard_reflects_a_frostbone_bolt_back_to_the_summon() {
 
 #[test]
 fn master_ghoul_wail_hits_out_to_the_new_edge() {
-    for (range, hits) in [(315., true), (330., false)] {
+    for (range, hits) in [(330., true), (360., true), (361., false)] {
         let (mut d, mut b) = game([Ghoul, Scorch], false, [O, [range, 0.]]);
         let target = d.players[1].position;
         play(&mut d, &mut b, 0, at(R, target), 25);
@@ -804,14 +814,36 @@ fn master_ghoul_swarm_heals_frostbone_once_per_hero() {
 }
 
 #[test]
+fn master_ghoul_can_land_three_claws_before_wail_releases_a_nearby_enemy() {
+    let (mut d, mut b) = game([Ghoul, Scorch], false, [O, [100., 0.]]);
+    let target = d.players[1].position;
+    play(&mut d, &mut b, 0, at(R, target), 42);
+    let mut keys = Keys::default();
+    keys.hero.attack_held = true;
+    let claw = Command::free_point(&keys, target);
+    play(&mut d, &mut b, 0, claw, 83);
+    assert!(d.control(1).stun > 0.);
+    assert_eq!(d.players[0].roster.a.uses[L], 3);
+    assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 35. - 3. * 17.);
+}
+
+#[test]
 fn master_ghoul_last_waves_stay_in_place_while_ghoul_attacks_and_moves_away() {
     let (mut d, mut b) = game([Ghoul, Scorch], false, [O, [300., 0.]]);
     let target = d.players[1].position;
-    play(&mut d, &mut b, 0, at(R, target), 57);
+    let start = d.players[0].position;
+    play(&mut d, &mut b, 0, at(R, target), 41);
     let mut claw = at(L, target);
     claw.mv = [-127, 0];
-    play(&mut d, &mut b, 0, claw, 50);
+    play(&mut d, &mut b, 0, claw, 1);
+    assert_eq!(d.players[0].position, start);
+    assert_eq!(d.players[0].roster.a.uses[L], 0);
+    assert_eq!(d.players[0].roster.a.total[R], 36.);
+    assert!((d.players[0].roster.a.cd[R] - 35.30).abs() < 0.01);
+    play(&mut d, &mut b, 0, claw, 1);
     assert_eq!(d.players[0].roster.a.uses[L], 1);
+    assert!(d.players[0].position[0] < start[0]);
+    play(&mut d, &mut b, 0, claw.hold(), 65);
     assert!(dist(d.players[0].position, target) > 400.);
     assert_eq!(d.players[1].roster.a.hp, Scorch.hp() - 35.);
 }

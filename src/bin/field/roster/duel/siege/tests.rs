@@ -997,7 +997,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             assert_eq!(a.cd[C], 0.);
             assert_eq!(a.total[R], 45.);
             assert!((a.cd[R] - 33.).abs() < 0.05, "{:?}: {}", a.hero, a.cd[R]);
-            assert!((f.ward.recharge(R).0 - 13.).abs() < 0.05);
+            assert!((f.ward.recharge(R).0 - 16.).abs() < 0.05);
             assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
             assert_eq!(f.action_counts(), [0; 8]);
         }

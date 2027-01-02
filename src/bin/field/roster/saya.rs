@@ -353,7 +353,7 @@ impl Swallow {
                 a.reject_cast("NEED A HERO   160");
                 return;
             };
-            self.begin(a, Grab, R, 28., "AIM KICK");
+            self.begin(a, Grab, R, 35., "AIM KICK");
             let c = self.cast.as_mut().unwrap();
             c.target = Some(i);
             c.axis = towards(a.p, a.foes[i].p);

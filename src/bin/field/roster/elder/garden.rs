@@ -439,6 +439,10 @@ pub(super) struct Garden {
     forest: Option<Forest>,
 }
 impl Garden {
+    pub(super) fn forest_active(&self) -> bool {
+        self.forest.is_some()
+    }
+
     // At ground level the cursor often points directly under a hero.
     // Spread casts onto the closest clear patch, within the spell's
     // original reach. Two simultaneous blooms should read as two units.

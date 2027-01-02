@@ -927,7 +927,7 @@ impl Light {
             if a.want(R) {
                 self.divine = Some(Assault::default());
                 self.cannon = None;
-                a.start(R, 25., "DIVINE PUNISHMENT");
+                a.start(R, 32., "DIVINE PUNISHMENT");
             } else if a.want(C) {
                 self.volley = Some(Assault::default());
                 self.cannon = None;

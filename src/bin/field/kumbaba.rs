@@ -48,7 +48,7 @@ const ACTIVE: [Action; 8] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades,
 ];
 const GUARD_DURATION: f32 = 3.;
-const CD: [f32; 8] = [14., 6., 8., 10., 25., 8., 4., 2.5];
+const CD: [f32; 8] = [14., 6., 8., 10., 28., 8., 4., 2.5];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;

@@ -7,7 +7,7 @@ pub(crate) const SWARM: usize = 12;
 pub(crate) const POUNCE_RANGE: f32 = 360.;
 pub(crate) const LAND: f32 = 0.22;
 pub(crate) const SWARM_RANGE: f32 = 460.;
-pub(crate) const WAIL_RADIUS: f32 = 320.;
+pub(crate) const WAIL_RADIUS: f32 = 360.;
 pub(crate) const LENGTH: [f32; 13] = [
     0., 0.64, 0.64, 0.76, 0.60, 0.82, 2.2, 1.50, 0.78, 2.65, 0.38, 0.38, 0.52,
 ];
