@@ -29,6 +29,21 @@ fn plain(ui: &mut Ui, x: f32, y: f32, s: f32, c: Colour, t: &str) {
 fn right(ui: &mut Ui, x: f32, y: f32, c: Colour, t: &str) {
     ui.text(x - width(t, 1.), y, 1., c, t);
 }
+pub(super) fn lines(text: &str, span: f32) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for word in text.split_ascii_whitespace() {
+        let line = out.last_mut().unwrap();
+        if !line.is_empty() && width(&format!("{line} {word}"), 1.) > span {
+            out.push(word.to_owned());
+        } else {
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+    }
+    out
+}
 fn upper(t: &str) -> String {
     t.to_ascii_uppercase()
 }
@@ -357,7 +372,15 @@ impl Run {
                 upper(self.room().title)
             ),
         );
-        plain(ui, 480., 91., 3., BONE, "CHOOSE AN ECHO");
+        let special = self.offers.iter().any(|r| matches!(r, Reward::Special(_)));
+        plain(
+            ui,
+            480.,
+            91.,
+            3.,
+            if special { BRASS } else { BONE },
+            self.offer_title(),
+        );
         plain(
             ui,
             480.,
@@ -378,19 +401,50 @@ impl Run {
         if k.right {
             self.choice = (self.choice + 1) % 3;
         }
-        for (i, &gift) in self.offers.iter().enumerate() {
+        let hero = self.hero();
+        let planning = self.stage < road::DANCER;
+        let over = (0..3).find(|&i| inside([101. + 257. * i as f32, 157., 244., 249.], k.pointer));
+        if let Some(i) = over.filter(|_| k.moved || k.click) {
+            self.choice = i;
+        }
+        for (i, &reward) in self.offers.iter().enumerate() {
             let x = 101. + 257. * i as f32;
             let mid = x + 122.;
-            let hot = inside([x, 164., 244., 224.], k.pointer);
-            if hot && (k.moved || k.click) {
-                self.choice = i;
-            }
+            let hot = over == Some(i);
             let picked = self.choice == i;
             let y = if picked { 157. } else { 166. };
-            let (title, line1, line2, c) = gift.info();
+            let (title, badge, c) = match reward {
+                Reward::Echo(g) => (
+                    g.info().0,
+                    if g == Gift::Feast {
+                        "INSTANT".to_owned()
+                    } else {
+                        format!("ECHO  /  LV {}", self.build.echoes[g as usize] + 1)
+                    },
+                    g.info().3,
+                ),
+                Reward::Rank(s) => (
+                    hero.moves()[s],
+                    format!(
+                        "{}  /  RANK {}",
+                        HOTKEYS[s],
+                        if self.build.skills.rank[s] == 0 {
+                            "I"
+                        } else {
+                            "II"
+                        }
+                    ),
+                    [102, 234, 201],
+                ),
+                Reward::Special(s) => (
+                    hero.upgrade(s).name,
+                    format!("{}  /  SPECIAL", HOTKEYS[s]),
+                    [255, 198, 103],
+                ),
+            };
             let ink = rgba3(c, 255);
-            ui.rect(x + 3., y + 5., 244., 222., NIGHT);
-            ui.rect(x, y, 244., 222., PANEL);
+            ui.rect(x + 3., y + 5., 244., 240., NIGHT);
+            ui.rect(x, y, 244., 240., PANEL);
             ui.fade(
                 [x + 1., y + 1., 242., 156.],
                 rgba3(c, if picked { 51 } else { 25 }),
@@ -398,10 +452,10 @@ impl Run {
                 0.,
                 true,
             );
-            ui.frame(x, y, 244., 222., if picked { ink } else { HAIR });
+            ui.frame(x, y, 244., 240., if picked { ink } else { HAIR });
             edge(
                 ui,
-                [x - 2., y - 2., 248., 226.],
+                [x - 2., y - 2., 248., 244.],
                 if picked { BONE } else { HAIR },
                 14.,
             );
@@ -414,12 +468,7 @@ impl Run {
                 if picked { NIGHT } else { BONE },
                 KEYS[i],
             );
-            let level = self.build.0[gift as usize] + 1;
-            if gift == Gift::Feast {
-                right(ui, x + 229., y + 17., ink, "INSTANT");
-            } else {
-                right(ui, x + 229., y + 17., ink, &format!("LEVEL {level}"));
-            }
+            right(ui, x + 230., y + 17., ink, &badge);
             let cy = y + 67.;
             ui.ring(mid, cy, 34., 1., rgba3(c, 148));
             ui.disc(mid, cy, 30., NIGHT);
@@ -428,12 +477,55 @@ impl Run {
                 let [a, b] = offset([mid, cy], polar(self.clock * 0.54 + tau_step(j, 4)), 34.);
                 gem(ui, a, b, 2, ink);
             }
-            gift_icon(ui, mid, cy, gift, ink, 3.);
-            plain(ui, mid, y + 120., 2., ink, &upper(title));
-            plain(ui, mid, y + 154., 1., BONE, line1);
-            plain(ui, mid, y + 168., 1., BONE, line2);
+            if let Reward::Echo(g) = reward {
+                gift_icon(ui, mid, cy, g, ink, 3.);
+            } else if let Reward::Rank(s) | Reward::Special(s) = reward {
+                hero.mark(ui, s, mid - 20., cy - 20., 40., ink);
+            }
+            let title = upper(title);
+            let scale = if width(&title, 2.) > 226. { 1. } else { 2. };
+            plain(ui, mid, y + 119. + (2. - scale) * 3., scale, ink, &title);
+            match reward {
+                Reward::Echo(g) => {
+                    let (_, a, b, _) = g.info();
+                    plain(ui, mid, y + 160., 1., BONE, a);
+                    plain(ui, mid, y + 175., 1., BONE, b);
+                }
+                Reward::Rank(s) => {
+                    let up = hero.upgrade(s);
+                    let n = self.build.skills.rank[s];
+                    plain(ui, mid, y + 151., 1., BONE, up.stat);
+                    plain(ui, mid, y + 172., 2., SNOW, &up.delta(n));
+                    if planning {
+                        plain(
+                            ui,
+                            mid,
+                            y + 202.,
+                            1.,
+                            if picked { BRASS } else { DIM },
+                            &format!("ROOM 5  /  {}", upper(up.name)),
+                        );
+                    } else if self.build.skills.has(s) {
+                        plain(
+                            ui,
+                            mid,
+                            y + 202.,
+                            1.,
+                            BRASS,
+                            &format!("ACTIVE  /  {}", upper(up.name)),
+                        );
+                    }
+                }
+                Reward::Special(s) => {
+                    let up = hero.upgrade(s);
+                    plain(ui, mid, y + 146., 1., MINT, hero.moves()[s]);
+                    for (n, line) in lines(up.effect, 220.).iter().enumerate() {
+                        plain(ui, mid, y + 165. + n as f32 * 12., 1., BONE, line);
+                    }
+                }
+            }
             if picked {
-                gem(ui, mid, y + 202., 4, BRASS);
+                gem(ui, mid, y + 225., 4, BRASS);
             }
             if hot && k.click && self.time > 0.16 {
                 self.intent = Some(Action::Take(i));
@@ -445,21 +537,52 @@ impl Run {
         plain(
             ui,
             480.,
-            414.,
+            420.,
             1.,
             DIM,
-            "PRESS 1, 2 OR 3    /    CLICK A CARD",
+            if special {
+                "1, 2, 3  OR  CLICK    /    HOLD TAB FOR BUILD    /    ONLY CHANCE TO TAKE A SPECIAL"
+            } else {
+                "1, 2, 3  OR  CLICK    /    HOLD TAB TO SEE YOUR BUILD"
+            },
         );
+        if planning {
+            if let Reward::Rank(slot) = self.offers[self.choice] {
+                let up = hero.upgrade(slot);
+                plain(
+                    ui,
+                    480.,
+                    442.,
+                    1.,
+                    BRASS,
+                    &format!(
+                        "POSSIBLE SPECIAL   /   {}   /   {}",
+                        upper(up.name),
+                        up.effect
+                    ),
+                );
+            } else {
+                plain(
+                    ui,
+                    480.,
+                    442.,
+                    1.,
+                    DIM,
+                    "Only upgraded skills can receive a special after Room 5.",
+                );
+            }
+        }
+        let offset = if planning { 20. } else { 0. };
         let next = &ROOMS[self.stage + 1];
         plain(
             ui,
             480.,
-            451.,
+            451. + offset,
             2.,
             BRASS,
             &format!("NEXT    {:02}   {}", self.stage + 2, upper(next.title)),
         );
-        plain(ui, 480., 482., 1., BONE, next.hint);
+        plain(ui, 480., 482. + offset, 1., BONE, next.hint);
     }
     fn result_panel(&mut self, ui: &mut Ui, k: &UiInput) {
         let win = self.state == Screen::Victory;
@@ -537,7 +660,7 @@ impl Run {
             459.,
             1.,
             DIM,
-            "ENTER   SELECT     /     ESC   HEROES",
+            "ENTER   SELECT     /     HOLD TAB   BUILD     /     ESC   HEROES",
         );
     }
     fn pause_panel(&mut self, ui: &mut Ui, k: &UiInput) {
@@ -648,10 +771,31 @@ impl Run {
         }
     }
     fn relics(&self, ui: &mut Ui, x: f32, y: f32) {
-        let total = self.build.0.iter().filter(|v| **v > 0).count();
+        let total = self
+            .build
+            .echoes
+            .iter()
+            .chain(&self.build.skills.rank)
+            .filter(|v| **v > 0)
+            .count();
         let mut start = x - (total as f32 - 1.) * 22.;
+        for (slot, &rank) in self.build.skills.rank.iter().enumerate() {
+            if rank == 0 {
+                continue;
+            }
+            let ink = if self.build.skills.has(slot) {
+                BRASS
+            } else {
+                MINT
+            };
+            ui.disc(start, y, 15., PANEL);
+            ui.ring(start, y, 15., 1., ink);
+            self.hero().mark(ui, slot, start - 10., y - 10., 20., ink);
+            label(ui, start + 12., y + 8., 1., BONE, &rank.to_string());
+            start += 44.;
+        }
         for (i, &g) in GIFTS.iter().enumerate() {
-            let n = self.build.0[i];
+            let n = self.build.echoes[i];
             if n == 0 {
                 continue;
             }
@@ -678,32 +822,89 @@ impl Run {
             BONE,
             &format!("{:02}   /   {}", self.stage + 1, upper(self.room().title)),
         );
-        plain(ui, 480., 140., 1., MINT, self.room().hint);
+        let hint = match self.state {
+            Screen::Offer => "Release Tab to return to the cards.",
+            Screen::Victory | Screen::Defeat => "Release Tab to return to your results.",
+            _ => self.room().hint,
+        };
+        plain(ui, 480., 140., 1., MINT, hint);
         let hero = self.hero();
+        let build = self.build.skills;
         for (i, &id) in hero.slots().iter().enumerate() {
-            let y = 173. + i as f32 * 32.;
-            let ink = rgba3(hero.color(), 255);
-            hero.mark(ui, id, 125., y - 6., 23., ink);
-            ui.text(156., y + 2., 1., BRASS, HOTKEYS[id]);
-            ui.text(205., y + 2., 1., ink, hero.moves()[id]);
-            ui.text(341., y + 2., 1., BONE, SKILL_HELP[self.roster_idx][id]);
+            let y = 171. + i as f32 * 32.;
+            let n = build.rank[id];
+            let ink = if build.has(id) {
+                BRASS
+            } else if n > 0 {
+                MINT
+            } else {
+                rgba3(hero.color(), 255)
+            };
+            hero.mark(ui, id, 121., y - 3., 22., ink);
+            ui.text(151., y, 1., BRASS, HOTKEYS[id]);
+            ui.text(195., y, 1., ink, hero.moves()[id]);
+            if n > 0 {
+                right(ui, 323., y, MINT, if n == 2 { "II" } else { "I" });
+                let up = hero.upgrade(id);
+                ui.text(334., y, 1., BONE, up.stat);
+                right(ui, 631., y, ink, &up.format(n));
+                ui.text(195., y + 12., 1., DIM, SKILL_HELP[self.roster_idx][id]);
+            } else {
+                ui.text(334., y, 1., BONE, SKILL_HELP[self.roster_idx][id]);
+            }
         }
         ui.rect(650., 166., 1., 250., HAIR);
-        ui.text(677., 175., 1., BRASS, "ECHOES");
-        let mut y = 201.;
+        let mut y = 174.;
+        if let Some(slot) = build.special {
+            let up = hero.upgrade(slot);
+            ui.text(667., y, 1., BRASS, &upper(up.name));
+            y += 16.;
+            for line in lines(up.effect, 176.) {
+                ui.text(667., y, 1., BONE, &line);
+                y += 12.;
+            }
+            y += 9.;
+        } else if self.stage <= road::DANCER
+            && !matches!(self.state, Screen::Victory | Screen::Defeat)
+        {
+            ui.text(667., y, 1., BRASS, "ROOM 5 SPECIALS");
+            y += 18.;
+            if build.rank.iter().all(|&n| n == 0) {
+                ui.text(667., y, 1., DIM, "Upgrade a skill to make");
+                ui.text(667., y + 12., 1., DIM, "its special available.");
+                y += 24.;
+            }
+            for (slot, &rank) in build.rank.iter().enumerate() {
+                if rank > 0 {
+                    ui.text(667., y, 1., MINT, HOTKEYS[slot]);
+                    ui.text(710., y, 1., BONE, hero.upgrade(slot).name);
+                    y += 15.;
+                }
+            }
+            y += 10.;
+        }
+        ui.text(667., y, 1., BRASS, "ECHOES");
+        y += 20.;
+        let first = y;
         for (i, &g) in GIFTS.iter().enumerate() {
-            if self.build.0[i] == 0 {
+            if self.build.echoes[i] == 0 {
                 continue;
             }
             let (name, _, _, tint) = g.info();
             let c = rgba3(tint, 255);
             gift_icon(ui, 680., y, g, c, 1.);
             ui.text(699., y - 3., 1., c, name);
-            right(ui, 826., y - 3., BONE, &format!("x{}", self.build.0[i]));
-            y += 22.;
+            right(
+                ui,
+                826.,
+                y - 3.,
+                BONE,
+                &format!("x{}", self.build.echoes[i]),
+            );
+            y += 18.;
         }
-        if y == 201. {
-            ui.text(677., 204., 1., DIM, "No echoes yet.");
+        if y == first {
+            ui.text(667., y, 1., DIM, "No echoes yet.");
         }
         plain(
             ui,
@@ -1334,6 +1535,7 @@ impl Run {
             match self.state {
                 Screen::Select => self.select_panel(ui, &k),
                 Screen::Landing => self.landing_panel(ui, &k),
+                Screen::Offer | Screen::Victory | Screen::Defeat if self.tab => self.details(ui),
                 Screen::Offer => self.offers_panel(ui, &k),
                 Screen::Victory | Screen::Defeat => self.result_panel(ui, &k),
                 Screen::Gallery => {

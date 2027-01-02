@@ -6,6 +6,7 @@ use super::{
     meadow::TARGETS,
     *,
 };
+use crate::roster as kit;
 use serde::Deserialize;
 use std::collections::HashMap;
 #[path = "sand_fx.rs"]
@@ -99,7 +100,6 @@ fn slash_line(center: V, direction: V, i: usize) -> (V, V, f32) {
     )
 }
 const LEAP: f32 = 0.86;
-const MIRAGE_SECONDS: f32 = 2.4;
 const SHOT: f32 = 0.38333 / 1.35;
 // Pose clocks and distances use the original clip times. Only traversal
 // advances faster. Cooldowns, invulnerability and hit windows use real time.
@@ -217,6 +217,16 @@ pub struct Ward {
     vanish: f32,
     pub(crate) private_blade: Option<Object>,
     flash: f32,
+    pub(crate) boons: kit::Boons,
+    reflected: bool,
+    perfect_guard: bool,
+    marked: [f32; MAX_TARGETS],
+    rewind: Option<(V, f32)>,
+    returning: Option<V>,
+    repeat_blades: bool,
+    cyclone_landing: bool,
+    pub(crate) lift_center: Option<V>,
+    pub(crate) sand_burst: Option<(V, f32, f32)>,
     momentum: f32,
     slash_charge: Option<f32>,
     still: f32,
@@ -291,6 +301,16 @@ impl Ward {
             vanish: 0.,
             private_blade: None,
             flash: 0.,
+            boons: Default::default(),
+            reflected: false,
+            perfect_guard: false,
+            marked: [0.; MAX_TARGETS],
+            rewind: None,
+            returning: None,
+            repeat_blades: false,
+            cyclone_landing: false,
+            lift_center: None,
+            sand_burst: None,
             momentum: 0.,
             slash_charge: None,
             still: 0.,
@@ -310,6 +330,46 @@ impl Ward {
             reload: 0.,
             shooter: 1,
         })
+    }
+    fn value(&self, slot: usize) -> f32 {
+        self.boons.value(Hero::Kumbaba, slot)
+    }
+    fn cooldown_time(&self, i: usize) -> f32 {
+        match i {
+            1 | 5 | 6 => self.value(i + 1),
+            _ => CD[i],
+        }
+    }
+    fn cut_time(&self, j: usize) -> f32 {
+        let n = self.value(kit::R) as usize;
+        if j == n - 1 {
+            ghost_at(4)
+        } else if n == 5 {
+            ghost_at(j)
+        } else {
+            0.68 + j as f32 * 0.64 / (n - 1) as f32
+        }
+    }
+    pub(crate) fn parry_upgrade(&mut self, projectile: bool) -> bool {
+        if !self.guarding() {
+            return false;
+        }
+        if !projectile && self.boons.has(kit::B) && self.time <= 0.3001 && !self.perfect_guard {
+            self.momentum = 1.;
+            self.still = 0.;
+            self.perfect_guard = true;
+        }
+        projectile && !std::mem::replace(&mut self.reflected, true)
+    }
+    pub(crate) fn clear_mark(&mut self, slot: usize) {
+        self.marked[slot] = 0.;
+    }
+    fn consume_mark(&mut self, i: usize) -> f32 {
+        if std::mem::take(&mut self.marked[i]) > 0. {
+            24.
+        } else {
+            0.
+        }
     }
     pub fn input(&mut self, k: &Keys, angle: f32) {
         if k.hero.spar {
@@ -344,7 +404,7 @@ impl Ward {
         if let Some(i) = actions.iter().position(|x| *x) {
             self.pending.clear();
             self.jump_buffer = 0.;
-            if self.cooldown[i] <= tempo::BUFFER_TIME {
+            if self.cooldown[i] <= tempo::BUFFER_TIME || (i == 1 && self.rewind.is_some()) {
                 self.pending
                     .press((ACTIVE[i], unit(screen_to_world(k.mv, angle))));
             }
@@ -357,10 +417,15 @@ impl Ward {
         self.struck = 0;
         self.slash_charge = None;
         self.act = act;
+        if act == Guard {
+            self.reflected = false;
+            self.perfect_guard = false;
+        }
+        self.returning = None;
         self.time = 0.;
         self.previous = None;
         if let Some(i) = ACTIVE.iter().position(|&a| a == act) {
-            self.cooldown[i] = CD[i];
+            self.cooldown[i] = self.cooldown_time(i);
             self.casts[i] += 1
         }
         if let Slash(i) = act {
@@ -377,6 +442,10 @@ impl Ward {
         self.height = 0.;
         self.drift = [0.; 2];
         self.private_blade = None;
+        self.repeat_blades = false;
+        self.cyclone_landing = false;
+        self.rewind = None;
+        self.returning = None;
     }
     fn finish(&mut self) {
         self.flurry_locks = FlurryLocks::default();
@@ -469,7 +538,9 @@ impl Ward {
         if self.act != Flurry {
             return 0;
         }
-        (0..4).take_while(|&i| self.time >= ghost_at(i)).count() as u32
+        (0..self.value(kit::R) as usize - 1)
+            .take_while(|&i| self.time >= self.cut_time(i))
+            .count() as u32
     }
     pub(crate) fn final_cut(&self) -> bool {
         self.act == Flurry && self.time >= ghost_at(4)
@@ -494,6 +565,9 @@ impl Ward {
     }
     pub(crate) fn guarding(&self) -> bool {
         self.act == Guard
+    }
+    pub(crate) fn can_rewind(&self) -> bool {
+        self.rewind.is_some()
     }
     pub(crate) fn whirling(&self) -> bool {
         self.act == Whirl
@@ -533,6 +607,7 @@ impl Ward {
         };
     }
     fn leap(&mut self, p: V, mv: V) {
+        self.repeat_blades = self.act == Rush && self.boons.has(kit::SHIFT);
         self.launch(LEAP);
         self.drift = if self.act == Rush {
             mul(self.axis, tempo::court(1450.) * MOBILITY)
@@ -566,6 +641,10 @@ impl Ward {
                 self.leap(p, mv)
             } else if self.cooldown[6] <= 0. {
                 self.start(Cyclone, p, mv);
+                if self.boons.has(kit::JUMP) {
+                    self.lift_center = Some(p);
+                    self.cyclone_landing = true;
+                }
                 self.launch(CYCLONE_DURATION / MOBILITY + 0.39);
                 self.drift = mul(mv, tempo::body(540. * 0.48) * MOBILITY * CYCLONE_BOOST);
             }
@@ -573,6 +652,18 @@ impl Ward {
         }
         if let Some((a, saved)) = action {
             // A parry is a hold. Never raise it late after a button release.
+            if a == Whirl && free && self.air <= 0. {
+                if let Some((at, _)) = self.rewind.take() {
+                    self.pending.clear();
+                    self.origin = p;
+                    self.axis = unit(sub(at, p));
+                    self.returning = Some(at);
+                    self.struck = 0;
+                    self.act = Whirl;
+                    self.time = WHIRL_START;
+                    return;
+                }
+            }
             if a == Guard {
                 self.pending.clear();
             }
@@ -713,7 +804,8 @@ impl Ward {
             } else {
                 full * CLEAVE
             };
-            self.hit(c, i, amount, strike);
+            let damage = amount + self.consume_mark(i);
+            self.hit(c, i, damage, strike);
         }
     }
 
@@ -722,7 +814,7 @@ impl Ward {
             let t = self.targets[i];
             let delta = sub(t, p);
             // Heroes have already been resolved by the swept Sandwhirl test.
-            if self.act == Whirl && self.hero_targets & (1 << i) != 0 {
+            if self.act == Whirl && self.returning.is_none() && self.hero_targets & (1 << i) != 0 {
                 continue;
             }
             if self.struck & (1 << i) == 0
@@ -741,12 +833,14 @@ impl Ward {
                 self.struck |= 1 << i;
                 let amount = match self.act {
                     Rush => 10.,
+                    Whirl if self.returning.is_some() => 12.,
                     Whirl => WHIRL_DAMAGE,
                     Cyclone => 16.,
                     _ => unreachable!(),
                 };
                 let strike = match self.act {
                     Rush => Strike::blow(self.axis, 1, 80., 0.),
+                    Whirl if self.returning.is_some() => Strike::touch(self.axis),
                     Whirl => Strike::blow(delta, 2, 112., 1140.),
                     Cyclone => Strike::blow(delta, 1, 0., 640.),
                     _ => unreachable!(),
@@ -892,8 +986,10 @@ impl Ward {
             self.scatter(&mut c.fire, *p, 22., 2, 30.);
         } else if t < FLURRY_LEAVE {
             *p = self.goal;
-            for j in 0..5 {
-                let ghost = ghost_at(j);
+            let n = self.value(kit::R) as usize;
+            for step in 0..n {
+                let j = if step == n - 1 { 4 } else { step % 4 };
+                let ghost = self.cut_time(step);
                 if crossed(t, ghost) {
                     self.spawn(
                         Ghost(j),
@@ -934,6 +1030,9 @@ impl Ward {
                     }
                     if j == 4 {
                         // Release on impact, after the last ghost's windup.
+                        if self.boons.has(kit::R) {
+                            self.sand_burst = Some((self.flurry_center, FLURRY_RADIUS * 1.35, 24.));
+                        }
                         self.flurry_locks.held = 0;
                         c.fire.flash = [self.flurry_center[0], self.flurry_center[1], 40., 1.02];
                         self.scatter(&mut c.fire, self.flurry_center, 24., 31, 207.);
@@ -979,6 +1078,17 @@ impl Ward {
         }
         for x in &mut self.cooldown {
             *x = (*x - STEP).max(0.)
+        }
+        if let Some((_, t)) = &mut self.rewind {
+            *t -= STEP;
+            if *t <= 0. {
+                self.rewind = None;
+            }
+        }
+        if self.boons.has(kit::E) {
+            for mark in &mut self.marked[..self.targets.len()] {
+                *mark = (*mark - STEP).max(0.);
+            }
         }
         self.vanish = (self.vanish - STEP).max(0.);
         self.flash = (self.flash - STEP * 6.).max(0.);
@@ -1030,6 +1140,10 @@ impl Ward {
                     .pos;
             }
             if self.air == 0. {
+                self.repeat_blades = false;
+                if std::mem::take(&mut self.cyclone_landing) {
+                    self.sand_burst = Some((*p, 125., 18.));
+                }
                 self.spawn(Pulse, *p, axis, 0.32);
                 self.scatter(&mut c.fire, *p, 4., 16, 88.)
             }
@@ -1081,14 +1195,21 @@ impl Ward {
                 let ground = self.act == Whirl;
                 let elapsed = if ground { whirl_travel } else { cyclone_travel };
                 let ds = elapsed(t) - elapsed(t - dt);
+                let remaining = self
+                    .returning
+                    .map(|q| len(sub(q, *p)))
+                    .unwrap_or(f32::INFINITY);
                 let from = *p;
-                let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds);
+                let ok = axis == [0.; 2] || travel(&self.terrain, p, axis, ds.min(remaining));
                 let active = ground && (WHIRL_START..WHIRL_END).contains(&t);
-                if active {
+                if active && self.returning.is_none() {
                     if let Some((i, entry)) = self.whirl_contact(from, *p, c.fire.ground_immune) {
                         *p = along(from, axis, entry);
                         let delta = sub(self.targets[i], *p);
                         self.hit(c, i, WHIRL_DAMAGE, Strike::blow(delta, 2, 112., 1140.));
+                        if self.boons.has(kit::C) {
+                            self.rewind = Some((self.origin, 1.));
+                        }
                         self.struck |= 1 << i;
                         // Go straight to recovery, retaining the protection of C.
                         self.time = WHIRL_END;
@@ -1111,6 +1232,7 @@ impl Ward {
                     *p = world.push_out(*p, RADIUS, HEIGHT);
                 }
                 if !ok
+                    || remaining <= ds + 0.01
                     || t >= if ground {
                         WHIRL_DURATION
                     } else {
@@ -1127,6 +1249,9 @@ impl Ward {
             Eruption => {
                 if crossed(t, SHOT) {
                     self.spawn(Ridge, *p, axis, 1.47);
+                    if self.boons.has(kit::Q) {
+                        self.echo_effect(1., 0.60);
+                    }
                     self.spawn(Pulse, *p, axis, 0.4);
                     self.scatter(&mut c.fire, *p, 6., 23, 111.);
                 }
@@ -1140,7 +1265,7 @@ impl Ward {
                     self.spawn(Double, *p, axis, MIRAGE_LIFE / E_RATE);
                     self.spawn(Pulse, *p, axis, 0.52);
                     self.scatter(&mut c.fire, *p, 27., 26, 93.);
-                    self.vanish = MIRAGE_SECONDS;
+                    self.vanish = self.value(kit::E);
                     self.finish()
                 }
             }
@@ -1247,7 +1372,11 @@ impl Ward {
             && self.height == 0.
     }
     pub(super) fn status(&self) -> (&'static str, f32) {
-        let label = if self.vanish > 0. {
+        let label = if self.rewind.is_some() {
+            "C  SPIN BACK"
+        } else if self.repeat_blades {
+            "DOUBLE VOLLEY"
+        } else if self.vanish > 0. {
             "MIRAGE"
         } else if let Some(i) = ACTIVE.iter().position(|&a| a == self.act) {
             NAMES[i]
@@ -1271,7 +1400,7 @@ impl Ward {
         if i == 7 && self.air <= 0. {
             return (0., 0.);
         }
-        (self.cooldown[i], CD[i])
+        (self.cooldown[i], self.cooldown_time(i))
     }
 }
 

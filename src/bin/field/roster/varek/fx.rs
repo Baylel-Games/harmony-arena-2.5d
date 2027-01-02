@@ -33,7 +33,7 @@ impl Hunter {
         if let Some(b) = &self.bell {
             bell::chime(a, b);
         }
-        if let Some(w) = &self.water {
+        for w in self.water.iter().chain(&self.rain) {
             water::draw(&mut a.fx, w);
         }
         for &(kind, p) in &self.impacts {

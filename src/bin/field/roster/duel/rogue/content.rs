@@ -309,11 +309,66 @@ impl Gift {
         }
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reward {
+    Echo(Gift),
+    Rank(usize),
+    Special(usize),
+}
+
 #[derive(Default, Copy, Clone)]
-pub struct Build(pub [u8; 8]);
+pub struct Build {
+    pub echoes: [u8; 8],
+    pub skills: Boons,
+}
 impl Build {
+    pub fn take(&mut self, reward: Reward) {
+        match reward {
+            Reward::Echo(g) => self.echoes[g as usize] += 1,
+            Reward::Rank(i) => {
+                debug_assert!(self.skills.rank[i] < 2);
+                self.skills.rank[i] += 1;
+            }
+            Reward::Special(i) => {
+                debug_assert!(self.skills.rank[i] > 0 && self.skills.special.is_none());
+                self.skills.special = Some(i);
+            }
+        }
+    }
+    // Draw without replacement. Offer a second investment every time
+    // there's a rank I skill, alongside new skills and the existing Echoes.
+    pub fn options(self, rng: &mut Rng, injured: bool, stage: usize) -> [Reward; 3] {
+        let rank = self.skills.rank;
+        let mut fresh: Vec<_> = (0..8).filter(|&i| rank[i] == 0).collect();
+        let mut owned: Vec<_> = (0..8).filter(|&i| rank[i] > 0).collect();
+        let mut pending: Vec<_> = (0..8).filter(|&i| rank[i] == 1).collect();
+        let mut echoes = self.passives(injured);
+        let mut draw = |pool: &mut Vec<usize>| pool.swap_remove(rng.below(pool.len()));
+        // The fountain follows room 5. Room previews can arrive here
+        // with no prior cards, in which case give three first ranks.
+        if stage == 0 || owned.is_empty() {
+            return std::array::from_fn(|_| Reward::Rank(draw(&mut fresh)));
+        }
+        let mut offers = Vec::with_capacity(3);
+        if stage == road::DANCER && self.skills.special.is_none() {
+            while !owned.is_empty() && offers.len() < 3 {
+                offers.push(Reward::Special(draw(&mut owned)));
+            }
+        } else {
+            if !pending.is_empty() {
+                offers.push(Reward::Rank(draw(&mut pending)));
+            }
+            if !fresh.is_empty() {
+                offers.push(Reward::Rank(draw(&mut fresh)));
+            }
+        }
+        while offers.len() < 3 {
+            offers.push(Reward::Echo(echoes.swap_remove(rng.below(echoes.len()))));
+        }
+        [offers[0], offers[1], offers[2]]
+    }
     pub fn stacks(self, g: Gift) -> f32 {
-        self.0[g as usize] as f32
+        self.echoes[g as usize] as f32
     }
     pub fn damage(self) -> f32 {
         1. + self.stacks(Gift::Blade) * 0.12
@@ -321,8 +376,8 @@ impl Build {
     pub fn taken(self) -> f32 {
         1. - self.stacks(Gift::Mail) * 0.08
     }
-    pub fn options(self, rng: &mut Rng, injured: bool) -> [Gift; 3] {
-        let mut pool = GIFTS
+    fn passives(self, injured: bool) -> Vec<Gift> {
+        GIFTS
             .into_iter()
             .filter(|&g| {
                 self.stacks(g)
@@ -339,8 +394,7 @@ impl Build {
                         _ => 5.,
                     }
             })
-            .collect::<Vec<_>>();
-        std::array::from_fn(|_| pool.swap_remove(rng.below(pool.len())))
+            .collect()
     }
 }
 
@@ -397,12 +451,12 @@ pub(super) const GUIDEBOOK: [Guide; 8] = [
 /// combat hotbar and run details without obscuring adjacent controls.
 pub(super) const SKILL_HELP: [[&str; 8]; 10] = [
     [
-        "Run to build Momentum. Throw six blades in midair.",
+        "Run to build Momentum. Fire blades in midair.",
         "Hold to reflect incoming shots.",
         "Spin forward. You take no damage while spinning.",
         "Raise sand pillars beneath your target.",
         "Vanish. Your double strikes the first foe.",
-        "Slash the nearest enemy five times.",
+        "Chain slashes on the nearest foe.",
         "Steer with WASD. Attack or jump to stop.",
         "Press again in midair to rise higher.",
     ],
@@ -410,18 +464,18 @@ pub(super) const SKILL_HELP: [[&str; 8]; 10] = [
         "Hold to fire three shots in a row.",
         "Aim at a foe to curve the outer shots inward.",
         "Launch a fireball that bursts on contact.",
-        "Call down four meteors and refresh the burn.",
+        "Call down meteors and refresh the burn.",
         "Send out a lava wave that erupts into spikes.",
         "Aim as you wind up. The punch pierces foes.",
         "Dash where you move or aim.",
         "Jump, then hold Space again to fly.",
     ],
     [
-        "Create voids. Seven direct beam hits stun.",
+        "Create voids. Repeated direct beam hits stun.",
         "Detonate the void under your cursor.",
         "Pull nearby enemies into your voids.",
         "Gain a shield for up to four seconds.",
-        "Leave a shade that copies your beam.",
+        "Summon shades that copy your beam.",
         "Rise, then hold LMB to fire a wide beam.",
         "Teleport to the void under your cursor.",
         "Hold in midair to phase. Voids boost jumps.",
@@ -430,7 +484,7 @@ pub(super) const SKILL_HELP: [[&str; 8]; 10] = [
         "Hold for a combo. Punch a block to launch it.",
         "Charge through enemies with your shoulder.",
         "Mark the ground to pull enemies toward you.",
-        "Raise three ice blocks. Punch one to launch it.",
+        "Raise ice blocks. Punch one to launch it.",
         "Shield up. Punch to add Frost. Recast to shatter.",
         "Send a fissure of ice straight ahead.",
         "Steer with WASD. Press Shift again to stop.",
@@ -439,11 +493,11 @@ pub(super) const SKILL_HELP: [[&str; 8]; 10] = [
     [
         "Hold to fire. 1 Venom, 2 Frost, 3 Blast.",
         "Hold to draw the bow. Release to shoot.",
-        "Send three hounds after your foes.",
+        "Send your hounds after a marked foe.",
         "Trap the first enemy the net hits.",
         "Set seven traps. The wires also stun.",
         "Press LMB in midair for each volley.",
-        "Roll with WASD. You have three charges.",
+        "Roll with WASD. Charges refill over time.",
         "Press Space again in midair to jump twice.",
     ],
     [
@@ -451,24 +505,24 @@ pub(super) const SKILL_HELP: [[&str; 8]; 10] = [
         "Hold to charge the cannon. Release to fire.",
         "Pin your target with a beam until the kick lands.",
         "Aim at the ground to rise. Hold RMB to hover.",
-        "Fire ten photons. Flicker keeps the volley going.",
-        "Hit with the beam to pin a foe for four strikes.",
+        "Flicker keeps the photon barrage going.",
+        "Land the beam to pin a foe for follow-up strikes.",
         "Blink with WASD and keep your cannon charge.",
         "Press Space again to blink upward.",
     ],
     [
         "The third hit plants a seed. Dash to root foes.",
         "Tap to grow a wall. Hold to throw branches.",
-        "Plant two blooms that bite nearby enemies.",
-        "Summon two Treants. Aim to direct them.",
+        "Plant blooms that bite nearby enemies.",
+        "Summon Treants. Aim to direct them.",
         "Snare a foe. Press E again to burrow to them.",
-        "Root foes with a giant Treant and five blooms.",
+        "Root foes with a giant Treant and blooms.",
         "Steer with WASD. Press LMB to dive.",
         "Jump again to rise. Use WASD to rush forward.",
     ],
     [
         "Hold to chain kicks. Tap LMB in midair to dive.",
-        "Fire three feathers. Recoil in midair.",
+        "Fire a fan of feathers. Recoil in midair.",
         "Sweep and slow enemies on the ground.",
         "Rise toward your cursor. Press LMB to dive.",
         "Parry just before a hit to counterattack.",

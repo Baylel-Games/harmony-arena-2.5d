@@ -50,7 +50,7 @@ fn place(fx: &mut Effects, mut object: Object, phase: f32) {
 
 fn field(fx: &mut Effects, w: &Water) {
     let q = w.f - LAND;
-    let fade = smooth((LIFE - q) / 8.);
+    let fade = smooth((w.life - q) / 8.);
     let spread = 1. - (1. - sat((q + 1.) / 16.)).powf(2.5);
     let fire = gate(q, 1., 8., 11., 26.);
     for (i, &centre) in w.centres.iter().enumerate() {

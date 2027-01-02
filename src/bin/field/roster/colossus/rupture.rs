@@ -15,6 +15,8 @@ pub(super) struct Crack {
     d: V,
     age: f32,
     hit: crate::HitMask,
+    side_hit: crate::HitMask,
+    scale: f32,
     rows: Vec<Bank>,
     cover: u8,
 }
@@ -31,6 +33,8 @@ impl Crack {
             d,
             age: 0.,
             hit: 0,
+            side_hit: 0,
+            scale: 1. + a.value(R) / 100.,
             rows: Vec::with_capacity(ROWS),
             cover: a.masonry,
         };
@@ -48,7 +52,7 @@ impl Crack {
         for i in 0..=end {
             let station = (FIRST + SPACING * i as f32).min(distance);
             let p = offset(self.from, self.d, station);
-            let width = if i == end { FINISH } else { HALF_WIDTH };
+            let width = if i == end { FINISH } else { HALF_WIDTH } * self.scale;
             let sides =
                 [-1., 1.].map(|s| dist(p, Self::reach(a, p, mul(side(self.d), s), width, 2.)));
             self.rows.push(Bank { station, sides });
@@ -75,7 +79,13 @@ impl Crack {
                     break;
                 }
                 let center = offset(a.p, d, at);
-                let edge = Self::reach(a, center, mul(across, sign), HALF_WIDTH, 1.);
+                let edge = Self::reach(
+                    a,
+                    center,
+                    mul(across, sign),
+                    HALF_WIDTH * (1. + a.value(R) / 100.),
+                    1.,
+                );
                 let alpha = (1. - i as f32 / 10.) * (0.59 + 0.41 * fill);
                 let toe = offset(edge, d, -42.);
                 a.fx.streak(pt(toe, 2.), pt(edge, 2.), 3.4, ICE, alpha);
@@ -96,7 +106,7 @@ impl Crack {
 
     fn contact(&mut self, a: &mut Arena, j: usize) {
         let end = j + 1 == self.rows.len();
-        let reach = if end { FINISH } else { HALF_WIDTH };
+        let reach = if end { FINISH } else { HALF_WIDTH } * self.scale;
         let here = self.rows[j].station;
         let prev = if j == 0 {
             here
@@ -104,6 +114,38 @@ impl Crack {
             self.rows[j - 1].station
         };
         let stop = self.rows.last().unwrap().station;
+        if a.special(R) {
+            let middle = offset(self.from, self.d, here);
+            for sign in [-1., 1.] {
+                let lateral = mul(side(self.d), sign);
+                let center = Self::reach(a, middle, lateral, reach * 0.85, 2.);
+                if dist(center, middle) < reach * 0.5 {
+                    continue;
+                }
+                let width = reach * 0.34;
+                a.fx.shock(center, width, SNOW, 0.22);
+                a.fx.streak(
+                    pt(offset(center, self.d, prev - here), 4.),
+                    pt(center, 4.),
+                    4.,
+                    SNOW,
+                    0.87,
+                );
+                for i in 0..a.foes.len() {
+                    let p = a.foes[i].p;
+                    if self.side_hit & (1 << i) == 0
+                        && a.enemy(i)
+                        && !a.foes[i].ground_immune
+                        && near_segment(offset(center, self.d, prev - here), center, p)
+                            < width + 15.
+                        && a.clear(center, p)
+                    {
+                        self.side_hit |= 1 << i;
+                        a.arc_to(center, i, 30., SNOW);
+                    }
+                }
+            }
+        }
         for i in 0..a.foes.len() {
             if self.hit & (1 << i) != 0 || a.foes[i].ground_immune {
                 continue;
@@ -179,7 +221,7 @@ impl Crack {
         let alpha = close * (1. - 0.6 * smooth((t - 1.1) / 2.45));
         let cut = if j == 0 { 0. } else { self.rows[j - 1].station };
         let mid = offset(self.from, self.d, 0.5 * (cut + row.station));
-        let wave = if end { FINISH } else { HALF_WIDTH };
+        let wave = if end { FINISH } else { HALF_WIDTH } * self.scale;
         let width = (row.sides[0] + row.sides[1]) * 0.5;
         let peak = (j as f32 * 2.39996).sin();
         let centre = offset(

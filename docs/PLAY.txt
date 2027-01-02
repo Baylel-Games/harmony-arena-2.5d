@@ -33,11 +33,11 @@ CONTROLS
   Left / right click   Primary / secondary attack
   C, Q, E, R           Hero skills
   Shift, Space         Dash and jump
-  1, 2, 3              Choose an Echo between rooms
+  1, 2, 3              Choose a reward between rooms
   1, 2, 3 in combat    Switch Bekonto's bolts to Venom, Frost or Blast
   G                    Drink at the healing fountain
   F                    Switch between the full map and follow view in any room
-  Hold Tab             Pause time and inspect skills and Echoes
+  Hold Tab             Review your build in combat, on cards or at the end
   Esc                  Pause, restart or return to hero selection
   M                    Toggle sound
 
@@ -50,7 +50,28 @@ THE WEEPING GROVE
   collect any remaining globes. The globe counter carries over.
 
   In Rooms 1 to 4 and 6 to 9, defeat every enemy and walk into the
-  glowing north gate to choose an Echo. Combat continues in map view.
+  glowing north gate to choose a reward. Combat continues in map view.
+
+BUILD YOUR HERO
+  Choose one of three cards after each of the first nine rooms.
+  Click a card, press 1, 2 or 3, or use the arrow keys and Enter.
+  Your first choice offers three skills. Later choices mix skill
+  upgrades with Echoes, including passive bonuses and instant healing.
+  Each skill can reach Rank II. The card shows the current value and
+  the new total. Teal marks on the skill bar show your ranks.
+  Before Room 5, point at a skill card or use the arrow keys to see
+  its possible special. Hold Tab to check what you already have.
+
+  After Room 5, drink at the fountain. The Bell Dancer offers specials
+  for skills you have already upgraded. Rank I is enough. This is your
+  only chance to take a special, and the skill can still reach Rank II
+  later. Its gold mark stays on the skill bar until the run ends.
+
+  Try Varek's Whipnado. Rank I takes it from six to eight spins.
+  Vortex pulls enemies in on the first spin and hits twice on the last.
+  Rank II takes it to ten spins in the same three seconds.
+
+THE LOWER TEMPLE
 
   01  THE FIRST WHISTLE  /  Maple Approach
   Walk over a mint wind trail to run 60% faster for 2.2 seconds.
@@ -112,10 +133,9 @@ THE UPPER TEMPLE
   outer ring wakes up. A missed cut now sends a shockwave from B.
   Clear the remaining enemies to finish the run.
 
-  After each of the first nine rooms, pick one of three Echoes. Your
-  health carries over. Your skills are ready at the start of each room.
-  Death, restarting, switching heroes or quitting ends the run and
-  resets your Echoes. There are no mid-run saves.
+  Your health and build carry over between rooms. Your skills are
+  ready at the start of each room. Death, restarting, switching heroes
+  or quitting clears your build. There are no mid-run saves.
 
 This game runs offline. Keep the AFOR RogueLike.susuki folder next to
 the executable for faster startup.

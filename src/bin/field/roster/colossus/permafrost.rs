@@ -58,6 +58,9 @@ impl Permafrost {
                 a.push(i, inward, travel);
             }
         }
+        if a.special(C) {
+            Ice::extra_block(a, 5, self.mark, towards(self.origin, self.mark), 6.);
+        }
         a.fx.shock(self.mark, HIT_RADIUS, SNOW, 0.21);
         a.fx.debris("shard", pt(self.mark, 9.), 18, WHITE, 310.);
         a.fx.flash(pt(self.mark, 16.), 37., ICE);

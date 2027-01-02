@@ -150,7 +150,11 @@ impl Charge {
             } else {
                 Strike::blow(out, 3, 0., LAUNCH_CM)
             };
-            a.strike(i, 18., LILAC, hit.from(old));
+            a.strike(i, a.value(SHIFT), LILAC, hit.from(old));
+            if a.special(SHIFT) && a.enemy(i) {
+                a.relics.rampage.retain(|&t| t > a.time);
+                a.relics.rampage.push(a.time + 4.);
+            }
             if !a.dueling {
                 a.push(i, out, crate::tempo::court(LAUNCH_CM));
             }

@@ -77,35 +77,52 @@ impl Run {
                 }
                 self.center = self.road_focus();
             }
-            "offer" | "spring" | "win" | "lose" | "pause" | "details" => {
+            "offer" | "ranks" | "first" | "spring" | "win" | "lose" | "pause" | "details" => {
                 let mode = mode.to_owned();
-                self.stage = road::DANCER;
+                self.stage = match mode.as_str() {
+                    "first" => 0,
+                    "ranks" => 2,
+                    "details" | "win" => road::KNELL,
+                    _ => road::DANCER,
+                };
+                self.build = Build::default();
+                if mode == "ranks" {
+                    self.build.skills.rank[L] = 1;
+                    self.build.take(Reward::Echo(Gift::Blade));
+                } else if mode != "first" {
+                    self.build.skills.rank = [1, 2, 1, 0, 0, 0, 0, 0];
+                    if self.stage == road::KNELL {
+                        self.build.take(Reward::Special(B));
+                        for g in [Gift::Blade, Gift::Storm, Gift::Storm, Gift::Ward] {
+                            self.build.take(Reward::Echo(g));
+                        }
+                    }
+                }
                 self.enter(scene, assets, self.hero().hp());
                 self.monsters.clear();
                 self.feedback.clear();
-                self.kills = 26;
-                self.drops = 2;
-                self.collected = 2;
-                self.elapsed = 123.;
-                self.build.0[0] = 1;
-                self.build.0[3] = 2;
-                self.build.0[5] = 1;
-                self.f.roster.a.hp = 133.;
+                let cleared = self.stage
+                    + usize::from(!matches!(mode.as_str(), "details" | "pause" | "lose"));
+                self.kills = ROOMS[..cleared].iter().map(|r| r.count() as u32).sum();
+                self.drops = self.kills / 10;
+                self.collected = self.drops;
+                self.elapsed = 5. * self.kills as f32;
+                if mode != "offer" {
+                    self.f.roster.a.hp = if mode == "first" {
+                        self.hero().hp() - 18.
+                    } else {
+                        133.
+                    };
+                }
                 match mode.as_str() {
-                    "win" => {
-                        self.stage = 9;
-                        self.kills = 68;
-                        self.drops = 6;
-                        self.collected = 6;
-                        self.transition(Screen::Victory);
-                    }
+                    "win" => self.transition(Screen::Victory),
                     "lose" => self.transition(Screen::Defeat),
                     "pause" | "details" => {
                         self.wave = 0;
                         self.spawn_wave();
                         self.pause = mode == "pause";
                     }
-                    "offer" => self.offer(),
+                    "first" | "ranks" | "offer" => self.offer(),
                     _ => {
                         self.f.position = add(WELL, [70., 45.]);
                         self.f.roster.a.p = self.f.position;
@@ -145,15 +162,20 @@ impl Run {
                 let mut score = 0;
                 for (i, &gift) in self.offers.iter().enumerate() {
                     let rank = match gift {
-                        Gift::Feast if self.f.roster.a.hp < self.max_hp() * 0.64 => 11,
-                        Gift::Blade => 10,
-                        Gift::Storm => 9,
-                        Gift::Ward => 8,
-                        Gift::Heart => 7,
-                        Gift::Thorn => 6,
-                        Gift::Ash => 5,
-                        Gift::Mail => 4,
-                        _ => 2,
+                        Reward::Special(_) => 13,
+                        Reward::Rank(L | B | C) => 10,
+                        Reward::Rank(_) => 7,
+                        Reward::Echo(gift) => match gift {
+                            Gift::Feast if self.f.roster.a.hp < self.max_hp() * 0.64 => 11,
+                            Gift::Blade => 10,
+                            Gift::Storm => 9,
+                            Gift::Ward => 8,
+                            Gift::Heart => 7,
+                            Gift::Thorn => 6,
+                            Gift::Ash => 5,
+                            Gift::Mail => 4,
+                            _ => 2,
+                        },
                     };
                     if rank > score {
                         score = rank;
@@ -422,7 +444,7 @@ impl Play for Run {
         match self.state {
             Screen::Select => "CHOOSE YOUR HERO".into(),
             Screen::Gallery => format!("BESTIARY  /  {}", BESTIARY[self.choice].name()),
-            Screen::Offer => "CHOOSE AN ECHO".into(),
+            Screen::Offer => self.offer_title().into(),
             Screen::Victory => format!("VICTORY  /  {}", self.environment.name()),
             Screen::Defeat => "RUN OVER".into(),
             Screen::Spring | Screen::Blessing => "HEALING FOUNTAIN".into(),

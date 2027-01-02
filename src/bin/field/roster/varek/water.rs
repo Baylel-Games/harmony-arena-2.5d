@@ -7,6 +7,7 @@ pub(super) const TOSS_SPACING: f32 = 130.;
 pub(super) const TOSS_STAGGER: f32 = 6.;
 pub(super) const LAND: f32 = 66.;
 pub(super) const GROUND_RADIUS: f32 = 83.;
+#[cfg(test)]
 pub(super) const LIFE: f32 = 180.;
 pub(super) const WAVE_START: f32 = 130.;
 pub(super) const WAVE_END: f32 = 480.;
@@ -45,6 +46,7 @@ impl Water {
             start: a.p,
             axis,
             cut: false,
+            life: a.value(E) * 60.,
             centres,
             altitude: a.z,
             tagged: 0,
@@ -54,6 +56,13 @@ impl Water {
 
 impl Hunter {
     pub(super) fn advance_water(&mut self, a: &mut Arena) {
+        if let Some(mut rain) = self.rain.take() {
+            rain.f += DF;
+            if rain.f < LAND + rain.life {
+                self.pool(a, &mut rain);
+                self.rain = Some(rain);
+            }
+        }
         let Some(mut w) = self.water.take() else {
             return;
         };
@@ -62,6 +71,15 @@ impl Hunter {
             w.altitude = a.z;
         }
         if w.cut {
+            if a.special(E) && w.f == 44. {
+                let mut rain = w;
+                rain.f = LAND - DF;
+                rain.cut = false;
+                rain.tagged = 0;
+                rain.centres =
+                    std::array::from_fn(|i| xy(model::flask(&w, i, 40. + 2. * i as f32)));
+                self.rain = Some(rain);
+            }
             if (44. ..=72.).contains(&w.f) {
                 self.wave(a, &mut w);
             }
@@ -69,7 +87,7 @@ impl Hunter {
                 return;
             }
         } else {
-            if w.f >= LAND + LIFE {
+            if w.f >= LAND + w.life {
                 return;
             }
             if w.f == LAND {

@@ -128,6 +128,10 @@ impl Net {
         true
     }
 
+    pub(super) fn target(&self) -> Option<usize> {
+        self.caught.map(|c| c.index)
+    }
+
     pub(super) fn holding(&self) -> bool {
         self.caught.is_some()
     }

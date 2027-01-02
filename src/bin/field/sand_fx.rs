@@ -46,6 +46,7 @@ pub(super) struct Effect {
     life: f32,
     hit: crate::HitMask,
     count: usize,
+    power: f32,
 }
 
 fn placed(def: usize, p: V, z: f32, yaw: f32, size: f32, alpha: f32) -> Object {
@@ -158,10 +159,17 @@ impl Ward {
             life,
             hit: 0,
             count: 0,
+            power: 1.,
         })
     }
     // The entire pattern locks on cast. Each blade has a separate contact
     // point, so walking the mouse across another target cannot steer a volley.
+    pub(super) fn echo_effect(&mut self, delay: f32, power: f32) {
+        let mut echo = *self.effects.last().unwrap();
+        echo.power = power;
+        echo.age = -delay;
+        self.effects.push(echo);
+    }
     pub(super) fn rain(&mut self, c: &Combat, at: V, axis: V) {
         let v = c
             .target
@@ -170,12 +178,18 @@ impl Ward {
             .map(|q| sub(q, at))
             .unwrap_or_else(|| mul(axis, BLADES_RANGE));
         let center = along(at, unit(v), len(v).min(BLADES_RANGE));
-        for n in 0..6 {
+        let count = self.value(kit::L) as usize;
+        let repeat = std::mem::take(&mut self.repeat_blades);
+        for n in 0..count {
             let i = n as f32;
             let phi = facing(axis) + (137.5_f32.to_radians() * i);
             let from = along(at, dir(phi), 12.);
             let height = self.height + 38. + (n % 3) as f32 * 3.;
-            let goal = along(center, dir(phi + 0.7), tempo::court(170.) * (i / 5.).sqrt());
+            let goal = along(
+                center,
+                dir(phi + 0.7),
+                tempo::court(170.) * (i / (count - 1) as f32).sqrt(),
+            );
             let ray = sub(goal, from);
             let mut to = goal;
             for step in 1..=(len(ray) / 3.).ceil() as usize {
@@ -185,7 +199,7 @@ impl Ward {
                     break;
                 }
             }
-            let leave = 0.2 + 0.07 * i;
+            let leave = 0.2 + 0.35 * i / (count - 1) as f32;
             let flight = len(sub(to, from)).hypot(height) / BLADE_SPEED;
             self.spawn(
                 BladeShot {
@@ -198,6 +212,9 @@ impl Ward {
                 unit(sub(to, from)),
                 leave + flight + 0.7,
             );
+            if repeat {
+                self.echo_effect(0.39, 0.5);
+            }
         }
     }
     pub(super) fn scatter(&self, f: &mut Fire, p: V, z: f32, n: usize, speed: f32) {
@@ -294,17 +311,51 @@ impl Ward {
                 e.hit |= 1 << i;
                 let (damage, strike) = match e.kind {
                     Ridge => (
-                        28.,
+                        self.value(kit::Q) * e.power,
                         Strike::blow(e.d, 2, 135., 1560.).sounding(crate::strike::HitSound::Sand),
                     ),
-                    BladeShot { .. } => (6., Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
+                    BladeShot { .. } => (
+                        6. * e.power + self.consume_mark(i),
+                        Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords),
+                    ),
                     _ => unreachable!(),
                 };
                 if matches!(e.kind, BladeShot { .. }) && c.fire.deflections.intercept(i, damage, p)
                 {
                     return true;
                 }
-                self.hit(c, i, damage, strike)
+                self.hit(c, i, damage, strike);
+                if matches!(e.kind, BladeShot { .. }) && self.boons.has(kit::L) {
+                    let next = (0..self.targets.len())
+                        .filter(|&j| {
+                            let delta = sub(self.targets[j], q);
+                            let along = dot(delta, e.d);
+                            j != i
+                                && self.hero_targets & (1 << j) != 0
+                                && self.hidden_targets & (1 << j) == 0
+                                && along > 0.
+                                && len(sub(self.targets[j], e.pos)) <= BLADES_RANGE
+                                && dot(delta, side(e.d)).abs() <= r + 15.
+                                && clear(&self.terrain, q, self.targets[j], 2.)
+                        })
+                        .min_by(|&u, &v| {
+                            len(sub(self.targets[u], q)).total_cmp(&len(sub(self.targets[v], q)))
+                        });
+                    if let Some(j) = next {
+                        let end = self.targets[j];
+                        self.art.line(
+                            &mut c.fire,
+                            point(along(q, sub(end, q), 0.5), 23.),
+                            facing(sub(end, q)),
+                            0.,
+                            len(sub(end, q)) / 184.,
+                            0.9,
+                        );
+                        self.hit(c, j, 6., strike);
+                        e.hit |= 1 << j;
+                    }
+                    break;
+                }
             }
         }
         false
@@ -342,9 +393,26 @@ impl Ward {
 
     pub(super) fn effects_tick(&mut self, c: &mut Combat, hero: V, world: &World) {
         // Effects can create new effects. Process only the original set this tick.
+        if self.boons.has(kit::E) {
+            for (i, &at) in self.targets.iter().enumerate() {
+                if self.marked[i] > 0. {
+                    c.fire.piece(
+                        self.art.ring,
+                        point(at, 18.),
+                        self.marked[i] * 2.,
+                        0.92,
+                        0.84,
+                    );
+                }
+            }
+        }
         for i in (0..self.effects.len()).rev() {
             let mut e = self.effects[i];
             e.age += STEP;
+            if e.age < 0. {
+                self.effects[i] = e;
+                continue;
+            }
             let t = e.age;
             let u = sat(t / e.life);
             if matches!(e.kind, Double) {
@@ -524,6 +592,9 @@ impl Ward {
                         true,
                     );
                     if let Some(i) = first {
+                        if self.boons.has(kit::E) {
+                            self.marked[i] = 3.;
+                        }
                         self.hit(c, i, 20., Strike::blow(d, 2, 85., 1140.));
                         done = true;
                     }

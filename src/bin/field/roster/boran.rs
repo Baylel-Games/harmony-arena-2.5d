@@ -204,7 +204,47 @@ impl Kit {
             } else {
                 Strike::touch(d)
             };
-            a.strike(i, t.damage, LILAC, hit.from(a.p));
+            let damage = if t.launch_age.is_some() {
+                a.storm_hit(i);
+                a.value(C)
+            } else if t.slow > 0. {
+                if a.special(B) && t.hero {
+                    a.grouped_blast(t.pos, 108., 12., 1., a.uses[B], 2);
+                }
+                a.value(B)
+            } else {
+                t.damage
+            };
+            a.strike(i, damage, LILAC, hit.from(a.p));
+            if t.strike.heavy && t.primary_fist && t.hero {
+                if a.special(Q) && a.shield > 0. {
+                    if let Some(other) = a.nearest_enemy(t.pos, 210., 1 << i) {
+                        a.arc_to(t.pos, other, damage * 0.5, LILAC);
+                    }
+                }
+                if self.combo.attack().is_some_and(|(n, _)| n == 2) {
+                    for n in 0..a.boons.rank[L] {
+                        let delay = 0.055 + 0.07 * n as f32;
+                        a.extra_hit(i, 8., delay, LILAC);
+                        if a.special(L) {
+                            let mut mask = 1 << i;
+                            for _ in 0..2 {
+                                if let Some(j) = a.nearest_enemy(t.pos, 225., mask) {
+                                    a.fx.streak(
+                                        pt(t.pos, 42.),
+                                        a.foes[j].body(42.),
+                                        2.3,
+                                        LILAC,
+                                        0.96,
+                                    );
+                                    a.extra_hit(j, 8., delay, LILAC);
+                                    mask |= 1 << j;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if t.hero && t.primary_fist && self.storm_left() > 0. {
                 self.lightning.prime(i, a.dueling);
             }
@@ -312,7 +352,15 @@ impl Kit {
         // Let existing cooldowns benefit as well. Arena::prepare already
         // took E's regular step, Leap::tick takes C's regular step below.
         if self.storm.form == Form::Charged {
-            let left = self.storm_ticks.get_or_insert(STORM_TICKS);
+            if self.storm_ticks.is_none() && a.special(R) {
+                self.leap.cooldown = 0.;
+                a.cd[C] = 0.;
+                a.cd[E] = 0.;
+                a.relics.storm_hits = 3;
+            }
+            let left = self
+                .storm_ticks
+                .get_or_insert((a.value(R) * 120.).round() as u16);
             if *left > 0 {
                 dec(&mut self.leap.cooldown);
                 dec(&mut a.cd[C]);
@@ -326,8 +374,9 @@ impl Kit {
             }
         } else {
             self.storm_ticks = None;
+            a.relics.storm_hits = 0;
         }
-        // Reserve R until all twelve empowered seconds have elapsed.
+        // Reserve R until the empowered form has elapsed.
         // On death or a hero switch the normal cooldown continues from 30.
         if self.storm_left() > 0. || (self.storm.busy() &&
             matches!(self.storm.form, Form::Base | Form::Awaken(_))) {
@@ -343,7 +392,19 @@ impl Kit {
             self.request(a);
         }
         if self.cry.cooldown() > prior[2] {
-            self.cry.set_shield(a.level_bonus.apply(self.cry.shield()));
+            let mut shield = self.cry.shield() + a.value(Q) - cry::BASE;
+            if a.special(SHIFT) {
+                shield += 12.
+                    * a.relics
+                        .rampage
+                        .iter()
+                        .filter(|&&t| t >= a.time)
+                        .count()
+                        .min(3) as f32;
+                a.relics.rampage.clear();
+            }
+            a.relics.war_cry_capacity = shield;
+            self.cry.set_shield(a.level_bonus.apply(shield));
         }
         let walk = a.speed < 100.;
         let input = fists::Input {
@@ -400,6 +461,7 @@ impl Kit {
             available,
             STEP,
         );
+        let leap_frame = self.leap.frame().unwrap_or(0.);
         self.leap.tick(
             &mut self.body,
             &a.walls,
@@ -408,6 +470,18 @@ impl Kit {
             available,
             STEP,
         );
+        if a.special(C)
+            && leap_frame < primal::LAND
+            && self.leap.frame().is_some_and(|v| v >= primal::LAND)
+        {
+            a.blast(
+                self.body.pos,
+                primal::RADIUS - 15.,
+                a.value(C) * 0.7,
+                0.6,
+                LILAC,
+            );
+        }
         self.cry.tick(&mut self.body, form, available, STEP);
         if let Some(clips) = &self.clips {
             self.grab

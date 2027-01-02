@@ -170,6 +170,8 @@ pub struct Contact {
     pub damage: f32,
     pub strike: Strike,
     pub ignites: bool,
+    /// Count each direct hit even when knockback and damage merge in one tick.
+    pub direct_hits: u16,
     strongest: f32,
 }
 impl Contact {
@@ -177,6 +179,7 @@ impl Contact {
         if damage <= 0. {
             return;
         }
+        self.direct_hits += u16::from(!strike.sound.periodic());
         let rank = |s: Strike, d: f32| (s.knock_up, s.points, s.launch, s.push, d);
         if rank(strike, damage) > rank(self.strike, self.strongest) {
             self.strike = strike;

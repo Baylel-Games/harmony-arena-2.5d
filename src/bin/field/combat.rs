@@ -8,6 +8,8 @@ use serde::Deserialize;
 mod footwork;
 #[path = "skills.rs"]
 mod skills;
+use crate::roster as kit;
+pub(crate) use skills::FireEffect;
 use skills::{Skills, Spell};
 use susuki::ui::{Ui, UiInput};
 
@@ -133,6 +135,9 @@ struct Shot {
     height: f32,
     aim_height: f32,
     kind: Fireball,
+    piercing: bool,
+    passed: Option<usize>,
+    outer: Option<usize>,
 }
 impl Shot {
     fn new(origin: V, from: Point, goal: V, track: &Track, kind: Fireball) -> Self {
@@ -167,6 +172,9 @@ impl Shot {
             travel: 0.,
             height: len.min(185.),
             aim_height: 42.,
+            piercing: false,
+            passed: None,
+            outer: None,
             kind,
         }
     }
@@ -314,7 +322,8 @@ impl Combat {
         let grounded = self.feet.grounded(s, self.tracks[s.hit].frame(s.time));
         Some((self.feet.travel, self.feet.phase, grounded))
     }
-    fn flights(&mut self, world: &World) {
+    fn flights(&mut self, world: &World, terrain: &World) {
+        let boons = self.skills.boons;
         self.shots.retain_mut(|shot| {
             let prev = shot.at(shot.along);
             // Advance along the cubic in short steps. A single 120 Hz
@@ -325,20 +334,45 @@ impl Combat {
             let mut p = prev;
             for _ in 0..steps {
                 p = shot.step(travel / steps as f32);
+                let at = [p[0], p[1]];
+                let contact = |id: usize| {
+                    let q = self.fire.targets[id];
+                    (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius
+                        && in_reach(shot.origin, q, shot.kind.range())
+                };
+                if let Some(first) = shot.passed {
+                    let wall = terrain.depth(at, radius, [p[2] - radius, p[2] + radius]) > 0.;
+                    if wall
+                        || (0..self.fire.targets.len()).any(|id| {
+                            id != first
+                                && contact(id)
+                                && (p[2] - self.fire.aim_height[id]).abs() < 40. + radius
+                        })
+                    {
+                        self.fire.impact(p);
+                        self.skills.effects_queue.push(FireEffect::Burst(at));
+                        return false;
+                    }
+                    continue;
+                }
                 if !shot_contact(world, &self.fire.targets, self.lane_targets, p, radius) {
                     continue;
                 }
-                if let Some(i) = self.fire.targets.iter().position(|q| {
-                    (q[0] - p[0]).hypot(q[1] - p[1]) <= 15.1 + radius
-                        && in_reach(shot.origin, *q, shot.kind.range())
-                }) {
+                if let Some(i) = (0..self.fire.targets.len()).find(|&id| contact(id)) {
                     let d = [p[0] - prev[0], p[1] - prev[1]];
                     let (damage, strike) = match shot.kind {
-                        Fireball::Giant => (32., Strike::blow(d, 3, 145., 2040.)),
-                        Fireball::Volley => {
-                            (13., Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot))
-                        }
-                        Fireball::Basic => (16., Strike::blow(d, 1, 34., 0.)),
+                        Fireball::Giant => (
+                            boons.value(Hero::Scorch, kit::C),
+                            Strike::blow(d, 3, 145., 2040.),
+                        ),
+                        Fireball::Volley => (
+                            boons.value(Hero::Scorch, kit::B),
+                            Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot),
+                        ),
+                        Fireball::Basic => (
+                            boons.value(Hero::Scorch, kit::L),
+                            Strike::blow(d, 1, 34., 0.),
+                        ),
                     };
                     if self.fire.deflections.intercept(i, damage, [p[0], p[1]]) {
                         return false;
@@ -348,6 +382,17 @@ impl Combat {
                     }
                     self.fire.contacts[i].add(damage, strike.from([prev[0], prev[1]]));
                     self.fire.ignite(i, shot.kind != Fireball::Basic);
+                    if let Some(id) = shot.outer {
+                        self.skills.outer_hit(id, i, self.fire.targets[i]);
+                    }
+                    if shot.kind == Fireball::Basic {
+                        self.skills.air_support(i, self.fire.targets[i]);
+                        if shot.piercing {
+                            self.fire.impact(p);
+                            shot.passed = Some(i);
+                            continue;
+                        }
+                    }
                 } else {
                     self.fire.surface.burst(
                         [p[0], p[1]],
@@ -360,7 +405,14 @@ impl Combat {
                 }
                 self.fire.impact(p);
                 if shot.kind == Fireball::Giant {
-                    self.fire.crater([p[0], p[1]], 1.65);
+                    self.fire.crater(at, 1.65);
+                    if boons.has(kit::C) {
+                        self.skills
+                            .effects_queue
+                            .push(FireEffect::Sparks(at, shot.axis));
+                    }
+                } else if shot.piercing {
+                    self.skills.effects_queue.push(FireEffect::Burst(at));
                 }
                 return false;
             }
@@ -368,7 +420,17 @@ impl Combat {
             if shot.kind == Fireball::Giant {
                 self.fire.glow[3] = 1.65;
             }
-            shot.along + 0.001 < shot.reach
+            let live = shot.along + 0.001 < shot.reach;
+            if !live && (shot.piercing || (shot.kind == Fireball::Giant && boons.has(kit::C))) {
+                self.fire.impact(p);
+                let at = [p[0], p[1]];
+                self.skills.effects_queue.push(if shot.piercing {
+                    FireEffect::Burst(at)
+                } else {
+                    FireEffect::Sparks(at, shot.axis)
+                });
+            }
+            live
         });
     }
     pub fn tick(
@@ -382,7 +444,7 @@ impl Combat {
         let moving = movement != [0.; 2];
         let airborne = self.skills.height > 0.;
         self.fire.tick();
-        self.flights(world);
+        self.flights(world, terrain);
         self.crown = None;
         if self.skill_tick(pos, yaw, world, terrain, moving) {
             return true;
@@ -510,11 +572,19 @@ impl Combat {
                     shot.height = (to[0] - muzzle[0]).hypot(to[1] - muzzle[1]).max(1.);
                 }
             }
+            if kind == Fireball::Basic && self.skills.boons.has(kit::L) {
+                shot.piercing = self.counts.iter().sum::<u32>().is_multiple_of(3);
+            }
             if kind == Fireball::Volley {
                 for lane in [-1., 1.] {
                     let k = shot.length * 0.222;
                     self.shots.push(Shot {
                         bend: [lane * k, 0.42 * k],
+                        outer: self
+                            .skills
+                            .boons
+                            .has(kit::B)
+                            .then_some(self.skills.casts[Spell::Volley as usize]),
                         ..shot
                     });
                 }
@@ -664,7 +734,7 @@ mod tests {
                     kind,
                 ));
                 for _ in 0..90 {
-                    c.flights(&empty);
+                    c.flights(&empty, &empty);
                     if c.shots.is_empty() {
                         break;
                     }

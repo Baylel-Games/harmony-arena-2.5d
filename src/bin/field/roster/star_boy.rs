@@ -25,6 +25,7 @@ fn splash_radius(level: usize) -> f32 {
 }
 const TRANSFER: f32 = 0.1;
 const TWIN: f32 = 7. / 30. / 0.9;
+#[cfg(test)]
 const BARRAGE_COUNT: usize = 10;
 const PATH_WINDUP: f32 = 0.18;
 const VOLLEY_RELEASE: f32 = 5. / 30.;
@@ -47,6 +48,7 @@ struct Pulse {
     t: f32,
     duration: f32,
     pair: bool,
+    marked: Option<usize>,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Ray {
@@ -129,6 +131,12 @@ struct Assault {
 #[derive(Clone, Default)]
 pub(super) struct Light {
     shots: Vec<Pulse>,
+    combo: Option<(usize, u8)>,
+    mark: Option<(usize, u8, f32)>,
+    echo: Option<(Point, f32)>,
+    meteor: bool,
+    hovering: Option<(f32, u8)>,
+    nova: Option<V>,
     embers: Vec<sunlight::Afterglow>,
     beams: Vec<Beam>,
     flares: Vec<sunlight::Flare>,
@@ -153,6 +161,12 @@ pub(super) struct Light {
 }
 impl Light {
     pub(super) fn retire_target(&mut self, slot: usize) {
+        if self.combo.is_some_and(|(i, _)| i == slot) {
+            self.combo = None;
+        }
+        if self.mark.is_some_and(|(i, _, _)| i == slot) {
+            self.mark = None;
+        }
         if let Some(chain) = self.chain.get_mut(slot) {
             *chain = 0;
         }
@@ -215,6 +229,9 @@ impl Light {
         self.flares.retain_mut(sunlight::Flare::tick);
         self.embers.retain_mut(sunlight::Afterglow::tick);
         self.shots.retain_mut(|s| {
+            if let Some(i) = s.marked.filter(|&i| a.enemy(i)) {
+                s.to = a.foes[i].body(36.);
+            }
             let old = s.t;
             s.t += STEP;
             let b = mix3(s.from, s.to, sat(old / s.duration));
@@ -229,12 +246,37 @@ impl Light {
                 self.embers.push(sunlight::Afterglow::new(s, p, contact));
             }
             if let Some(i) = hit {
-                let damage = if s.pair { 8. } else { 5. };
+                let damage = if s.pair {
+                    8.
+                } else if s.marked == Some(i) {
+                    9.
+                } else {
+                    5.
+                };
                 if a.deflections.intercept(i, damage, xy(p)) {
                     return false;
                 }
                 a.strike(i, damage, hue, Strike::touch(sub(xy(p), xy(b))).from(xy(b)));
                 if s.pair && !a.foes[i].structure {
+                    if a.special(L) {
+                        let n = self
+                            .combo
+                            .filter(|(j, _)| *j == i)
+                            .map_or(1, |(_, n)| n + 1);
+                        self.combo = Some((i, n));
+                        if n == 4 {
+                            self.combo = None;
+                            for hand in 0..2 {
+                                self.beams.push(Beam::new(
+                                    a.socket(hand),
+                                    a.foes[i].body(36.),
+                                    6.,
+                                    Ray::Transfer,
+                                ));
+                                a.extra_hit(i, 12., 0.07 + hand as f32 * 0.04, GOLD);
+                            }
+                        }
+                    }
                     self.chain[i] += 1;
                     if self.chain[i].is_multiple_of(3) {
                         a.foes[i].flinch = 0.24;
@@ -267,7 +309,18 @@ impl Light {
         } else {
             tempo::SKILL_REACH
         };
-        let to = if let Some(i) = a.first(a.p, a.aim, range, 6.) {
+        let mut marked = None;
+        if !pair {
+            if let Some((i, left, until)) = self.mark.take() {
+                if a.enemy(i) && until > a.time && dist(a.foes[i].p, a.p) <= range {
+                    marked = Some(i);
+                    if left > 1 {
+                        self.mark = Some((i, left - 1, until));
+                    }
+                }
+            }
+        }
+        let to = if let Some(i) = marked.or_else(|| a.first(a.p, a.aim, range, 6.)) {
             a.foes[i].body(36.)
         } else {
             pt(a.reach(a.p, a.aim, range, 2.), 34.)
@@ -281,6 +334,7 @@ impl Light {
             t: 0.,
             duration,
             pair,
+            marked,
         });
         if pair {
             // The pierced star opens at the actual firing socket. It contracts
@@ -321,8 +375,14 @@ impl Light {
         if age + 1e-5 >= launch_time(emitted) {
             self.shoot(a, self.orbit(a, emitted), false);
             emitted += 1;
+            if a.special(E) && emitted.is_multiple_of(3) {
+                let mut twin = self.shots.last().unwrap().clone();
+                twin.from = pt(offset(xy(twin.from), side(a.aim), 14.), twin.from[2] + 9.);
+                twin.duration += 0.045;
+                self.shots.push(twin);
+            }
         }
-        self.barrage = (emitted < BARRAGE_COUNT).then_some((age, emitted))
+        self.barrage = (emitted < a.value(E) as usize).then_some((age, emitted))
     }
     fn warp(&mut self, a: &mut Arena, up: bool) {
         if self.spent == 3 || !a.ready(SHIFT) || self.warp.is_some() {
@@ -358,6 +418,15 @@ impl Light {
             self.refill = 3.5
         }
         self.spent += 1;
+        if up {
+            self.refill = (self.refill - a.value(JUMP)).max(0.);
+            self.meteor = a.special(JUMP);
+        } else {
+            a.upgrade_shield(SHIFT, 2.);
+            if a.special(SHIFT) {
+                self.echo = Some((raise(from, 38.), a.time + 3.));
+            }
+        }
         a.start(SHIFT, 0.18, if up { "VERTICAL FLICKER" } else { "FLICKER" });
         if up {
             a.uses[JUMP] += 1
@@ -408,7 +477,7 @@ impl Light {
             if !a.buttons.guard {
                 c.released = Some(c.time);
             }
-            c.level = (((c.time + 0.00001) / 0.6) as usize).min(4);
+            c.level = (((c.time + 0.00001) * 4. / a.value(B)) as usize).min(4);
         }
         let held = c.released.unwrap_or(c.time);
         let release = if held <= 0.1 {
@@ -466,7 +535,7 @@ impl Light {
         let foot = a.socket(2);
         let power = c.level as f32;
         if !c.fired {
-            a.meter("STAR CANNON", held / 2.4);
+            a.meter("STAR CANNON", held / a.value(B));
             if let Some(p) = fixed {
                 self.aim_path = Some((foot, pt(p, 3.), c.level));
             } else if t > 0.22 && air {
@@ -488,13 +557,22 @@ impl Light {
                 // who happened to be under the cursor at commitment.
                 let end = if let Some(i) = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH) {
                     if c.level < 2 {
-                        // Only the second charge pip (1.2s) unlocks a launch.
+                        // Only the second charge pip unlocks a launch.
                         // Taps do not build or spend stagger points.
                         a.strike(i, dmg, SUN, Strike::blow(axis, 0, CANNON_SHOVE_CM, 0.));
                         a.push_post(i, axis, tempo::court(CANNON_SHOVE_CM));
                     } else {
                         a.strike(i, dmg, SUN, Strike::blow(axis, 3, 0., 1200.));
                         a.push(i, axis, 120.);
+                    }
+                    if c.level == 4 && a.special(B) {
+                        let at = a.foes[i].body(38.);
+                        for sign in [-1., 1.] {
+                            let corner = pt(offset(xy(at), side(axis), sign * 92.), 58.);
+                            self.beams.push(Beam::new(at, corner, 8., Ray::Transfer));
+                            self.beams.push(Beam::new(corner, at, 5., Ray::Cannon));
+                            a.extra_hit(i, dmg * 0.30, 0.12 + sign * 0.03, SUN);
+                        }
                     }
                     a.foes[i].body(38.)
                 } else {
@@ -517,6 +595,32 @@ impl Light {
                     a.fx.shock(p, r, GOLD, 0.27);
                     pt(p, 3.)
                 };
+                if let Some((origin, until)) = self.echo.take().filter(|(_, end)| *end >= a.time) {
+                    let _ = until;
+                    let dest = a.reach(
+                        xy(origin),
+                        towards(xy(origin), xy(end)),
+                        dist(xy(origin), xy(end)),
+                        2.,
+                    );
+                    self.beams
+                        .push(Beam::new(origin, pt(dest, end[2]), 10., Ray::Cannon));
+                    if let Some(i) = a.contact(xy(origin), dest, CANNON_WIDTH) {
+                        a.extra_hit(i, dmg * 0.5, 0.04, SUN);
+                    } else {
+                        a.blast(
+                            dest,
+                            splash_radius(c.level) - 1.,
+                            dmg * 7.5 / 35.,
+                            0.04,
+                            GOLD,
+                        );
+                    }
+                }
+                if self.meteor && a.z > 0. {
+                    a.blast(xy(end), 88., 20., 0.5, SUN);
+                    self.meteor = false;
+                }
                 self.beams
                     .push(Beam::new(foot, end, 13. + power * 4.5, Ray::Cannon));
                 a.fx.glow(end, sunlight::AURA, 1.33 + power * 0.08);
@@ -634,6 +738,9 @@ impl Light {
         if travel >= p.first + p.second {
             if !p.arrived {
                 p.arrived = true;
+                if a.special(Q) {
+                    self.hovering = Some((0., 0));
+                }
                 a.p = xy(p.end);
                 a.z = (p.end[2] - 43.).max(0.);
                 a.vel = O;
@@ -715,6 +822,10 @@ impl Light {
                 s.hit = true;
                 if dist(goal, a.p) <= 68. && a.clear(a.p, goal) {
                     a.strike(i, 35., SUN, Strike::blow(s.axis, 3, 0., 1000.));
+                    if a.special(C) {
+                        self.mark = Some((i, 4, a.time + 3.));
+                        a.foes[i].tag("LIGHT TRAP", 3.);
+                    }
                     a.push(i, s.axis, 125.);
                     a.fx.glow(pt(goal, 42.), sunlight::AURA, 1.28);
                     self.flares
@@ -760,7 +871,19 @@ impl Light {
         }
         s.target = s.target.filter(|&i| !a.foes[i].hidden);
         if let Some(i) = s.target {
-            // Keep the hold intact between all four hits, including the last.
+            // The extra impacts fit between the authored kick contacts.
+            if !s.hit {
+                if a.special(R) {
+                    self.nova = Some(a.foes[i].p);
+                }
+                for n in 0..a.boons.rank[R] {
+                    if cross_at(t, [1.09, 1.58][n as usize]) && a.clear(a.p, a.foes[i].p) {
+                        a.hit(i, 20., SUN);
+                        self.flares
+                            .push(sunlight::Flare::kick(a.foes[i].body(39.), s.axis, 0.93));
+                    }
+                }
+            }
             a.immune = !s.hit;
             let at = a.foes[i].p;
             let charge = smooth((t * 60. - 92.) / 28.);
@@ -815,6 +938,9 @@ impl Light {
                 }
                 if cross_at(t, contact / 60.) {
                     s.hit = j == 3;
+                    if s.hit && self.nova.take().is_some() {
+                        a.blast(at, 125., 28., 0., SUN);
+                    }
                     if !a.clear(a.p, at) {
                         continue;
                     }
@@ -867,6 +993,35 @@ impl Light {
         self.buffer = false;
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        if self.divine.as_ref().is_none_or(|s| s.target.is_none()) {
+            if let Some(pos) = self.nova.take() {
+                a.blast(pos, 125., 28., 0., SUN);
+            }
+        }
+        if a.z <= 0. && self.warp.is_none() {
+            self.meteor = false;
+            self.hovering = None;
+        }
+        if let Some((from, until)) = self.echo {
+            if a.time >= until {
+                self.echo = None;
+            } else if pulse(a.time, 0.04) {
+                a.fx.glow(from, GOLD, 0.85);
+                a.fx.ring(xy(from), 20., GOLD, 0.6);
+            }
+        }
+        if let Some((t, n)) = &mut self.hovering {
+            if self.path.is_none() && self.cannon.is_some() && a.buttons.guard && *n < 4 {
+                *t += STEP;
+                if *t + 0.0001 >= 0.5 {
+                    *n += 1;
+                    *t = 0.;
+                    self.beams
+                        .push(Beam::new(a.chest(), pt(a.p, 2.), 11., Ray::Cannon));
+                    a.blast(a.p, 85., 8., 0., GOLD);
+                }
+            }
+        }
         self.chain.resize_with(a.foes.len(), u32::default);
         // A newly spawned unit must not inherit another soldier's combo.
         for (chain, f) in self.chain.iter_mut().zip(&a.foes) {
@@ -922,12 +1077,12 @@ impl Light {
                 self.cannon = None;
                 self.wait_release = a.buttons.guard;
                 self.buffer = false;
-                a.start(C, 10., "LIGHT VOLLEY")
+                a.start(C, a.value(C), "LIGHT VOLLEY")
             } else if a.want(Q) {
                 self.path = Some(Path::default());
                 self.cannon = None;
                 self.buffer = queue_cannon;
-                a.start(Q, 8., "LIGHTPATH");
+                a.start(Q, a.value(Q), "LIGHTPATH");
             } else if a.want(SHIFT) {
                 self.warp(a, false)
             } else if a.buttons.tap[JUMP] {
@@ -992,8 +1147,8 @@ impl Light {
             if fire {
                 self.hand ^= 1;
                 a.aimed();
-                a.start(L, TWIN, "TWIN PULSE");
-                self.twin = TWIN;
+                self.twin = TWIN / (1. + a.value(L) / 100.);
+                a.start(L, self.twin, "TWIN PULSE");
                 a.set("star-twins", 0.14 + self.hand as f32 * 0.50);
                 self.shoot(a, a.socket(self.hand), true)
             }
@@ -1001,7 +1156,7 @@ impl Light {
                 a.aimed();
                 a.set(
                     "star-twins",
-                    self.hand as f32 * 0.5 + 0.5 * (1. - self.twin / TWIN),
+                    self.hand as f32 * 0.5 + 0.5 * (1. - self.twin / a.total[L].max(STEP)),
                 );
             }
         }

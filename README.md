@@ -2,7 +2,7 @@
 
 A single-player action roguelike for Windows, built on Susuki. Lead one of ten AFOR heroes into **The Weeping Grove**. Cross the maple gardens, duel the Bell Dancer and break Knell's chains at the top of the temple.
 
-[Controls](docs/PLAY.txt) · [Bestiary](docs/grove/Bestiary.png) · [Run details](docs/grove/Run-Details.png) · [Build the Windows package](#build-the-windows-package)
+[Controls](docs/PLAY.txt) · [20 build örneği (Türkçe)](docs/Builds-TR.md) · [Bestiary](docs/grove/Bestiary.png) · [Run details](docs/grove/Run-Details.png) · [Build the Windows package](#build-the-windows-package)
 
 ![Varek and the ten playable AFOR heroes on the selection screen](docs/grove/Heroes.png)
 
@@ -36,10 +36,10 @@ Master Ghoul and Liora sit out this campaign. Returning to hero selection ends y
 | Left and right mouse buttons | Primary and secondary attacks |
 | C, Q, E, R | Hero skills |
 | Shift and Space | Dash and jump |
-| 1, 2, 3 | Choose an Echo between rooms. In combat, switch Bekonto's bolts between Venom, Frost and Blast. |
+| 1, 2, 3 | Choose a reward between rooms. In combat, switch Bekonto's bolts between Venom, Frost and Blast. |
 | G | Drink at the fountain after Room 5 |
 | F | Toggle the full map in any room. Combat continues while the map is open. |
-| Hold Tab | Pause time to inspect your eight skills and collected Echoes |
+| Hold Tab | Pause to inspect skill ranks, your special and collected Echoes |
 | Esc | Pause, restart, return to hero selection or quit |
 | M | Toggle sound |
 
@@ -68,11 +68,11 @@ The run starts with 68 enemies across all rooms. A Lamplighter can revive a fall
 
 ### Try any room
 
-The Windows shortcuts open a safe preview. **Play The Weeping Grove** starts on Room 1, **Play Crimson Stitch** on Room 2 and **Play The Final Ascent** on Room 6. The earlier **Play The Old Road** shortcut also opens Room 1 of the Grove. Click any room number or use **1–9** and **0** for Room 10. Press **Enter** or move with **WASD** to play as Varek. Press **Esc** at the landing to choose another hero. During a fight launched this way, press **Esc** and choose **Room Select** to try another room. Each fresh start gives you full health, zero kills and no Echoes.
+The Windows shortcuts open a safe preview. **Play The Weeping Grove** starts on Room 1, **Play Crimson Stitch** on Room 2 and **Play The Final Ascent** on Room 6. The earlier **Play The Old Road** shortcut also opens Room 1 of the Grove. Click any room number or use **1–9** and **0** for Room 10. Press **Enter** or move with **WASD** to play as Varek. Press **Esc** at the landing to choose another hero. During a fight launched this way, press **Esc** and choose **Room Select** to try another room. Each fresh start gives you full health, zero kills and an empty build.
 
 Open **Explore Original Themes** to play the [ten original environments](docs/Environment-Archive.md). Each one has its original materials, scenery and lighting.
 
-In Rooms 1–4 and 6–9, clear every wave and walk into the glowing north gate. Choose an Echo to continue. Press **F** to switch between the full map and follow view. The camera returns to follow view in the next room.
+In Rooms 1–4 and 6–9, clear every wave and walk into the glowing north gate. Choose a reward to continue. Press **F** to switch between the full map and follow view. The camera returns to follow view in the next room.
 
 ### Room 1 · The First Whistle
 
@@ -144,9 +144,23 @@ At half HP, [two moths descend](docs/grove/Knell-Phase-Two.png), the opposite ch
 
 [The broken chain and the opening to attack Knell](docs/grove/Knell-Stagger.png)
 
-## Echoes
+## Build your hero
 
-After each of the first nine rooms, [choose one of three Echoes](docs/grove/Echoes.png). Repeated choices stack. The bonuses last for the current run. Death, restarting, switching heroes or quitting resets your progress. There are no mid-run saves or permanent upgrades.
+After each of the first nine rooms, [pick one of three cards](docs/grove/Echoes.png) by clicking it, pressing **1–3** or using the arrow keys and **Enter**. After the first room you [choose between three different skills](docs/grove/First-Choice.png). Later choices also include passive Echoes and instant healing.
+
+Hover over a skill card or use the arrow keys in Rooms 1–4 to preview the special it could unlock. Hold **Tab** to compare a card with your current build. You can also review your final build on the results screen.
+
+Each of your hero's eight skills has two ranks. The card shows the current value and the new total. For example, Varek's Whipnado goes from six to eight to ten spins in three seconds. Each spin deals 11 damage.
+
+After Room 5, press **G** at the fountain for a full heal. [The Bell Dancer's gift](docs/grove/Bell-Dancer-Gift.png) offers a special for skills you've already upgraded. Rank I is enough. This is your only chance to choose a special. If you have fewer than three eligible skills, Echoes fill the remaining slots. A skill with a special can still reach Rank II later.
+
+Try **Vortex** on Whipnado to pull enemies in on the first spin and hit twice on the last. With Scorch, **Guided Rain** sends Bombardment meteors toward burning foes. Use Lava Wave to set them alight first.
+
+The skill bar shows your ranks in teal and your special in gold. Hold **Tab** to [inspect the full build](docs/grove/Run-Details.png). Health carries between rooms and your skills recharge. Death, restarting, switching heroes or quitting resets the build. There are no mid-run saves or permanent upgrades.
+
+### Echoes
+
+Repeated passive Echoes stack. Life Essence takes effect immediately.
 
 | Echo | Effect per pick |
 | --- | --- |
@@ -175,6 +189,7 @@ The packaging script runs offline. Run `cargo fetch --locked` first if the cache
 
 - [Grove scenery](art/echo-grove.mjs), [room dressing](src/bin/field/roster/duel/rogue/paint/grove.rs), [floor and water](src/bin/field/roster/duel/rogue/grove.wgsl) and [the original themes](docs/Environment-Archive.md)
 - [Run flow and game state](src/bin/field/roster/duel/rogue/mod.rs)
+- [Skill ranks and specials](src/bin/field/roster/boons.rs), [shared combat effects](src/bin/field/roster/enhancements.rs) and [upgrade tests](src/bin/field/roster/duel/rogue/tests/upgrades.rs)
 - [Heroes, enemy names, room tuning, Echoes and English skill tips](src/bin/field/roster/duel/rogue/content.rs)
 - [Enemy behavior](src/bin/field/roster/duel/rogue/actors.rs) and [AFOR combat integration](src/bin/field/roster/duel/rogue/contact.rs)
 - [Room plans](src/bin/field/roster/duel/rogue/road/layouts.rs), [collision and routing](src/bin/field/roster/duel/rogue/road.rs), [interactions](src/bin/field/roster/duel/rogue/mechanics.rs) and [trigger tests](src/bin/field/roster/duel/rogue/tests/old_road.rs)
@@ -199,6 +214,8 @@ To choose a room in a local build, run `.\target\release\field.exe --scene echo-
 ```powershell
 .\target\release\field.exe --bench --scene echo-guide-8 --frames 84 --shot out/bestiary.png --shot-scale 1
 .\target\release\field.exe --bench --scene echo-map2-Varek --frames 111 --shot out/crossing.png --shot-scale 2
+.\target\release\field.exe --bench --scene echo-ranks-Scorch --frames 45 --shot out/rewards.png --shot-scale 1
+.\target\release\field.exe --bench --scene echo-offer-Varek --frames 45 --shot out/specials.png --shot-scale 1
 .\target\release\field.exe --bench --scene echo-details-SilverStorm --frames 45 --shot out/skills.png --shot-scale 1
 .\target\release\field.exe --bench --scene echo-route10-Varek --frames 348 --shot out/knell.png --shot-scale 1
 .\target\release\field.exe --bench --scene echo-route10-Varek --frames 384 --shot out/chain.png --shot-scale 1

@@ -7,7 +7,6 @@ const LAND: f32 = 46.;
 const FINISH: f32 = 60.;
 const PLANT: f32 = 30.;
 const RELEASE: f32 = 44.;
-const COOLDOWN: f32 = 6.;
 
 pub(super) struct Clips {
     spring: CastClips,
@@ -149,7 +148,8 @@ impl Brace {
                 0.
             };
             self.audio.vault();
-            a.start(JUMP, COOLDOWN, "STORM VAULT");
+            a.relics.vault_from = a.p;
+            a.start(JUMP, a.value(JUMP), "STORM VAULT");
         }
     }
 
@@ -230,6 +230,9 @@ impl Brace {
                 }
                 if prev < PLANT && c.f >= PLANT {
                     self.audio.land(true);
+                    if a.special(JUMP) {
+                        a.leave_trail(a.relics.vault_from, body.pos, 16., 20., 2., false);
+                    }
                     a.fx.debris(
                         "shard",
                         pt(offset(body.pos, polar(body.yaw), 30. * form.scale()), 1.),

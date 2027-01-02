@@ -6,6 +6,7 @@ use susuki::ui::UiInput;
 mod grove;
 mod night_road;
 mod old_road;
+mod upgrades;
 
 fn game() -> (Run, Scene) {
     let (mut scene, f) = start();
@@ -111,7 +112,7 @@ fn run_screens_draw_english_prompts_with_the_default_font() {
     expect(&mut g, &["PAUSED", "RESUME", "RESTART RUN", "QUIT GAME"]);
     g.pause = false;
     g.transition(Screen::Offer);
-    expect(&mut g, &["CHOOSE AN ECHO", "NEXT"]);
+    expect(&mut g, &["CHOOSE A SKILL", "NEXT"]);
     g.stage = 4;
     g.transition(Screen::Spring);
     g.f.position = WELL;
@@ -329,17 +330,38 @@ fn ten_rooms_drink_and_run_reset() {
         assert_ne!(g.offers[0], g.offers[2]);
         assert_ne!(g.offers[2], g.offers[1]);
         let hp = g.f.roster.a.hp;
-        let gift = g.offers[1];
-        let before = g.build.stacks(gift);
-        g.act(Action::Take(1), &mut s, art());
-        assert_eq!(g.build.stacks(gift), before + 1.);
+        let index = if stage == road::DANCER { 0 } else { 1 };
+        let reward = g.offers[index];
+        let before = g.build;
+        g.act(Action::Take(index), &mut s, art());
+        match reward {
+            Reward::Echo(gift) => assert_eq!(g.build.stacks(gift), before.stacks(gift) + 1.),
+            Reward::Rank(i) => assert_eq!(g.build.skills.rank[i], before.skills.rank[i] + 1),
+            Reward::Special(i) => {
+                assert_eq!(stage, road::DANCER);
+                assert!(before.skills.rank[i] > 0);
+                assert_eq!(g.build.skills.special, Some(i));
+            }
+        }
+        assert_eq!(g.build.skills, g.f.roster.a.boons);
         assert!(g.f.roster.a.hp >= hp - 0.001);
     }
-    assert_eq!(g.build.0.iter().sum::<u8>(), 9);
+    assert!(g.build.skills.special.is_some());
+    assert_eq!(
+        g.build
+            .echoes
+            .iter()
+            .chain(&g.build.skills.rank)
+            .sum::<u8>()
+            + 1,
+        9
+    );
     g.act(Action::Begin, &mut s, art());
     assert_eq!(g.stage, 0);
     assert_eq!(g.kills, 0);
-    assert_eq!(g.build.0, [0; 8]);
+    assert_eq!(g.build.echoes, [0; 8]);
+    assert_eq!(g.build.skills, Boons::default());
+    assert_eq!(g.f.roster.a.boons, Boons::default());
     assert_eq!(g.f.roster.a.hp, g.hero().hp());
     g.f.roster.a.hp = 0.;
     tick_n(&mut g, &mut s, 170);

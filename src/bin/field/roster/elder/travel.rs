@@ -9,7 +9,6 @@ const GUIDE_TIME: f32 = 840. / SPEED;
 const TURN: f32 = 2.85;
 const BURROW: f32 = 1050.;
 const LINGER: f32 = 1.1;
-const RECAST: u16 = 180; // 1.5 s at 120 Hz, starting on contact.
 const SINK: f32 = 0.48;
 const RISE: f32 = 0.43;
 const LAUNCH_SPEED: f32 = 448.;
@@ -43,6 +42,8 @@ struct Vine {
     target: Option<usize>,
     hold_left: u16,
     recast_left: u16,
+    recast_ticks: u16,
+    traveled: Vec<V>,
     poison: f32,
 }
 impl Vine {
@@ -59,6 +60,8 @@ impl Vine {
             target: None,
             hold_left: 0,
             recast_left: 0,
+            recast_ticks: (a.value(E) / STEP).round() as u16,
+            traveled: vec![],
             poison: 0.,
         }
     }
@@ -81,7 +84,7 @@ impl Vine {
         let length: f32 = self.path.windows(2).map(|p| dist(p[0], p[1])).sum();
         self.hold_left =
             (SINK / STEP).ceil() as u16 + ((length / (BURROW * STEP)).ceil() as u16).max(1);
-        self.recast_left = RECAST;
+        self.recast_left = self.recast_ticks;
         self.target = Some(i);
         self.enter(Stage::Caught);
         a.foes[i].tag("ENSNARED", f32::from(self.hold_left) * STEP);
@@ -102,7 +105,7 @@ impl Vine {
                 .enumerate()
                 .min_by(|(_, p), (_, q)| dist(a.p, **p).total_cmp(&dist(a.p, **q)))
                 .map_or(0, |(index, _)| index);
-            f32::from(RECAST - self.recast_left) * STEP
+            f32::from(self.recast_ticks - self.recast_left) * STEP
         } else {
             self.path.push(self.tip);
             0.
@@ -298,7 +301,7 @@ impl Vine {
                 }
                 a.meter(
                     "E TO BURROW",
-                    f32::from(self.recast_left) / f32::from(RECAST),
+                    f32::from(self.recast_left) / f32::from(self.recast_ticks),
                 );
                 self.draw(a);
             }
@@ -338,6 +341,9 @@ impl Vine {
                 a.fx.ring(a.p, 31. * (1. - u), SAP, 1.);
                 if self.age >= SINK {
                     self.enter(Stage::Travel);
+                    if a.special(E) {
+                        self.traveled.push(a.p);
+                    }
                     *dives += 1;
                 }
             }
@@ -368,7 +374,14 @@ impl Vine {
                 if pulse(self.age, 0.04) {
                     a.fx.debris("grove-leaf", a.feet(), 2, WHITE, 60.);
                 }
+                if a.special(E) && self.traveled.last().is_some_and(|&p| dist(p, a.p) >= 25.) {
+                    self.traveled.push(a.p);
+                }
                 if self.next == self.path.len() {
+                    if a.special(E) {
+                        self.traveled.push(a.p);
+                        a.leave_path(std::mem::take(&mut self.traveled), 19., 20., 3., false);
+                    }
                     let caught = self.target.take();
                     self.hold_left = 0;
                     a.face(polar(self.yaw));
@@ -411,6 +424,9 @@ pub(super) struct Travel {
 impl Travel {
     pub(super) fn marked(&self) -> bool {
         self.vine.as_ref().is_some_and(|v| v.stage == Stage::Caught)
+    }
+    pub(super) fn rushing(&self) -> bool {
+        self.rush.is_some()
     }
     pub(super) fn busy(&self) -> bool {
         self.vine.as_ref().is_some_and(|v| v.stage != Stage::Caught)
@@ -478,7 +494,7 @@ impl Travel {
             );
             a.fx.fade(branch, 0.08, [0., 0., 12.], 330., 0.2, 0.38);
         } else if a.ready(JUMP) {
-            a.start(JUMP, 5.5, "ROOT RUSH");
+            a.start(JUMP, a.value(JUMP), "ROOT RUSH");
             a.jump_used = true;
             self.rush = Some((a.mv, a.z, 0.));
         }
@@ -548,13 +564,16 @@ impl Travel {
                 for i in 0..a.foes.len() {
                     let t = a.foes[i];
                     if !t.hidden && t.z < 64. && dist(a.p, t.p) <= radius && a.clear(a.p, t.p) {
-                        a.hit(i, 25., THORN);
+                        a.hit(i, a.value(SHIFT), THORN);
                         if !t.structure {
                             a.foes[i].hinder(0.30, 1.5);
                         }
                     }
                 }
                 arrows::spikes(a, a.p, radius, SAP);
+                if a.special(SHIFT) {
+                    a.scatter_darts(a.p, a.aim, 6, TAU, 9.);
+                }
                 self.dive = None;
                 *dives += 1;
             }

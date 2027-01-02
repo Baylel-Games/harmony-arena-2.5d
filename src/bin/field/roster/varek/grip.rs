@@ -12,9 +12,12 @@ impl Hunter {
         // Both clocks count down, but the second deadline stays one refill
         // after the first. Spending a charge cannot restart the first.
         let other = self.refills[1 - i];
-        self.refills[i] = other + PURSUIT_REFILL;
+        self.refills[i] = other + a.value(SHIFT);
+        if a.special(SHIFT) {
+            self.knot = 2. + 17. / 60.;
+        }
         a.start(SHIFT, other.max(0.20), "HUNTER'S PURSUIT");
-        a.total[SHIFT] = PURSUIT_REFILL;
+        a.total[SHIFT] = a.value(SHIFT);
 
         // A pre-contact swing resumes once, with its remaining startup.
         // After contact the combo index already carries the next swing.

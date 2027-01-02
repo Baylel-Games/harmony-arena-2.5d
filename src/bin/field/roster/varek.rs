@@ -28,7 +28,6 @@ pub(super) const WHIPNADO_PERIOD: f32 = 30.;
 const WHIPNADO_FRAMES: f32 = 180.;
 const WHIPNADO_DAMAGE: f32 = 11.;
 pub(super) const PURSUIT_REACH: f32 = 262.5;
-pub(super) const PURSUIT_REFILL: f32 = 4.5;
 pub(super) const VAULT_RECOVER: f32 = 11.;
 pub(super) const VAULT_CD: f32 = 4.;
 pub(super) const STAKE_REACH: f32 = 396.;
@@ -123,6 +122,7 @@ pub(super) struct Water {
     pub(super) start: V,
     pub(super) axis: V,
     pub(super) cut: bool,
+    life: f32,
     pub(super) centres: [V; 3],
     // Before release follow the jumping hand. Then freeze launch height.
     altitude: f32,
@@ -133,6 +133,11 @@ pub(super) struct Water {
 pub(super) struct Hunter {
     pub(super) cast: Option<Cast>,
     pub(super) water: Option<Water>,
+    rain: Option<Water>,
+    marked: u128,
+    mark_time: f32,
+    knot: f32,
+    reverse: Option<(V, f32)>,
     pub(super) bell: Option<Chime>,
     pub(super) impacts: Vec<(Move, Point)>,
     pub(super) mobility_blocked: bool,
@@ -273,7 +278,11 @@ impl Hunter {
         }
         t.stun = t.stun.max(STAKE_STUN);
         t.tag("STUNNED", t.stun);
-        a.shield = a.shield.max(a.level_bonus.apply(STAKE_SHIELD));
+        let capacity = a.level_bonus.apply(a.value(C));
+        if a.special(C) && a.shield > 0. {
+            a.blast(a.p, 154., capacity, 0., GOLD);
+        }
+        a.shield = a.shield.max(capacity);
         let chest = a.chest();
         a.fx.flash(chest, 22., GOLD);
         a.fx.burst(chest, 7, GOLD, 83.);
@@ -299,6 +308,7 @@ impl Hunter {
         if let Some(w) = &mut self.water {
             w.tagged &= !(1 << slot);
         }
+        self.marked &= !(1 << slot);
         if let Some(b) = &mut self.bell {
             b.retire(slot);
         }
@@ -309,6 +319,35 @@ impl Hunter {
         // Advance an already released bell before this tick can ring a new
         // one. Its clock remains independent of later movement and stuns.
         self.advance_bell(a);
+        dec(&mut self.knot);
+        dec(&mut self.mark_time);
+        if self.mark_time <= 0. {
+            self.marked = 0;
+        }
+        if let Some((axis, t)) = self.reverse.take() {
+            if t > STEP {
+                self.reverse = Some((axis, t - STEP));
+            } else {
+                let mut last = pt(offset(a.p, side(axis), WHIP_REACH), 35.);
+                for n in 1..=16 {
+                    let angle = facing(axis) + PI * (0.5 - n as f32 / 16.);
+                    let p = pt(offset(a.p, polar(angle), WHIP_REACH), 35.);
+                    a.fx.streak(last, p, 3., GOLD, 0.84);
+                    last = p;
+                }
+                for i in 0..a.foes.len() {
+                    let foe = a.foes[i].p;
+                    if a.enemy(i)
+                        && dist(foe, a.p) <= WHIP_REACH
+                        && dot(sub(foe, a.p), axis) >= 0.
+                        && a.clear(a.p, foe)
+                        && a.foes[i].z <= a.z + 70.
+                    {
+                        self.hit(a, i, Lash3, a.p, a.value(L), HitSound::Heavy);
+                    }
+                }
+            }
+        }
         for r in &mut self.refills {
             // The queued deadline can span nine seconds. Tick it in whole
             // substeps to keep a long sequence of spends exactly on tempo.
@@ -341,7 +380,7 @@ impl Hunter {
     }
 
     fn decide(&mut self, a: &mut Arena) {
-        if a.buttons.tap[L] {
+        if a.buttons.tap[L] || (a.campaign && a.buttons.tap[E] && self.followup(a, L)) {
             if self.followup(a, L) {
                 // Holding L before or during the throw is never a recast.
                 self.cast.as_mut().unwrap().kind = Cut;
@@ -438,6 +477,10 @@ impl Hunter {
             a.say("JUMP");
             return;
         } else if (a.buttons.fire || self.buffered > 0.) && a.ready(L) {
+            if self.knot > 0. {
+                self.next = 2;
+                self.knot = 0.;
+            }
             let (kind, start, end, label) = match self.next {
                 1 => (Lash2, 32., 58., "REVERSE LASH"),
                 2 => (Lash3, 58., 126., "CLEAVE"),
@@ -508,7 +551,7 @@ impl Hunter {
                     // let the chain fall back naturally if LMB was released.
                     Lash1 => (32. + 22., 14., 1),
                     Lash2 => (58. + 26., 16., 2),
-                    _ => (126., 24., 0),
+                    _ => (126., a.value(L), 0),
                 };
                 let contact = Self::lash_contact(c.kind);
                 // The two single-target lashes have a short live stroke.
@@ -545,14 +588,31 @@ impl Hunter {
                 a.vel = mul(a.mv, a.speed);
                 a.move_by(mul(a.vel, STEP));
                 // One hit halfway through each revolution, including the first.
-                if c.f % WHIPNADO_PERIOD == WHIPNADO_PERIOD / 2. {
+                let turns = a.value(B);
+                let passed = |frame: f32| ((frame * turns / WHIPNADO_FRAMES) + 0.5).floor();
+                let spin = passed(c.f);
+                if spin > passed(c.f - DF) {
                     for i in 0..a.foes.len() {
                         let t = a.foes[i];
                         if t.z <= a.z + 60.
                             && dist(a.p, t.p) <= WHIPNADO_RADIUS + 0.001
                             && a.clear(a.p, t.p)
                         {
-                            self.hit(a, i, Whipnado, a.p, WHIPNADO_DAMAGE, HitSound::Normal);
+                            if a.special(B) && spin == 1. {
+                                let delta = sub(a.p, t.p);
+                                a.strike(
+                                    i,
+                                    WHIPNADO_DAMAGE,
+                                    GOLD,
+                                    Strike::draw_in(delta, (len(delta) - 36.).max(0.)).from(a.p),
+                                );
+                                self.impacts.push((Whipnado, t.body(34.)));
+                            } else {
+                                self.hit(a, i, Whipnado, a.p, WHIPNADO_DAMAGE, HitSound::Normal);
+                            }
+                            if a.special(B) && spin == turns {
+                                a.extra_hit(i, WHIPNADO_DAMAGE, 0.065, GOLD);
+                            }
                         }
                     }
                 }
@@ -648,6 +708,10 @@ impl Hunter {
         let t = a.foes[i];
         let strike = Strike::touch(towards(from, t.p)).from(from).sounding(sound);
         self.impacts.push((kind, t.body(34.)));
+        if matches!(kind, Lash1 | Lash2 | Lash3 | Whipnado) && self.marked & (1 << i) != 0 {
+            self.marked &= !(1 << i);
+            a.blast(t.p, 100., 25., 0., GOLD);
+        }
         a.strike(i, amount, Varek.color(), strike);
     }
     fn lash(&mut self, a: &mut Arena, c: &mut Cast, damage: f32) {
@@ -687,6 +751,9 @@ impl Hunter {
             }
             return;
         }
+        if a.special(L) {
+            self.reverse = Some((c.axis, 0.16));
+        }
         for i in 0..a.foes.len() {
             let t = a.foes[i];
             if t.z <= a.z + 70.
@@ -707,7 +774,14 @@ impl Hunter {
             let p = a.foes[i].p;
             let d = dist(p, c.goal);
             if d <= SEAL_RADIUS && a.clear(c.goal, p) {
-                let damage = if d <= SEAL_CORE { 40. } else { 26. };
+                let damage = if d <= SEAL_CORE {
+                    if a.special(Q) {
+                        a.grouped_blast(p, 85., 18., 1., a.uses[Q], 1);
+                    }
+                    a.value(Q)
+                } else {
+                    26.
+                };
                 self.hit(a, i, Judgment, c.goal, damage, HitSound::Heavy);
                 c.hit = true;
             }

@@ -14,7 +14,6 @@ const TRAP_SCALE: f32 = 1.25;
 const TRAP_SPREAD: f32 = tempo::area(632.) * TRAP_SCALE;
 const PLATE_RADIUS: f32 = tempo::area(154.) * TRAP_SCALE;
 const WIRE: f32 = tempo::area(69.) * TRAP_SCALE;
-const TRAP_STUN: f32 = 0.91;
 // Integrate the four keys of USwordHunterRollProfile. Sampling the
 // difference of this integral keeps the final step inside the 8.5 m roll.
 fn roll_distance(time: f32) -> f32 {
@@ -69,10 +68,14 @@ struct Arrow {
     sky: Option<usize>,
     lost: bool,
     bend: V,
+    hit: crate::HitMask,
+    bonus: f32,
+    finisher: bool,
 }
 #[derive(Clone, Default)]
 struct Status {
     bolts: usize,
+    hunted: f32,
     frost: usize,
     immune: f32,
     poison: usize,
@@ -85,6 +88,9 @@ struct Dog {
     p: V,
     target: usize,
     last_seen: V,
+    adaptive: bool,
+    lost: bool,
+    new_prey: bool,
     age: f32,
     bite: f32,
     next: f32,
@@ -283,6 +289,7 @@ struct Roll {
 struct Sky {
     age: f32,
     spent: usize,
+    limit: usize,
     delay: f32,
     bank: Option<(f32, V, V)>,
     dropping: bool,
@@ -295,6 +302,12 @@ pub(super) struct Hunter {
     pub(super) rolls: usize,
     pub(super) refill: f32,
     haste: f32,
+    repeater: usize,
+    previous: Option<Tip>,
+    switch_cd: f32,
+    roll_burst: bool,
+    jump_bonus: f32,
+    air_draw: bool,
     roll: Option<Roll>,
     draw: Option<f32>,
     release: bool,
@@ -322,6 +335,12 @@ impl Default for Hunter {
             rolls: 3,
             refill: 0.,
             haste: 0.,
+            repeater: 0,
+            previous: None,
+            switch_cd: 0.,
+            roll_burst: false,
+            jump_bonus: 0.,
+            air_draw: false,
             roll: None,
             draw: None,
             release: false,
@@ -348,7 +367,13 @@ impl Hunter {
     pub(super) fn retire_target(&mut self, slot: usize) {
         self.status[slot] = Status::default();
         self.trapped &= !(1 << slot);
-        self.pack.retain(|dog| dog.target != slot);
+        self.pack.retain_mut(|dog| {
+            if dog.target != slot {
+                return true;
+            }
+            dog.lost = true;
+            dog.adaptive
+        });
         for bolt in &mut self.bolts {
             if bolt.sky == Some(slot) {
                 bolt.lost = true;
@@ -440,6 +465,18 @@ impl Hunter {
         } else {
             to
         };
+        let to = if a.special(B) && draw >= 1. {
+            let axis = towards(xy(start), xy(to));
+            let end = a.reach(
+                xy(start),
+                axis,
+                (range - dot(sub(xy(start), a.p), axis)).max(1.),
+                3.,
+            );
+            pt(end, to[2])
+        } else {
+            to
+        };
         let speed = if sky.is_some() {
             tempo::court(5900.)
         } else if draw >= 0. {
@@ -462,11 +499,34 @@ impl Hunter {
             sky,
             lost: false,
             bend,
+            hit: 0,
+            bonus: std::mem::take(&mut self.jump_bonus),
+            finisher: false,
         });
         self.shots += 1;
         a.fx.flash(start, 23. + draw.max(0.) * 19., self.tip.color());
         a.fx.burst(start, 6, self.tip.color(), 82.);
     }
+    fn repeater_shot(&mut self, a: &mut Arena) {
+        self.repeater += 1;
+        self.shoot(a, -1., None, 0.);
+        let extra = if self.repeater.is_multiple_of(4) {
+            a.value(L) as usize
+        } else {
+            0
+        };
+        let count = extra
+            + if std::mem::take(&mut self.roll_burst) {
+                2
+            } else {
+                0
+            };
+        for n in 0..count {
+            let sign = if n % 2 == 0 { -1. } else { 1. };
+            self.shoot(a, -1., None, sign * (0.14 + n as f32 * 0.04));
+        }
+    }
+
     fn flights(&mut self, a: &mut Arena) {
         self.bolts.retain_mut(|b| {
             let last = b.pos;
@@ -492,7 +552,14 @@ impl Hunter {
             if b.sky.is_some() {
                 p[2] += 58. * (PI * u).sin()
             }
-            let (p, hit, blocked) = a.trace_toward(last, p, 3., mark, Some((b.origin, b.range)));
+            let piercing = b.draw >= 1. && a.special(B);
+            let (p, hit, blocked) = if piercing {
+                let v = sub(xy(p), xy(last));
+                let stop = a.reach(xy(last), dir(v), len(v), 3.);
+                (pt(stop, p[2]), None, dist(stop, xy(p)) > 0.01)
+            } else {
+                a.trace_toward(last, p, 3., mark, Some((b.origin, b.range)))
+            };
             let hit = hit.filter(|_| !b.lost);
             let d = sub(xy(p), xy(last));
             b.pos = p;
@@ -521,7 +588,22 @@ impl Hunter {
                 a.fx.star(p, 12. * scale, color, 0.86);
                 a.fx.burst(last, 2, color, 77.);
             }
-            if let Some(i) = hit {
+            for i in 0..a.foes.len() {
+                if piercing {
+                    let foe = &a.foes[i];
+                    if b.hit & (1 << i) != 0
+                        || !a.enemy(i)
+                        || near_segment(xy(last), xy(p), foe.p) > 18.
+                        || p[2] + 3. < foe.z
+                        || p[2] > foe.body(66.)[2] + 3.
+                        || !a.clear(xy(last), foe.p)
+                    {
+                        continue;
+                    }
+                    b.hit |= 1 << i;
+                } else if hit != Some(i) {
+                    continue;
+                }
                 let st = &mut self.status[i];
                 let sky = b.sky.is_some();
                 // Apply the Repeater adjustment after tip rounding, including
@@ -538,7 +620,18 @@ impl Hunter {
                     Tip::Frost => (base * 0.85).round(),
                     Tip::Blast => base,
                 };
-                let amount = scaled * multiplier;
+                let hybrid = self
+                    .previous
+                    .filter(|&tip| tip != b.tip && self.switch_cd <= 0.);
+                let scaled = if hybrid == Some(Tip::Blast) {
+                    base
+                } else {
+                    scaled
+                };
+                let amount = scaled * multiplier
+                    + b.bonus
+                    + if b.draw >= 1. { a.value(B) } else { 0. }
+                    + if st.hunted > 0. { 6. } else { 0. };
                 if a.deflections.intercept(i, amount, xy(p)) {
                     return false;
                 }
@@ -548,7 +641,13 @@ impl Hunter {
                 } else {
                     Strike::touch(tangent)
                 };
-                let frost = b.tip == Tip::Frost && !a.foes[i].structure && st.immune <= 0.;
+                if hybrid.is_some() {
+                    self.previous = None;
+                    self.switch_cd = 3.;
+                }
+                let frost = (b.tip == Tip::Frost || hybrid == Some(Tip::Frost))
+                    && !a.foes[i].structure
+                    && st.immune <= 0.;
                 if frost {
                     st.frost = if a.foes[i].chill > 0. {
                         st.frost + 1
@@ -573,42 +672,52 @@ impl Hunter {
                     a.push(i, towards(xy(b.start), xy(p)), 70. + 140. * b.draw);
                     st.wall = 0.76;
                 }
-                match b.tip {
-                    Tip::Frost if frost => {
-                        let f = &mut a.foes[i];
-                        if freezes {
-                            st.immune = 5.;
-                            f.freeze = 1.;
-                            f.chill = 0.;
-                            f.slow = 0.;
-                            st.frost = 0;
-                            f.tag("FROZEN", 1.);
-                            a.fx.debris("shard", pt(f.p, 13.), 15, WHITE, 101.);
-                        } else {
-                            f.tag("FROST", 1.8);
-                            f.chill = 1.8;
-                            f.slow = 0.15 * st.frost as f32;
-                            a.fx.shock(f.p, 35., ICE, 0.32)
+                for tip in [Some(b.tip), hybrid].into_iter().flatten() {
+                    match tip {
+                        Tip::Frost if frost => {
+                            let f = &mut a.foes[i];
+                            if freezes {
+                                st.immune = 5.;
+                                f.freeze = 1.;
+                                f.chill = 0.;
+                                f.slow = 0.;
+                                st.frost = 0;
+                                f.tag("FROZEN", 1.);
+                                a.fx.debris("shard", pt(f.p, 13.), 15, WHITE, 101.);
+                            } else {
+                                f.tag("FROST", 1.8);
+                                f.chill = 1.8;
+                                f.slow = 0.15 * st.frost as f32;
+                                a.fx.shock(f.p, 35., ICE, 0.32)
+                            }
                         }
-                    }
-                    Tip::Poison if !a.foes[i].structure => {
-                        if st.poison == 0 {
-                            st.next = 0.5
+                        Tip::Poison if !a.foes[i].structure => {
+                            if st.poison == 0 {
+                                st.next = 0.5
+                            }
+                            st.poison = 6;
+                            st.venom = 3. * multiplier;
+                            a.foes[i].tag("POISON", 3.);
                         }
-                        st.poison = 6;
-                        st.venom = 3. * multiplier;
-                        a.foes[i].tag("POISON", 3.);
+                        Tip::Blast => {
+                            a.fx.shock(a.foes[i].p, 49. + 34. * b.draw.max(0.), AMBER, 0.17);
+                            a.fx.burst(p, 16, GOLD, 148.);
+                        }
+                        _ => {}
                     }
-                    Tip::Blast => {
-                        a.fx.shock(a.foes[i].p, 49. + 34. * b.draw.max(0.), AMBER, 0.17);
-                        a.fx.burst(p, 16, GOLD, 148.);
-                    }
-                    _ => {}
+                }
+                if b.finisher {
+                    a.extra_hit(i, 18., 0.5, GOLD);
                 }
                 a.fx.flash(p, 24. + scale * 9., color);
-                return false;
+                if !piercing {
+                    return false;
+                }
             }
             if u >= 1. || blocked {
+                if piercing {
+                    a.blast(xy(p), 103., 24., 0., GOLD);
+                }
                 a.fx.burst(p, 9, color, 65.);
                 return false;
             }
@@ -622,6 +731,7 @@ impl Hunter {
                 self.trapped &= !(1 << i);
                 continue;
             }
+            dec(&mut s.hunted);
             dec(&mut s.immune);
             dec(&mut s.next);
             dec(&mut s.wall);
@@ -658,11 +768,12 @@ impl Hunter {
         }
         let d = towards(a.p, a.foes[i].p);
         a.start(C, 16., "SUN HOUNDS");
-        for j in 0..3 {
+        let count = a.value(C) as usize;
+        for j in 0..count {
             let p = offset(
-                offset(a.p, d, if j == 1 { 32. } else { 7. }),
+                offset(a.p, d, if j == count / 2 { 32. } else { 7. }),
                 side(d),
-                (j as f32 - 1.) * 33.,
+                (j as f32 - (count - 1) as f32 * 0.5) * 33.,
             );
             let p = a.walls.push_out(p, 12., HEIGHT);
             self.pack.push(Dog {
@@ -670,6 +781,9 @@ impl Hunter {
                 age: 0.,
                 target: i,
                 last_seen: a.foes[i].p,
+                adaptive: a.special(C),
+                lost: false,
+                new_prey: false,
                 slot: j,
                 bite: 0.,
                 next: 0.86 + 0.59 * (j + 1) as f32,
@@ -677,7 +791,7 @@ impl Hunter {
                 bearing: facing(d),
                 takeoff: p,
                 strike: p,
-                style: j,
+                style: j % 3,
                 pace: 0.,
                 heading: d,
                 next_scan: 0.,
@@ -694,6 +808,19 @@ impl Hunter {
             dog.age += STEP;
             if dog.age >= HOUND_LIFETIME {
                 return false;
+            }
+            if dog.adaptive && (dog.lost || a.foes[dog.target].p == duel::ABSENT) {
+                if let Some(i) = a.nearest_enemy(dog.p, f32::INFINITY, 0) {
+                    dog.target = i;
+                    dog.new_prey = true;
+                    dog.lost = false;
+                    dog.bite = 0.;
+                    dog.next = dog.age + 0.2;
+                    dog.next_scan = 0.;
+                } else {
+                    a.fx.piece("hound-idle", pt(dog.p, 0.), 1., dog.axis, GOLD, 0.66);
+                    return true;
+                }
             }
             if a.foes[dog.target].p == duel::ABSENT {
                 a.fx.burst(pt(dog.p, 13.), 7, GOLD, 57.);
@@ -748,7 +875,11 @@ impl Hunter {
                 {
                     a.strike(
                         dog.target,
-                        7.,
+                        if std::mem::take(&mut dog.new_prey) {
+                            17.
+                        } else {
+                            7.
+                        },
                         GOLD,
                         Strike::touch(sub(a.foes[dog.target].p, dog.p))
                             .from(dog.p)
@@ -790,7 +921,24 @@ impl Hunter {
         })
     }
     fn throws(&mut self, a: &mut Arena) {
-        self.nets.retain_mut(|net| net.tick(a));
+        self.nets.retain_mut(|net| {
+            let was = net.holding();
+            let active = net.tick(a);
+            if !was && a.special(Q) {
+                if let Some(i) = net.target() {
+                    self.status[i].hunted = 2.;
+                    for dog in &mut self.pack {
+                        if dog.target != i {
+                            dog.bite = 0.;
+                            dog.next_scan = 0.;
+                        }
+                        dog.target = i;
+                        dog.lost = false;
+                    }
+                }
+            }
+            active
+        });
         self.steel(a);
     }
     fn steel(&mut self, a: &mut Arena) {
@@ -821,8 +969,30 @@ impl Hunter {
                         .from(plate.at)
                         .sounding(HitSound::Trap),
                 );
+                if a.special(E) {
+                    let start = pt(plate.at, 12.);
+                    let to = a.foes[i].body(38.);
+                    self.bolts.push(Arrow {
+                        origin: plate.at,
+                        range: tempo::SKILL_REACH,
+                        pos: start,
+                        start,
+                        to,
+                        t: 0.,
+                        duration: (dist(plate.at, strike) / 750.).max(0.06),
+                        tip: self.tip,
+                        draw: -1.,
+                        sky: None,
+                        lost: false,
+                        bend: O,
+                        hit: 0,
+                        bonus: 0.,
+                        finisher: false,
+                    });
+                }
+                let stun = a.value(E);
                 let victim = &mut a.foes[i];
-                victim.stun = victim.stun.max(TRAP_STUN);
+                victim.stun = victim.stun.max(stun);
                 victim.tag("STUNNED", victim.stun);
                 a.fx.burst(pt(plate.at, 3.), 8, GOLD, 48.);
             }
@@ -915,8 +1085,9 @@ impl Hunter {
                     a.fx.rim(pt(p, 47.), 24., a.time, 1., SUN, 0.77);
                 }
             }
-            if sky.spent < 5 && sky.delay <= 0. && a.buttons.tap[L] && !selected.is_empty() {
-                a.set(SHOTS[sky.spent], 0.22);
+            if sky.spent < sky.limit && sky.delay <= 0. && a.buttons.tap[L] && !selected.is_empty()
+            {
+                a.set(SHOTS[sky.spent % SHOTS.len()], 0.22);
                 for i in selected {
                     self.shoot(
                         a,
@@ -928,6 +1099,9 @@ impl Hunter {
                             -1.
                         },
                     );
+                    if a.special(R) && sky.spent + 1 == sky.limit {
+                        self.bolts.last_mut().unwrap().finisher = true;
+                    }
                 }
                 sky.spent += 1;
                 sky.delay = 0.32;
@@ -957,10 +1131,10 @@ impl Hunter {
                 sky.bank = Some((t + STEP, start, end));
             }
             if sky.delay > 0. && sky.spent > 0 {
-                a.set(SHOTS[sky.spent - 1], 1. - sky.delay / 0.32)
+                a.set(SHOTS[(sky.spent - 1) % SHOTS.len()], 1. - sky.delay / 0.32)
             }
             a.meter("SKY VOLLEY", (6.6 - sky.age) / 6.);
-            if sky.age >= 6.6 || (sky.spent == 5 && sky.delay < 0.067) {
+            if sky.age >= 6.6 || (sky.spent == sky.limit && sky.delay < 0.067) {
                 sky.dropping = true;
                 a.vz = -tempo::area(1250.)
             }
@@ -981,6 +1155,7 @@ impl Hunter {
         }
         if r.age >= 0.62 {
             self.roll = None;
+            self.roll_burst = a.special(SHIFT);
             self.haste = 2.
         }
     }
@@ -1001,13 +1176,18 @@ impl Hunter {
     }
 
     fn act(&mut self, a: &mut Arena) {
+        dec(&mut self.switch_cd);
+        // Landing ends High Aim, but the next bolt keeps its rank bonus.
+        if a.z <= 0. {
+            self.air_draw = false;
+        }
         self.flights(a);
         self.hounds(a);
         self.throws(a);
         for t in [&mut self.swap, &mut self.haste, &mut self.kick] {
             dec(t)
         }
-        if self.rolls < 3 {
+        if self.rolls < a.value(SHIFT) as usize {
             dec(&mut self.refill);
             if self.refill <= 0. {
                 self.rolls += 1;
@@ -1025,6 +1205,9 @@ impl Hunter {
         if self.swap <= 0. && a.buttons.number > 0 && a.buttons.number <= 3 {
             let tip = [Tip::Poison, Tip::Frost, Tip::Blast][a.buttons.number as usize - 1];
             if self.tip != tip {
+                if a.special(L) {
+                    self.previous = Some(self.tip);
+                }
                 self.tip = tip;
                 self.swap = 1.5;
                 a.say(tip.name())
@@ -1043,7 +1226,7 @@ impl Hunter {
                 } else {
                     "hunt-left"
                 };
-                if self.rolls == 3 {
+                if self.rolls == a.value(SHIFT) as usize {
                     self.refill = 5.
                 }
                 self.rolls -= 1;
@@ -1055,7 +1238,10 @@ impl Hunter {
                 a.charges[SHIFT] = Some(self.rolls);
             } else if a.want(R) {
                 a.start(R, 45., "SKY VOLLEY");
-                self.sky = Some(Sky::default());
+                self.sky = Some(Sky {
+                    limit: a.value(R) as usize,
+                    ..Sky::default()
+                });
                 self.draw = None;
                 a.vz = 0.;
                 a.vel = O;
@@ -1081,6 +1267,10 @@ impl Hunter {
         }
         if a.buttons.tap[JUMP] && (a.z <= 0. || !a.jump_used) {
             a.jump_used = a.z > 0.;
+            if a.jump_used {
+                self.jump_bonus = a.value(JUMP);
+                self.air_draw = a.special(JUMP);
+            }
             a.jump(289.);
             a.uses[JUMP] += 1;
         }
@@ -1115,7 +1305,11 @@ impl Hunter {
             let t = self.draw.unwrap() + STEP;
             self.draw = Some(t);
             self.release |= !a.buttons.guard;
-            let u = sat(t / 0.8);
+            let u = if self.air_draw && a.z > 0. {
+                1.
+            } else {
+                sat(t / 0.8)
+            };
             if t < 0.11 {
                 a.set("hunt-raise", t / 0.11)
             } else {
@@ -1130,6 +1324,7 @@ impl Hunter {
                 self.draw = None;
                 self.kick = 0.26;
                 a.start(B, 5., "IMPALER");
+                self.air_draw = false;
                 self.shoot(a, u, None, 0.)
             }
             return;
@@ -1159,7 +1354,7 @@ impl Hunter {
             };
             self.nets.push(Net::new(a.p, start, at, a.aim));
             self.kick = 0.23;
-            a.start(Q, 9., "HUNTER NET")
+            a.start(Q, a.value(Q), "HUNTER NET")
         } else if a.want(E) {
             let center = limited(a.p, a.goal, TRAP_RANGE);
             if a.free(center, 5.) && a.clear(a.p, center) {
@@ -1203,7 +1398,7 @@ impl Hunter {
         } else if trigger && a.ready(L) {
             self.queued = false;
             a.set("hunt-fire", 0.14);
-            self.shoot(a, -1., None, 0.);
+            self.repeater_shot(a);
             self.ammo -= 1;
             self.kick = 0.28;
             a.start(L, INTERVAL, "REPEATER")
@@ -1218,7 +1413,7 @@ impl Hunter {
     }
     pub(super) fn info(&self) -> String {
         if let Some(s) = &self.sky {
-            return format!("VOLLEY  {} / 5", 5 - s.spent);
+            return format!("VOLLEY  {} / {}", s.limit - s.spent, s.limit);
         }
         let cooldown = if self.swap > 0. {
             format!("  {:0.1}", self.swap)

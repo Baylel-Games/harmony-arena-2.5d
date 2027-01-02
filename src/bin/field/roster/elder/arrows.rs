@@ -58,6 +58,7 @@ pub(super) struct Seed {
     age: f32,
     time: f32,
     kind: usize,
+    thorns: u8,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -193,6 +194,15 @@ impl Grove {
             }
         }
     }
+    pub(in crate::roster) fn block_shot(&mut self, from: V, to: V, thorns: bool) -> bool {
+        if !self.covers(from, to) {
+            return false;
+        }
+        if thorns {
+            self.thorns = (self.thorns + 1).min(5);
+        }
+        true
+    }
     pub(super) fn plant_wall(&mut self, a: &mut Arena) {
         let mut w = Wall {
             age: 0.,
@@ -211,6 +221,7 @@ impl Grove {
             a.say("NEED OPEN GROUND");
         } else {
             self.wall = Some(w);
+            a.upgrade_shield(B, 3.);
         }
     }
     fn wall_step(&mut self, a: &mut Arena) {
@@ -303,6 +314,11 @@ impl Grove {
             age: 0.,
             time,
             kind: k,
+            thorns: if spear {
+                std::mem::take(&mut self.thorns)
+            } else {
+                0
+            },
         });
         a.fx.flash(from, 12., COLORS[k]);
     }
@@ -323,7 +339,17 @@ impl Grove {
             let angle = facing(sub(xy(s.to), xy(s.from)));
             if let Some(i) = hit {
                 let strike = Strike::touch(sub(xy(p), xy(prev))).from(xy(prev));
-                a.strike(i, [10., 10., 16., 12.][k], tint, strike);
+                a.strike(i, [10., 10., 16. + a.value(L), 12.][k], tint, strike);
+                for n in 0..s.thorns {
+                    a.extra_hit(i, 6., 0.033 * f32::from(n + 1), THORN);
+                }
+                if k < 3
+                    && a.special(L)
+                    && (a.foes[i].parasite.left > 0. || a.foes[i].parasite.warning.is_some())
+                {
+                    a.foes[i].parasite = Parasite::default();
+                    self.garden.sprout(a, a.foes[i].p);
+                }
                 if k == 2 && a.hero_target(i) {
                     // A defended hit must not replace the existing seed.
                     // Practice has no defender pass, so plant immediately.
@@ -348,6 +374,19 @@ impl Grove {
                 WHITE,
                 1.,
             );
+            for n in 0..s.thorns {
+                let v = polar(a.time * 6. + TAU * f32::from(n) / f32::from(s.thorns));
+                a.fx.streak(
+                    raise(prev, v[1] * 12.),
+                    pt(
+                        offset(xy(p), side(polar(angle)), v[0] * 12.),
+                        p[2] + v[1] * 12.,
+                    ),
+                    2.,
+                    THORN,
+                    0.93,
+                );
+            }
             a.fx.streak(prev, p, 4., tint, 0.72);
             if pulse(s.age, 0.045) {
                 a.fx.debris("grove-leaf", p, 1, WHITE, 43.);

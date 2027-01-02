@@ -19,7 +19,7 @@ fn armor(a: &mut Arena, age: f32, shield: f32, beat: f32) {
     let chest = pt(offset(xy(spine), forward, 15.), spine[2]);
     let rise = smooth(age / 0.18);
     if shield > 0. && rise > 0. {
-        let size = (0.72 + 0.28 * sat(shield / a.level_bonus.apply(WINTER_SHIELD))) * rise;
+        let size = (0.72 + 0.28 * sat(shield / a.level_bonus.apply(a.value(E)))) * rise;
         // The pauldrons lean out over the arms. The wrist follows through
         // a punch while the socket between the pelvis and head turns.
         for (i, sign) in [-1., 1.].into_iter().enumerate() {

@@ -24,6 +24,7 @@ pub(crate) const GUIDE: &str = concat!(
     "Choose a hero with 1-9 or B and press Enter to start.\n",
     "Move with WASD, aim with the mouse and attack with LMB or RMB.\n",
     "Skills C Q E R, dash Shift, jump Space. Press G to drink at the fountain.\n",
+    "Pick a reward with 1-3. Skills reach rank II. Choose a special after room 5.\n",
     "Hold Tab for run details. Esc pauses the game. M toggles sound.\n",
     "Choose rooms with 1-9 or 0 on the landing. F toggles the full map.\n",
     "The Weeping Grove: --scene echo-first-whistle or --scene echo-violet-shadow.\n",
@@ -360,7 +361,7 @@ struct Run {
     seed: u64,
     rng: Rng,
     build: Build,
-    offers: [Gift; 3],
+    offers: [Reward; 3],
     kills: u32,
     drops: u32,
     collected: u32,
@@ -447,7 +448,7 @@ impl Run {
             seed,
             rng: Rng(seed),
             build: Default::default(),
-            offers: [Gift::Blade, Gift::Heart, Gift::Storm],
+            offers: [Reward::Rank(L), Reward::Rank(B), Reward::Rank(C)],
             kills: 0,
             drops: 0,
             collected: 0,
@@ -553,6 +554,15 @@ impl Run {
         self.pool = scene.objects.len();
         self.f.roster.picking = false;
         self.f.roster.a.dueling = true;
+        self.f.roster.a.campaign = true;
+        self.f.roster.a.boons = self.build.skills;
+        self.f.roster.apply_upgrades();
+        if h == Kumbaba {
+            self.f.ward.boons = self.build.skills;
+        }
+        if h == Scorch {
+            self.f.combat.skills.apply_boons(self.build.skills);
+        }
         self.f.roster.a.foes = vec![off(); TARGET_COUNT];
         self.f.combat.fire.targets = vec![ABSENT; TARGET_COUNT];
         self.f.ward.targets = vec![ABSENT; TARGET_COUNT];
@@ -616,7 +626,7 @@ impl Run {
         self.reset_world();
         self.load_actor(scene, assets);
         self.f.roster.a.set_level_bonus(progression::LevelBonus(
-            10 * self.build.0[Gift::Heart as usize] as u32,
+            10 * self.build.echoes[Gift::Heart as usize] as u32,
         ));
         self.f.roster.a.hp = hp.min(self.max_hp());
         self.f.position = if let Some(map) = road::get(self.stage) {
@@ -628,7 +638,7 @@ impl Run {
         self.f.yaw = PI;
         self.f.roster.a.yaw = PI;
         self.f.court_zoom = 1.;
-        self.wards = self.build.0[Gift::Ward as usize];
+        self.wards = self.build.echoes[Gift::Ward as usize];
     }
     fn enter(&mut self, scene: &mut Scene, assets: &Assets, hp: f32) {
         self.place_hero(scene, assets, hp);
@@ -698,11 +708,21 @@ impl Run {
         self.wave += 1;
         self.wave_wait = 0.;
     }
+    fn offer_title(&self) -> &'static str {
+        if self.offers.iter().any(|r| matches!(r, Reward::Special(_))) {
+            "BELL DANCER'S GIFT"
+        } else if self.offers.iter().all(|r| matches!(r, Reward::Rank(_))) {
+            "CHOOSE A SKILL"
+        } else {
+            "CHOOSE A REWARD"
+        }
+    }
     fn offer(&mut self) {
         self.transition(Screen::Offer);
         self.offers = self.build.options(
             &mut self.rng,
             self.f.roster.a.hp < self.f.roster.a.max_hp() * 0.93,
+            self.stage,
         );
     }
     fn act(&mut self, a: Action, scene: &mut Scene, assets: &Assets) {
@@ -718,15 +738,15 @@ impl Run {
                 self.transition(Screen::Select);
             }
             Action::Take(i) if self.state == Screen::Offer && i < 3 => {
-                let gift = self.offers[i];
+                let reward = self.offers[i];
                 let mut hp = self.f.roster.a.hp;
-                if gift == Gift::Feast {
+                if reward == Reward::Echo(Gift::Feast) {
                     hp += self.max_hp() * 0.28
                 }
-                if gift == Gift::Heart {
+                if reward == Reward::Echo(Gift::Heart) {
                     hp += self.hero().hp() * 0.1
                 }
-                self.build.0[gift as usize] += 1;
+                self.build.take(reward);
                 self.stage += 1;
                 self.enter(scene, assets, hp);
             }
@@ -801,6 +821,7 @@ impl Run {
                 dec(&mut self.throttle);
                 self.bind_targets();
                 self.hero_tick(scene, k);
+                self.f.roster.a.advance_upgrades();
                 self.resolve_contacts();
                 self.advance_actors();
                 if matches!(self.stage, road::WATCH | road::BASTION) {
@@ -821,6 +842,7 @@ impl Run {
             Screen::Clear | Screen::Spring | Screen::Blessing => {
                 self.bind_targets();
                 self.hero_tick(scene, k);
+                self.f.roster.a.advance_upgrades();
                 self.collect_orbs(true);
                 for m in &mut self.monsters {
                     if !m.alive() {
@@ -944,8 +966,17 @@ impl Run {
             (_, n @ 1..=9) => n,
             _ => 0,
         };
-        self.tab =
-            !self.pause && k.hero.tab_held && matches!(self.state, Screen::Fight | Screen::Spring);
+        self.tab = !self.pause
+            && k.hero.tab_held
+            && matches!(
+                self.state,
+                Screen::Fight
+                    | Screen::Clear
+                    | Screen::Spring
+                    | Screen::Offer
+                    | Screen::Defeat
+                    | Screen::Victory
+            );
         if self.tab {
             self.blocked = true;
         }

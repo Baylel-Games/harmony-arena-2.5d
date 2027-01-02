@@ -35,6 +35,9 @@ impl Burn {
         }
     }
 
+    pub(super) fn active(self) -> bool {
+        self.remaining > 0
+    }
     pub(super) fn pulsed(self) -> bool {
         self.phase == BURN_INTERVAL
     }

@@ -79,6 +79,7 @@ pub(super) struct Ice {
     next: usize,
     chain: f32,
     drive_scale: f32,
+    harvest: u8,
     pub(super) frost_wave: Option<(V, f32, usize, f32)>,
     queued: bool,
     buffer: f32,
@@ -216,6 +217,9 @@ impl Ice {
         let Slam { center, radius } = area;
         let last = beat == 2;
         fist_fx::slam(a, center, radius, last);
+        if last && a.special(L) {
+            self.launch_row(a);
+        }
         for j in 0..a.foes.len() {
             let q = a.foes[j].p;
             if !a.foes[j].ground_immune && brawler::includes(2, sub(q, a.p), self.axis, 1.) && a.clear(a.p, q) {
@@ -224,7 +228,12 @@ impl Ice {
                 } else {
                     Strike::touch(self.axis)
                 };
-                a.strike(j, if last { 11. } else { 6. }, SNOW, knock.from(center));
+                a.strike(
+                    j,
+                    if last { 11. + a.value(L) } else { 6. },
+                    SNOW,
+                    knock.from(center),
+                );
                 self.add_frost(a, j);
                 if last {
                     a.push(j, self.axis, 95.);
@@ -419,7 +428,7 @@ impl Ice {
             self.launch_view = self.landing_preview.take().map(|end| (end, 0.));
             self.charged_leap = power > 0.;
             if self.charged_leap {
-                a.start(JUMP, 7., "CHARGED LEAP")
+                a.start(JUMP, a.value(JUMP), "CHARGED LEAP")
             } else {
                 a.uses[JUMP] += 1
             }
@@ -541,6 +550,14 @@ impl Ice {
                         a.push(i, towards(a.p, q), (155. + 110. * power) * force)
                     }
                 }
+                if a.special(JUMP) {
+                    for (slot, sign) in [(6, -1.), (7, 1.)] {
+                        let at = a.reach(a.p, mul(side(a.aim), sign), 66., 20.);
+                        if dist(at, a.p) > 31. {
+                            Self::extra_block(a, slot, at, mul(side(a.aim), sign), 5.);
+                        }
+                    }
+                }
                 a.fx.flash(pt(a.p, 16.), 48. + power * 41., ICE);
                 a.fx.shock(a.p, r, SNOW, 0.26);
                 a.fx.shock(a.p, r * 0.73, ICE, 0.18);
@@ -637,6 +654,9 @@ impl Ice {
             a.drive_breach(self.axis, v * STEP, RADIUS);
         }
         a.move_by(sub(goal, prev));
+        if v > 0. && a.special(if rolling { SHIFT } else { B }) {
+            self.drive_blocks(a, prev, rolling);
+        }
         if dist(goal, a.p) > 0.06 {
             if rolling {
                 let n = towards(goal, a.p);
@@ -717,14 +737,14 @@ impl Ice {
                 a.uses[JUMP] += 1
             }
         } else if a.want(C) && a.z <= 0. {
-            self.begin(a, Fist, C, 8., "PERMAFROST FIST");
+            self.begin(a, Fist, C, a.value(C), "PERMAFROST FIST");
             self.fist = Some(Permafrost::new(a));
         } else if a.z <= 0. {
             if a.want(B) {
-                self.begin(a, Shoulder, B, 6., "SHOULDER CHARGE")
+                self.begin(a, Shoulder, B, a.value(B), "SHOULDER CHARGE")
             } else if a.want(SHIFT) {
                 let d = a.steer();
-                self.begin(a, Rolling, SHIFT, 9., "BOULDER ROLL");
+                self.begin(a, Rolling, SHIFT, a.value(SHIFT), "BOULDER ROLL");
                 self.axis = d
             } else if a.want(Q) {
                 if let Some(row) = Self::wall_plan(a) {
@@ -739,7 +759,7 @@ impl Ice {
                 self.begin(a, Fault, R, 36., "FAULT LINE")
             } else if (self.queued || self.buffer > 0. || a.buttons.fire) && a.ready(L) {
                 self.buffer = 0.;
-                if let Some(slot) = a.ice_wall.target(a.p, a.aim) {
+                if let Some(slot) = a.ice_wall.target(a.p, a.aim).filter(|_| !a.special(L)) {
                     self.begin(a, Hurl(slot), L, 0.58, "ICE PUNCH")
                 } else {
                     let n = if self.chain > 0. { self.next } else { 0 };
@@ -887,6 +907,10 @@ impl Ice {
         self.effects(a);
     }
     fn effects(&mut self, a: &mut Arena) {
+        if self.action != Rolling && self.harvest > 0 {
+            a.blast(a.p, 145., 14. * f32::from(self.harvest), 0., ICE);
+            self.harvest = 0;
+        }
         self.blocks(a);
         self.winter_step(a);
         if let Some(fist) = &mut self.fist {

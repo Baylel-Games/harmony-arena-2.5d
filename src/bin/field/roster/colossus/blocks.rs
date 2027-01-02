@@ -14,6 +14,7 @@ struct Block {
     hp: f32,
     launched: bool,
     travel: f32,
+    salvo: bool,
 }
 impl Block {
     fn standing(&self) -> bool {
@@ -33,6 +34,14 @@ impl Block {
         if let Some(i) = a.contact(last, self.at, 34.) {
             if a.deflections.intercept(i, 36., self.at) {
                 return false;
+            }
+            if self.salvo {
+                let bit = 1 << i;
+                if a.ice_wall.1[1] & bit != 0 {
+                    return false;
+                }
+                let layer = usize::from(a.ice_wall.1[0] & bit != 0);
+                a.ice_wall.1[layer] |= bit;
             }
             a.strike(
                 i,
@@ -95,7 +104,7 @@ impl Block {
 }
 
 #[derive(Clone, Default)]
-pub(in crate::roster) struct IceWall([Option<Block>; 3]);
+pub(in crate::roster) struct IceWall([Option<Block>; 8], [crate::HitMask; 2]);
 
 impl IceWall {
     pub(in crate::roster) fn standing(&self) -> impl Iterator<Item = (usize, V, f32)> + '_ {
@@ -155,7 +164,8 @@ impl IceWall {
     }
 
     pub(super) fn digest(&self, add: &mut impl FnMut(u32)) {
-        for slot in &self.0 {
+        // Only the original three slots participate in duel replays.
+        for slot in &self.0[..3] {
             add(u32::from(slot.is_some()));
             if let Some(w) = slot {
                 add(u32::from(w.launched));
@@ -188,18 +198,75 @@ impl Ice {
     }
 
     pub(super) fn raise_wall(&self, a: &mut Arena, row: [V; 3]) {
-        a.ice_wall.0 = row.map(|at| {
-            a.fx.shock(at, 66., SNOW, 0.27);
-            a.fx.debris("shard", pt(at, 3.), 19, ICE, 121.);
-            Some(Block {
-                at,
-                d: self.axis,
-                age: 0.,
-                hp: HP,
-                launched: false,
-                travel: 0.,
-            })
+        a.ice_wall.0[..5].fill(None);
+        for (i, p) in row.into_iter().enumerate() {
+            Self::extra_block(a, i, p, self.axis, LIFE);
+        }
+        // Try both wings, extending the open wing when the other is obstructed.
+        let mut slot = 3;
+        let count = a.value(Q) as usize;
+        for extra in [2., -2., 3., -3.] {
+            if slot >= count {
+                break;
+            }
+            let delta = mul(side(self.axis), extra * HALF_WIDTH * 2.);
+            let p = add(row[1], delta);
+            if dist(a.reach(row[1], dir(delta), len(delta), 22.), p) < 0.01
+                && !a.foes.iter().any(|f| dist(f.p, p) < 27.)
+            {
+                Self::extra_block(a, slot, p, self.axis, LIFE);
+                slot += 1;
+            }
+        }
+    }
+
+    pub(super) fn extra_block(a: &mut Arena, slot: usize, at: V, axis: V, duration: f32) {
+        a.fx.shock(at, 66., SNOW, 0.27);
+        a.fx.debris("shard", pt(at, 3.), 19, ICE, 121.);
+        a.ice_wall.0[slot] = Some(Block {
+            at,
+            d: axis,
+            age: LIFE - duration,
+            hp: HP,
+            launched: false,
+            travel: 0.,
+            salvo: false,
         });
+    }
+
+    pub(super) fn launch_row(&mut self, a: &mut Arena) {
+        a.ice_wall.1 = [0; 2];
+        for i in 0..a.ice_wall.0.len() {
+            if let Some(w) = a.ice_wall.0[i]
+                .as_mut()
+                .filter(|w| w.standing() && dot(sub(w.at, a.p), self.axis) > 0.)
+            {
+                w.salvo = true;
+                self.launch_block(a, i);
+            }
+        }
+    }
+
+    pub(super) fn drive_blocks(&mut self, a: &mut Arena, prev: V, rolling: bool) {
+        for i in 0..a.ice_wall.0.len() {
+            let Some(w) =
+                a.ice_wall.0[i].filter(|w| w.standing() && near_segment(prev, a.p, w.at) < 56.)
+            else {
+                continue;
+            };
+            if rolling {
+                if self.harvest >= 3 {
+                    break;
+                }
+                self.harvest += 1;
+                a.ice_wall.0[i] = None;
+                a.fx.debris("shard", pt(w.at, 25.), 10, SNOW, 95.);
+            } else {
+                self.launch_block(a, i);
+                a.ice_wall.0[i].as_mut().unwrap().d = self.axis;
+                a.blast(w.at, 97., 16., 0., SNOW);
+            }
+        }
     }
 
     pub(super) fn launch_block(&mut self, a: &mut Arena, slot: usize) {
@@ -245,6 +312,9 @@ impl Ice {
                 w.show(a, selected == Some(i));
                 a.ice_wall.0[i] = Some(w);
             } else {
+                if w.launched && a.special(Q) {
+                    a.scatter_darts(w.at, mul(w.d, -1.), 5, PI * 0.85, 6.);
+                }
                 a.fx.debris("shard", pt(w.at, 39.), 23, WHITE, 180.);
                 a.fx.shock(w.at, 68., ICE, 0.27);
                 a.fx.flash(pt(w.at, 37.), 38., ICE);

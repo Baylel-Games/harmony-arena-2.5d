@@ -14,7 +14,6 @@ const CROSS_REACH: f32 = 138.;
 const JAB_DAMAGE: f32 = 14.;
 const CROSS_DAMAGE: f32 = 18.;
 const SWEEP_REACH: f32 = 165.;
-const SWEEP_DAMAGE: f32 = 18.;
 const KNEE_RADIUS: f32 = 42.;
 const GRAB_REACH: f32 = 160.;
 const FAN_REACH: f32 = 660.;
@@ -24,7 +23,6 @@ const NORMAL_DIVE: f32 = 16.;
 const REPEAT_DIVE: f32 = 11.;
 const AIM_TIME: f32 = 0.35;
 const KICK: f32 = 320.;
-const REFILL: f32 = 5.;
 const DIVE_WINDOW: u8 = 144; // 1.2 s, measured in 120 Hz physics steps.
 
 /// One attacker's recent contacts on one hero. Grounding and the separate
@@ -138,11 +136,21 @@ struct Feather {
     axis: V,
     left: f32,
     slope: f32,
+    spent: bool,
 }
 #[derive(Clone, Default)]
 pub(super) struct Swallow {
     cast: Option<Cast>,
-    shots: [Option<Feather>; 3],
+    shots: [Option<Feather>; 7],
+    returning: Vec<(Point, crate::HitMask, f32)>,
+    marks: crate::HitMask,
+    mark_until: f32,
+    extra_flip: bool,
+    flip_used: bool,
+    critical: f32,
+    slash: Option<(V, V, f32)>,
+    wingbeat: bool,
+    refresh_hover: bool,
     tagged: crate::HitMask,
     steps: crate::HitMask,
     chain: f32,
@@ -208,16 +216,32 @@ impl Swallow {
                     let text = if self.can_bounce(i) { "BOUNCE" } else { "LAND" };
                     let chain = a.foes[i].dives;
                     let travel = dive_time(dist(a.p, p));
-                    let power = chain.on_landing(travel);
+                    let mut power = chain.on_landing(travel);
+                    if self.steps == 0 {
+                        power += a.value(L) - NORMAL_DIVE;
+                    }
+                    if self.critical > travel {
+                        power *= 2.;
+                    }
+                    if self.marks & (1 << i) != 0 && self.mark_until > a.time + travel {
+                        power += 16.;
+                    }
                     return format!("LMB {text}   {power:.0} DMG");
                 }
             }
-            return format!("LMB DIVE    {} / 2", 2 - self.steps.count_ones());
+            return format!(
+                "LMB DIVE    {} / {}",
+                self.remaining(),
+                2 + u32::from(self.wingbeat)
+            );
         }
         if self.chain > 0. {
             return "LMB   SECOND KICK".into();
         }
         format!("SCISSORS    {} / 2", self.charges())
+    }
+    pub(super) fn can_flip(&self, a: &Arena) -> bool {
+        self.extra_flip && a.z > 0. && !a.tumbling()
     }
     pub(super) fn followup(&self, a: &Arena, i: usize) -> bool {
         i == L
@@ -272,6 +296,13 @@ impl Swallow {
         };
         self.cast = Some(Cast::new(a, Counter, axis));
         self.parries += 1;
+        a.upgrade_shield(E, 3.);
+        if a.special(E) {
+            self.refills = [0.; 2];
+            a.cd[SHIFT] = 0.;
+            a.charges[SHIFT] = Some(2);
+            self.critical = 4.;
+        }
         a.face(axis);
         a.jump(153.);
         a.vel = O;
@@ -337,7 +368,13 @@ impl Swallow {
                             || a.want(B)
                             || a.buttons.tap[JUMP])
                 }
-                Rise => c.elapsed >= 0.16 && (lmb || a.want(SHIFT) || a.want(R)),
+                Rise => {
+                    c.elapsed >= 0.16
+                        && (lmb
+                            || a.want(SHIFT)
+                            || a.want(R)
+                            || (self.extra_flip && a.buttons.tap[Q]))
+                }
                 Fan => c.elapsed >= 0.11 && (lmb || a.want(SHIFT)),
                 _ => false,
             };
@@ -360,19 +397,21 @@ impl Swallow {
             a.vel = O;
         } else if a.want(SHIFT) && self.charges() > 0 {
             let n = self.refills.iter().position(|&t| t <= 0.).unwrap();
-            self.refills[n] = REFILL;
+            self.refills[n] = a.value(SHIFT);
             let gap = if self.charges() > 0 {
                 0.25
             } else {
                 self.refills[0].min(self.refills[1]).max(0.25)
             };
             self.begin(a, Dash, SHIFT, gap, "SCISSORS");
-            a.total[SHIFT] = REFILL;
+            a.total[SHIFT] = a.value(SHIFT);
             a.vel = O;
         } else if a.want(C) {
             self.begin(a, Sweep, C, 8., "LOW SWEEP");
             a.vel = O;
-        } else if a.want(Q) && !air {
+        } else if (a.want(Q) && !air) || (air && self.extra_flip && a.buttons.tap[Q]) {
+            self.flip_used = air;
+            self.extra_flip = false;
             self.begin(a, Rise, Q, 6., "BACKFLIP");
             // Commit the flip at takeoff. Subsequent aim is for the dive.
             let distance = dist(a.p, a.goal).clamp(130., FLIP_REACH);
@@ -382,6 +421,8 @@ impl Swallow {
             self.steps = 0;
             self.chain = 0.;
         } else if a.want(B) {
+            self.refresh_hover =
+                a.special(JUMP) && !self.wingbeat && self.cast.is_some_and(|c| c.kind == Glide);
             self.begin(a, Fan, B, 5., "FEATHER FAN");
         } else if a.buttons.tap[JUMP] && !air {
             self.cast = None;
@@ -418,6 +459,22 @@ impl Swallow {
         }
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        dec(&mut self.critical);
+        if a.time >= self.mark_until {
+            self.marks = 0;
+        }
+        if let Some((from, to, until)) = self.slash {
+            if until < a.time {
+                self.slash = None;
+            } else if pulse(a.time, 0.05) {
+                a.fx.streak(pt(from, 8.), pt(to, 8.), 3., RED, 0.7);
+            }
+        }
+        if a.z <= 0. {
+            self.extra_flip = false;
+            self.flip_used = false;
+            self.wingbeat = false;
+        }
         dec(&mut self.buffered);
         if self.buffered <= 0. || a.z <= 0. {
             self.air_press = None;
@@ -456,7 +513,7 @@ impl Swallow {
                     Some(_) => Landing::Ground,
                     None => Landing::Empty,
                 };
-                wings::landing(a, p, 2 - self.steps.count_ones(), hint);
+                wings::landing(a, p, self.remaining(), hint);
                 if self.cast.is_none() {
                     a.meter("DIVE", 1. - a.air_time / AIR);
                 }
@@ -479,7 +536,7 @@ impl Swallow {
             Dash => 0.18,
             Guard | Grab => AIM_TIME,
             Counter => 0.32,
-            Hold => 0.40,
+            Hold => a.value(JUMP),
             Glide => 0.4,
             Release => 0.22,
             Miss => 0.25,
@@ -528,6 +585,12 @@ impl Swallow {
                 );
                 if cross_at(t, 0.075) {
                     self.launch_fan(a, c.axis);
+                    if std::mem::take(&mut self.refresh_hover) {
+                        self.wingbeat = true;
+                        a.vz = 0.;
+                        self.cast = Some(Cast::new(a, Hold, a.aim));
+                        return;
+                    }
                 }
                 if c.height > 0. {
                     a.vel = O;
@@ -562,7 +625,11 @@ impl Swallow {
                             && dist(a.p, f.p) <= SWEEP_REACH
                             && a.clear(a.p, f.p)
                         {
-                            a.hit(i, SWEEP_DAMAGE, RED);
+                            a.hit(i, a.value(C), RED);
+                            if a.special(C) {
+                                self.marks |= 1 << i;
+                                self.mark_until = a.time + 2.;
+                            }
                             a.foes[i].hinder(0.30, 1.);
                             a.foes[i].tag("SWEEP", 0.55);
                         }
@@ -591,7 +658,11 @@ impl Swallow {
                         .min_by(|&i, &j| dist(old, a.foes[i].p).total_cmp(&dist(old, a.foes[j].p)));
                     if let Some(i) = pick {
                         c.target = Some(i);
-                        a.strike(i, 19., SILK, Strike::blow(c.axis, 1, 0., 0.));
+                        if a.special(Q) && !self.flip_used {
+                            self.extra_flip = true;
+                            a.say("Q  DOUBLE FLIP");
+                        }
+                        a.strike(i, a.value(Q), SILK, Strike::blow(c.axis, 1, 0., 0.));
                         a.fx.flash(a.foes[i].body(34.), 18., SILK);
                     }
                 }
@@ -616,6 +687,23 @@ impl Swallow {
                 let advance = |x: f32| 1. - (1. - sat(x / duration)).powi(2);
                 a.move_by(mul(c.axis, distance * (advance(t) - advance(t - STEP))));
                 a.crossing = true;
+                if a.special(SHIFT) && !counter && last {
+                    if let Some((from, to, _)) = self.slash.take() {
+                        let first = sub(to, from);
+                        let second = sub(a.p, c.start);
+                        let perp = side(second);
+                        let den = dot(first, perp);
+                        if den.abs() > 0.01 {
+                            let u = dot(sub(c.start, from), perp) / den;
+                            let cross = offset(from, first, u);
+                            if (0.0..=1.).contains(&u) && near_segment(c.start, a.p, cross) < 1. {
+                                a.blast(cross, 95., 30., 0., RED);
+                            }
+                        }
+                    } else {
+                        self.slash = Some((c.start, a.p, a.time + 2.));
+                    }
+                }
                 a.set(if counter { "saya-counter" } else { "saya-dash" }, u);
                 if counter && (0.32..0.68).contains(&u) {
                     wings::heel(a, 2, u - STEP / duration);
@@ -719,8 +807,11 @@ impl Swallow {
             })
             .min_by(|&i, &j| dist(at, a.foes[i].p).total_cmp(&dist(at, a.foes[j].p)))
     }
+    fn remaining(&self) -> u32 {
+        (2 + u32::from(self.wingbeat)).saturating_sub(self.steps.count_ones())
+    }
     fn can_bounce(&self, i: usize) -> bool {
-        self.steps & (1 << i) == 0 && self.steps.count_ones() < 2
+        (self.steps & (1 << i) == 0 && self.remaining() > 0) || self.marks & (1 << i) != 0
     }
     fn land_dive(&mut self, a: &mut Arena) {
         a.fx.shock(a.p, FOOT, RED, 0.22);
@@ -730,18 +821,36 @@ impl Swallow {
             } else {
                 NORMAL_DIVE
             };
+            let mut damage = damage;
+            if self.steps == 0 {
+                damage += a.value(L) - NORMAL_DIVE;
+            }
+            if self.critical > 0. {
+                damage *= 2.;
+                self.critical = 0.;
+            }
+            if self.marks & (1 << i) != 0 {
+                damage += 16.;
+            }
             a.hit(i, damage, RED);
             if self.can_bounce(i) {
+                self.marks &= !(1 << i);
                 self.steps |= 1 << i;
                 self.rebounds += 1;
                 a.jump(LIFT);
-                a.say(if self.steps.count_ones() == 1 {
-                    "BOUNCE  1/2"
-                } else {
-                    "FINAL DIVE"
+                a.say(match (self.wingbeat, self.steps.count_ones()) {
+                    (true, 1) => "BOUNCE  1/3",
+                    (true, 2) => "BOUNCE  2/3",
+                    (false, 1) => "BOUNCE  1/2",
+                    _ => "FINAL DIVE",
                 });
                 a.fx.burst(a.feet(), 12, SILK, 129.);
                 return;
+            }
+            if a.special(L) {
+                for n in 0..self.steps.count_ones().min(2) {
+                    a.extra_hit(i, 10., 0.055 * (n + 1) as f32, SILK);
+                }
             }
             a.land_now();
             a.say("LANDED");
@@ -762,7 +871,7 @@ impl Swallow {
         a.fx.shock(start, 52., RED, 0.24);
         a.strike(
             i,
-            50.,
+            a.value(R),
             RED,
             Strike::blow(d, 3, 0., KICK / tempo::court(1.)).once(crate::strike::Group::Bicycle),
         );
@@ -796,16 +905,51 @@ impl Swallow {
         let height = a.target.map_or(34., |i| a.foes[i].body(35.)[2]);
         let slope = (height - start[2]) / dist(a.p, a.goal).clamp(38., FAN_REACH);
         self.tagged = 0;
-        self.shots = [-0.127, 0., 0.127].map(|s| {
+        let n = a.value(B) as usize;
+        self.shots = std::array::from_fn(|j| {
+            if j >= n {
+                return None;
+            }
+            let s = 0.254 * (j as f32 / (n - 1) as f32 - 0.5);
             Some(Feather {
                 at: start,
                 axis: dir(offset(axis, side(axis), s)),
                 left: FAN_REACH,
                 slope,
+                spent: false,
             })
         });
     }
     fn advance_fan(&mut self, a: &mut Arena) {
+        self.returning.retain_mut(|(p, mask, life)| {
+            *life -= STEP;
+            let to = a.chest();
+            let gap = dist(xy(*p), a.p);
+            let q = mix3(*p, to, (1230. * STEP / gap.max(1.)).min(1.));
+            if !a.clear(xy(*p), xy(q)) {
+                return false;
+            }
+            for i in 0..a.foes.len() {
+                if a.enemy(i)
+                    && *mask & (1 << i) == 0
+                    && near_segment(xy(*p), xy(q), a.foes[i].p) <= 24.
+                {
+                    *mask |= 1 << i;
+                    a.hit(i, 5., SILK);
+                }
+            }
+            a.fx.piece(
+                "saya-feather",
+                q,
+                1.,
+                facing(towards(xy(*p), a.p)),
+                WHITE,
+                1.,
+            );
+            a.fx.streak(*p, q, 2.1, SILK, 0.88);
+            *p = q;
+            gap > 1230. * STEP && *life > 0.
+        });
         for slot in &mut self.shots {
             let Some(mut f) = slot.take() else { continue };
             let delta = f.left.min(1230. * STEP);
@@ -813,7 +957,12 @@ impl Swallow {
                 offset(xy(f.at), f.axis, delta),
                 (f.at[2] + delta * f.slope).max(15.),
             );
-            let (at, hit, wall) = a.trace_shot(f.at, p, FEATHER_RADIUS);
+            let (at, hit, wall) = if f.spent {
+                let end = a.reach(xy(f.at), f.axis, delta, FEATHER_RADIUS);
+                (pt(end, p[2]), None, dist(end, xy(p)) > 0.01)
+            } else {
+                a.trace_shot(f.at, p, FEATHER_RADIUS)
+            };
             if let Some(i) = hit {
                 let bit = 1 << i;
                 let damage = if self.tagged & bit == 0 { 14. } else { 5. };
@@ -824,9 +973,21 @@ impl Swallow {
                     SILK,
                     Strike::blow(f.axis, 1, 0., 0.).once(crate::strike::Group::Feathers),
                 );
-            } else if wall {
-                a.fx.burst(at, 6, RED, 96.);
-            } else if f.left > delta {
+                if !a.special(B) {
+                    continue;
+                }
+                // Outbound damage still stops at the first hit. A returning
+                // feather travels to its full reach before reversing.
+                f.spent = true;
+            }
+            if wall || f.left <= delta {
+                if a.special(B) {
+                    self.returning.push((at, 0, 1.3));
+                }
+                if wall {
+                    a.fx.burst(at, 6, RED, 96.);
+                }
+            } else {
                 f.left -= delta;
                 f.at = at;
                 a.fx.piece(

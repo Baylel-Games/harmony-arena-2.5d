@@ -9,7 +9,7 @@ mod tests;
 mod travel;
 
 pub(super) use arrows::{Parasite, BARK};
-pub(super) use garden::{LaneOrder, PETS, SAPLING, SAPLINGS};
+pub(super) use garden::{LaneOrder, CAPACITY, PETS, SAPLING, SAPLINGS};
 const LEAF: Tint = [166, 242, 87];
 const SAP: Tint = [251, 222, 99];
 const THORN: Tint = [255, 95, 119];
@@ -55,6 +55,8 @@ pub(super) struct Grove {
     // overshoot between consecutive throws while the button stays down.
     branch_carry: f32,
     wall: Option<arrows::Wall>,
+    thorns: u8,
+    grafted: bool,
     shots: Vec<arrows::Seed>,
     pub(super) spent: usize,
     pub(super) refill: f32,
@@ -118,6 +120,9 @@ impl Grove {
         if let Some(text) = self.travel.hint() {
             return text.into();
         }
+        if self.thorns > 0 && self.branches() > 0 {
+            return format!("{} BRANCHES   +{} THORNS", self.branches(), self.thorns);
+        }
         if self.branches() > 0 {
             return format!("RMB  {} BRANCHES", self.branches());
         }
@@ -148,7 +153,7 @@ impl Grove {
         } else if a.want(R) && ground {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(3200.)), 12.);
             self.begin(a, Forest(at), R, 35., "ANCIENT FOREST");
-        } else if a.want(C) && self.spent < 2 {
+        } else if a.want(C) && self.spent < a.value(C) as usize {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(2700.)), 12.);
             self.begin(a, Bloom(at), C, 0., "CARNIVOROUS BLOOM");
         } else if a.want(B) && ground {
@@ -172,6 +177,7 @@ impl Grove {
             a.say("JUMP");
             a.jump(294.);
         } else if a.buttons.tap[JUMP] && !a.basic_jump_only && !a.jump_used {
+            self.grafted = false;
             self.travel.double(a);
         } else if !self.can_spiral() && (a.buttons.fire || self.buffered > 0.) && a.ready(L) {
             let step = self.next;
@@ -249,7 +255,7 @@ impl Grove {
                         self.refill = 10.;
                     }
                     self.spent += 1;
-                    if self.spent == 2 {
+                    if self.spent == a.value(C) as usize {
                         a.cd[C] = self.refill;
                         a.total[C] = 10.;
                     }
@@ -286,6 +292,7 @@ impl Grove {
             self.buffered = 0.;
         }
         self.travel.passive(a, self.spring_blocked);
+        let before = a.p;
         if !a.tumbling() {
             if a.buttons.tap[L] && !self.can_spiral() {
                 self.buffered = 0.25;
@@ -295,13 +302,17 @@ impl Grove {
             }
             if let Some((act, age)) = self.cast.take() {
                 self.casting(a, act, age);
-            } else if !self.travel.step(a, &mut self.dives) {
+            } else if self.travel.step(a, &mut self.dives) {
+                if a.special(JUMP) && !self.grafted && self.travel.rushing() {
+                    self.grafted = self.garden.graft(a, before);
+                }
+            } else {
                 a.walk(1., true);
                 a.fall(G);
                 self.travel.air_pose(a);
             }
         }
-        a.charges[C] = Some(2 - self.spent);
+        a.charges[C] = Some(a.value(C) as usize - self.spent);
         a.charges[B] = (self.branches() > 0).then(|| self.branches());
     }
 }

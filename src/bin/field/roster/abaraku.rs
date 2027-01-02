@@ -7,7 +7,6 @@ const LASER_RANGE: f32 = tempo::SKILL_REACH;
 const LASER_WIDTH: f32 = 34.;
 const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
-const PHASE_DURATION: f32 = 0.85;
 const PHASE_COOLDOWN: f32 = 5.;
 const PULL_TIME: f32 = 2.;
 const PULL_WARNING: f32 = 0.30;
@@ -19,8 +18,14 @@ const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + 12.;
 impl Arena {
     pub(super) fn shield_fraction(&self) -> f32 {
         let capacity = match self.hero {
+            Colossus if self.boons.rank[E] > 0 => self.value(E),
             Colossus => colossus::WINTER_SHIELD,
+            Varek if self.boons.rank[C] > 0 => self.value(C),
             Varek => varek::STAKE_SHIELD,
+            Abaraku => self.value(Q),
+            Kumbaba | Elder if self.boons.rank[B] > 0 => return sat(self.shield / self.value(B)),
+            StarBoy if self.boons.rank[SHIFT] > 0 => return sat(self.shield / self.value(SHIFT)),
+            Saya if self.boons.rank[E] > 0 => return sat(self.shield / self.value(E)),
             _ => VOID_SHIELD_HP,
         };
         sat(self.total_shield() / self.level_bonus.apply(capacity))
@@ -34,6 +39,8 @@ struct Portal {
     life: f32,
     pull: f32,
     spin: f32,
+    temporary: bool,
+    zapped: bool,
 }
 impl Portal {
     fn radius(&self) -> f32 {
@@ -55,6 +62,7 @@ struct Shade {
     age: f32,
     aim: f32,
     cast: f32,
+    opened: bool,
 }
 #[derive(Clone)]
 struct Ray {
@@ -72,7 +80,11 @@ struct Mark {
 #[derive(Clone, Default)]
 pub(super) struct Shadow {
     voids: Vec<Portal>,
-    shade: Option<Shade>,
+    shades: Vec<Shade>,
+    shade_limit: usize,
+    phase_rift: bool,
+    return_to: Option<(V, f32)>,
+    duration_bonus: f32,
     rays: Vec<Ray>,
     marks: Vec<Mark>,
     pub(super) renew: Vec<f32>,
@@ -101,14 +113,30 @@ impl Shadow {
         self.pose = Some((clip, 0., span))
     }
     fn void_levels(&self) -> u8 {
-        self.voids.iter().map(|v| v.level).sum()
+        self.voids
+            .iter()
+            .filter(|v| !v.temporary)
+            .map(|v| v.level)
+            .sum()
+    }
+    fn rift(&mut self, a: &mut Arena, p: V) {
+        self.voids.push(Portal {
+            p,
+            level: 1,
+            life: 4.,
+            pull: 0.,
+            spin: a.time,
+            temporary: true,
+            zapped: false,
+        });
+        a.fx.shock(p, 58., LILAC, 0.27);
     }
     fn feed(&mut self, a: &mut Arena, p: V, echo: bool) {
         let near = self
             .voids
             .iter()
             .enumerate()
-            .filter(|(_, v)| dist(v.p, p) <= v.merge_radius() + 4.)
+            .filter(|(_, v)| !v.temporary && dist(v.p, p) <= v.merge_radius() + 4.)
             .min_by(|(_, x), (_, y)| dist(x.p, p).total_cmp(&dist(y.p, p)))
             .map(|(i, _)| i);
         if near.is_none() && echo {
@@ -122,7 +150,7 @@ impl Shadow {
                 .iter_mut()
                 .enumerate()
                 .rev()
-                .filter(|(i, _)| Some(*i) != near)
+                .filter(|(i, v)| !v.temporary && Some(*i) != near)
                 .max_by_key(|(_, v)| v.level)
             {
                 other.level -= 1;
@@ -140,6 +168,8 @@ impl Shadow {
                 life: 25.,
                 pull: 0.,
                 spin: a.time,
+                temporary: false,
+                zapped: false,
             });
             a.fx.burst(pt(p, 3.), 14, VOID, 71.);
         }
@@ -163,11 +193,12 @@ impl Shadow {
         if a.foes[i].structure || marks.immune > 0. {
             return;
         }
+        let threshold = a.value(L) as u8;
         let f = &mut a.foes[i];
         if !echo {
             marks.count += 1;
             marks.left = 4.;
-            if marks.count >= 7 {
+            if marks.count >= threshold {
                 marks.count = 0;
                 marks.left = 0.;
                 marks.immune = 4.;
@@ -175,7 +206,12 @@ impl Shadow {
                 f.tag("STUN", 1.8);
                 f.chill = 0.;
                 f.slow = 0.;
-                a.fx.shock(f.p, 42., LILAC, 0.31);
+                let at = f.p;
+                a.fx.shock(at, 42., LILAC, 0.31);
+                if a.special(L) {
+                    let j = a.nearest_enemy(at, 320., 1 << i).unwrap_or(i);
+                    a.arc_to(at, j, 18., LILAC);
+                }
                 return;
             }
         }
@@ -212,7 +248,8 @@ impl Shadow {
             echo: false,
         });
         a.fx.flash(hand, 23., LILAC);
-        if let Some(shade) = &mut self.shade {
+        for index in 0..self.shades.len() {
+            let shade = &mut self.shades[index];
             let at = shade.p;
             let d = towards(at, xy(end));
             let l = dist(at, xy(end));
@@ -223,6 +260,10 @@ impl Shadow {
             let hit = a.first(at, d, max, 3.);
             let point = if let Some(i) = hit {
                 a.strike(i, 3.25, VOID, Strike::touch(d).from(at));
+                if !shade.opened && a.special(E) {
+                    shade.opened = true;
+                    self.rift(a, a.foes[i].p);
+                }
                 self.mark(a, i, true);
                 a.foes[i].body(36.)
             } else {
@@ -249,7 +290,7 @@ impl Shadow {
                 .any(|other| other.level > v.level && dist(v.p, other.p) < other.radius());
             self.voids[i].pull = if skip { 0. } else { PULL_WARNING + PULL_TIME };
         }
-        a.start(C, 8., "GRAVITY PULL");
+        a.start(C, a.value(C), "GRAVITY PULL");
         self.pose("shadow-pull", 0.58)
     }
     /// Live pull fields only. An overlapping weaker portal, an expired
@@ -268,14 +309,11 @@ impl Shadow {
         self.pose("shadow-blast", 0.45);
         self.renew.push(7.);
         self.pops += 1;
-        a.splash(
-            v.p,
-            r,
-            18. * (1. + over * 0.6),
-            700. * (2. + 0.35 * over),
-            LILAC,
-            true,
-        );
+        let damage = 18. * (1. + over * 0.6) + std::mem::take(&mut a.relics.void_charge);
+        if a.special(B) {
+            a.blast(v.p, r, damage * 0.5, 0.6, LILAC);
+        }
+        a.splash(v.p, r, damage, 700. * (2. + 0.35 * over), LILAC, true);
         a.fx.shock(v.p, r, VOID, 0.29);
         a.fx.shock(v.p, r, LILAC, 0.17);
         a.fx.burst(pt(v.p, 22.), 34, LILAC, 2.45 * r);
@@ -303,7 +341,11 @@ impl Shadow {
     fn portals(&mut self, a: &mut Arena) {
         for (i, v) in self.voids.iter_mut().enumerate() {
             dec(&mut v.life);
+            let pulling = v.pull > 0.;
             dec(&mut v.pull);
+            if pulling && v.pull == 0. && a.special(C) {
+                a.grouped_blast(v.p, v.blast(), 20., 0., a.uses[C], 1);
+            }
             let scale = v.rim() / 50. * smooth((25. - v.life + 0.07) / 0.19);
             let t = a.time - v.spin;
             let hot = Some(i) == self.selected;
@@ -422,7 +464,7 @@ impl Shadow {
                 }
             }
         }
-        if let Some(s) = &mut self.shade {
+        self.shades.retain_mut(|s| {
             s.age += STEP;
             dec(&mut s.cast);
             let (id, t) = if s.cast > 0. {
@@ -436,10 +478,8 @@ impl Shadow {
             ghost.opacity = 0.65 * sat((10. - s.age) * 3.);
             a.fx.still.push(ghost);
             a.fx.piece("seal", pt(s.p, 1.), 0.44, -s.age, LILAC, 0.72);
-            if s.age >= 10. {
-                self.shade = None;
-            }
-        }
+            s.age < 10.
+        });
         self.rays.retain_mut(|b| {
             b.t += STEP;
             let fade = 1. - smooth((b.t - 0.065) / 0.145);
@@ -506,7 +546,7 @@ impl Shadow {
     }
 
     fn eclipse(&mut self, a: &mut Arena) {
-        let elapsed = ECLIPSE_DURATION - self.eclipse;
+        let elapsed = ECLIPSE_DURATION + self.duration_bonus - self.eclipse;
         let t = smooth((elapsed - 0.64) / 2.3) * smooth(self.eclipse / 0.32);
         a.scale = 1. + 2. * t;
         let rising = elapsed < ECLIPSE_RISE;
@@ -515,7 +555,7 @@ impl Shadow {
             a.meter("ARMOR 50%", elapsed / ECLIPSE_RISE);
         } else {
             a.reduction = 0.70;
-            a.meter("ARMOR 30%", self.eclipse / 12.);
+            a.meter("ARMOR 30%", self.eclipse / a.value(R));
         }
         dec(&mut self.eclipse);
         a.fx.piece("void", pt(a.p, 1.), 1. + 1.36 * t, -a.time, WHITE, 0.86);
@@ -574,6 +614,16 @@ impl Shadow {
                 });
                 let q = pt(end, 28.);
                 Self::jet(a, start, q);
+                if a.special(R) {
+                    for v in &mut self.voids {
+                        if !v.zapped && near_segment(a.p, end, v.p) <= LASER_WIDTH + v.rim() {
+                            if let Some(i) = a.nearest_enemy(v.p, LASER_RANGE, 0) {
+                                v.zapped = true;
+                                a.arc_to(v.p, i, 20., LILAC);
+                            }
+                        }
+                    }
+                }
                 a.fx.streak(pt(a.p, 4.), pt(end, 4.), LASER_WIDTH * 2., VOID, 0.31);
                 a.fx.rim(pt(center, 5.), LASER_BLAST, a.time * 2.8, 0.12, LILAC, 0.81);
                 if self.laser <= 0. {
@@ -624,11 +674,16 @@ impl Shadow {
             dec(t);
             *t > 0.
         });
-        if self.renew.len() >= 3 && a.cd[B] <= self.renew[0] {
+        if self.renew.len() >= a.value(B) as usize && a.cd[B] <= self.renew[0] {
             a.cd[B] = self.renew[0];
             a.total[B] = 7.
         }
+        self.shade_limit = a.value(E) as usize;
         self.move_and_cast(a);
+        if self.phase_rift && self.phase <= 0. {
+            self.phase_rift = false;
+            self.rift(a, a.p);
+        }
         // Settle on the landing tick, even during Phase or Eclipse. The next
         // input can change heroes or jump again before we get another step.
         if a.z <= 0. {
@@ -637,7 +692,7 @@ impl Shadow {
         self.portals(a);
         self.effects(a);
         if !a.tumbling() {
-            a.charges[B] = Some(3 - self.renew.len());
+            a.charges[B] = Some(a.value(B) as usize - self.renew.len());
         }
     }
     fn move_and_cast(&mut self, a: &mut Arena) {
@@ -650,7 +705,8 @@ impl Shadow {
         self.selected = self.pick(a);
         if a.want(R) && self.eclipse <= 0. {
             a.start(R, 40., "ECLIPSE");
-            self.eclipse = ECLIPSE_DURATION;
+            self.duration_bonus = a.value(R) - 12.;
+            self.eclipse = ECLIPSE_DURATION + self.duration_bonus;
             self.phase = 0.;
             a.vz = 0.;
             a.vel = O;
@@ -671,7 +727,8 @@ impl Shadow {
                 self.hold = 0.
             }
             if !self.spent && a.ready(JUMP) && self.hold >= 0.18 {
-                self.phase = PHASE_DURATION;
+                self.phase = a.value(JUMP);
+                self.phase_rift = a.special(JUMP);
                 self.bearing = a.steer();
                 self.phase_count += 1;
                 self.spent = true;
@@ -680,8 +737,20 @@ impl Shadow {
             if !a.buttons.space {
                 self.phase = 0.
             }
-            if a.want(SHIFT) {
+            if a.buttons.tap[SHIFT] && self.can_return(a) {
+                let (p, _) = self.return_to.take().unwrap();
+                a.fx.flash(a.chest(), 45., VOID);
+                a.p = a.walls.push_out(p, 10., HEIGHT);
+                a.land_now();
+                a.vel = O;
+                self.phase = 0.;
+                self.teleports += 1;
+                a.fx.flash(a.chest(), 57., LILAC);
+            } else if a.want(SHIFT) {
                 if let Some(i) = self.selected {
+                    if a.special(SHIFT) {
+                        self.return_to = Some((a.p, a.time + 2.));
+                    }
                     let to = self.voids[i].p;
                     let from = a.chest();
                     a.trail(LILAC, 0.64, 0.24);
@@ -692,7 +761,7 @@ impl Shadow {
                     self.teleports += 1;
                     a.fx.flash(from, 45., VOID);
                     a.fx.flash(a.chest(), 57., LILAC);
-                    a.start(SHIFT, 6., "VOID STEP")
+                    a.start(SHIFT, a.value(SHIFT), "VOID STEP")
                 } else {
                     a.reject_cast("AIM AT A VOID")
                 }
@@ -710,7 +779,7 @@ impl Shadow {
                 }
                 let d = self.bearing;
                 a.face(d);
-                let u = smooth((PHASE_DURATION - self.phase) / 0.065);
+                let u = smooth((a.value(JUMP) - self.phase) / 0.065);
                 let speed = RUN + (PHASE_SPEED - RUN) * u;
                 a.move_by(mul(d, speed * STEP));
                 a.vel = mul(d, RUN);
@@ -724,23 +793,32 @@ impl Shadow {
                     let tail = offset(from, d, -speed * 0.132);
                     a.fx.streak(pt(from, a.z + 41.), pt(tail, a.z + 27.), 3.8, LILAC, 0.64);
                 }
-                a.meter("PHASE", self.phase / PHASE_DURATION);
+                a.meter("PHASE", self.phase / a.value(JUMP));
                 dec(&mut self.phase);
             } else {
                 a.walk(1., true);
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
                 if a.want(Q) {
                     self.shield = 4.;
-                    a.shield = a.level_bonus.apply(VOID_SHIELD_HP);
+                    a.shield = a.level_bonus.apply(a.value(Q));
                     a.start(Q, 12., "VOID SHIELD");
                     self.pose("shadow-ward", 0.68)
                 } else if a.want(E) {
-                    self.shade = Some(Shade {
-                        p: a.p,
-                        age: 0.,
-                        aim: facing(a.aim),
-                        cast: 0.,
-                    });
+                    self.shades.clear();
+                    for k in 0..self.shade_limit {
+                        let p = match k {
+                            0 => a.p,
+                            1 => a.reach(a.p, side(a.aim), 64., 8.),
+                            _ => a.reach(a.p, mul(side(a.aim), -1.), 64., 8.),
+                        };
+                        self.shades.push(Shade {
+                            p,
+                            age: 0.,
+                            aim: facing(a.aim),
+                            cast: 0.,
+                            opened: false,
+                        });
+                    }
                     a.start(E, 6., "MIRROR SHADE");
                     self.pose("shadow-echo", 0.46);
                     a.fx.burst(a.chest(), 21, VOID, 111.);
@@ -770,16 +848,22 @@ impl Shadow {
             }
         }
     }
+    pub(super) fn can_return(&self, a: &Arena) -> bool {
+        self.return_to.is_some_and(|(_, until)| a.time <= until)
+    }
     pub(super) fn info(&self) -> String {
         let levels = self.void_levels();
-        let shade = u8::from(self.shade.is_some());
-        format!("VOID {levels}/{VOID_LEVEL_BUDGET}  SHADE {shade}/1")
+        let shade = self.shades.len();
+        format!(
+            "VOID {levels}/{VOID_LEVEL_BUDGET}  SHADE {shade}/{}",
+            self.shade_limit.max(1)
+        )
     }
     pub(super) fn eclipse_active(&self) -> bool {
         self.eclipse > 0.
     }
     pub(super) fn dark(&self) -> f32 {
-        smooth((ECLIPSE_DURATION - self.eclipse) / 2.) * sat(self.eclipse)
+        smooth((ECLIPSE_DURATION + self.duration_bonus - self.eclipse) / 2.) * sat(self.eclipse)
     }
 }
 

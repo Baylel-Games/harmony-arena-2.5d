@@ -42,6 +42,7 @@ mod tests {
                 start: O,
                 axis: [0., 1.],
                 cut: true,
+                life: water::LIFE,
                 altitude: 0.,
                 centres: [[-130., 332.], [0., 338.], [130., 332.]],
                 tagged: 0,

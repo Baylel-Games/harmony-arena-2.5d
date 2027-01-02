@@ -16,7 +16,7 @@ impl Timers {
             let storm = kit.storm_left();
             return Self {
                 storm,
-                storm_fill: sat(storm / boran_kit::STORM_DURATION),
+                storm_fill: sat(storm / roster.a.value(R)),
                 can_vault: kit.brace_ready() && roster.a.ready(JUMP) && !roster.a.basic_jump_only,
             };
         }

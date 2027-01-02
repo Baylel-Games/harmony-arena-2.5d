@@ -11,7 +11,6 @@ const WINDOW: f32 = 60.;
 const REACH: f32 = 128.;
 const STEP_IN: f32 = 34.;
 pub(in crate::roster) const MAX_REACH: f32 = REACH + STEP_IN;
-const COOLDOWN: f32 = 10.;
 const THROW_CM: f32 = 1800.;
 const DAMAGE: f32 = 22.;
 pub(in crate::roster) const COLLISION: f32 = 16.;
@@ -209,6 +208,14 @@ impl Grab {
         }
         self.anchor = None;
     }
+    pub(in crate::roster) fn slam_boss(&mut self, a: &mut Arena, i: usize) {
+        self.interrupt();
+        self.impact();
+        let at = a.foes[i].p;
+        a.strike(i, DAMAGE, LILAC, Strike::touch(sub(at, a.p)).from(a.p));
+        a.blast(at, 115., 28., 0., LILAC);
+        a.say("THUNDERBOLT");
+    }
     pub(in crate::roster) fn impact(&mut self) {
         self.audio.impact();
     }
@@ -271,7 +278,7 @@ impl Grab {
                 queued: None,
                 last_hand: pt(p, 40.),
             });
-            a.start(E, COOLDOWN, "PRIMAL GRAB");
+            a.start(E, a.value(E), "PRIMAL GRAB");
             self.audio.start();
         }
         let Some(c) = &mut self.cast else { return };
@@ -324,6 +331,7 @@ impl Grab {
                         self.audio.release();
                         let hit = Strike::blow(c.aim, 3, 0., THROW_CM).once(Group::PrimalThrow);
                         a.strike(i, DAMAGE, LILAC, hit.from(body.pos));
+                        a.storm_hit(i);
                         if !a.dueling {
                             self.practice = Some(Flight::new(i, c.aim, a.foes[i].z));
                         }

@@ -116,7 +116,12 @@ impl Hunter {
                 let t = a.foes[i];
                 if living(&t) {
                     if let Some(origin) = bell.source(t.p, a) {
-                        self.hit(a, i, Bell, origin, 55., HitSound::Heavy);
+                        self.hit(a, i, Bell, origin, a.value(R), HitSound::Heavy);
+                        if a.special(R) {
+                            self.marked |= 1 << i;
+                            self.mark_time = 4.;
+                            a.foes[i].tag("RESONANCE", 4.);
+                        }
                     }
                 }
             }

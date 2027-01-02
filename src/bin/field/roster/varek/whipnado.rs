@@ -21,7 +21,7 @@ pub(super) fn pose(a: &mut Arena, c: &Cast) {
     // The Doom clip has 56 poses. Let its shoulder and trailing boot
     // carry the front half of each swing, then pivot through the back.
     // The wind-up and landing play only once, outside the repeated cut.
-    let theta = phase(c.f);
+    let theta = phase(c.f * a.value(B) / 6.);
     let (key, turn) = if c.f < REEL {
         let u = c.f / REEL;
         (22. * u, 0.18 * smooth(u))
@@ -37,6 +37,7 @@ pub(super) fn pose(a: &mut Arena, c: &Cast) {
 }
 
 struct Orbit {
+    rate: f32,
     feet: Point,
     hand: Point,
     yaw: f32,
@@ -46,13 +47,14 @@ impl Orbit {
     fn new(a: &Arena, c: &Cast, hand: Point) -> Self {
         Self {
             feet: a.feet(),
+            rate: a.value(B) / 6.,
             hand,
             yaw: facing(c.axis),
         }
     }
 
     fn tip(&self, f: f32) -> Point {
-        let t = phase(f);
+        let t = phase(f * self.rate);
         let radial = polar(self.yaw + t);
         let height = 37. - 16. * t.cos() + 8. * t.sin();
         // The airborne handle still sweeps the same targets on the floor.
@@ -68,7 +70,7 @@ impl Orbit {
 pub(super) fn path(a: &Arena, c: &Cast, hand: Point) -> [Point; model::BALL + 1] {
     let orbit = Orbit::new(a, c, hand);
     let tip = orbit.tip(c.f);
-    let t = phase(c.f);
+    let t = phase(c.f * orbit.rate);
     let tangent = side(polar(orbit.yaw + t));
     let bend = extension(c.f) * (37. - 8. * t.cos());
     std::array::from_fn(|i| {
@@ -92,13 +94,13 @@ fn wake(fx: &mut Effects, orbit: &Orbit, f: f32, power: f32, beat: f32) {
     fx.glow(head, SCARLET, power * (1.32 + 0.60 * beat));
     fx.star(raise(head, 6.), 21. + 13. * beat, WHITE, power);
     fx.orb(head, 8. + 3. * beat, SCARLET, power);
-    let span = f.min(WHIPNADO_PERIOD * 0.68) * (0.50 + 0.50 * power);
+    let span = f.min(WHIPNADO_PERIOD * 0.68 / orbit.rate) * (0.50 + 0.50 * power);
     for i in 1..=23 {
         let u = i as f32 / 23.;
         let age = u * (1.39 - 0.39 * u);
         let past = f - span * age;
         let p = orbit.tip(past);
-        let radial = polar(orbit.yaw + phase(past));
+        let radial = polar(orbit.yaw + phase(past * orbit.rate));
         let flare = (PI * age).sin() * power;
         let alpha = power * (1. - smooth(u));
         let inside = pt(offset(xy(p), radial, -19. * flare), p[2] - 8. * flare);
@@ -149,7 +151,7 @@ fn cyclone(fx: &mut Effects, orbit: &Orbit, angle: f32, power: f32, beat: f32) {
 
 fn wind(fx: &mut Effects, orbit: &Orbit, f: f32, power: f32, beat: f32) {
     let base = xy(orbit.feet);
-    let angle = orbit.yaw + phase(f);
+    let angle = orbit.yaw + phase(f * orbit.rate);
     let ground = power * (1. - smooth(orbit.feet[2] / 30.));
     // Keep the damage boundary legible without a second expanding ring.
     fx.ring(base, WHIPNADO_RADIUS, STEEL, ground * (0.16 + 0.20 * beat));
@@ -172,7 +174,7 @@ pub(super) fn draw(a: &mut Arena, c: &Cast) {
         return;
     }
     let orbit = Orbit::new(a, c, a.socket(6));
-    let beat = smooth(1. - phase(c.f).abs() / 0.93);
+    let beat = smooth(1. - phase(c.f * a.value(B) / 6.).abs() / 0.93);
     wind(&mut a.fx, &orbit, c.f, power, beat);
     wake(&mut a.fx, &orbit, c.f, power, beat);
 }

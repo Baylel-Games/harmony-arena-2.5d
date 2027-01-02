@@ -11,7 +11,7 @@ pub(super) struct Heart {
 
 impl Heart {
     pub(super) fn start(a: &mut Arena) -> Self {
-        a.shield = a.level_bonus.apply(WINTER_SHIELD);
+        a.shield = a.level_bonus.apply(a.value(E));
         for t in &mut a.foes {
             t.clear_frost();
         }
@@ -78,7 +78,7 @@ impl Ice {
     pub(super) fn winter_step(&mut self, a: &mut Arena) {
         let Some(w) = &mut self.winter else { return };
         w.ticks += 1;
-        if w.age() >= DURATION {
+        if w.age() >= DURATION || (a.special(E) && a.shield <= 0.) {
             self.shatter(a);
             return;
         }

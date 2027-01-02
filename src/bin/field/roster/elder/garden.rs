@@ -21,7 +21,22 @@ pub(super) const TREANT: usize = 2 + SITES.len();
 pub(in crate::roster) const SAPLING: usize = TREANT + 1;
 pub(in crate::roster) const SAPLINGS: usize = 2;
 pub(in crate::roster) const PETS: usize = SAPLING + SAPLINGS;
-const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65.];
+// Preserve the duel slot map above. Additional summons live in the run only.
+const SAP_END: usize = SAPLING + 4;
+const CULTIVATED: [usize; 4] = [0, 1, SAP_END, SAP_END + 1];
+const TEMP: usize = SAP_END + 2;
+const WILD: usize = TEMP + 2;
+pub(in crate::roster) const CAPACITY: usize = WILD + 4;
+const VITALITY: [f32; CAPACITY] = [
+    46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65., 65., 65., 46.875, 46.875, 46.875,
+    46.875, 37.5, 37.5, 37.5, 37.5,
+];
+
+#[derive(Default, Clone)]
+struct Crossbite {
+    previous: Option<(usize, f32)>,
+    ready: f32,
+}
 
 #[derive(Clone, Copy)]
 struct Bite {
@@ -42,6 +57,7 @@ struct Pet {
     sprint: f32,
     rest: f32,
     prior: Option<(usize, f32)>,
+    grafts: u8,
 }
 impl Pet {
     fn new(index: usize, p: V, yaw: f32) -> Self {
@@ -57,6 +73,7 @@ impl Pet {
             sprint: 0.,
             rest: 0.,
             prior: None,
+            grafts: 0,
         }
     }
     fn prey(&self, a: &Arena, held: Option<usize>, reach: f32, height: f32) -> Option<usize> {
@@ -85,7 +102,14 @@ impl Pet {
                     .then_with(|| dist(self.p, a.foes[i].p).total_cmp(&dist(self.p, a.foes[j].p)))
             })
     }
-    fn bloom(&mut self, a: &mut Arena, held: Option<usize>, wild: bool, growth: f32) -> u32 {
+    fn bloom(
+        &mut self,
+        a: &mut Arena,
+        held: Option<usize>,
+        wild: bool,
+        growth: f32,
+    ) -> (u32, Option<usize>) {
+        let mut victim = None;
         let reach = if wild {
             tempo::court(1040.)
         } else {
@@ -148,6 +172,11 @@ impl Pet {
                         THORN,
                         Strike::touch(sub(t.p, a.p)).from(self.p),
                     );
+                    victim = Some(bite.slot);
+                    if self.grafts > 0 {
+                        self.grafts -= 1;
+                        a.extra_hit(bite.slot, 10., 0.08, THORN);
+                    }
                     let t = &mut a.foes[bite.slot];
                     if t.z > 5. {
                         t.pull_down = true;
@@ -182,7 +211,7 @@ impl Pet {
         );
         flower.flash = self.flash * 4.;
         a.fx.still.push(flower);
-        bites
+        (bites, victim)
     }
     fn treant(&mut self, a: &mut Arena, held: Option<usize>, growth: f32) {
         let mut pose = "treant-idle";
@@ -311,7 +340,7 @@ impl Forest {
     // At a wall, projecting straight out from the cast can put several
     // flowers on the same spot. Search the nearby arc, then a smaller ring.
     // Keep the search order deterministic for replay and rollback.
-    fn bloom_site(&self, a: &Arena, site: V, pets: &[Option<Pet>; PETS]) -> Option<V> {
+    fn bloom_site(&self, a: &Arena, site: V, pets: &[Option<Pet>; CAPACITY]) -> Option<V> {
         let start = facing(site);
         let range = FOREST_RADIUS * len(site);
         // A branch can grow over the center between individual blooms.
@@ -433,7 +462,8 @@ impl Forest {
 
 #[derive(Default, Clone)]
 pub(super) struct Garden {
-    pets: [Option<Pet>; PETS],
+    pets: [Option<Pet>; CAPACITY],
+    crossbites: Vec<Crossbite>,
     forest: Option<Forest>,
 }
 impl Garden {
@@ -445,7 +475,7 @@ impl Garden {
             // Both Q bodies favour Elder's side on an occupied cast. If
             // the first gets the exact point, its partner stands beside it.
             TREANT => (78., 18., tempo::court(3200.), 0.),
-            SAPLING.. => {
+            SAPLING..SAP_END => {
                 let angle = if index == SAPLING {
                     PI - PI / 6.
                 } else if self.pets[SAPLING].is_some_and(|p| p.p == goal) {
@@ -465,7 +495,7 @@ impl Garden {
                 && dist(p, a.p) <= max + 0.1
                 && a.free(p, radius)
                 && a.clear(goal, p)
-                && (index < SAPLING || a.clear(a.p, p))
+                && (!(SAPLING..SAP_END).contains(&index) || a.clear(a.p, p))
                 && !a.foes.iter().any(|t| !t.hidden && dist(t.p, p) < gap)
                 && !self.pets.iter().flatten().any(|t| dist(t.p, p) < gap)
         };
@@ -485,7 +515,7 @@ impl Garden {
         }
         // A crowded choke can leave no fully separated patch. Keep both
         // Q bodies within range and out of cover even in that case.
-        if index >= SAPLING {
+        if (SAPLING..SAP_END).contains(&index) {
             for (origin, r) in [
                 (goal, gap),
                 (goal, gap * 1.5),
@@ -500,7 +530,10 @@ impl Garden {
                         && dist(p, a.p) <= max + 0.1
                         && a.clear(a.p, p)
                         && a.clear(goal, p)
-                        && self.pets[SAPLING].is_none_or(|t| dist(t.p, p) >= 34.)
+                        && self.pets[SAPLING..SAP_END]
+                            .iter()
+                            .flatten()
+                            .all(|t| dist(t.p, p) >= 34.)
                     {
                         return Some(p);
                     }
@@ -509,12 +542,46 @@ impl Garden {
         }
         None
     }
+    fn oldest(&self, slots: &[usize]) -> usize {
+        slots
+            .iter()
+            .copied()
+            .find(|&i| self.pets[i].is_none())
+            .unwrap_or_else(|| {
+                slots
+                    .iter()
+                    .copied()
+                    .reduce(|i, j| {
+                        if self.pets[j].unwrap().age > self.pets[i].unwrap().age {
+                            j
+                        } else {
+                            i
+                        }
+                    })
+                    .unwrap()
+            })
+    }
+    pub(super) fn sprout(&mut self, a: &mut Arena, p: V) {
+        let i = self.oldest(&[TEMP, TEMP + 1]);
+        self.pets[i] = Some(Pet::new(i, p, a.yaw));
+        a.fx.shock(p, 43., LEAF, 0.27);
+    }
+    pub(super) fn graft(&mut self, a: &mut Arena, from: V) -> bool {
+        for (i, p) in self.pets.iter_mut().enumerate() {
+            if (TREANT..SAP_END).contains(&i) {
+                continue;
+            }
+            if let Some(pet) = p.as_mut().filter(|p| near_segment(from, a.p, p.p) < 37.) {
+                pet.grafts = 3;
+                a.fx.shock(pet.p, 53., SAP, 0.27);
+                a.say("GRAFTED");
+                return true;
+            }
+        }
+        false
+    }
     pub(super) fn plant(&mut self, a: &mut Arena, p: V) {
-        let i = match (self.pets[0], self.pets[1]) {
-            (None, _) => 0,
-            (_, None) => 1,
-            (Some(x), Some(y)) => usize::from(y.age > x.age),
-        };
+        let i = self.oldest(&CULTIVATED[..a.value(C) as usize]);
         let p = self.site(a, p, i).unwrap_or(p);
         self.pets[i] = Some(Pet::new(i, p, a.yaw));
         a.fx.shock(p, 36., LEAF, 0.22);
@@ -534,6 +601,7 @@ impl Garden {
         }
         self.forest = Some(Forest::new(a, p));
         self.pets[2..=TREANT].fill(None);
+        self.pets[WILD..].fill(None);
         let site = self.site(a, p, TREANT).unwrap_or(p);
         self.pets[TREANT] = Some(Pet::new(TREANT, site, a.yaw));
         a.fx.shock(p, FOREST_RADIUS, SAP, 0.52);
@@ -547,30 +615,43 @@ impl Garden {
     ) -> u32 {
         if let Some(f) = &mut self.forest {
             f.step(a);
-            for (j, &site) in SITES.iter().enumerate() {
+            let count = a.value(R) as usize;
+            for j in 0..count {
+                let site = if count == 5 {
+                    SITES[j]
+                } else {
+                    mul(polar(TAU * j as f32 / count as f32), 0.60)
+                };
                 if cross_at(f.age, 0.38 + j as f32 * 0.1) {
                     let Some(p) = f.bloom_site(a, site, &self.pets) else {
                         continue;
                     };
-                    self.pets[2 + j] = Some(Pet::new(2 + j, p, facing(sub(f.p, p))));
+                    let index = if j < 5 { 2 + j } else { WILD + j - 5 };
+                    self.pets[index] = Some(Pet::new(index, p, facing(sub(f.p, p))));
                     a.fx.shock(p, 32., LEAF, 0.26);
                 }
             }
             if f.age >= FOREST_TIME {
                 self.pets[2..=TREANT].fill(None);
+                self.pets[WILD..].fill(None);
                 self.forest = None;
             }
         }
         // Use the same snapshot for steering on both sides of the pair.
-        let pair: [Option<V>; SAPLINGS] =
+        if a.special(C) {
+            self.crossbites
+                .resize_with(a.foes.len(), Crossbite::default);
+        }
+        let pair: [Option<V>; 4] =
             std::array::from_fn(|j| self.pets[SAPLING + j].filter(|p| p.hp > 0.).map(|p| p.p));
         let mut bites = 0;
         for (i, p) in self.pets.iter_mut().enumerate() {
             let Some(pet) = p else { continue };
             pet.age += STEP;
             let remaining = match i {
-                0 | 1 => 10. - pet.age,
-                SAPLING.. => sapling::LIFETIME - pet.age,
+                0 | 1 | SAP_END..TEMP => 10. - pet.age,
+                TEMP..WILD => 4. - pet.age,
+                SAPLING..SAP_END => sapling::LIFETIME - pet.age,
                 _ => FOREST_TIME - self.forest.as_ref().map_or(0., |f| f.age),
             };
             if pet.hp <= 0. || remaining <= 0. {
@@ -581,21 +662,79 @@ impl Garden {
             dec(&mut pet.cooldown);
             dec(&mut pet.flash);
             let growth = smooth(pet.age / 0.29) * smooth(remaining / 0.31);
-            if i >= SAPLING {
+            if (SAPLING..SAP_END).contains(&i) {
                 let j = i - SAPLING;
-                pet.little_treant(a, held, lane[j], growth, j, pair[j ^ 1]);
+                pet.little_treant(
+                    a,
+                    held,
+                    lane.get(j).copied().flatten(),
+                    growth,
+                    j,
+                    pair[j ^ 1],
+                );
+                if a.special(Q) {
+                    let head = pt(pet.p, 59. * growth);
+                    a.fx.piece("grove-bloom", head, 0.58 * growth, pet.facing, WHITE, 1.);
+                    if pet.age >= 1. && pulse(pet.age, 1.) {
+                        if let Some(id) = a.nearest_enemy(pet.p, tempo::court(1000.), 0) {
+                            a.arc_to(pet.p, id, 6., THORN);
+                        }
+                    }
+                }
             } else if i == TREANT {
                 pet.treant(a, held, growth);
+                if a.special(R) && pet.age >= 3. && pulse(pet.age, 3.) {
+                    arrows::spikes(a, pet.p, FOREST_RADIUS, LEAF);
+                    for slot in 0..a.foes.len() {
+                        if !a.enemy(slot)
+                            || !Forest::inside(pet.p, &a.foes[slot])
+                            || !a.clear(pet.p, a.foes[slot].p)
+                        {
+                            continue;
+                        }
+                        a.arc_to(pet.p, slot, 10., LEAF);
+                        let foe = &mut a.foes[slot];
+                        if !foe.snare_blocked {
+                            foe.net = foe.net.max(0.5);
+                            foe.tag("ROOTED", 0.5);
+                        }
+                    }
+                }
             } else {
-                bites += pet.bloom(a, held, i >= 2, growth);
+                let wild = (2..TREANT).contains(&i) || i >= WILD;
+                let (count, hit) = pet.bloom(a, held, wild, growth);
+                bites += count;
+                if let Some(id) = hit.filter(|_| a.special(C)) {
+                    let c = &mut self.crossbites[id];
+                    if a.time >= c.ready
+                        && c.previous
+                            .is_some_and(|(other, t)| other != i && a.time - t <= 1.0001)
+                    {
+                        a.arc_to(pet.p, id, 16., THORN);
+                        let foe = &mut a.foes[id];
+                        if !foe.snare_blocked {
+                            foe.net = foe.net.max(1.);
+                            foe.tag("ROOTED", 1.);
+                        }
+                        c.ready = a.time + 3.;
+                        c.previous = None;
+                    } else {
+                        c.previous = Some((i, a.time));
+                    }
+                }
             }
         }
         bites
     }
 }
 impl Grove {
+    pub(in crate::roster) fn retire_target(&mut self, slot: usize) {
+        if let Some(c) = self.garden.crossbites.get_mut(slot) {
+            *c = Crossbite::default();
+        }
+    }
     pub(super) fn digest_garden(&self, add: &mut impl FnMut(u32)) {
-        for p in &self.garden.pets {
+        for p in &self.garden.pets[..PETS] {
             let Some(p) = p else {
                 add(0);
                 continue;

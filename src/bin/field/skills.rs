@@ -1,7 +1,7 @@
 //! Scorch's individual skills. The simulation runs at 120 Hz, separately from
 //! the pixel poses. A meteor or lava wave outlives the animation that cast it.
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spell {
@@ -17,6 +17,38 @@ use tempo::{inferno, lava, METEOR_RADIUS};
 use Spell::*;
 const GRAVITY: f32 = 750.;
 const FUEL: f32 = 3.;
+
+#[derive(Clone, Copy)]
+pub(crate) enum FireEffect {
+    Burst(V),
+    Ring(V),
+    Sparks(V, V),
+    Fist(V, V),
+    Trail(V, V, f32),
+}
+#[derive(Clone, Copy)]
+struct Ember {
+    from: V,
+    to: V,
+    left: f32,
+    outside: bool,
+}
+impl Ember {
+    fn reentered(&mut self, pos: V) -> bool {
+        self.left -= STEP;
+        let length = distance(self.from, self.to);
+        let Some(axis) = unit(delta(self.to, self.from)) else {
+            return false;
+        };
+        let [x, y] = delta(pos, self.from);
+        let along = (x * axis[0] + y * axis[1]).clamp(0., length);
+        let on_path = distance(pos, ahead(self.from, axis, along)) < 23.;
+        if !on_path {
+            self.outside = true;
+        }
+        self.left > 0. && on_path && (self.outside || along + 24. < length)
+    }
+}
 const NAMES: [&str; 11] = [
     "shower",
     "lava",
@@ -60,6 +92,8 @@ struct Meteor {
     goal: V,
     time: f32,
     delay: f32,
+    center: V,
+    support: Option<usize>,
 }
 #[derive(Clone)]
 struct InfernoFront {
@@ -86,6 +120,7 @@ struct Flight {
     active: bool,
     blend: f32,
     jet: usize,
+    hits: u8,
 }
 #[derive(Clone)]
 pub struct Skills {
@@ -93,6 +128,17 @@ pub struct Skills {
     cast: Option<Cast>,
     air: Option<Flight>,
     fuel: f32,
+    pub(crate) boons: kit::Boons,
+    pub(crate) effects_queue: Vec<FireEffect>,
+    pub(crate) burning: crate::HitMask,
+    outer: Option<(usize, usize)>,
+    dash_from: V,
+    paid_dash: bool,
+    // A paid dash can recharge before its trail expires. Retain each eligible
+    // path independently, then spend the oldest earned charge first.
+    embers: Vec<Ember>,
+    free_dashes: VecDeque<f32>,
+    ebb: Option<(V, crate::HitMask, f32)>,
     pub height: f32,
     pending: tempo::InputBuffer<(Spell, V)>,
     dir: V,
@@ -151,6 +197,15 @@ impl Skills {
             air: None,
             height: 0.,
             fuel: FUEL,
+            boons: Default::default(),
+            effects_queue: vec![],
+            burning: 0,
+            outer: None,
+            dash_from: [0.; 2],
+            paid_dash: false,
+            embers: vec![],
+            free_dashes: VecDeque::new(),
+            ebb: None,
             pending: Default::default(),
             dir: [0.; 2],
             space: false,
@@ -166,6 +221,39 @@ impl Skills {
             lava: None,
             images: vec![],
         })
+    }
+    fn value(&self, slot: usize) -> f32 {
+        self.boons.value(Hero::Scorch, slot)
+    }
+    pub(crate) fn apply_boons(&mut self, boons: kit::Boons) {
+        self.boons = boons;
+        self.fuel = self.value(kit::JUMP);
+    }
+    pub(super) fn outer_hit(&mut self, id: usize, slot: usize, at: V) {
+        if self.outer == Some((id, slot)) {
+            self.effects_queue.push(FireEffect::Ring(at));
+            self.outer = None;
+        } else {
+            self.outer = Some((id, slot));
+        }
+    }
+    pub(super) fn air_support(&mut self, i: usize, at: V) {
+        if !self.boons.has(kit::JUMP) {
+            return;
+        }
+        if let Some(f) = self.air.as_mut().filter(|f| f.active && f.hits < 9) {
+            f.hits += 1;
+            if f.hits.is_multiple_of(3) {
+                self.drops.push(Meteor {
+                    origin: [at[0], at[1], 280.],
+                    goal: at,
+                    center: at,
+                    time: 0.,
+                    delay: 0.25,
+                    support: Some(i),
+                });
+            }
+        }
     }
     pub(super) fn interrupt(&mut self) {
         // Fired projectiles, meteors, wave fronts and cooldowns keep ticking.
@@ -248,7 +336,8 @@ impl Combat {
                 return;
             }
         }
-        if s.cooldown[spell as usize] > 0.
+        let free_dash = spell == Dash && !s.free_dashes.is_empty();
+        if (s.cooldown[spell as usize] > 0. && !free_dash)
             || (s.air.is_some() && matches!(spell, Shower | Lava | Inferno))
         {
             return;
@@ -271,7 +360,16 @@ impl Combat {
         self.current = None;
         self.buffer = 0.;
         self.fire.end_ribbon();
-        s.begin(spell);
+        if spell == Dash {
+            s.paid_dash = !free_dash;
+            s.dash_from = pos;
+        }
+        if free_dash {
+            s.casts[Dash as usize] += 1;
+            s.free_dashes.pop_front();
+        } else {
+            s.begin(spell);
+        }
         let target = self.target.map(|i| self.fire.targets[i]);
         let aim = target.map(|p| delta(p, pos)).or(self.aim);
         let mut axis = aim.and_then(unit).unwrap_or_else(|| forward(*yaw));
@@ -339,6 +437,19 @@ impl Combat {
         for timer in &mut self.skills.cooldown {
             *timer = (*timer - STEP).max(0.)
         }
+        let s = &mut self.skills;
+        s.free_dashes.retain_mut(|left| {
+            *left -= STEP;
+            *left > 0.
+        });
+        s.embers.retain_mut(|ember| {
+            if ember.reentered(*pos) {
+                s.free_dashes.push_back(3.);
+                false
+            } else {
+                ember.left > 0.
+            }
+        });
         if let Some((spell, d)) = self.skills.pending.tick() {
             self.request(spell, *pos, yaw, d)
         }
@@ -406,7 +517,8 @@ impl Combat {
                         .pos;
                 }
             }
-            s.fuel = (s.fuel + STEP * FUEL / 5.).min(FUEL)
+            let full = s.value(kit::JUMP);
+            s.fuel = (s.fuel + STEP * full / 5.).min(full)
         }
 
         // Until frame 41 the caster can redirect the leading edge. From
@@ -463,6 +575,21 @@ impl Combat {
                             HEIGHT,
                         )
                         .pos;
+                    if (c.time >= duration || (moving && c.time >= cancel))
+                        && s.boons.rank[kit::SHIFT] > 0
+                    {
+                        let life = s.value(kit::SHIFT);
+                        s.effects_queue
+                            .push(FireEffect::Trail(s.dash_from, *pos, life));
+                        if s.paid_dash && s.boons.has(kit::SHIFT) {
+                            s.embers.push(Ember {
+                                from: s.dash_from,
+                                to: *pos,
+                                left: life,
+                                outside: false,
+                            });
+                        }
+                    }
                     if (old * 37.).floor() != (c.time * 37.).floor() {
                         s.images.push((
                             [pos[0], pos[1], s.height],
@@ -504,7 +631,7 @@ impl Combat {
                     if old < release && c.time >= release {
                         fire.launch(points[0]);
                         if c.spell == Shower {
-                            for n in 0..4 {
+                            for n in 0..s.value(kit::Q) as usize {
                                 s.drops.push(Meteor {
                                     origin: [
                                         c.goal[0] - 87. + n as f32 * 39.,
@@ -514,6 +641,8 @@ impl Combat {
                                     goal: c.goal,
                                     time: -(n as f32) * 0.25,
                                     delay: 0.30,
+                                    center: c.goal,
+                                    support: None,
                                 });
                             }
                         } else {
@@ -539,7 +668,7 @@ impl Combat {
             fire.afterimage(*def, *phase, *p, *y, (0.53 - *age * 3.).max(0.));
             *age < 0.17
         });
-        s.effects(terrain, fire, &mut self.hits);
+        s.effects(terrain, fire, &mut self.hits, *pos);
         if locked {
             self.buffer = 0.
         }
@@ -555,7 +684,9 @@ fn visible(terrain: &World, from: V, to: V) -> bool {
 }
 
 impl Skills {
-    fn effects(&mut self, terrain: &World, fire: &mut Fire, hits: &mut [u32; 2]) {
+    fn effects(&mut self, terrain: &World, fire: &mut Fire, hits: &mut [u32; 2], pos: V) {
+        let fist_damage = self.value(kit::R);
+        let spike_damage = self.value(kit::E);
         let mut snapshot = [[0.; 2]; MAX_TARGETS];
         let targets = &mut snapshot[..fire.targets.len()];
         targets.copy_from_slice(&fire.targets);
@@ -606,17 +737,18 @@ impl Skills {
                     {
                         f.mask |= 1 << i;
                         if visible(terrain, f.origin, target) {
-                            if fire
-                                .deflections
-                                .intercept(i, 80., ahead(start, f.dir, along))
-                            {
+                            if fire.deflections.intercept(
+                                i,
+                                fist_damage,
+                                ahead(start, f.dir, along),
+                            ) {
                                 end = true;
                                 break;
                             }
                             hit(
                                 i,
                                 fire,
-                                80.,
+                                fist_damage,
                                 Strike::blow(f.dir, 3, 165., 1840.).from(f.origin),
                             );
                             fire.impact([target[0], target[1], 37.]);
@@ -625,6 +757,10 @@ impl Skills {
                 }
                 if end {
                     f.fade = Some(0.);
+                    if self.boons.has(kit::R) {
+                        self.effects_queue
+                            .push(FireEffect::Fist(f.origin, ahead(start, f.dir, f.distance)));
+                    }
                     let area = inferno::radius(f.distance) / 42.;
                     fire.crater(ahead(start, f.dir, f.distance), area.max(1.));
                 }
@@ -638,6 +774,25 @@ impl Skills {
             m.time += STEP;
             if m.time < 0. {
                 return true;
+            }
+            if let Some(i) = m.support {
+                if distance(targets[i], m.goal) > tempo::SKILL_REACH {
+                    return false;
+                }
+                m.goal = targets[i];
+            } else if self.boons.has(kit::Q) {
+                m.goal = targets
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, p)| {
+                        self.burning & (1 << i) != 0
+                            && distance(m.center, **p) <= METEOR_RADIUS
+                            && visible(terrain, m.center, **p)
+                    })
+                    .min_by(|(_, x), (_, y)| {
+                        distance(m.center, **x).total_cmp(&distance(m.center, **y))
+                    })
+                    .map_or(m.center, |(_, p)| *p);
             }
             if m.time >= m.delay {
                 let mut landed = false;
@@ -741,13 +896,16 @@ impl Skills {
                             let strike = Strike::blow(lava.dir, 2, 115., 1540.)
                                 .from(lava.start)
                                 .sounding(HitSound::Lava);
-                            hit(i, fire, 25., strike);
+                            hit(i, fire, spike_damage, strike);
                         }
                     }
                     if !landed {
                         fire.surface.burst(p, HitSound::Lava);
                     }
                     lava.stop = Some(p);
+                    if self.boons.has(kit::E) {
+                        self.ebb = Some((p, 0, 0.12));
+                    }
                     fire.crater(p, 1.54)
                 }
             }
@@ -772,6 +930,41 @@ impl Skills {
                 self.lava = None
             }
         }
+        if let Some((at, mask, delay)) = &mut self.ebb {
+            *delay -= STEP;
+            if *delay > 0. {
+                return;
+            }
+            let Some(axis) = unit(delta(pos, *at)) else {
+                self.ebb = None;
+                return;
+            };
+            let next = ahead(*at, axis, (lava::SPEED * STEP).min(distance(*at, pos)));
+            if !visible(terrain, *at, next) {
+                self.ebb = None;
+                return;
+            }
+            fire.lava(next, facing(axis), 0., true);
+            for (i, &p) in targets.iter().enumerate() {
+                if *mask & (1 << i) == 0
+                    && fire.ground_immune & (1 << i) == 0
+                    && distance(p, next) <= lava::HALF_WIDTH + 15.
+                    && visible(terrain, next, p)
+                {
+                    hit(
+                        i,
+                        fire,
+                        15.,
+                        Strike::touch(axis).from(*at).sounding(HitSound::Lava),
+                    );
+                    *mask |= 1 << i;
+                }
+            }
+            *at = next;
+            if distance(next, pos) <= 1. || *delay < -2. {
+                self.ebb = None;
+            }
+        }
     }
 }
 
@@ -786,10 +979,10 @@ impl Skills {
     }
 
     pub(crate) fn refuel_time(&self) -> f32 {
-        5. * (1. - self.fuel / FUEL)
+        5. * (1. - self.fuel / self.value(kit::JUMP))
     }
     pub(crate) fn refuel_in(&mut self, time: f32) {
-        self.fuel = FUEL * (1. - time / 5.).clamp(0., 1.);
+        self.fuel = self.value(kit::JUMP) * (1. - time / 5.).clamp(0., 1.);
     }
     pub(crate) fn inherit_recharge(&mut self, slot: usize, time: f32) {
         self.cooldown[Self::cooldown_index(slot)] = time;
@@ -798,7 +991,7 @@ impl Skills {
         [0, 3, 4, 0, 1, 2, 5, 6][slot]
     }
     pub(crate) fn recharge(&self, slot: usize) -> (f32, f32) {
-        if slot == 0 {
+        if slot == 0 || (slot == kit::SHIFT && !self.free_dashes.is_empty()) {
             return (0., 0.);
         }
         let i = Self::cooldown_index(slot);
@@ -814,7 +1007,7 @@ impl Skills {
                 (
                     Jump,
                     if a.active {
-                        self.fuel / FUEL
+                        self.fuel / self.value(kit::JUMP)
                     } else {
                         self.height / 137.
                     },
@@ -833,9 +1026,18 @@ impl Skills {
                 Jump if self.air.as_ref().is_some_and(|a| a.spent) => "LANDING",
                 Jump => "HOLD SPC AGAIN",
             };
-            (name, progress, self.fuel / FUEL)
+            (name, progress, self.fuel / self.value(kit::JUMP))
         } else {
-            ("", 0., self.fuel / FUEL)
+            let label = match self.free_dashes.len() {
+                0 => "",
+                1 => "FREE DASH",
+                _ => "FREE DASHES",
+            };
+            (
+                label,
+                self.free_dashes.front().copied().unwrap_or(0.) / 3.,
+                self.fuel / self.value(kit::JUMP),
+            )
         }
     }
 }

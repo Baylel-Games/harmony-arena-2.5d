@@ -22,7 +22,11 @@ impl Roster {
     pub(super) fn shield_fraction(&self) -> f32 {
         if self.hero() == Boran {
             use crate::boran::cry::{BASE, PER_HERO};
-            let capacity = BASE + PER_HERO * self.boran.cry.count() as f32;
+            let capacity = if self.a.campaign && self.a.relics.war_cry_capacity > 0. {
+                self.a.relics.war_cry_capacity
+            } else {
+                BASE + PER_HERO * self.boran.cry.count() as f32
+            };
             return sat(self.a.total_shield() / self.a.level_bonus.apply(capacity));
         }
         self.a.shield_fraction()
@@ -69,8 +73,8 @@ impl BarLayout {
 
 // Charge deadlines include time spent waiting for the previous charge.
 // Draw the earliest refill on the left even when the first slot was reused.
-fn pursuit_bars(refills: [f32; 2]) -> [f32; 2] {
-    let [a, b] = refills.map(|t| sat(1. - t / varek::PURSUIT_REFILL));
+fn pursuit_bars(refills: [f32; 2], duration: f32) -> [f32; 2] {
+    let [a, b] = refills.map(|t| sat(1. - t / duration));
     [a.max(b), a.min(b)]
 }
 
@@ -1138,7 +1142,12 @@ impl Field {
         } else {
             [251, 98, 106, 255]
         };
-        for index in 0..elder::PETS {
+        let slots = if self.roster.a.campaign {
+            elder::CAPACITY
+        } else {
+            elder::PETS
+        };
+        for index in 0..slots {
             if let Some((p, health, scale)) = g.pet(index) {
                 let w = if scale > 1. { 36. } else { 22. };
                 let [x, y] = ui
@@ -1293,6 +1302,7 @@ impl Field {
             Boran if a.shield > 0. => format!("SHIELD    {:.1}S", r.boran.cry.remaining()),
             Boran if boran.storm > 0. => "C/E  2X RECHARGE".into(),
             Boran => "Q   WAR CRY".into(),
+            Abaraku if r.voids.can_return(a) => "SHIFT   RETURN".into(),
             Abaraku => r.voids.info(),
             Colossus if r.ice.winter_live() && !r.ice.can_skyfall(a) => {
                 format!("E  SHATTER  {:.1}S", r.ice.winter_remaining())
@@ -1546,6 +1556,7 @@ impl Field {
         };
         let mut hovered = None;
         let mut advice = None;
+        let mut upgraded = None;
         for (column, &i) in slots.iter().enumerate() {
             let key = KEYS[i];
             let xx = x0 + column as f32 * span;
@@ -1553,25 +1564,50 @@ impl Field {
             let shatter = hero == Colossus && i == E && r.ice.winter_live();
             let throwing = matches!(i, L | E) && grab_left.is_some();
             let vine = hero == Elder && i == E && r.grove.recast(E);
-            let wave = hero == Varek && r.varek.followup(a, i);
-            let pop = (hero == Saya && r.swallow.followup(a, i)) || shatter || wave || throwing;
-            let (remaining, duration) = if (hero == Elder && r.grove.recast(i)) || pop {
-                (0., 0.)
-            } else {
-                self.recharge(i)
+            let wave = hero == Varek
+                && (r.varek.followup(a, i) || (a.campaign && i == E && r.varek.followup(a, L)));
+            let recast = match (hero, i) {
+                (Kumbaba, C) if self.ward.can_rewind() => {
+                    Some(("Double Spin", "Press C to spin back through enemies."))
+                }
+                (Abaraku, SHIFT) if r.voids.can_return(a) => Some((
+                    "Return Portal",
+                    "Press Shift to return to your starting point.",
+                )),
+                (Saya, Q) if r.swallow.can_flip(a) => {
+                    Some(("Double Flip", "Press Q again before landing."))
+                }
+                _ => None,
             };
+            let pop = (hero == Saya && r.swallow.followup(a, i)) || shatter || wave || throwing;
+            let (remaining, duration) =
+                if (hero == Elder && r.grove.recast(i)) || pop || recast.is_some() {
+                    (0., 0.)
+                } else {
+                    self.recharge(i)
+                };
             let hot = self.roster.hover.is_some_and(|p| {
                 (xx..xx + span).contains(&p[0]) && (row..row + h0).contains(&p[1])
             });
             if hot {
-                hovered = Some(if vine {
+                if a.boons.rank[i] > 0 {
+                    upgraded = Some(i);
+                }
+                hovered = Some(if let Some((name, hint)) = recast {
+                    advice = Some(hint);
+                    name
+                } else if vine {
                     advice = Some("Press E again to travel along the vine.");
                     "Burrow"
                 } else if shatter {
                     advice = Some("Burst for 10-25 damage. Freeze at three Frost stacks.");
                     "Winter Shatter"
                 } else if wave {
-                    advice = Some("Click now for a flame wave that deals 36 damage.");
+                    advice = Some(if a.campaign {
+                        "Press E or LMB now to shatter the flask."
+                    } else {
+                        "Click now for a flame wave that deals 36 damage."
+                    });
                     "Holy Wave"
                 } else if pop && hero == Saya {
                     advice = Some(if tips.is_some() {
@@ -1679,6 +1715,7 @@ impl Field {
                 || ((vault || boran.can_vault) && i == JUMP)
                 || (airborne_water && i == E)
                 || vine
+                || recast.is_some()
                 || pop
                 || instant
                 || i == L && self.combat.held
@@ -1763,10 +1800,28 @@ impl Field {
                 mid(ui, xx + span - 7., row + 3., 1., INK, &q.to_string());
             }
             ui.frame(xx + 1., row, span - 2., h0, if on { edge } else { EDGE });
+            let rank = a.boons.rank[i];
+            if rank > 0 {
+                let badge = if a.special(i) {
+                    SAND
+                } else {
+                    [102, 234, 201, 255]
+                };
+                ui.rect(xx + 2., row + 1., 12., 10., INK);
+                for k in 0..rank {
+                    ui.rect(xx + 5. + 4. * k as f32, row + 3., 2., 6., badge);
+                }
+                if a.special(i) {
+                    ui.rect(xx + 2., row + 1., span - 4., 1., SAND);
+                }
+            }
             let baseline = row + h0 - 15.;
             if pursuit {
                 let pip = ((span - 6.) * 0.5).floor();
-                for (j, fill) in pursuit_bars(r.varek.refills).into_iter().enumerate() {
+                for (j, fill) in pursuit_bars(r.varek.refills, a.value(SHIFT))
+                    .into_iter()
+                    .enumerate()
+                {
                     let left = xx + 2. + j as f32 * (span - 4. - pip);
                     ui.rect(left, baseline, pip, 2., EDGE);
                     if fill > 0. {
@@ -1887,14 +1942,31 @@ impl Field {
             status = name;
             meter = Meter::default();
         }
+        let extra = upgraded.map(|i| {
+            let up = hero.upgrade(i);
+            let name = if a.special(i) { up.name } else { "" };
+            format!("{}  {}     {}", up.stat, up.format(a.boons.rank[i]), name)
+        });
         if let Some(text) = advice.filter(|s| width(s, 1.) + 22. < w && h > 210.) {
-            let space = (width(text, 1.).max(width(status, 1.)) + 22.).ceil();
+            let extra = extra
+                .as_deref()
+                .map(str::trim_end)
+                .filter(|s| width(s, 1.) + 22. < w);
+            let space = (width(text, 1.)
+                .max(width(status, 1.))
+                .max(width(extra.unwrap_or(""), 1.))
+                + 22.)
+                .ceil();
             let start = (x - space * 0.5).floor();
-            ui.rect(start, row - 37., space, 33., INK);
-            ui.frame(start, row - 37., space, 33., EDGE);
-            ui.rect(start, row - 37., 2., 33., ink);
-            mid(ui, x, row - 31., 1., ink, status);
-            mid(ui, x, row - 18., 1., MILK, text);
+            let bonus = if extra.is_some() { 13. } else { 0. };
+            ui.rect(start, row - 37. - bonus, space, 33. + bonus, INK);
+            ui.frame(start, row - 37. - bonus, space, 33. + bonus, EDGE);
+            ui.rect(start, row - 37. - bonus, 2., 33. + bonus, ink);
+            mid(ui, x, row - 31. - bonus, 1., ink, status);
+            mid(ui, x, row - 18. - bonus, 1., MILK, text);
+            if let Some(detail) = extra {
+                mid(ui, x, row - 18., 1., SAND, detail);
+            }
         } else if !status.is_empty() {
             let ww = (width(status, 1.) + 20.).max(114.);
             ui.rect(x - ww * 0.5, row - 21., ww, 17., INK);
@@ -1964,10 +2036,10 @@ fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
             assert!(width(hint, 1.) + 22. < size[0], "{slot} {hint}");
         }
     }
-    assert_eq!(pursuit_bars([0., 0.]), [1., 1.]);
-    assert_eq!(pursuit_bars([0., 2.25]), [1., 0.5]);
-    assert_eq!(pursuit_bars([6.75, 2.25]), [0.5, 0.]);
-    assert_eq!(pursuit_bars([4.5, 9.]), [0., 0.]);
+    assert_eq!(pursuit_bars([0., 0.], 4.5), [1., 1.]);
+    assert_eq!(pursuit_bars([0., 2.25], 4.5), [1., 0.5]);
+    assert_eq!(pursuit_bars([6.75, 2.25], 4.5), [0.5, 0.]);
+    assert_eq!(pursuit_bars([4.5, 9.], 4.5), [0., 0.]);
 }
 
 #[test]

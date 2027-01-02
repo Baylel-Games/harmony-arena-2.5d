@@ -27,10 +27,10 @@ impl Garden {
             12.,
         );
         // Plan both sites before retiring the old pair or emitting effects.
-        let old: [_; SAPLINGS] = std::array::from_fn(|j| self.pets[SAPLING + j].take());
-        for i in SAPLING..PETS {
+        let old: [_; 4] = std::array::from_fn(|j| self.pets[SAPLING + j].take());
+        for i in SAPLING..SAPLING + a.value(Q) as usize {
             let Some(site) = self.site(a, goal, i) else {
-                self.pets[SAPLING..].copy_from_slice(&old);
+                self.pets[SAPLING..SAP_END].copy_from_slice(&old);
                 return false;
             };
             self.pets[i] = Some(Pet::new(i, site, a.yaw));
@@ -38,7 +38,7 @@ impl Garden {
         for pet in old.iter().flatten() {
             a.fx.debris("grove-leaf", pt(pet.p, 34.), 6, LEAF, 85.);
         }
-        for pet in self.pets[SAPLING..].iter().flatten() {
+        for pet in self.pets[SAPLING..SAP_END].iter().flatten() {
             a.fx.shock(pet.p, 45., SAP, 0.31);
             a.fx.debris("grove-leaf", pt(pet.p, 6.), 12, WHITE, 128.);
         }
@@ -48,13 +48,17 @@ impl Garden {
 
 impl Grove {
     pub(in crate::roster::elder) fn sapling_hint(&self, a: &Arena) -> Option<String> {
-        let mut alive = self.garden.pets[SAPLING..]
+        let mut alive = self.garden.pets[SAPLING..SAP_END]
             .iter()
             .flatten()
             .filter(|p| p.hp > 0.);
         let pet = alive.next()?;
         let other = alive.next();
-        let count = if other.is_some() { 2 } else { 1 };
+        let count = if other.is_some() {
+            2 + alive.count()
+        } else {
+            1
+        };
         let order = if other.is_some_and(|p| p.linked(a) != pet.linked(a)) {
             "SPLIT"
         } else if pet.linked(a) {
@@ -164,7 +168,7 @@ impl Pet {
                     && a.clear(self.p, t.p)
                 {
                     let strike = Strike::touch(sub(t.p, self.p));
-                    if a.dueling && a.hero_target(swing.slot) {
+                    if a.dueling && index < SAPLINGS && a.hero_target(swing.slot) {
                         a.sapling_hit[index] = Some((swing.slot, self.p, DAMAGE));
                         a.hit_feedback(swing.slot, DAMAGE, LEAF, strike);
                     } else {

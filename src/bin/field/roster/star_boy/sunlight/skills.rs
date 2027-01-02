@@ -17,7 +17,7 @@ impl Sunlight<'_> {
             let ramp = smooth(c.time / 0.18);
             let power = level / 4.;
             let surge = if c.level > 0 {
-                1. - smooth((c.time - level * 0.6) / 0.17)
+                1. - smooth((c.time - level * a.value(B) * 0.25) / 0.17)
             } else {
                 0.
             };
@@ -70,7 +70,7 @@ impl Sunlight<'_> {
         if age < 0.33 {
             self.gather(hand, age / 0.33, 0.86);
         }
-        // Keep the five pairs separated along the camera's right axis,
+        // Keep the waiting pairs separated along the camera's right axis,
         // even in profile. The crown is cosmetic. Every pearl peels away
         // and converges on the original, cover-checked emission point.
         let (s, c) = self.rot;
@@ -90,7 +90,7 @@ impl Sunlight<'_> {
         let room = (top - 15.) / self.rise.max(0.1);
         let drop = (81. - room).clamp(0., 84.);
         let spread = 22. * smooth(drop / 44.);
-        for i in emitted..BARRAGE_COUNT {
+        for i in emitted..a.value(E) as usize {
             let pair = (i / 2) as f32;
             let sign = if i.is_multiple_of(2) { 1. } else { -1. };
             let open = smooth((age - 0.065 - (4. - pair) * 0.023) / 0.164);

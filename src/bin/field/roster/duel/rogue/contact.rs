@@ -21,6 +21,7 @@ impl Run {
         f.ward.hidden_targets = 0;
         f.ward.hero_targets = 0;
         f.combat.lane_targets = 0;
+        f.combat.skills.burning = 0;
         let legacy = !f.roster.hero().new_kit();
         let mut walls = if legacy {
             f.roster.a.walls.colliders.clone()
@@ -28,6 +29,7 @@ impl Run {
             vec![]
         };
         for (i, p) in points.into_iter().enumerate() {
+            let in_fire = p.is_some_and(|point| f.roster.a.on_fire_trail(point));
             let t = &mut f.roster.a.foes[i];
             let flag = 1u128 << i;
             let Some(p) = p else {
@@ -36,8 +38,10 @@ impl Run {
                     *t = off();
                     f.ward.targets[i] = ABSENT;
                     f.ward.stunned[i] = 0.;
+                    f.ward.clear_mark(i);
                     f.combat.fire.retire_target(i, ABSENT);
                     f.roster.hunter.retire_target(i);
+                    f.roster.grove.retire_target(i);
                     f.roster.voids.retire_target(i);
                     f.roster.light.retire_target(i);
                     f.roster.varek.retire_target(i);
@@ -50,6 +54,9 @@ impl Run {
             let needle = i >= SLOTS;
             t.p = p;
             t.hidden = false;
+            if !needle && (t.burn.active() || in_fire) {
+                f.combat.skills.burning |= flag;
+            }
             t.structure = needle;
             t.pass_through = needle;
             t.snare_blocked = needle;
@@ -90,11 +97,21 @@ impl Run {
         }
     }
     pub(super) fn resolve_contacts(&mut self) {
+        // An immovable boss takes the enhanced throw on contact, without a recast.
+        if let Some((i, _)) = self.f.roster.boran.carried() {
+            if self.build.skills.has(E) && self.monsters.get(i).is_some_and(|m| m.kind.boss()) {
+                let roster = &mut self.f.roster;
+                roster.boran.grab.slam_boss(&mut roster.a, i);
+            }
+        }
         let mut hits = [Contact::default(); TARGET_COUNT];
         let a = &mut self.f.roster.a;
         hits[0] = std::mem::take(&mut a.dealt);
         for (id, amount, hit) in a.collateral.drain(..) {
             hits[id].add(amount, hit);
+        }
+        for (id, extra) in a.relics.extra_hits.drain(..) {
+            hits[id].direct_hits += extra;
         }
         for (id, from, amount) in std::mem::take(&mut a.sapling_hit).into_iter().flatten() {
             hits[id].add(amount, Strike::touch(sub(a.foes[id].p, from)));
@@ -110,6 +127,14 @@ impl Run {
         for (i, &hit) in hits.iter().enumerate().take(self.monsters.len()) {
             if !self.monsters[i].targetable() {
                 continue;
+            }
+            if self.monsters[i].kind.boss() && hit.damage > 0. {
+                if hit.strike.group == Group::Bicycle && self.build.skills.has(R) {
+                    self.f
+                        .roster
+                        .a
+                        .blast(self.monsters[i].p, 110., 24., 0., ORANGE);
+                }
             }
             let caught = held & (1 << i) != 0;
             let t = &mut self.f.roster.a.foes[i];
@@ -218,7 +243,7 @@ impl Run {
                 }
             }
             if hit.damage > 0. {
-                let direct = !hit.strike.sound.periodic();
+                let direct = hit.direct_hits > 0;
                 let mut value = hit.damage * self.build.damage();
                 if self.monsters[i].kind == Bell
                     && self.monsters[i].broken
@@ -229,7 +254,7 @@ impl Run {
                 if self.f.roster.hero() == Boran {
                     self.f.roster.boran.confirm_fist(i);
                 }
-                if direct {
+                for _ in 0..hit.direct_hits {
                     self.hits += 1;
                     if self.hits % 5 == 0 && self.build.stacks(Gift::Storm) > 0. {
                         let extra = 22. * self.build.stacks(Gift::Storm);
@@ -422,7 +447,12 @@ impl Run {
         }
         let amount = base * self.room().attack * self.build.taken();
         if projectile {
-            if self.f.roster.grove.covers(from, p) {
+            if self
+                .f
+                .roster
+                .grove
+                .block_shot(from, p, self.build.skills.has(B))
+            {
                 self.flare(p, 33., GREEN, 0.25);
                 return;
             }
@@ -443,6 +473,9 @@ impl Run {
             self.pop(p, 91., if guard || parry { "PARRIED" } else { "WARD" }, ICE);
             self.sound_at(Cue::Parried, p, 0.43, 1.);
             self.flare(p, 56., ICE, 0.35);
+            if guard && self.f.ward.parry_upgrade(projectile) {
+                self.f.roster.a.upgrade_shield(B, 3.);
+            }
             if guard && projectile {
                 self.beam(p, from, 4., SUN, 0.25);
                 self.damage_enemy(owner, base * 1.6, true);

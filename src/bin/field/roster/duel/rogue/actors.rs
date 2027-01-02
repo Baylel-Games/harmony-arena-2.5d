@@ -369,6 +369,9 @@ impl Run {
             if m.fly <= 0. {
                 m.flight = O;
                 m.thrown = Group::Single;
+                if throw == Group::PrimalThrow && self.build.skills.has(E) {
+                    self.f.roster.a.blast(end, 115., 28., 0., LILAC);
+                }
                 self.flare(end, 46., ORANGE, 0.23);
             } else if strong && pulse(m.fly, 0.04) {
                 self.flare(end, 17., LILAC, 0.16);
@@ -395,6 +398,15 @@ impl Run {
             0.33,
         );
         self.sound_at(Cue::Wall, end, 0.44, 0.92);
+        match throw {
+            Group::PrimalThrow if self.build.skills.has(E) => {
+                self.f.roster.a.blast(end, 115., 28., 0., LILAC)
+            }
+            Group::Bicycle if self.build.skills.has(R) => {
+                self.f.roster.a.blast(end, 110., 24., 0., ORANGE)
+            }
+            _ => {}
+        }
         let (self_hit, collateral) = match throw {
             Group::PrimalThrow => (
                 if other.is_some() {
@@ -823,7 +835,12 @@ impl Run {
                         self.flare(q, 33., ICE, 0.3);
                         continue;
                     }
-                    if self.f.roster.grove.covers(p, q) {
+                    if self
+                        .f
+                        .roster
+                        .grove
+                        .block_shot(p, q, self.build.skills.has(B))
+                    {
                         self.flare(q, 30., GREEN, 0.25);
                         continue;
                     }

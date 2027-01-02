@@ -2,9 +2,12 @@
 use super::{fire::Point, meadow::TARGETS, *};
 use crate::strike::HitSound;
 use susuki::ui::{Ui, UiInput};
+mod boons;
 pub(super) mod duel;
 mod effects;
+pub(crate) use boons::Boons;
 mod elder;
+mod enhancements;
 pub(super) const ELDER_PETS: usize = elder::PETS;
 use effects::*;
 mod abaraku;
@@ -155,14 +158,14 @@ impl Hero {
 }
 type Tint = [u8; 3];
 const O: V = [0.; 2];
-const L: usize = 0;
-const B: usize = 1;
-const C: usize = 2;
-const Q: usize = 3;
-const E: usize = 4;
-const R: usize = 5;
-const SHIFT: usize = 6;
-const JUMP: usize = 7;
+pub(crate) const L: usize = 0;
+pub(crate) const B: usize = 1;
+pub(crate) const C: usize = 2;
+pub(crate) const Q: usize = 3;
+pub(crate) const E: usize = 4;
+pub(crate) const R: usize = 5;
+pub(crate) const SHIFT: usize = 6;
+pub(crate) const JUMP: usize = 7;
 const G: f32 = 670.;
 const HERO_TAKEN: &str = "ALLY HAS THIS HERO";
 fn add(a: V, b: V) -> V {
@@ -415,8 +418,11 @@ struct Carried {
 
 #[derive(Clone)]
 struct Arena {
+    boons: Boons,
+    relics: enhancements::EffectsState,
     carried: Option<Carried>,
     dueling: bool,
+    campaign: bool,
     // Match layout stays constant when a hero summons extra units.
     arena_duel: bool,
     dealt: Contact,
@@ -500,7 +506,10 @@ impl Arena {
         let fx = Effects::new(assets)?;
         Ok(Self {
             hero,
+            boons: Boons::default(),
+            relics: Default::default(),
             dueling: false,
+            campaign: false,
             arena_duel: false,
             dealt: Contact::default(),
             sapling_hit: Default::default(),
@@ -613,6 +622,19 @@ impl Arena {
     fn absorb(&mut self, amount: f32) -> f32 {
         let spent = self.shield.min(amount);
         self.shield -= spent;
+        if self.hero == Abaraku && self.special(Q) {
+            self.relics.void_charge =
+                (self.relics.void_charge + spent).min(self.level_bonus.apply(self.value(Q)));
+        }
+        if spent > 0. && self.hero == Varek && self.special(C) && self.shield <= 0. {
+            self.blast(
+                self.p,
+                154.,
+                self.level_bonus.apply(self.value(C)),
+                0.,
+                self.hero.color(),
+            );
+        }
         spent
     }
     fn recovery_input(&mut self) {
@@ -994,8 +1016,11 @@ impl Arena {
     fn finish_vault(&mut self) {
         if self.hero == Varek && self.jump_used {
             self.jump_used = false;
-            self.cd[JUMP] = varek::VAULT_CD;
-            self.total[JUMP] = varek::VAULT_CD;
+            self.cd[JUMP] = self.value(JUMP);
+            self.total[JUMP] = self.value(JUMP);
+            if self.special(JUMP) {
+                self.blast(self.p, 116., 22., 0.4, self.hero.color());
+            }
         }
     }
     fn land_now(&mut self) {
@@ -1732,11 +1757,37 @@ impl Field {
                 if contact.ignites && !a.foes[i].structure {
                     a.foes[i].burn.refresh();
                 }
+                // Scorch and Kumbaba have already merged shots in Fire::contacts.
+                if a.campaign {
+                    let extra = contact
+                        .direct_hits
+                        .saturating_sub(u16::from(!contact.strike.sound.periodic()));
+                    if extra > 0 {
+                        a.relics.extra_hits.push((i, extra));
+                    }
+                }
                 a.strike(i, contact.damage, a.hero.color(), contact.strike);
             }
         }
+        for e in self.combat.skills.effects_queue.drain(..) {
+            a.fire_upgrade(e);
+        }
         if a.hero == Kumbaba {
             a.immune = self.ward.whirling();
+            if let Some(at) = self.ward.lift_center.take() {
+                a.fx.shock(at, 142., GOLD, 0.3);
+                for i in 0..a.foes.len() {
+                    let p = a.foes[i].p;
+                    if a.enemy(i) && dist(p, at) <= 147. && a.clear(at, p) {
+                        let delta = (dist(p, at) - 24.).max(0.);
+                        a.foes[i].p = a.reach(p, towards(p, at), delta, 14.);
+                        a.foes[i].flinch = 0.22;
+                    }
+                }
+            }
+            if let Some((at, radius, damage)) = self.ward.sand_burst.take() {
+                a.blast(at, radius, damage, 0., GOLD);
+            }
             let hit = std::mem::take(&mut self.ward.received);
             if hit > 0. && !a.immune {
                 a.hp -= hit;
