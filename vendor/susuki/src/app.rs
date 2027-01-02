@@ -320,6 +320,12 @@ pub struct HeroKeys {
     /// A left-button or touch press in the displayed picture. This lets a
     /// game consume HUD clicks before resolving the same frame's attack.
     pub click_at: Option<[f32; 2]>,
+    /// Pointer in the displayed picture before this frame's simulation.
+    pub pointer: Option<[f32; 2]>,
+    /// Physical C, Q, E, R and either Shift, independent of the press edges.
+    pub cast_held: [bool; 5],
+    /// Losing focus must cancel targeting instead of firing on key-up.
+    pub focus_lost: bool,
     pub dash: bool,
     /// Pointer in the displayed picture when Shift went down.
     pub dash_at: Option<[f32; 2]>,
@@ -1386,6 +1392,11 @@ impl Demo {
         hero.attack_held = hero_mode && (self.held.mouse_down || self.held.keys.contains(&KeyCode::KeyJ));
         hero.tab_held = hero_mode && self.held.keys.contains(&KeyCode::Tab);
         hero.space_held = hero_mode && self.held.keys.contains(&KeyCode::Space);
+        if hero_mode {
+            hero.cast_held = [KeyCode::KeyC, KeyCode::KeyQ, KeyCode::KeyE, KeyCode::KeyR, KeyCode::ShiftLeft]
+                .map(|code| self.held.keys.contains(&code));
+            hero.cast_held[4] |= self.held.keys.contains(&KeyCode::ShiftRight);
+        }
         let sprint = mapped_sprint || if hero_mode {
             held(KeyCode::ControlLeft) + held(KeyCode::ControlRight) > 0.0
         } else {
@@ -1418,6 +1429,7 @@ impl Demo {
             (x >= 0. && y >= 0. && x < w as f32 && y < h as f32).then_some([x, y])
         };
         let picture_pointer = cursor.and_then(in_picture);
+        hero.pointer = picture_pointer;
         hero.dash_at = hero.dash_at.and_then(in_picture);
         ui_in.up |= pad.up;
         ui_in.down |= pad.down;
@@ -1710,6 +1722,7 @@ impl ApplicationHandler for App<'_> {
                     }
                     demo.held = Held::default();
                     demo.hero_keys = HeroKeys::default();
+                    demo.hero_keys.focus_lost = true;
                     demo.pressed = [false; 3];
                     demo.skills = [false; 3];
                     demo.ui_in = UiInput::default();

@@ -142,9 +142,9 @@ fn positions() -> [V; 2] {
 }
 
 #[test]
-fn parried_star_boy_openers_do_not_cancel_simultaneous_damage() {
+fn star_boy_beam_openers_bypass_sandstorm_guard_and_protect_the_caster() {
     for (slot, frame) in [(C, 10), (R, 11)] {
-        for parry in [false, true] {
+        for guarding in [false, true] {
             let (mut game, mut boards) =
                 Contest::new(art(), [StarBoy, Colossus, Kumbaba, Scorch]).unwrap();
             let [from, to] = positions();
@@ -152,8 +152,8 @@ fn parried_star_boy_openers_do_not_cancel_simultaneous_damage() {
             game.phase = Phase::Live(LIMIT);
             let cast = Command::from_keys(&skill(slot), 0., Some([1., 0.]), None, false);
             let mut block = Keys::default();
-            block.hero.guard_held = parry;
-            block.skills[2] = parry;
+            block.hero.guard_held = guarding;
+            block.skills[2] = guarding;
             let guard = Command::from_keys(&block, 0., Some([-1., 0.]), None, false);
             for n in 0..frame - 1 {
                 let mut keys = [Command::default(); 4];
@@ -175,15 +175,15 @@ fn parried_star_boy_openers_do_not_cancel_simultaneous_damage() {
             }
             game.substep(&mut boards, true);
             assert!(!game.captured(2));
-            assert_eq!(game.players[2].ward.guarding(), parry);
+            assert_eq!(game.players[2].ward.guarding(), guarding);
             let blast = Strike::blow([0., -1.], 3, 110., 1300.);
             game.players[1].roster.a.dealt.add(12., blast);
             game.substep(&mut boards, true);
             let hp = game.players[0].roster.a.hp;
-            assert_eq!(game.captured(2), !parry);
-            assert_eq!(game.players[0].roster.a.immune, !parry);
-            assert_eq!(hp, StarBoy.hp() - if parry { 12. } else { 0. });
-            assert_eq!(game.players[0].roster.tumbling(), parry);
+            assert!(game.captured(2));
+            assert!(game.players[0].roster.a.immune);
+            assert_eq!(hp, StarBoy.hp());
+            assert!(!game.players[0].roster.tumbling());
         }
     }
 }

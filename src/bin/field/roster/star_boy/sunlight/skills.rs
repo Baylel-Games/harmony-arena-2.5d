@@ -15,9 +15,9 @@ impl Sunlight<'_> {
         if let Some(c) = light.cannon.as_ref().filter(|c| !c.fired) {
             let level = c.level as f32;
             let ramp = smooth(c.time / 0.18);
-            let power = level / 4.;
+            let power = level / (CANNON_DAMAGE.len() - 1) as f32;
             let surge = if c.level > 0 {
-                1. - smooth((c.time - level * 0.6) / 0.17)
+                1. - smooth((c.time - level * CHARGE_STEP) / 0.17)
             } else {
                 0.
             };

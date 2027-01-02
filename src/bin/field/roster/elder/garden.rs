@@ -4,10 +4,12 @@ use super::*;
 
 mod sapling;
 pub(in crate::roster) use sapling::LaneOrder;
-pub(super) use sapling::CAST_RANGE;
-pub(super) const FOREST_RADIUS: f32 = tempo::area(2100.) * 1.10;
+pub(in crate::roster) use sapling::{
+    CAST_RANGE, COMMAND_RANGE, DAMAGE as SAPLING_DAMAGE, LIFETIME as SAPLING_LIFETIME,
+};
+pub(in crate::roster) const FOREST_RADIUS: f32 = tempo::area(2100.) * 1.10;
 const FOREST_TIME: f32 = 15.;
-const FOREST_ROOT: f32 = 1.33;
+pub(in crate::roster) const FOREST_ROOT: f32 = 1.33;
 const SNARE_WINDUP: f32 = 0.26;
 // C owns the first two slots, then R's five blooms and giant, then Q's pair.
 const SITES: [V; 5] = [
@@ -17,11 +19,12 @@ const SITES: [V; 5] = [
     [-0.453, -0.329],
     [0.60, 0.],
 ];
-pub(super) const TREANT: usize = 2 + SITES.len();
+pub(in crate::roster) const FOREST_BLOOMS: usize = SITES.len();
+pub(super) const TREANT: usize = BLOOM_CHARGES + FOREST_BLOOMS;
 pub(in crate::roster) const SAPLING: usize = TREANT + 1;
 pub(in crate::roster) const SAPLINGS: usize = 2;
 pub(in crate::roster) const PETS: usize = SAPLING + SAPLINGS;
-const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65.];
+pub(in crate::roster) const VITALITY: [f32; PETS] = [46.875, 46.875, 37.5, 37.5, 37.5, 37.5, 37.5, 80., 65., 65.];
 
 #[derive(Clone, Copy)]
 struct Bite {
@@ -89,7 +92,7 @@ impl Pet {
         let reach = if wild {
             tempo::court(1040.)
         } else {
-            tempo::court(1000.)
+            BITE_RANGE
         };
         let height = if wild {
             tempo::air(1560.)
@@ -144,7 +147,7 @@ impl Pet {
                 {
                     a.strike(
                         bite.slot,
-                        10.,
+                        BITE_DAMAGE,
                         THORN,
                         Strike::touch(sub(t.p, a.p)).from(self.p),
                     );
@@ -211,7 +214,7 @@ impl Pet {
                 {
                     a.strike(
                         swing.slot,
-                        18.,
+                        TREANT_DAMAGE,
                         SAP,
                         Strike::touch(sub(t.p, a.p)).from(self.p),
                     );
@@ -439,6 +442,10 @@ pub(super) struct Garden {
     forest: Option<Forest>,
 }
 impl Garden {
+    pub(super) fn forest_active(&self) -> bool {
+        self.forest.is_some()
+    }
+
     // At ground level the cursor often points directly under a hero.
     // Spread casts onto the closest clear patch, within the spell's
     // original reach. Two simultaneous blooms should read as two units.
@@ -446,7 +453,7 @@ impl Garden {
         let (gap, radius, max, start) = match index {
             // Both Q bodies favour Elder's side on an occupied cast. If
             // the first gets the exact point, its partner stands beside it.
-            TREANT => (78., 18., tempo::court(3200.), 0.),
+            TREANT => (78., 18., FOREST_RANGE, 0.),
             SAPLING.. => {
                 let angle = if index == SAPLING {
                     PI - PI / 6.
@@ -459,7 +466,7 @@ impl Garden {
             }
             _ => {
                 let sign = if self.pets[0].is_some() { 1. } else { -1. };
-                (50., 12., tempo::court(2700.), sign * PI / 6.)
+                (50., 12., BLOOM_RANGE, sign * PI / 6.)
             }
         };
         let free = |p| {
@@ -539,7 +546,7 @@ impl Garden {
             }
         }
         self.forest = Some(Forest::new(a, p));
-        self.pets[2..=TREANT].fill(None);
+        self.pets[BLOOM_CHARGES..=TREANT].fill(None);
         let site = self.site(a, p, TREANT).unwrap_or(p);
         self.pets[TREANT] = Some(Pet::new(TREANT, site, a.yaw));
         a.fx.shock(p, FOREST_RADIUS, SAP, 0.52);
@@ -558,12 +565,13 @@ impl Garden {
                     let Some(p) = f.bloom_site(a, site, &self.pets) else {
                         continue;
                     };
-                    self.pets[2 + j] = Some(Pet::new(2 + j, p, facing(sub(f.p, p))));
+                    let slot = BLOOM_CHARGES + j;
+                    self.pets[slot] = Some(Pet::new(slot, p, facing(sub(f.p, p))));
                     a.fx.shock(p, 32., LEAF, 0.26);
                 }
             }
             if f.age >= FOREST_TIME {
-                self.pets[2..=TREANT].fill(None);
+                self.pets[BLOOM_CHARGES..=TREANT].fill(None);
                 self.forest = None;
             }
         }
@@ -593,7 +601,7 @@ impl Garden {
             } else if i == TREANT {
                 pet.treant(a, held, growth);
             } else {
-                bites += pet.bloom(a, held, i >= 2, growth);
+                bites += pet.bloom(a, held, i >= BLOOM_CHARGES, growth);
             }
         }
         bites
@@ -648,7 +656,7 @@ impl Grove {
     }
     pub(in crate::roster) fn hurt_pet(&mut self, index: usize, damage: f32) {
         if let Some(p) = &mut self.garden.pets[index] {
-            p.hp = (p.hp - damage).max(0.);
+            p.hp = Roster::summon_hp_after_hit(p.hp, damage);
             p.flash = 0.16;
         }
     }

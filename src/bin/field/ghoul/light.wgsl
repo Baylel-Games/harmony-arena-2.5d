@@ -88,6 +88,29 @@ fn gh_lift(d:vec2<f32>, now:f32, height:f32, strength:f32)->vec3<f32> {
   return (gh_mint*ray+gh_iris*veil)*envelope*strength;
 }
 
+// Black Grasp. Keep the true footprint visible from the first frame.
+// One inward ring reaches the centre at the instant the claws close.
+fn gh_grasp(base:vec3<f32>, d:vec2<f32>, radius:f32, phase:f32)->vec3<f32> {
+  let r=length(d);
+  let edge=radius-r;
+  let windup=min(phase,1.);
+  let impact=gh_soft(abs(phase-1.05),.47);
+  let fade=1.-smoothstep(1.12,2.77,phase);
+  let inside=smoothstep(-1.,5.,edge);
+  let angle=atan2(d.y,d.x+.0001);
+  let smoke=vnoise(d*.74+vec2<f32>(phase*4.,-phase*7.),13.);
+  let seam=abs(sin(angle*4.+.72*smoke+.009*r));
+  let cracks=gh_soft(seam,.19)*smoothstep(5.,30.,r);
+  let ring=abs(r-(radius-17.)*(1.-windup));
+  let dark=mix(base,gh_ink,inside*(.55+.24*smoke));
+  let runes=gh_seal(d,radius,8.,-.18*windup);
+  let rim=gh_mint*(.48*gh_stroke(edge,2.)+.13*gh_soft(abs(edge),14.));
+  let flow=gh_iris*(.38*cracks+.18*smoke+.67*gh_soft(ring,12.))
+          +gh_ice*.46*gh_stroke(ring,1.8);
+  let burst=impact*(gh_mint*(.23+.6*cracks)+gh_ice*.55*gh_soft(r,33.));
+  return mix(base,dark+(.78+.36*impact)*runes+rim+inside*(flow+burst),fade);
+}
+
 fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec3<f32> {
   let hero=g.player_fx[i][0];
   let act=g.player_fx[i][1];
@@ -101,9 +124,10 @@ fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec
   let id=u32(act.x);
   let d=w-hero.xy;
   let r=length(d);
-  // A distant pet can still have a local aura. Skip the expensive
+  let root=!gh_courtyard && sites.w>0. && distance(w,sites.xy)<sites.w+16.;
+  // A distant pet or ground seal can have a local aura. Skip the expensive
   // engraving, smoke and lighting for the rest of the map.
-  if (!gh_courtyard && r>450. && (pet.z==0. || distance(w,pet.xy)>65.) &&
+  if (!gh_courtyard && !root && r>450. && (pet.z==0. || distance(w,pet.xy)>65.) &&
       (blast.w==0. || distance(w,blast.xy)>160.)) { return raw; }
   let solid=(info.g & OBJECT)!=0u;
   let call=id==3u;
@@ -132,8 +156,12 @@ fn gh_shade(p:vec2<f32>, raw:vec3<f32>, info:vec2<u32>, w:vec2<f32>, i:u32)->vec
         c+=gh_iris*(.26+.26*pet.w)*pet.z*gh_soft(abs(q-23.),26.);
       }
     }
-    if (call && distance(w,sites.zw)<90.) {
-      let to=w-sites.zw;
+    if (root) {
+      c=gh_grasp(c,w-sites.xy,sites.w,sites.z);
+    }
+    let summon=select(claw.xy,sites.zw,gh_courtyard);
+    if (call && distance(w,summon)<90.) {
+      let to=w-summon;
       let strength=smoothstep(.02,.23,t)*(1.-smoothstep(.43,.76,t));
       let q=length(to);
       let open=smoothstep(.01,.29,t);

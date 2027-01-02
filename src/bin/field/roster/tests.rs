@@ -627,10 +627,10 @@ fn eclipse_grounding_an_airborne_phase_starts_recharge_immediately() {
 fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     let (mut s, mut f) = practice(Abaraku);
     f.combat.target = Some(1);
-    repeat(&mut s, &mut f, press(R), 214);
+    repeat(&mut s, &mut f, press(R), 90);
     close(f.roster.a.reduction, 0.5);
     close(f.roster.height(), 170.);
-    idle(&mut s, &mut f, 221);
+    idle(&mut s, &mut f, 91);
     close(f.roster.height(), 0.);
     close(f.roster.a.scale, 3.);
     close(f.roster.a.reduction, 0.7);
@@ -638,7 +638,10 @@ fn eclipse_rises_suspends_falls_and_channels_at_thirty_per_second() {
     k.hero.attack_held = true;
     repeat(&mut s, &mut f, k, 120);
     close(f.roster.a.foes[1].damage, 30.);
-    idle(&mut s, &mut f, 1320);
+    idle(&mut s, &mut f, 958);
+    assert!(f.roster.voids.eclipse_active());
+    idle(&mut s, &mut f, 2);
+    assert!(!f.roster.voids.eclipse_active());
     close(f.roster.a.scale, 1.);
     close(f.roster.a.reduction, 1.);
 }
@@ -1488,7 +1491,11 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
             assert_eq!(f.roster.cursor, hero);
             assert!(!ui.quads.is_empty());
             ui.clear([800., 450.]);
-            f.roster.hover = Some([400. + 49. * column, 411.]);
+            // Probe each actual slot of the 324 px belt. The picker above
+            // uses a different pitch and must retain its own hit targets.
+            let point = [(400. + (324. / n) * column).round(), 417.];
+            assert_eq!(hud::BarLayout::new(hero, ui.size).slot(point), Some(slot));
+            f.roster.hover = Some(point);
             f.roster_ui(&mut ui);
             let detail = ui.quads.len();
             ui.clear([800., 450.]);

@@ -52,9 +52,9 @@ async fn reap<T: 'static>(tasks: &mut JoinSet<T>) {
 
 const HERO_COUNT: u8 = crate::roster::HEROES.len() as u8;
 // Both platforms must agree on hero indices and simulation rules.
-const ALPN: &[u8] = b"baylel/harmony-arena/duel/47";
-pub(crate) const PREFIX: &str = "HA47-";
-pub(crate) const TWIN_PREFIX: &str = "TG48-";
+const ALPN: &[u8] = b"baylel/harmony-arena/duel/48";
+pub(crate) const PREFIX: &str = "HA48-";
+pub(crate) const TWIN_PREFIX: &str = "TG49-";
 pub(crate) const INVITE_PAYLOAD_LEN: usize = 66;
 pub(crate) const OLD_INVITE: &str = "OLD INVITE / UPDATE BOTH GAMES";
 // Leave four bits for hero IDs.
@@ -229,7 +229,7 @@ pub(crate) fn old_invite(text: &str) -> bool {
         "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
         "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
         "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-", "HA42-", "TG43-",
-        "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-",
+        "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-", "HA47-", "TG48-",
     ]
     .iter()
     .any(|old| text.starts_with(old))
@@ -464,7 +464,7 @@ mod tests {
             "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
             "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
             "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-", "HA42-", "TG43-",
-            "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-",
+            "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-", "HA47-", "TG48-",
         ] {
             let code = format!(" {prefix}{} ", "A".repeat(66));
             assert_eq!(
@@ -481,9 +481,9 @@ mod tests {
         let id = iroh::SecretKey::from_bytes(&[41; 32]).public();
         let addr = EndpointAddr::new(id).with_relay_url(relays().remove(0));
         let code = Invite::issue(&addr, [42; 16]).unwrap();
-        assert!(code.starts_with("HA47-"));
-        for (prefix, siege) in [("HA47-", false), ("TG48-", true)] {
-            let ticket = code.replacen("HA47-", prefix, 1);
+        assert!(code.starts_with("HA48-"));
+        for (prefix, siege) in [("HA48-", false), ("TG49-", true)] {
+            let ticket = code.replacen("HA48-", prefix, 1);
             assert_eq!(ticket.len(), 5 + INVITE_PAYLOAD_LEN);
             let invite = Invite::parse(&ticket).unwrap();
             assert_eq!(invite.siege, siege);
@@ -545,7 +545,7 @@ mod tests {
             "HA29-", "TG30-", "HA30-", "TG31-", "HA31-", "TG32-", "HA32-", "TG33-", "HA33-",
             "TG34-", "HA34-", "TG35-", "HA35-", "TG36-", "HA36-", "TG37-", "HA37-", "TG38-",
             "HA38-", "TG39-", "HA39-", "TG40-", "HA40-", "TG41-", "HA41-", "TG42-", "HA42-", "TG43-",
-            "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-",
+            "HA43-", "TG44-", "HA44-", "TG45-", "HA45-", "TG46-", "HA46-", "TG47-", "HA47-", "TG48-",
         ] {
             assert!(Invite::parse(&code.replacen(PREFIX, old, 1)).is_err());
         }

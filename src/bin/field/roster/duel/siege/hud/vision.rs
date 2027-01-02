@@ -156,6 +156,94 @@ mod tests {
     }
 
     #[test]
+    fn moving_a_concealed_rival_cannot_shift_either_teams_map_portraits() {
+        let maps = [(95., 43., false), (124., 55., false), (742., 313., true)];
+        for local in 0..2 {
+            let enemy = local ^ 1;
+            let mut heroes = [Scorch, Scorch, Varek, Colossus];
+            heroes[enemy] = Kumbaba;
+            let (mut d, mut boards) = Contest::new(art(), heroes).unwrap();
+            d.set_siege();
+            d.siege
+                .as_mut()
+                .unwrap()
+                .progress
+                .fill(Progress::complete());
+            d.phase = Phase::Live(LIMIT);
+            let lane = sign(local) * ROAD;
+            let mut positions = [at(1900., -lane); 4];
+            positions[local] = at(0., lane);
+            positions[local + 2] = at(-1400., -lane);
+            positions[enemy] = at(170., lane);
+            d.stage(positions);
+
+            let render = |d: &Contest<4>, hidden: bool| {
+                let map = d.siege.as_ref().unwrap();
+                let players = d.players.each_ref().map(Box::as_ref);
+                let sight = Vision::new(map, players, local);
+                let expected =
+                    std::array::from_fn::<_, 4, _>(|i| i & 1 == local || (i == enemy && !hidden));
+                assert_eq!(sight.heroes, expected);
+                maps.map(|(w, h, large)| {
+                    let mut ui = Ui::default();
+                    ui.clear(if w == 95. { [480., 270.] } else { [800., 450.] });
+                    map.map_frame(&mut ui, players, local, [8., 8., w, h], large, &sight);
+                    // Outlines must be relative to the viewer on both maps.
+                    let has_colour = |colour| ui.quads.iter().any(|q| q.colour == colour);
+                    assert!(has_colour([64, 158, 255, 255]));
+                    assert_eq!(has_colour([255, 66, 75, 255]), !hidden);
+                    // Resolve the UV through Ui so it includes the active font height.
+                    let mut samples = Ui::default();
+                    for (i, hero) in heroes.iter().copied().enumerate() {
+                        if large {
+                            hero.portrait(&mut samples, [0., 0., 24., 24.]);
+                        } else {
+                            let (s, row) = if w >= 110. { (10., 272.) } else { (8., 282.) };
+                            let x = 1056. + hero as usize as f32 * s;
+                            samples.image([0., 0., s, s], [x, row, s, s], [255; 4]);
+                        }
+                        let uv = samples.quads.last().unwrap().uv;
+                        assert_eq!(
+                            ui.quads.iter().filter(|q| q.uv == uv).count(),
+                            expected[i] as usize,
+                            "team {local}, map {w}, hero {hero:?}, concealed {hidden}"
+                        );
+                    }
+                    ui.quads
+                })
+            };
+            // Confirm the same renderer shows the rival before Mirage.
+            render(&d, false);
+            for tick in 0..38 {
+                let mut commands = [Command::default(); 4];
+                if tick == 0 {
+                    commands[enemy].buttons = 1 << E;
+                }
+                d.step(&mut boards, art(), commands);
+            }
+            assert!(d.players[enemy].ward.concealed());
+            // Only the rival moves. A leaked collision candidate could shift a
+            // friendly portrait or stem without changing the number of quads.
+            positions[enemy] = positions[local];
+            d.stage(positions);
+            let near = render(&d, true);
+            positions[enemy] = at(1900., lane);
+            d.stage(positions);
+            let far = render(&d, true);
+            for ((w, _, _), (a, b)) in maps.into_iter().zip(near.into_iter().zip(far)) {
+                assert_eq!(a.len(), b.len(), "team {local}, map {w}");
+                for (n, (a, b)) in a.iter().zip(&b).enumerate() {
+                    assert_eq!(
+                        (a.rect, a.uv, a.colour),
+                        (b.rect, b.uv, b.colour),
+                        "team {local}, map {w}, quad {n}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn trees_block_sight_and_a_hidden_rival_never_displaces_a_map_marker() {
         let (mut d, _) = Duel::new(art(), [Scorch; 2]).unwrap();
         d.set_siege();

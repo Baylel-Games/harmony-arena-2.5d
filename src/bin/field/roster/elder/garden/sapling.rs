@@ -1,13 +1,13 @@
 //! Both Q Treants share the Forest rig, with independent bodies and orders.
 use super::*;
 
-pub(super) const LIFETIME: f32 = 12.;
-pub(in crate::roster::elder) const CAST_RANGE: f32 = 500.;
-const COMMAND_RANGE: f32 = 550.;
+pub(in crate::roster) const LIFETIME: f32 = 12.;
+pub(in crate::roster) const CAST_RANGE: f32 = 500.;
+pub(in crate::roster) const COMMAND_RANGE: f32 = 550.;
 const REACH: f32 = 63.;
 const WINDUP: f32 = 0.30;
 const ATTACK_PERIOD: f32 = 1.20;
-const DAMAGE: f32 = 9.;
+pub(in crate::roster) const DAMAGE: f32 = 9.;
 
 #[derive(Clone, Copy)]
 pub(in crate::roster) struct LaneOrder {

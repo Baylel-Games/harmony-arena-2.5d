@@ -14,6 +14,35 @@ const LEAF: Tint = [166, 242, 87];
 const SAP: Tint = [251, 222, 99];
 const THORN: Tint = [255, 95, 119];
 const BRANCH_RATE: f32 = 1.20;
+pub(super) const SHOT_DAMAGE: [f32; 4] = [10., 10., 16., 12.];
+pub(super) const PARASITE_DAMAGE: f32 = 15.;
+pub(super) const BRANCH_CD: f32 = 12.;
+pub(super) const BRANCH_LIFETIME: f32 = 8.5;
+pub(super) const BLOOM_CHARGES: usize = 2;
+pub(super) const BITE_RANGE: f32 = tempo::court(1000.);
+pub(super) const BLOOM_RANGE: f32 = tempo::court(2700.);
+pub(super) const BLOOM_REFILL: f32 = 10.;
+pub(super) const BITE_DAMAGE: f32 = 10.;
+pub(super) const SAPLING_CD: f32 = 10.;
+pub(super) const FOREST_CD: f32 = 35.;
+pub(super) const FOREST_RANGE: f32 = tempo::court(3200.);
+pub(super) const TREANT_DAMAGE: f32 = 18.;
+pub(super) use garden::{
+    CAST_RANGE as SAPLING_RANGE, COMMAND_RANGE, FOREST_BLOOMS, FOREST_RADIUS, FOREST_ROOT,
+    SAPLING_DAMAGE, SAPLING_LIFETIME, VITALITY,
+};
+pub(super) use travel::{
+    DIVE_DAMAGE, DIVE_RANGE, DIVE_SLOW, DIVE_SLOW_TIME, EMERGE_DAMAGE, POISON_DAMAGE,
+    POISON_INTERVAL, RANGE as VINE_RANGE, RECAST as VINE_RECAST, RUSH_CD, RUSH_DURATION, RUSH_RANGE, THORNBOUND_CD, VINE_CD,
+};
+
+pub(super) fn throw_cooldown(index: usize) -> f32 {
+    Throw(index).timing().2
+}
+
+pub(super) fn shot_range(spear: bool) -> f32 {
+    if spear { tempo::SKILL_REACH } else { tempo::RANGED_REACH }
+}
 
 #[derive(Clone, Copy)]
 enum Action {
@@ -146,19 +175,19 @@ impl Grove {
         if a.want(E) && ground {
             self.travel.root(a);
         } else if a.want(R) && ground {
-            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(3200.)), 12.);
-            self.begin(a, Forest(at), R, 35., "ANCIENT FOREST");
-        } else if a.want(C) && self.spent < 2 {
-            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(tempo::court(2700.)), 12.);
+            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(FOREST_RANGE), 12.);
+            self.begin(a, Forest(at), R, FOREST_CD, "ANCIENT FOREST");
+        } else if a.want(C) && self.spent < BLOOM_CHARGES {
+            let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(BLOOM_RANGE), 12.);
             self.begin(a, Bloom(at), C, 0., "CARNIVOROUS BLOOM");
         } else if a.want(B) && ground {
-            self.begin(a, Wall, B, 12., "BRANCH WALL");
+            self.begin(a, Wall, B, BRANCH_CD, "BRANCH WALL");
         } else if a.want(SHIFT) && ground && !self.spring_blocked {
             self.buffered = 0.;
             self.travel.thornbound(a);
         } else if a.want(Q) {
             let at = a.reach(a.p, a.aim, dist(a.p, a.goal).min(garden::CAST_RANGE), 12.);
-            self.begin(a, Sapling(at), Q, 10., "LITTLE TREANTS");
+            self.begin(a, Sapling(at), Q, SAPLING_CD, "LITTLE TREANTS");
         } else if (a.buttons.guard || a.buttons.tap[B]) && self.branches() > 0 {
             // A tap after raising the wall throws one branch. Continuing to
             // hold can spend the rest but never plants another wall.
@@ -246,12 +275,12 @@ impl Grove {
                 Bloom(p) => {
                     self.garden.plant(a, p);
                     if self.spent == 0 {
-                        self.refill = 10.;
+                        self.refill = BLOOM_REFILL;
                     }
                     self.spent += 1;
-                    if self.spent == 2 {
+                    if self.spent == BLOOM_CHARGES {
                         a.cd[C] = self.refill;
-                        a.total[C] = 10.;
+                        a.total[C] = BLOOM_REFILL;
                     }
                 }
                 Forest(p) => self.garden.summon(a, p),
@@ -263,6 +292,11 @@ impl Grove {
         }
     }
     pub(super) fn step(&mut self, a: &mut Arena) {
+        // Keep R reserved through the windup and the forest's last tick.
+        // If the cast is interrupted, the normal countdown resumes.
+        if matches!(self.cast, Some((Forest(_), _))) || self.garden.forest_active() {
+            a.cd[R] = FOREST_CD;
+        }
         dec(&mut self.combo);
         if self.combo <= 0. {
             self.next = 0;
@@ -301,7 +335,7 @@ impl Grove {
                 self.travel.air_pose(a);
             }
         }
-        a.charges[C] = Some(2 - self.spent);
+        a.charges[C] = Some(BLOOM_CHARGES - self.spent);
         a.charges[B] = (self.branches() > 0).then(|| self.branches());
     }
 }

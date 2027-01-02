@@ -24,6 +24,28 @@ fn full_kits(heroes: [Hero; 2]) -> (Duel, Boards) {
 }
 
 #[test]
+fn frostbone_nearby_ground_recalls_but_a_minion_still_gets_an_attack_order() {
+    use super::super::kit_tests::{at as order, play};
+    let (mut d, mut b) = full_kits([Ghoul, Scorch]);
+    let owner = at(0., -ROAD);
+    d.stage([owner, base(1)]);
+    play(&mut d, &mut b, 0, order(B, owner), 48);
+    let map = d.siege.as_mut().unwrap();
+    map.spawn(0);
+    let minion = add(owner, [38., 0.]);
+    map.units[TROOPS].p = minion;
+    map.units[TROOPS].held = 185;
+    for (point, expected) in [
+        (minion, "ATTACK"),
+        (add(owner, [-60., 0.]), "FOLLOW"),
+        (add(owner, [-70., 0.]), "GUARD"),
+    ] {
+        play(&mut d, &mut b, 0, order(B, point), 1);
+        assert_eq!(d.players[0].roster.a.last, expected);
+    }
+}
+
+#[test]
 fn ghoul_swarm_damages_a_lane_unit_and_the_tower_behind_it_over_time() {
     let (mut d, mut b) = full_kits([Ghoul, Scorch]);
     let post = post_id(1, 0, 0);
@@ -975,7 +997,7 @@ fn respawning_does_not_refresh_ultimates_or_replay_an_attack() {
             assert_eq!(a.cd[C], 0.);
             assert_eq!(a.total[R], 45.);
             assert!((a.cd[R] - 33.).abs() < 0.05, "{:?}: {}", a.hero, a.cd[R]);
-            assert!((f.ward.recharge(R).0 - 13.).abs() < 0.05);
+            assert!((f.ward.recharge(R).0 - 16.).abs() < 0.05);
             assert!((f.combat.skills.cooldown[2] - 13.).abs() < 0.05);
             assert_eq!(f.action_counts(), [0; 8]);
         }

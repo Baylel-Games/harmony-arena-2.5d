@@ -5,10 +5,11 @@ use super::*;
 mod tests;
 
 const ASCENT: u8 = 36;
-const COMMIT: u8 = 60;
+pub(in crate::roster) const COMMIT: u8 = 60;
 const DURATION: u8 = 96;
-const REACH: f32 = 345.;
-const BLAST: f32 = 140.;
+pub(in crate::roster) const COOLDOWN: f32 = 9.;
+pub(in crate::roster) const REACH: f32 = 345.;
+pub(in crate::roster) const BLAST: f32 = 140.;
 const SHOVE: f32 = 110.;
 
 #[derive(Clone, Default)]
@@ -60,7 +61,7 @@ impl Dancer {
             }
             self.cancel_motion();
             a.tempest_brace = 0;
-            a.start(SHIFT, 9., "GRAND JETE");
+            a.start(SHIFT, COOLDOWN, "GRAND JETE");
             self.jete.origin = a.p;
             self.jete.start_z = a.z;
             self.jete.goal = offset(a.p, a.aim, REACH);

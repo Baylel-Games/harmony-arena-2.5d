@@ -42,14 +42,22 @@ fn draw_matches_every_combo_exit_and_unwinds_into_guard() {
 }
 
 #[test]
-fn holding_fires_once_without_waiting_for_release_or_repeating() {
+fn overcharging_waits_for_release_then_fires_once_at_full_power() {
     let (mut s, mut f) = court();
-    hold(&mut s, &mut f, (DRAW + RELEASE) as usize);
-    assert_eq!(f.roster.a.current().id, "wind-cleave");
+    hold(&mut s, &mut f, 2 * FULL as usize);
+    assert_eq!(f.roster.a.current().id, "wind-gather");
+    assert_eq!(f.roster.a.meter.value, 1.);
+    assert_eq!(f.roster.wind.crescent_charge(), 1.);
     assert_eq!(f.action_counts()[B], 0);
-    f.update(&mut s, art(), &press(false, true), 0., STEP);
+    assert!(f.roster.a.ready(B));
+    assert!(f.roster.wind.crescent.wave.is_none());
+    advance(&mut s, &mut f, RELEASE as usize);
+    assert_eq!(f.roster.wind.crescent_charge(), 0.);
+    assert_eq!(f.action_counts()[B], 0);
+    advance(&mut s, &mut f, 1);
+    assert_eq!(f.roster.wind.crescent.wave.as_ref().unwrap().range, 675.);
     assert_eq!(f.action_counts()[B], 1);
-    assert_eq!(f.roster.a.cd[B], COOLDOWN);
+    assert_eq!(f.roster.a.cd[B], 6.5);
     assert_eq!(f.combat.hits, [0, 0]);
     let def = art().def("fx-wind-crescent").unwrap();
     let wave = |f: &Field| {
@@ -80,8 +88,14 @@ fn holding_fires_once_without_waiting_for_release_or_repeating() {
     assert_eq!(trails.len(), 2);
     assert_ne!(trails[0].phase, trails[1].phase);
     assert_eq!(f.combat.hits, [0, 1]);
-    assert_eq!(f.roster.a.foes[1].damage, DAMAGE);
-    for _ in 0..400 {
+    assert_eq!(f.roster.a.foes[1].damage, 30.);
+    // Twelve ticks elapsed since release. Holding through the 6.5s cooldown
+    // must not start another shot without a new press.
+    for _ in 12..779 {
+        f.update(&mut s, art(), &press(false, true), 0., STEP);
+    }
+    assert!(!f.roster.a.ready(B));
+    for _ in 0..2 {
         f.update(&mut s, art(), &press(false, true), 0., STEP);
     }
     assert_eq!(f.action_counts()[B], 1);
@@ -112,39 +126,42 @@ fn a_tap_during_lmb_is_buffered_once_and_uses_its_press_direction() {
 }
 
 #[test]
-fn strafe_uses_press_direction_even_when_aim_changes_while_held() {
+fn strafe_tracks_aim_while_charging_then_locks_on_release() {
     let (mut s, mut f) = court();
-    let locked = towards(f.position, TARGETS[0]);
-    for i in 0..(DRAW + SWING) {
-        let mut k = press(i == 0, true);
+    let mut locked = O;
+    for i in 0..=54 + RELEASE {
+        let mut k = press(i == 0, i < 54);
         k.mv = [0., 1.];
         k.hero.attack_held = true;
-        f.combat.target = Some(if i == 0 { 0 } else { 1 });
+        let target = if (38..=54).contains(&i) { 0 } else { 1 };
+        f.combat.target = Some(target);
+        if i <= 54 {
+            locked = towards(f.position, TARGETS[target]);
+        }
         f.update(&mut s, art(), &k, 0., STEP);
         let a = &f.roster.a;
         assert!(a.aimed_stride(a.current()).is_some());
         assert_eq!(a.uses[L], 0);
-        assert_eq!(
-            a.current().id,
-            if i < DRAW {
-                "wind-draw-upper"
-            } else {
-                "wind-cleave-upper"
-            }
-        );
+        let pose = if i < DRAW {
+            "wind-draw-upper"
+        } else if i < 54 {
+            "wind-gather-upper"
+        } else {
+            "wind-cleave-upper"
+        };
+        assert_eq!(a.current().id, pose);
         assert!(dot(polar(a.yaw), locked) > 0.999);
-        if i == DRAW + RELEASE {
-            let w = f.roster.wind.crescent.wave.as_ref().unwrap();
-            assert!(dot(w.axis, locked) > 0.999);
-        }
     }
     assert!(dist(f.position, HOME) > 80.);
+    let w = f.roster.wind.crescent.wave.as_ref().unwrap();
+    assert!(dot(w.axis, locked) > 0.999);
+    assert_eq!(w.damage, 26.);
 }
 
 #[test]
 fn tap_and_hold_are_independent_of_render_rate() {
     for hz in [30, 60, 120, 144] {
-        for frames in [0, hz / 2, hz] {
+        for (frames, damage) in [(0, 22.), (hz / 2, 26.), (hz, 30.)] {
             let (mut s, mut f) = court();
             for i in 0..frames + hz {
                 f.update(
@@ -158,7 +175,7 @@ fn tap_and_hold_are_independent_of_render_rate() {
             assert_eq!(f.action_counts()[B], 1, "{hz} Hz");
             assert_eq!(f.combat.hits, [0, 1]);
             assert_eq!(
-                f.roster.a.foes[1].damage, DAMAGE,
+                f.roster.a.foes[1].damage, damage,
                 "{frames} frames at {hz} Hz"
             );
         }
@@ -166,44 +183,41 @@ fn tap_and_hold_are_independent_of_render_rate() {
 }
 
 #[test]
-fn tap_and_hold_have_identical_flight_and_reach_both_wings() {
+fn charge_increases_range_and_damage_without_changing_speed_or_wings() {
     let (mut s, mut f) = court();
     let def = art().def("fx-wind-crescent").unwrap();
-    let mut baseline = Vec::new();
-    for held in [0, 54, 108] {
+    for (held, range, damage) in [(0, 450., 22.), (54, 562.5, 26.), (108, 675., 30.)] {
         f.select(&mut s, art(), WindDancer, true);
         f.combat.aim = Some([0., -1.]);
         f.roster.a.walls = World::new(vec![]);
         // Both stock dummies now fit across one cast from the spawn point.
         // Add targets near the far edge of an unobstructed lane.
-        for distance in [tempo::RANGED_REACH - 5., tempo::RANGED_REACH + 45.] {
+        for distance in [range - 5., range + 45.] {
             f.roster.a.foes.push(Dummy {
                 p: add(HOME, [0., -distance]),
                 ..Default::default()
             });
         }
-        for i in 0..=DRAW + RELEASE {
+        for i in 0..=DRAW.max(held) + RELEASE {
             f.update(&mut s, art(), &press(i == 0, i < held), 0., STEP);
         }
-        let start = f.roster.wind.crescent.wave.as_ref().unwrap().distance;
-        let ticks = ((tempo::RANGED_REACH - start) / (SPEED * STEP)).ceil() as usize;
-        let mut path = Vec::new();
+        let wave = f.roster.wind.crescent.wave.as_ref().unwrap();
+        assert_eq!(wave.range, range);
+        let ticks = ((range - wave.distance) / (SPEED * STEP)).ceil() as usize;
+        let mut elapsed = 0;
         while let Some(w) = f.roster.wind.crescent.wave.as_ref() {
             let sprite = f.roster.a.fx.still.iter().find(|o| o.def == def).unwrap();
             assert_eq!(sprite.scale, w.scale());
-            path.push((sprite.pos, sprite.scale, w.hit));
-            assert!(path.len() < 200);
+            elapsed += 1;
+            assert!(elapsed <= ticks);
             advance(&mut s, &mut f, 1);
         }
-        assert_eq!(path.len(), ticks);
+        assert_eq!(elapsed, ticks);
         assert_eq!(f.combat.hits, [1, 1]);
-        assert_eq!(f.roster.a.foes[2].damage, DAMAGE);
-        assert_eq!(f.roster.a.foes[3].damage, 0.);
-        if held == 0 {
-            baseline = path;
-        } else {
-            assert_eq!(path, baseline);
+        for target in &f.roster.a.foes[..3] {
+            assert_eq!(target.damage, damage);
         }
+        assert_eq!(f.roster.a.foes[3].damage, 0.);
     }
 }
 
@@ -249,7 +263,7 @@ fn the_bow_hits_in_order_and_the_hollow_stays_safe() {
         ..Default::default()
     })
     .collect();
-    let mut w = Wave::new(HOME, [1., 0.]);
+    let mut w = Wave::new(HOME, [1., 0.], 0.);
     assert!(w.advance(a, &mut surface, 260.));
     assert_eq!(w.hit, 0b11);
     // Move a fresh target into the gap behind the leading edge.
@@ -283,7 +297,7 @@ fn practice_cover_and_a_thin_wall_at_the_outer_tip_stop_the_crescent() {
         0,
     )]);
     a.foes[1].p = add(HOME, [510., 0.]);
-    let mut w = Wave::new(HOME, [1., 0.]);
+    let mut w = Wave::new(HOME, [1., 0.], 0.);
     let mut surface = Surface::default();
     assert!(!w.advance(a, &mut surface, 700.));
     assert_eq!(surface.count, 1);

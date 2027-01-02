@@ -211,7 +211,7 @@ fn a_parry_preserves_the_full_four_strokes_and_the_crescent_cast() {
         assert_eq!(f.roster.a.hp, 200.);
         if casting_rmb {
             assert_eq!(f.action_counts()[B], 1);
-            assert_eq!(f.roster.a.foes[1].damage, 28.);
+            assert_eq!(f.roster.a.foes[1].damage, 30.);
         } else {
             assert_eq!(f.action_counts()[L], 4);
             assert_eq!(f.roster.wind.beat, 3);
@@ -221,9 +221,14 @@ fn a_parry_preserves_the_full_four_strokes_and_the_crescent_cast() {
 
 #[test]
 fn compact_and_full_bars_map_the_wind_dancer_inputs() {
-    for size in [[320., 240.], [640., 480.]] {
+    for (size, span) in [
+        ([320., 240.], 38.),
+        ([608., 350.], 49.),
+        ([640., 360.], 40.5),
+        ([640., 480.], 40.5),
+        ([800., 450.], 40.5),
+    ] {
         let layout = hud::BarLayout::new(WindDancer, size);
-        let span = if size[0] < 490. { 38. } else { 49. };
         for (i, slot) in [L, B, C, Q, E, R, SHIFT, JUMP].into_iter().enumerate() {
             let point = [size[0] * 0.5 + (i as f32 - 3.5) * span, size[1] - 22.];
             assert_eq!(layout.slot(point), Some(slot));

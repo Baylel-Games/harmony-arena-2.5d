@@ -83,7 +83,7 @@ impl Visuals<'_> {
             let mark = |index| {
                 let at = |f: usize| {
                     self.socket
-                        .joint(clip, f as f32 / last, false, index, self.pos, 0., self.yaw)
+                        .joint(clip, f as f32 / last, false, index, self.pos, self.pose.3, self.yaw)
                 };
                 if half {
                     midpoint([frame - 1, frame, frame + 1, frame + 2].map(at))

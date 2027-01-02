@@ -67,7 +67,7 @@ impl Hunter {
             {
                 continue;
             }
-            self.hit(a, i, Bell, a.p, 20., HitSound::Heavy);
+            self.hit(a, i, Bell, a.p, BELL_DAMAGE, HitSound::Heavy);
             marks.push(Mark {
                 target: Some(i),
                 p: t.p,
@@ -116,7 +116,7 @@ impl Hunter {
                 let t = a.foes[i];
                 if living(&t) {
                     if let Some(origin) = bell.source(t.p, a) {
-                        self.hit(a, i, Bell, origin, 55., HitSound::Heavy);
+                        self.hit(a, i, Bell, origin, BELL_SEAL_DAMAGE, HitSound::Heavy);
                     }
                 }
             }

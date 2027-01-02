@@ -6,19 +6,28 @@ mod skill_tests;
 mod sunlight;
 // Lightpath climbs after a floor hit. Use its projected distance for
 // the two legs and the full horizontal range for straight lock-on skills.
-const PATH_RANGE: f32 = tempo::air(4680.);
+pub(super) const PATH_RANGE: f32 = tempo::air(4680.);
+pub(super) const PATH_CD: f32 = 8.;
+pub(super) const PATH_DAMAGE: f32 = 25.;
+pub(super) const PATH_FLINCH: f32 = 0.27;
 const PATH_SPEED: f32 = tempo::air(13050.);
-const LOCK_RANGE: f32 = tempo::SKILL_REACH;
+pub(super) const LOCK_RANGE: f32 = tempo::SKILL_REACH;
 // C and R share the opening beam. With a 15-unit target radius the
 // lateral tolerance is now 25 units. Follow-up strikes are unchanged.
 const ASSAULT_RADIUS: f32 = 10.;
 const CANNON_COMMIT: f32 = 0.125;
 const CANNON_WIDTH: f32 = 6.;
-const CANNON_RANGE: f32 = tempo::SKILL_REACH;
-const CANNON_DAMAGE: [f32; 5] = [25., 35., 47., 53., 60.];
+pub(super) const CANNON_RANGE: f32 = tempo::SKILL_REACH;
+pub(super) const CANNON_DAMAGE: [f32; 5] = [25., 35., 47., 53., 60.];
+pub(super) const CANNON_CD: f32 = 5.;
+const CHARGE_STEP: f32 = 0.6;
+const LAUNCH_TIER: usize = 2;
+pub(super) const LAUNCH_CHARGE: f32 = CHARGE_STEP * LAUNCH_TIER as f32;
+pub(super) const FULL_CHARGE: f32 = CHARGE_STEP * (CANNON_DAMAGE.len() - 1) as f32;
 const CANNON_SHOVE_CM: f32 = 160.;
 const SHOT_SPEED: f32 = tempo::court(14500.);
-const FLICKER: f32 = tempo::court(900.);
+pub(super) const FLICKER: f32 = tempo::court(900.);
+pub(super) const FLICKER_RISE: f32 = tempo::air(900.);
 pub(super) const FLICKER_CHARGES: usize = 2;
 pub(super) const FLICKER_REFILL: f32 = 4.5;
 fn splash_radius(level: usize) -> f32 {
@@ -26,18 +35,29 @@ fn splash_radius(level: usize) -> f32 {
     tempo::area(450.) * [35., 41., 47., 53., 60.][level] / 35.
 }
 const TRANSFER: f32 = 0.1;
-const TWIN: f32 = 7. / 30. / 0.9;
-const BARRAGE_COUNT: usize = 10;
+pub(super) const TWIN: f32 = 7. / 30. / 0.9;
+pub(super) const TWIN_RANGE: f32 = tempo::RANGED_REACH;
+pub(super) const TWIN_DAMAGE: f32 = 8.;
+pub(super) const TWIN_SPEED: f32 = 0.75;
+pub(super) const BARRAGE_COUNT: usize = 10;
+pub(super) const BARRAGE_RANGE: f32 = tempo::SKILL_REACH;
+pub(super) const BARRAGE_DAMAGE: f32 = 5.;
+pub(super) const BARRAGE_CD: f32 = 10.;
+pub(super) const BARRAGE_GAP: f32 = 0.15;
 const PATH_WINDUP: f32 = 0.18;
-const VOLLEY_RELEASE: f32 = 5. / 30.;
+pub(super) const VOLLEY_RELEASE: f32 = 5. / 30.;
+pub(super) const VOLLEY_CD: f32 = 10.;
+pub(super) const VOLLEY_DAMAGE: f32 = 35.;
 const VOLLEY_TRANSFER: f32 = VOLLEY_RELEASE + 1. / 12.;
 const VOLLEY_HIT: f32 = VOLLEY_TRANSFER + 7. / 30.;
 const DIVINE_RELEASE: f32 = 11. / 60.;
 // Launch and impact frames on the 60 Hz Divine Punishment clip.
 const DIVINE: [(f32, f32); 4] = [(17., 30.), (42., 54.), (66., 81.), (92., 120.)];
+pub(super) const DIVINE_DAMAGE: [f32; DIVINE.len()] = [15., 20., 20., 35.];
+pub(super) const DIVINE_CD: f32 = 32.;
 const BEAM_LIFE: f32 = 0.21;
 fn launch_time(index: usize) -> f32 {
-    0.3 + 0.15 * (index + 1) as f32
+    0.3 + BARRAGE_GAP * (index + 1) as f32
 }
 
 #[derive(Clone)]
@@ -231,7 +251,7 @@ impl Light {
                 self.embers.push(sunlight::Afterglow::new(s, p, contact));
             }
             if let Some(i) = hit {
-                let damage = if s.pair { 8. } else { 5. };
+                let damage = if s.pair { TWIN_DAMAGE } else { BARRAGE_DAMAGE };
                 if a.deflections.intercept(i, damage, xy(p)) {
                     return false;
                 }
@@ -264,11 +284,7 @@ impl Light {
     }
     fn shoot(&mut self, a: &mut Arena, start: Point, pair: bool) {
         let start = Self::muzzle(a, start);
-        let range = if pair {
-            tempo::RANGED_REACH
-        } else {
-            tempo::SKILL_REACH
-        };
+        let range = if pair { TWIN_RANGE } else { BARRAGE_RANGE };
         let to = if let Some(i) = a.first(a.p, a.aim, range, 6.) {
             a.foes[i].body(36.)
         } else {
@@ -334,7 +350,7 @@ impl Light {
         let d = a.steer();
         let to = if up {
             a.jump_used = true;
-            pt(a.p, (a.z + tempo::air(900.)).min(240.))
+            pt(a.p, (a.z + FLICKER_RISE).min(240.))
         } else {
             // The transfer sweeps the capsule. Stop on the near side
             // of a body instead of snapping out of it after the blink.
@@ -410,7 +426,7 @@ impl Light {
             if !a.buttons.guard {
                 c.released = Some(c.time);
             }
-            c.level = (((c.time + 0.00001) / 0.6) as usize).min(4);
+            c.level = (((c.time + 0.00001) / CHARGE_STEP) as usize).min(CANNON_DAMAGE.len() - 1);
         }
         let held = c.released.unwrap_or(c.time);
         let release = if held <= 0.1 {
@@ -468,7 +484,7 @@ impl Light {
         let foot = a.socket(2);
         let power = c.level as f32;
         if !c.fired {
-            a.meter("STAR CANNON", held / 2.4);
+            a.meter("STAR CANNON", held / FULL_CHARGE);
             if let Some(p) = fixed {
                 self.aim_path = Some((foot, pt(p, 3.), c.level));
             } else if t > 0.22 && air {
@@ -490,8 +506,7 @@ impl Light {
                 // who happened to be under the cursor at commitment.
                 let direct = a.first(a.p, axis, CANNON_RANGE, CANNON_WIDTH);
                 let end = if let Some(i) = direct {
-                    if c.level < 2 {
-                        // Only the second charge pip (1.2s) unlocks a launch.
+                    if c.level < LAUNCH_TIER {
                         // Taps do not build or spend stagger points.
                         a.strike(i, dmg, SUN, Strike::blow(axis, 0, CANNON_SHOVE_CM, 0.));
                         a.push_post(i, axis, tempo::court(CANNON_SHOVE_CM));
@@ -527,7 +542,7 @@ impl Light {
                 self.beams
                     .push(Beam::new(foot, end, 13. + power * 4.5, Ray::Cannon));
                 a.fx.glow(end, sunlight::AURA, 1.33 + power * 0.08);
-                a.start(B, 5., "STAR CANNON");
+                a.start(B, CANNON_CD, "STAR CANNON");
             }
         }
         if c.fired && t >= release + 0.32 {
@@ -626,8 +641,8 @@ impl Light {
                 {
                     p.hit |= 1 << i;
                     let strike = Strike::touch(sub(xy(v), xy(previous))).from(xy(previous));
-                    a.strike(i, 25., SUN, strike);
-                    a.foes[i].flinch = 0.27;
+                    a.strike(i, PATH_DAMAGE, SUN, strike);
+                    a.foes[i].flinch = PATH_FLINCH;
                 }
             }
         }
@@ -725,7 +740,7 @@ impl Light {
             if !s.hit && t >= hit {
                 s.hit = true;
                 if dist(goal, a.p) <= 68. && a.clear(a.p, goal) {
-                    a.strike(i, 35., SUN, Strike::blow(s.axis, 3, 0., 1000.));
+                    a.strike(i, VOLLEY_DAMAGE, SUN, Strike::blow(s.axis, 3, 0., 1000.));
                     a.push(i, s.axis, 125.);
                     a.fx.glow(pt(goal, 42.), sunlight::AURA, 1.28);
                     self.flares
@@ -785,11 +800,11 @@ impl Light {
                 0.84 * fade,
             );
             let d = s.axis;
-            for (j, (damage, dir, z)) in [
-                (15., d, 31.),
-                (20., side(d), 35.),
-                (20., mul(side(d), -1.), 79.),
-                (35., mul(d, -1.), 132.),
+            for (j, (dir, z)) in [
+                (d, 31.),
+                (side(d), 35.),
+                (mul(side(d), -1.), 79.),
+                (mul(d, -1.), 132.),
             ]
             .into_iter()
             .enumerate()
@@ -851,7 +866,7 @@ impl Light {
                     } else {
                         Strike::touch(d)
                     };
-                    a.strike(i, damage, SUN, strike);
+                    a.strike(i, DIVINE_DAMAGE[j], SUN, strike);
                 }
             }
             if t > 2. {
@@ -927,18 +942,18 @@ impl Light {
             if a.want(R) {
                 self.divine = Some(Assault::default());
                 self.cannon = None;
-                a.start(R, 25., "DIVINE PUNISHMENT");
+                a.start(R, DIVINE_CD, "DIVINE PUNISHMENT");
             } else if a.want(C) {
                 self.volley = Some(Assault::default());
                 self.cannon = None;
                 self.wait_release = a.buttons.guard;
                 self.buffer = false;
-                a.start(C, 10., "LIGHT VOLLEY")
+                a.start(C, VOLLEY_CD, "LIGHT VOLLEY")
             } else if a.want(Q) {
                 self.path = Some(Path::default());
                 self.cannon = None;
                 self.buffer = queue_cannon;
-                a.start(Q, 8., "LIGHTPATH");
+                a.start(Q, PATH_CD, "LIGHTPATH");
             } else if a.want(SHIFT) {
                 self.warp(a, false)
             } else if a.buttons.tap[JUMP] {
@@ -954,7 +969,7 @@ impl Light {
         let busy = self.path.is_some() || self.volley.is_some() || self.divine.is_some();
         if a.want(E) && !busy {
             self.barrage = Some((0., 0));
-            a.start(E, 10., "PHOTON BARRAGE")
+            a.start(E, BARRAGE_CD, "PHOTON BARRAGE")
         }
         if !busy
             && !self.wait_release
@@ -981,7 +996,7 @@ impl Light {
                 let rate = if charging {
                     0.72
                 } else if firing {
-                    0.75
+                    TWIN_SPEED
                 } else {
                     1.
                 };

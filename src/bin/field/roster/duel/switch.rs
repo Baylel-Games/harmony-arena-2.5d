@@ -11,17 +11,22 @@ pub(super) struct PlayerSwitch {
     fuel: u32,
     blooms: (usize, u32),
     bolts: Option<(bekonto::Tip, usize, u32, u32)>,
-    rolls: [u32; 3],
-    scissors: [u32; 2],
-    pursuit: [u32; 2],
+    rolls: [u32; bekonto::ROLL_CHARGES],
+    scissors: [u32; saya::DASH_CHARGES],
+    pursuit: [u32; varek::PURSUIT_CHARGES],
     flickers: [u32; star_boy::FLICKER_CHARGES],
-    detonations: [u32; 3],
+    detonations: [u32; abaraku::DETONATE_CHARGES],
+    // Pirouette can start on either 120 Hz substep. Keep that precision.
+    pirouette: u32,
 }
 
 impl PlayerSwitch {
     pub(super) fn digest(&self, mut add: impl FnMut(u32)) {
         add(self.at);
         add(self.fuel);
+        if self.pirouette != 0 {
+            add(self.pirouette);
+        }
         add(self.blooms.0 as u32);
         add(self.blooms.1);
         if let Some((tip, ammo, swap, reload)) = self.bolts {
@@ -56,6 +61,14 @@ impl PlayerSwitch {
             }
         };
         match old.roster.hero() {
+            WindDancer => {
+                let ticks = old.roster.wind.footwork.recharge;
+                self.pirouette = if ticks == 0 {
+                    0
+                } else {
+                    frame * 2 + u32::from(ticks)
+                };
+            }
             Scorch => self.fuel = deadline(old.combat.skills.refuel_time()),
             Saya => self.scissors = old.roster.swallow.refills.map(deadline),
             Varek => self.pursuit = old.roster.varek.refills.map(deadline),
@@ -71,8 +84,8 @@ impl PlayerSwitch {
             }
             Bekonto => {
                 let h = &old.roster.hunter;
-                queue(&mut self.rolls, 3 - h.rolls, h.refill, bekonto::ROLL_REFILL);
-                self.bolts = Some((h.tip, h.ammo, deadline(h.swap), deadline(1.15 - h.reload)));
+                queue(&mut self.rolls, bekonto::ROLL_CHARGES - h.rolls, h.refill, bekonto::ROLL_REFILL);
+                self.bolts = Some((h.tip, h.ammo, deadline(h.swap), deadline(bekonto::RELOAD - h.reload)));
             }
             Abaraku => {
                 let times = &old.roster.voids.renew;
@@ -83,6 +96,10 @@ impl PlayerSwitch {
         }
         let hero = next.roster.hero();
         match hero {
+            WindDancer => {
+                next.roster.wind.footwork.recharge =
+                    self.pirouette.saturating_sub(frame * 2) as u16;
+            }
             Scorch => next.combat.skills.refuel_in(left(self.fuel)),
             Saya => next.roster.swallow.refills = self.scissors.map(left),
             Varek => next.roster.varek.refills = self.pursuit.map(left),
@@ -99,7 +116,7 @@ impl PlayerSwitch {
             Bekonto => {
                 let h = &mut next.roster.hunter;
                 let mut pending = self.rolls.map(left).into_iter().filter(|&t| t > 0.);
-                h.rolls = 3 - pending.clone().count();
+                h.rolls = bekonto::ROLL_CHARGES - pending.clone().count();
                 h.refill = pending.next().unwrap_or(0.);
                 if let Some((tip, ammo, swap, reload)) = self.bolts {
                     h.tip = tip;
@@ -109,7 +126,7 @@ impl PlayerSwitch {
                         if reload <= frame {
                             h.ammo = bekonto::QUIVER_CAPACITY;
                         } else {
-                            h.reload = (1.15 - left(reload)).max(0.);
+                            h.reload = (bekonto::RELOAD - left(reload)).max(0.);
                         }
                     }
                 }

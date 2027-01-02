@@ -37,6 +37,107 @@ fn click(x: f32, y: f32) -> UiInput {
 }
 
 #[test]
+fn cast_settings_persist_without_touching_audio_and_keep_explicit_overrides() {
+    let dir = temp_file("controls");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("audio.json");
+    let legacy = br#"{"music":17}"#;
+    fs::write(&path, legacy).unwrap();
+    let mut s = Settings {
+        path: Some(path.clone()),
+        ..Default::default()
+    };
+    s.set_cast_mode(None, Q, Some(CastMode::Release));
+    s.set_cast_mode(Some(Scorch), Q, Some(CastMode::Release));
+    s.set_cast_mode(None, Q, Some(CastMode::Click));
+    s.set_cast_mode(Some(Saya), E, Some(CastMode::Click));
+    s.close();
+    assert_eq!(fs::read(&path).unwrap(), legacy);
+    let mut saved = Settings {
+        casting: Casting::read(&path).unwrap(),
+        ..Default::default()
+    };
+    assert_eq!(saved.cast_mode(Scorch, Q), CastMode::Release);
+    assert_eq!(saved.cast_mode(Saya, E), CastMode::Click);
+    assert_eq!(saved.cast_mode(Saya, Q), CastMode::Click);
+    assert_eq!(saved.cast_mode(Scorch, E), CastMode::Quick);
+    saved.set_cast_mode(Some(Scorch), Q, None);
+    assert_eq!(saved.cast_mode(Scorch, Q), CastMode::Click);
+    assert!(!saved.casting.heroes.contains_key(Scorch.name()));
+    fs::write(dir.join("controls.json"), b"{").unwrap();
+    assert!(Casting::read(&path).is_none());
+    fs::remove_file(dir.join("controls.json")).unwrap();
+    fs::remove_file(path).unwrap();
+    fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn editing_a_profile_never_switches_hero_and_reset_restores_inheritance() {
+    let mut s = Settings { open: true, ..Default::default() };
+    let size = [448., 352.];
+    let press = |s: &mut Settings, x: f32, y: f32| {
+        assert_eq!(panel(s, size, click(10. + x, 8. + y)), Action::None);
+        assert!(s.open && s.pending_hero.is_none());
+    };
+    press(&mut s, 158., 24.); // Controls
+    assert!(s.controls_tab);
+    press(&mut s, 214., 245.); // Click for all keys
+    for hero in HEROES {
+        for slot in 0..8 {
+            let expected = if (C..=SHIFT).contains(&slot) { CastMode::Click } else { CastMode::Quick };
+            assert_eq!(s.cast_mode(hero, slot), expected);
+        }
+    }
+    press(&mut s, 114., 60.); // Scorch
+    assert_eq!(s.profile, Some(Scorch));
+    press(&mut s, 268., 138.); // On release for Q
+    assert_eq!(s.cast_mode(Scorch, Q), CastMode::Release);
+    assert_eq!(s.cast_mode(Saya, Q), CastMode::Click);
+    press(&mut s, 384., 138.); // Reset Q
+    assert_eq!(s.cast_mode(Scorch, Q), CastMode::Click);
+    press(&mut s, 325., 245.); // Quick Cast for this hero
+    assert_eq!(s.cast_mode(Scorch, SHIFT), CastMode::Quick);
+    press(&mut s, 60., 306.); // Use Global
+    assert!(s.casting.heroes.is_empty());
+    assert_eq!(s.cast_mode(Scorch, SHIFT), CastMode::Click);
+    press(&mut s, 55., 24.);
+    assert!(!s.controls_tab);
+    assert_eq!(s.levels, Levels::default());
+}
+
+#[test]
+fn arrows_and_enter_edit_controls_without_changing_the_audio_mix() {
+    let mut s = Settings { open: true, ..Default::default() };
+    let mut key = |input| panel(&mut s, [800., 450.], input);
+    let down = UiInput { down: true, ..Default::default() };
+    let right = UiInput { right: true, ..Default::default() };
+    key(UiInput { up: true, ..Default::default() });
+    key(right); // Switch tabs
+    key(down);
+    key(right); // First profile
+    key(down); // C
+    key(right); // On release
+    key(UiInput { accept: true, ..Default::default() });
+    assert_eq!(s.profile, Some(HEROES[0]));
+    assert_eq!(s.cast_mode(HEROES[0], C), CastMode::Release);
+    assert_eq!(s.cast_mode(HEROES[1], C), CastMode::Quick);
+    assert!(!s.test);
+    assert_eq!(s.levels, Levels::default());
+}
+
+#[test]
+fn controls_and_all_profiles_fit_compact_and_scaled_windows() {
+    for size in [[320., 180.], [414., 736.], [448., 352.], [800., 450.], [1920., 1080.]] {
+        let mut s = Settings { open: true, controls_tab: true, ..Default::default() };
+        panel(&mut s, size, UiInput::default());
+        for hero in HEROES {
+            s.profile = Some(hero);
+            panel(&mut s, size, UiInput::default());
+        }
+    }
+}
+
+#[test]
 fn teammate_portraits_do_not_close_the_menu_or_queue_a_switch() {
     let mut settings = Settings {
         open: true,

@@ -47,7 +47,7 @@ Gösterge o anki konumları kullanır. Hedef dalış sırasında kaçabilir. Sol
 | C | Süpürme · Low Sweep | 8 sn | 0,25 sn sonra çevrende 165 birim içindeki yerde duran rakiplere 18 vurur ve onları 1 sn boyunca %30 yavaşlatırsın. Havadaysan önce inersin. |
 | Q | Ters Takla · Backflip | 6 sn | Nişana göre 130–240 birim ileri yükselirsin. Dizinin yolu boyunca 42 birim içindeki ilk uygun rakip 19 hasar alır. Iskalasan da 0,85 sn havada kalıp dalabilirsin. |
 | E | Son Anda · Last Second | 11 sn | 0,35 sn içinde bir kahramanın doğrudan darbesini ve darbenin etkisini savuşturup saldırgana doğru 150 birim sıçrarsın. Boşa giderse 0,25 sn açık verirsin. Kule atışları ve süren yanma hasarı bu harekete girmez. |
-| R | Röveşata · Bicycle Kick | 28 sn | 160 birim içindeki rakip kahramanı yakala. Şut yönünü 0,35 sn içinde fareyle seç. Hedef 320 birim savrulur ve 50 hasar alır. Duvara, buz bloğuna veya ikinci rakibe çarparsa 24 daha alır. Çarptığı ikinci rakip 40 hasar alır. |
+| R | Röveşata · Bicycle Kick | 35 sn | 160 birim içindeki rakip kahramanı yakala. Şut yönünü 0,35 sn içinde fareyle seç. Hedef 320 birim savrulur ve 50 hasar alır. Duvara, buz bloğuna veya ikinci rakibe çarparsa 24 daha alır. Çarptığı ikinci rakip 40 hasar alır. |
 | Shift | Makas · Scissors | 5 sn / hak | Yerde veya havada hareket yönünde 170 birim kayarsın. Yön tuşuna basmıyorsan fareyi izlersin. İki hakkın ayrı dolar. Aralarında en az 0,25 sn bekle. Hamle sırasında hasar alabilirsin. |
 | Boşluk ×2 | Kanat Aç · Spread Wings | 6 sn | Normal zıplama her zaman açık. Havada bir kez daha basıp 0,4 sn asılı kal. Bu sırada yön seçerek 135 birim süzül veya sol tıkla doğrudan dal. |
 

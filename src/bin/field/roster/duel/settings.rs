@@ -1,5 +1,7 @@
 //! Local user preferences and menu state never enter the rollback snapshot.
 use super::*;
+use std::collections::BTreeMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 use susuki::sound::Sound;
 
@@ -23,25 +25,11 @@ impl Default for Levels {
         }
     }
 }
-// The browser build keeps these levels in the page's storage instead.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 impl Levels {
+    #[cfg(not(target_arch = "wasm32"))]
     fn read(path: &Path) -> Option<Self> {
         let v: Self = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
         (v.master <= 100 && v.music <= 100 && v.effects <= 100).then_some(v)
-    }
-    fn save(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-        let bytes = serde_json::to_vec_pretty(self)?;
-        std::fs::write(&tmp, bytes)?;
-        if let Err(e) = std::fs::rename(&tmp, path) {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(e);
-        }
-        Ok(())
     }
     fn row(&mut self, i: usize) -> &mut u8 {
         match i {
@@ -52,6 +40,44 @@ impl Levels {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn save(path: &Path, value: &impl serde::Serialize) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let bytes = serde_json::to_vec_pretty(value)?;
+    std::fs::write(&tmp, bytes)?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(())
+}
+
+// Keep native hold, repeat and jump mechanics on the two mouse buttons and Space.
+const CAST_KEYS: usize = SHIFT - C + 1;
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Casting {
+    global: [CastMode; CAST_KEYS],
+    // Omitted keys follow future global edits, even when today's modes match.
+    heroes: BTreeMap<String, [Option<CastMode>; CAST_KEYS]>,
+}
+
+impl Casting {
+    fn custom(&self, hero: Hero, slot: usize) -> Option<CastMode> {
+        self.heroes.get(hero.name())?[slot - C]
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn read(path: &Path) -> Option<Self> {
+        serde_json::from_slice(&std::fs::read(path.with_file_name("controls.json")).ok()?).ok()
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+const CONTROLS: &str = "afor-controls";
 #[cfg(target_arch = "wasm32")]
 const STORED: &str = "afor-audio";
 #[cfg(target_arch = "wasm32")]
@@ -66,6 +92,7 @@ impl Stored for String {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn preference_path() -> Option<PathBuf> {
     let pick = |key| {
         std::env::var_os(key)
@@ -88,9 +115,19 @@ pub(super) struct Settings {
     pub(super) block_mouse: bool,
     pub(super) pending_hero: Option<Hero>,
     levels: Levels,
+    casting: Casting,
+    controls_tab: bool,
+    profile: Option<Hero>,
+    column: usize,
+    keyboard: bool,
+    #[cfg(not(target_arch = "wasm32"))]
     path: Option<PathBuf>,
     dirty: bool,
     failed: bool,
+    controls_dirty: bool,
+    controls_failed: bool,
+    #[cfg(target_arch = "wasm32")]
+    save_browser: bool,
     muted: bool,
     pub(super) toggle_mute: bool,
     test: bool,
@@ -121,43 +158,104 @@ pub(super) enum Action {
 
 impl Settings {
     pub(super) fn new(args: &Args) -> Self {
-        // Bench captures have a repeatable reference mix. Never read or
-        // change anyone's volume preferences during a test or capture.
-        let path = if cfg!(test) || args.bench || args.script {
-            None
-        } else {
-            preference_path()
-        };
+        // Never read or change anyone's preferences during a test or capture.
+        let live = !cfg!(test) && !args.bench && !args.script;
+        #[cfg(not(target_arch = "wasm32"))]
+        let path = live.then(preference_path).flatten();
         #[cfg(not(target_arch = "wasm32"))]
         let levels = path.as_deref().and_then(Levels::read);
         #[cfg(target_arch = "wasm32")]
-        let levels = (!args.bench && !args.script)
+        let levels = live
             .then(|| crate::browser::load(STORED)?.parse_levels())
             .flatten();
-        let levels = levels.unwrap_or_default();
+        #[cfg(not(target_arch = "wasm32"))]
+        let casting = path.as_deref().and_then(Casting::read);
+        #[cfg(target_arch = "wasm32")]
+        let casting = live
+            .then(|| serde_json::from_str(&crate::browser::load(CONTROLS)?).ok())
+            .flatten();
         Self {
+            #[cfg(not(target_arch = "wasm32"))]
             path,
-            levels,
+            levels: levels.unwrap_or_default(),
+            casting: casting.unwrap_or_default(),
+            #[cfg(target_arch = "wasm32")]
+            save_browser: live,
             muted: args.mute,
             ..Self::default()
         }
     }
 
+    pub(super) fn cast_mode(&self, hero: Hero, slot: usize) -> CastMode {
+        if !(C..=SHIFT).contains(&slot) {
+            return CastMode::Quick;
+        }
+        self.casting
+            .custom(hero, slot)
+            .unwrap_or(self.casting.global[slot - C])
+    }
+
+    pub(super) fn set_cast_mode(
+        &mut self,
+        hero: Option<Hero>,
+        slot: usize,
+        mode: Option<CastMode>,
+    ) {
+        if !(C..=SHIFT).contains(&slot) {
+            return;
+        }
+        if let Some(hero) = hero {
+            if self.casting.custom(hero, slot) == mode {
+                return;
+            }
+            let overrides = self.casting.heroes.entry(hero.name().into()).or_default();
+            overrides[slot - C] = mode;
+            if overrides.iter().all(Option::is_none) {
+                self.casting.heroes.remove(hero.name());
+            }
+        } else {
+            let global = &mut self.casting.global[slot - C];
+            if *global == mode.unwrap_or_default() {
+                return;
+            }
+            *global = mode.unwrap_or_default();
+        }
+        self.controls_dirty = true;
+    }
+
     fn flush(&mut self) {
         if self.dirty && self.drag.is_none() {
+            #[cfg(not(target_arch = "wasm32"))]
             if let Some(path) = &self.path {
-                self.failed = self.levels.save(path).is_err();
+                self.failed = save(path, &self.levels).is_err();
             }
             #[cfg(target_arch = "wasm32")]
-            if let Ok(text) = serde_json::to_string(&self.levels) {
-                self.failed = !crate::browser::store(STORED, &text);
+            if self.save_browser {
+                self.failed = !serde_json::to_string(&self.levels)
+                    .is_ok_and(|text| crate::browser::store(STORED, &text));
             }
             self.dirty = false;
+        }
+        if self.controls_dirty {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(path) = &self.path {
+                self.controls_failed =
+                    save(&path.with_file_name("controls.json"), &self.casting).is_err();
+            }
+            #[cfg(target_arch = "wasm32")]
+            if self.save_browser {
+                self.controls_failed = !serde_json::to_string(&self.casting)
+                    .is_ok_and(|text| crate::browser::store(CONTROLS, &text));
+            }
+            self.controls_dirty = false;
         }
     }
 
     pub(super) fn close(&mut self) {
         self.open = false;
+        self.controls_tab = false;
+        self.profile = None;
+        self.keyboard = false;
         self.drag = None;
         self.confirm_quit = false;
         self.block_mouse = true;

@@ -62,8 +62,9 @@ fn ghoul_casts_keep_their_own_cues_across_repeated_frames() {
         let mut cmd = Command::default();
         match t {
             1 | 62 => cmd.buttons = 1 << B,
+            88 => cmd.buttons = 1 << C,
             120 => cmd.buttons = 1 << SHIFT,
-            220 | 236 => cmd.buttons = 1 << JUMP,
+            260 | 276 => cmd.buttons = 1 << JUMP,
             _ => {}
         }
         d.step(&mut b, art(), [cmd, Command::default()]);
@@ -71,7 +72,7 @@ fn ghoul_casts_keep_their_own_cues_across_repeated_frames() {
             bus.read(&d, Listener::Hero(0, Some(&d)), 0., |cue, _, _, _| {
                 if matches!(
                     cue,
-                    FrostboneCall | FrostboneRecall | ShadowIn | ShadowOut | GhoulJump | GhoulLand
+                    FrostboneCall | FrostboneHunt | BlackGrasp | ShadowIn | ShadowOut | GhoulJump | GhoulLand
                 ) {
                     heard.push(cue);
                 }
@@ -82,7 +83,8 @@ fn ghoul_casts_keep_their_own_cues_across_repeated_frames() {
         heard,
         [
             FrostboneCall,
-            FrostboneRecall,
+            FrostboneHunt,
+            BlackGrasp,
             ShadowIn,
             ShadowOut,
             GhoulJump,

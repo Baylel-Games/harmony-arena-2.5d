@@ -1,17 +1,17 @@
 //! Wind Tether binds two opponents or pins a lone hero to a fixed wind knot.
 use super::*;
 
-const DURATION: u16 = 360;
-const COOLDOWN: f32 = 9.;
-const REACH: f32 = 675.;
+pub(in crate::roster) const DURATION: u16 = 360;
+pub(in crate::roster) const COOLDOWN: f32 = 9.;
+pub(in crate::roster) const REACH: f32 = 675.;
 const PICK: f32 = 90.;
-const LINK: f32 = 380.;
+pub(in crate::roster) const LINK: f32 = 380.;
 // Leave room for a blast to hit the near edge before measuring its rebound.
 const BREAK: f32 = 410.;
-// Solo targets can cross the anchor during a channel. A shorter leash
-// gives the outward push time to break it even after Air Wave's lift.
+// A solo target can cross the anchor. Retreating far enough breaks the
+// leash, while the wind stream alone leaves the link intact.
 const SOLO_BREAK: f32 = 245.;
-const SNAP: f32 = 24.;
+pub(in crate::roster) const SNAP: f32 = 24.;
 const PULL: f32 = tempo::RUN * 0.15; // per endpoint
 const SLACK: f32 = 72.;
 

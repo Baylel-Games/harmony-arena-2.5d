@@ -115,7 +115,7 @@ fn attack_range(f: &Field) -> f32 {
         Kumbaba => f.ward.next_slash_radius(),
         Colossus => brawler::REACH[0],
         Saya => 105.,
-        Ghoul => 110.,
+        Ghoul => brawler::REACH[0],
         Boran => crate::boran::fists::REACH[0] * f.roster.a.scale,
         Varek => varek::WHIP_REACH,
         Scorch | Bekonto | StarBoy | Elder | Abaraku | WindDancer => tempo::RANGED_REACH,
@@ -412,7 +412,7 @@ impl<const N: usize> Battlefield<N> {
             }
             Colossus => (d > 90., d <= attack_range(f)),
             Saya => (d > 70., d < 108.),
-            Ghoul => (d > 76., d <= 110.),
+            Ghoul => (d > 76., d <= brawler::REACH[0]),
             Boran => (d > 90., d <= attack_range(f)),
             Varek => (d > 0.73 * attack_range(f), d <= attack_range(f)),
             _ => (d > 223., d < 391.),
@@ -736,6 +736,9 @@ impl<const N: usize> Battlefield<N> {
                 Saya | Ghoul | Boran => 74.,
                 Varek => varek_stop(f, kind != Focus::Building && self.progress[i].has(B)),
                 _ if kind == Focus::Building => fort.reach() + 36.,
+                WindDancer if kind == Focus::Rival && f.roster.wind.storm.fraction() > 0. => {
+                    wind::TEMPEST_FOLLOW_RANGE
+                }
                 Scorch => 407.,
                 _ => 366.,
             };
@@ -987,6 +990,13 @@ impl Fight {
                     Ghoul => {
                         if period.is_multiple_of(SAMPLE) && a.clear(p, q) {
                             use crate::ghoul_kit::{POUNCE_RANGE, SWARM_RANGE, WAIL_RADIUS};
+                            let rival = kind == Focus::Rival;
+                            let master = &f.roster.master;
+                            // Issue Hunt independently of the ground snare and before a marked leap.
+                            if rival && has(B) && master.pet.is_some() && master.hunt_ready() && d <= tempo::RANGED_REACH {
+                                keys.skills[2] = true;
+                            }
+                            keys.hero.giant = rival && has(C) && a.ready(C) && d <= master::GRASP_RANGE;
                             if kind == Focus::Rival && has(R) && a.ready(R) && d < WAIL_RADIUS - 36. {
                                 keys.secondary = true;
                             } else if kind == Focus::Rival && has(Q) && a.ready(Q)
@@ -1000,8 +1010,6 @@ impl Fight {
                                 keys.skills[2] = true;
                             } else if map.is_none() && a.ready(SHIFT) && (180. ..=410.).contains(&d) {
                                 keys.hero.dash = true;
-                            } else if kind == Focus::Rival && has(C) && a.ready(C) && d < 320. {
-                                keys.hero.giant = true;
                             }
                         }
                     }
@@ -1229,7 +1237,7 @@ impl Fight {
                                 keys.hero.dash = true;
                                 point = away;
                             } else if fighting && d < 155. && escape && has(JUMP)
-                                && dancer.footwork.dodge_in() <= 0. {
+                                && dancer.footwork.ready_in() <= 0. {
                                 keys.hero.jump = true;
                                 point = away;
                             } else if fighting && has(C) && a.ready(C) && !screened {
@@ -1238,7 +1246,7 @@ impl Fight {
                             } else if fighting && has(E) && a.ready(E) && !screened {
                                 keys.skills[1] = true;
                             } else if fighting && has(R) && a.ready(R) && !danger
-                                && !screened && a.clear(p, q) && d > 175. {
+                                && !screened && a.clear(p, q) && d > 175. && d <= wind::storm::RANGE {
                                 keys.secondary = true;
                             } else if kind != Focus::Building && has(B) && a.ready(B) {
                                 keys.skills[2] = true;

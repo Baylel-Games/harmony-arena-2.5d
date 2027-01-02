@@ -12,7 +12,7 @@ pub(crate) const HALF_ANGLE: f32 = std::f32::consts::FRAC_PI_3;
 pub(crate) const SLOW: f32 = 0.40;
 pub(crate) const DURATION: f32 = 2.;
 const RECOVER: f32 = 48.;
-const DAMAGE: f32 = 20.;
+pub(crate) const DAMAGE: f32 = 20.;
 pub(crate) const COOLDOWN: f32 = 5.;
 const EPS: f32 = 0.0001;
 

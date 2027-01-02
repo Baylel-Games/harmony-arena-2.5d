@@ -304,6 +304,8 @@ fn play_to_win(d: &Contest<4>, local: usize, angle: f32) -> (Keys, Cursor) {
     if let Some(p) = target {
         let t = d.frame + local as u32 * 7;
         cursor = Cursor {
+            ground: None,
+            over_self: false,
             lock,
             point: Some(p),
             heading: Some(towards(point, p)),

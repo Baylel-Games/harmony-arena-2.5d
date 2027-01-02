@@ -113,6 +113,7 @@ impl KillFeed {
         // Clear the minimap and inspected target in Twin Gates, or the opponent cards in Arena.
         let mut y = match (siege, group, small) {
             (true, _, true) => 56.,
+            (true, _, _) if crate::realm::wide(ui.size) => 95.,
             (true, _, _) if w < 720. => 98.,
             (true, _, _) => 113.,
             (false, true, _) if w < 564. || h < 303. => 64.,
@@ -120,7 +121,13 @@ impl KillFeed {
             (false, false, _) if w < 490. || h < 295. => 46.,
             _ => 64.,
         };
-        let row = if small { 17. } else { 23. };
+        let row = if small {
+            17.
+        } else if crate::realm::wide(ui.size) {
+            19.
+        } else {
+            23.
+        };
         let alpha = ui.alpha;
         for entry in self.recent.iter().flatten() {
             let age = frame.saturating_sub(entry.frame);

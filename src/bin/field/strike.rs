@@ -9,12 +9,18 @@ use super::V;
 #[derive(Clone, Default)]
 pub(crate) struct Deflections {
     pub guarded: crate::HitMask,
+    pub sand_guard: crate::HitMask,
     pub caught: Vec<(usize, f32, V)>,
 }
 
 impl Deflections {
+    // These shots can be parried without adding them to Wind Sphere.
+    pub fn intercept_sand(&mut self, slot: usize, damage: f32, at: V) -> bool {
+        self.sand_guard & (1 << slot) != 0 && self.intercept(slot, damage, at)
+    }
+
     pub fn intercept(&mut self, slot: usize, damage: f32, at: V) -> bool {
-        if self.guarded & (1 << slot) == 0 {
+        if (self.guarded | self.sand_guard) & (1 << slot) == 0 {
             return false;
         }
         self.caught.push((slot, damage, at));

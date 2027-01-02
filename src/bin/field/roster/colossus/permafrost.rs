@@ -1,8 +1,6 @@
 //! A ground strike. The warning locks the point, never a particular target.
 use super::*;
 
-const CAST_RANGE: f32 = 420.;
-const HIT_RADIUS: f32 = 85.;
 const FIST_HEIGHT: f32 = 96.;
 const WINDUP: f32 = 0.45;
 const PULL: f32 = 140.;
@@ -16,7 +14,7 @@ pub(super) struct Permafrost {
 
 impl Permafrost {
     pub(super) fn new(a: &Arena) -> Self {
-        let range = dist(a.p, a.goal).min(CAST_RANGE);
+        let range = dist(a.p, a.goal).min(FIST_RANGE);
         Self {
             origin: a.p,
             mark: a.reach(a.p, towards(a.p, a.goal), range, 5.),
@@ -40,7 +38,7 @@ impl Permafrost {
             if t.p == duel::ABSENT
                 || t.ground_immune
                 || t.z > FIST_HEIGHT
-                || dist(t.p, self.mark) > HIT_RADIUS
+                || dist(t.p, self.mark) > FIST_RADIUS
                 || !a.clear(self.mark, t.p)
             {
                 continue;
@@ -53,12 +51,12 @@ impl Permafrost {
             } else {
                 (dist(t.p, a.p) - (25. + ARM_OFFSET)).clamp(0., PULL)
             };
-            a.strike(i, 26., ICE, Strike::draw_in(inward, travel).from(self.mark));
+            a.strike(i, FIST_DAMAGE, ICE, Strike::draw_in(inward, travel).from(self.mark));
             if travel > 0. {
                 a.push(i, inward, travel);
             }
         }
-        a.fx.shock(self.mark, HIT_RADIUS, SNOW, 0.21);
+        a.fx.shock(self.mark, FIST_RADIUS, SNOW, 0.21);
         a.fx.debris("shard", pt(self.mark, 9.), 18, WHITE, 310.);
         a.fx.flash(pt(self.mark, 16.), 37., ICE);
     }
@@ -69,8 +67,8 @@ impl Permafrost {
         let yaw = facing(towards(self.mark, self.origin));
         if t < -0.00001 {
             let u = smooth(self.age / WINDUP);
-            a.fx.ring(self.mark, HIT_RADIUS, ICE, 0.94);
-            a.fx.sight(self.mark, HIT_RADIUS * (1. - 0.85 * u), SNOW, yaw + u);
+            a.fx.ring(self.mark, FIST_RADIUS, ICE, 0.94);
+            a.fx.sight(self.mark, FIST_RADIUS * (1. - 0.85 * u), SNOW, yaw + u);
             a.fx.piece("rime", pt(self.mark, 0.9), 0.4 + 1.2 * u, yaw, WHITE, 0.94);
             return true;
         }

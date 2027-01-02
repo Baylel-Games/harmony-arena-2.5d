@@ -297,6 +297,7 @@ fn bind<const N: usize>(
         target.pass_through = b.pass_through;
         let minion = !structure && b.hero.is_none();
         target.lane_unit = !pet && minion && slot <= siege::PER_SIDE + siege::TROOPS;
+        target.camp_unit = !pet && minion && !target.lane_unit;
         if structure || minion {
             target.snare_blocked = structure;
             target.form = None;
@@ -342,13 +343,6 @@ impl Field {
         } else {
             &mut self.combat.fire.deflections
         }
-    }
-
-    fn blocks_from(&self, from: V) -> (Option<usize>, bool) {
-        let b = &self.roster.a;
-        let wall = b.ice_wall.intercept(from, b.p);
-        let guard = self.ward.guarding() && dot(towards(b.p, from), polar(b.yaw)) > 0.05;
-        (wall, guard)
     }
 
     // Slot numbers belong to the caster. Additional enemy heroes follow
@@ -434,8 +428,20 @@ impl<const N: usize> Contest<N> {
             })
     }
 
-    // None allows the hit. A stopped hit returns the amount reflected
-    // towards the actual attacker, which can be a summon rather than a hero.
+    fn parry_projectile(&mut self, victim: usize, from: V, damage: f32) -> f32 {
+        let b = &mut self.players[victim].roster.a;
+        self.labels[victim].block(self.frame, "PARRY");
+        b.lens.hurt(true);
+        b.fx.burst(b.chest(), 8, SUN, 100.);
+        if dist(from, b.p) > kumbaba::PARRY_DISTANCE && !b.branch_cover(b.p, from) {
+            damage * kumbaba::PARRY_RETURN
+        } else {
+            0.
+        }
+    }
+
+    // Sandstorm Guard intercepts projectiles before on-hit effects.
+    // These checks apply to ordinary contacts, including melee and grabs.
     fn defend(
         &mut self,
         attacker: usize,
@@ -444,39 +450,24 @@ impl<const N: usize> Contest<N> {
         damage: f32,
         evading: bool,
         blockable: bool,
-    ) -> Option<f32> {
+    ) -> bool {
         let bonus = self.players[attacker].roster.a.level_bonus;
-        let defender = &mut self.players[victim];
-        let label = &mut self.labels[victim];
-        if evading || defender.roster.a.immune {
-            let b = &mut defender.roster.a;
+        let b = &mut self.players[victim].roster.a;
+        if evading || b.immune {
             if damage > 0. && b.knock.is_none() {
-                label.block(self.frame, "EVADE");
+                self.labels[victim].block(self.frame, "EVADE");
                 b.lens.close_call(true);
             }
-            return Some(0.);
+            return true;
         }
-        if !blockable {
-            return None;
+        if blockable {
+            if let Some(slot) = b.ice_wall.intercept(from, b.p) {
+                b.ice_wall.hit(slot, bonus.apply(damage));
+                self.labels[victim].block(self.frame, "ICE BLOCK");
+                return true;
+            }
         }
-        let (wall, guard) = defender.blocks_from(from);
-        let b = &mut defender.roster.a;
-        if let Some(slot) = wall {
-            b.ice_wall.hit(slot, bonus.apply(damage));
-            label.block(self.frame, "ICE BLOCK");
-            return Some(0.);
-        }
-        if guard {
-            label.block(self.frame, "PARRY");
-            b.lens.hurt(true);
-            b.fx.burst(b.chest(), 8, SUN, 100.);
-            return Some(if dist(from, b.p) > 80. {
-                damage * 0.65
-            } else {
-                0.
-            });
-        }
-        None
+        false
     }
 
     // The target follows the normal ballistic solver. A wall or another
@@ -540,12 +531,12 @@ impl<const N: usize> Contest<N> {
             }
             victim.fx.flash(victim.chest(), 28., SUN);
             out[i][j].add(
-                24.,
+                saya::KICK_COLLISION,
                 Strike::touch(d).from(old[j].p).sounding(HitSound::Heavy),
             );
             if let Some(other) = other {
                 out[i][other].add(
-                    40.,
+                    saya::KICK_SPLASH,
                     Strike::blow(d, 1, 145., 0.)
                         .from(old[j].p)
                         .sounding(HitSound::Heavy),
@@ -624,10 +615,30 @@ impl<const N: usize> Contest<N> {
         let guarding = self.players.each_ref().map(|f| {
             live && f.roster.hero() == WindDancer && f.roster.wind.guard.guards_step(&f.roster.a)
         });
+        let sand: [Option<V>; N] = std::array::from_fn(|j| {
+            let f = &self.players[j];
+            let a = &f.roster.a;
+            if !live || !old[j].alive || a.hero != Kumbaba || a.immune || a.tumbling()
+                || !f.ward.guards_step(f.input.hero.guard_held)
+                || self.siege.as_ref().is_some_and(|m| m.safe[j] > 0 || m.down(j))
+            {
+                return None;
+            }
+            let facing = f.combat.target
+                .and_then(|s| slots[j].iter().position(|&slot| slot == Some(s)))
+                .map(|enemy| towards(old[j].p, old[enemy].p))
+                .or(f.combat.aim)
+                .unwrap_or_else(|| polar(a.yaw));
+            Some(facing)
+        });
         // Snapshot before moving either player. Ignore only floor contacts,
         // before the attacker consumes a trap, moves a body or adds a debuff.
         let normal_jumps = self.players.each_ref().map(|f| {
-            f.roster.hero() == Boran && f.roster.boran.brace_ready()
+            match f.roster.hero() {
+                Boran => f.roster.boran.brace_ready(),
+                WindDancer => f.roster.wind.footwork.turning() && !f.roster.wind.footwork.empowered(),
+                _ => false,
+            }
         });
         let airborne = self.players.each_ref().map(|f| {
             live && f.roster.hero() == WindDancer
@@ -643,6 +654,7 @@ impl<const N: usize> Contest<N> {
             }
         }
         let mut returns = Vec::new();
+        let mut parries = Vec::new();
         let mut outgoing = [[Contact::default(); N]; N];
         let mut screened = [[false; N]; N];
         for (i, f) in self.players.iter_mut().enumerate() {
@@ -669,10 +681,14 @@ impl<const N: usize> Contest<N> {
             }
             let deflections = f.deflections();
             deflections.guarded = 0;
+            deflections.sand_guard = 0;
             if old[i].alive {
                 for (j, &slot) in slots[i].iter().enumerate() {
-                    if let Some(s) = slot.filter(|_| guarding[j]) {
+                    let Some(s) = slot else { continue };
+                    if guarding[j] {
                         deflections.guarded |= 1 << s;
+                    } else if sand[j].is_some_and(|face| dot(towards(old[j].p, old[i].p), face) > 0.05) {
+                        deflections.sand_guard |= 1 << s;
                     }
                 }
             }
@@ -680,7 +696,9 @@ impl<const N: usize> Contest<N> {
             f.tick(&mut boards.boards[i], &keys);
             for (slot, damage, at) in f.deflections().caught.drain(..) {
                 if let Some(j) = slots[i].iter().position(|&s| s == Some(slot)) {
-                    if let Some(source) = slots[j][i] {
+                    if sand[j].is_some() {
+                        parries.push((j, i, damage));
+                    } else if let Some(source) = slots[j][i] {
                         returns.push((j, source, damage, at));
                     }
                 }
@@ -760,7 +778,8 @@ impl<const N: usize> Contest<N> {
                 // Awakening prevents the lock from granting Star Boy immunity
                 // this tick. Resolve any independent damage before dropping the hold.
                 resisted_lock[i] |= target.roster.a.resists_control();
-                let (wall, guard) = target.blocks_from(f.roster.a.p);
+                let a = &target.roster.a;
+                let wall = a.ice_wall.intercept(f.roster.a.p, a.p);
                 if !live
                     || !old[i].alive
                     || !old[j].alive
@@ -768,7 +787,6 @@ impl<const N: usize> Contest<N> {
                     || target.roster.a.immune
                     || f.roster.a.branch_cover(old[i].p, old[j].p)
                     || wall.is_some()
-                    || guard
                 {
                     rejected[i] |= 1 << slot;
                 }
@@ -800,7 +818,14 @@ impl<const N: usize> Contest<N> {
                 loudest[victim] = damage;
             }
         };
+        for (j, i, damage) in parries {
+            let reflected = self.parry_projectile(j, old[i].p, damage);
+            if reflected > 0. {
+                record(j, i, reflected, Strike::touch(sub(old[i].p, old[j].p)));
+            }
+        }
         for (i, row) in slots.iter().enumerate() {
+            let mut ghoul_hits = 0;
             let swings = std::mem::take(&mut self.players[i].roster.a.sapling_hit);
             let sky_evades = std::mem::take(&mut self.players[i].roster.ice.sky_evades);
             for (j, &slot) in row.iter().enumerate() {
@@ -817,17 +842,20 @@ impl<const N: usize> Contest<N> {
                     if self.players[i].roster.a.branch_cover(from, old[j].p) {
                         continue;
                     }
-                    if let Some(reflected) = self.defend(i, j, from, damage, evading[j], true) {
-                        if !self.players[j].roster.a.branch_cover(old[j].p, from) {
-                            pet_damage[i][elder::SAPLING + index] += bonuses[j].apply(reflected);
-                        }
-                    } else {
-                        let strike = Strike::touch(sub(old[j].p, from));
-                        let strike = if self.players[i].roster.hero() == Ghoul {
-                            strike.sounding(HitSound::Hound)
-                        } else { strike };
-                        record(i, j, damage, strike);
+                    if self.defend(i, j, from, damage, evading[j], true) {
+                        continue;
                     }
+                    // Frostbone fires a bolt from its own position. Treants swing in melee.
+                    let mut strike = Strike::touch(sub(old[j].p, from));
+                    if self.players[i].roster.hero() == Ghoul {
+                        if sand[j].is_some_and(|face| dot(towards(old[j].p, from), face) > 0.05) {
+                            let reflected = self.parry_projectile(j, from, damage);
+                            pet_damage[i][elder::SAPLING + index] += bonuses[j].apply(reflected);
+                            continue;
+                        }
+                        strike = strike.sounding(HitSound::Hound);
+                    }
+                    record(i, j, damage, strike);
                 }
                 let contact = outgoing[i][j];
                 let incoming = contact.damage;
@@ -844,6 +872,8 @@ impl<const N: usize> Contest<N> {
                 // wall even after Varek moves behind the opposite side.
                 let from = if a.hero == Varek && self.players[j].roster.hero() == Colossus {
                     self.players[i].roster.varek.bell_origin(contact.strike.origin).unwrap_or(a.p)
+                } else if a.hero == Ghoul {
+                    contact.strike.origin.unwrap_or(a.p)
                 } else {
                     a.p
                 };
@@ -868,7 +898,7 @@ impl<const N: usize> Contest<N> {
                     (incoming > 0. && contact.strike.sound != HitSound::BurnTick) || catching;
                 let stopped = if blocked {
                     self.labels[j].block(self.frame, "BRANCH BLOCK");
-                    Some(0.)
+                    true
                 } else if active {
                     let r = &mut self.players[j].roster;
                     if blockable
@@ -878,14 +908,14 @@ impl<const N: usize> Contest<N> {
                         && r.swallow.parry(&mut r.a, old[i].p)
                     {
                         self.labels[j].block(self.frame, "PARRY");
-                        Some(0.)
+                        true
                     } else {
                         self.defend(i, j, from, incoming, evading[j], blockable)
                     }
                 } else {
-                    Some(0.)
+                    true
                 };
-                if stopped.is_some() || rejected[i] & (1 << slot) != 0 {
+                if stopped || rejected[i] & (1 << slot) != 0 {
                     if self.players[i].roster.hero() == Bekonto {
                         self.players[i].roster.hunter.reject_arrows(slot);
                     }
@@ -924,12 +954,6 @@ impl<const N: usize> Contest<N> {
                             record(i, j, incoming, contact.strike);
                         }
                     }
-                    if let Some(damage) = stopped.filter(|&d| d > 0.) {
-                        if !self.players[j].roster.a.branch_cover(old[j].p, old[i].p) {
-                            let delta = sub(from, self.players[j].roster.a.p);
-                            record(j, i, damage, Strike::touch(delta));
-                        }
-                    }
                     continue;
                 }
                 let target = &mut self.players[i].roster.a.foes[slot];
@@ -939,6 +963,10 @@ impl<const N: usize> Contest<N> {
                 }
                 interrupt[j] |= catching;
                 record(i, j, incoming, contact.strike);
+                if incoming > 0. && self.players[i].roster.hero() == Ghoul {
+                    ghoul_hits |= 1 << slot;
+                    self.players[i].roster.master.confirm_swarm(slot);
+                }
                 if incoming > 0. && self.players[i].roster.hero() == Boran {
                     self.players[i].roster.boran.confirm_fist(slot);
                 }
@@ -948,9 +976,13 @@ impl<const N: usize> Contest<N> {
                     pull[j] = moved;
                 }
             }
+            let roster = &mut self.players[i].roster;
+            if roster.hero() == Ghoul {
+                roster.master.resolve_assist(&roster.a, ghoul_hits);
+            }
         }
         // Q may have replaced the opening snapshot during f.tick(). This
-        // check covers both enemy hits and reflected swings in that substep.
+        // check prevents damage from carrying over to the replacement summon.
         for (i, row) in pet_damage.into_iter().enumerate() {
             let roster = &mut self.players[i].roster;
             for (k, damage) in row.into_iter().enumerate() {

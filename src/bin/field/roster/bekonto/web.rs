@@ -4,7 +4,7 @@
 use super::*;
 use susuki::scene::SLICE_THICK;
 
-const HOLD: f32 = 1.8;
+use super::NET_HOLD as HOLD;
 const COLS: usize = 16;
 const ROWS: usize = 8;
 const COUNT: usize = (COLS + 1) * (ROWS + 1);
@@ -109,7 +109,7 @@ impl Net {
         }
         if let Some(i) = victim {
             // A thrown web is a projectile until it settles into a trap.
-            if self.time <= self.flight + STEP && a.deflections.intercept(i, 9., xy(p)) {
+            if self.time <= self.flight + STEP && a.deflections.intercept(i, NET_DAMAGE, xy(p)) {
                 return false;
             }
             self.caught = Some(Catch {
@@ -119,7 +119,7 @@ impl Net {
             });
             a.strike(
                 i,
-                9.,
+                NET_DAMAGE,
                 GOLD,
                 Strike::touch(self.axis).sounding(HitSound::Net).from(last),
             );

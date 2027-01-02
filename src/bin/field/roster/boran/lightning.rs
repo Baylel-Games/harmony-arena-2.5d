@@ -4,7 +4,7 @@
 use super::*;
 
 const REACH: f32 = 200.;
-const DAMAGE: f32 = 6.;
+pub(in crate::roster) const DAMAGE: f32 = 6.;
 
 #[derive(Clone, Default)]
 pub(super) struct Lightning {

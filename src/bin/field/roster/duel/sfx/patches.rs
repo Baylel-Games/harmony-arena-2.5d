@@ -4,12 +4,13 @@
 //! polyphony cap can't drop a layer during a crowded lane fight.
 use super::stems::{Stem, N};
 use super::{Clip, OnceLock, Sound};
+use crate::roster::master::GRASP_DELAY_MS;
 use Stem::*;
 
 struct Layer(&'static [Stem], u16, u16, u16);
 struct Patch(u32, &'static [Layer]);
 macro_rules! cues {
-    ($($cue:ident $ms:literal { $([$($stem:ident),+] $level:literal $rate:literal $delay:literal;)+ })+) => {
+    ($($cue:ident $ms:literal { $([$($stem:ident),+] $level:literal $rate:literal $delay:expr;)+ })+) => {
         #[derive(Clone,Copy,Debug,PartialEq,Eq)]
         #[repr(usize)]
         pub(in crate::roster::duel) enum Fx { $($cue),+ }
@@ -39,7 +40,7 @@ cues! {
     RakeRight 630 { [Uppercut,Hook,Knock] 47 142 0; [Sheaf,ClothSurge] 24 118 16; }
     RakeHit 450 { [Knuckle,Smack,Body] 48 94 0; [Tooth,BiteSteel] 30 88 17; }
     FrostboneCall 1220 { [Shade,Phase] 37 108 0; [Icicle,Crystal] 26 86 340; }
-    FrostboneRecall 910 { [Phase,Pull] 40 122 0; [Boulder,Dirt] 29 112 354; }
+    BlackGrasp 1720 { [Phase,Pull] 36 122 0; [Boulder,Dirt] 29 112 GRASP_DELAY_MS; }
     FrostboneHunt 590 { [Nick,Whip] 41 96 0; [IceTick,Plate] 23 114 83; }
     FrostboneHit 830 { [Thud,Body,Knock] 44 91 0; [IcePunch,IceElbow] 32 102 3; }
     GhoulPounce 520 { [ClothSurge,Whip] 41 126 0; [Knuckle,Smack] 30 112 220; }
@@ -49,7 +50,7 @@ cues! {
     ShadowOut 850 { [Dirt,Scuff] 46 101 0; [Phase,Shade] 28 116 96; }
     GhoulJump 560 { [Scuff,HeelSoft] 44 108 0; [ClothSurge,Leather] 30 124 31; }
     GhoulLand 640 { [Thud,Body] 41 92 0; [Dirt,Leather] 26 102 5; }
-    DeathWail 2650 { [Shade,Negative] 32 90 0; [PressureDrop,Bass] 24 94 600; }
+    DeathWail 2400 { [Shade,Negative] 32 90 0; [PressureDrop,Bass] 24 94 350; }
     GhoulStep 330 { [HeelSoft,Dirt,Boot] 54 89 0; [Scuff,Leather] 24 94 23; }
 
     // Varek. The crack, seal and glass break use independent release cues,
@@ -375,7 +376,7 @@ fn ghoul_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         RakeRight => (1, 0.94),
         RakeHit => (2, 0.81),
         FrostboneCall => (3, 0.92),
-        FrostboneRecall => (4, 0.91),
+        BlackGrasp => (7, 0.84),
         FrostboneHunt => (5, 0.91),
         FrostboneHit => (6, 0.90),
         GhoulPounce => (12, 0.76),
@@ -389,8 +390,23 @@ fn ghoul_layer(fx: Fx) -> Option<(&'static Clip, f32)> {
         GhoulStep => (16, 0.85),
         _ => return None,
     };
-    let bank =
-        BANK.get_or_init(|| samples(include_bytes!("../../../../../../assets/ghoul/sound.pcm")));
+    let bank = BANK.get_or_init(|| {
+        let mut clips: [Clip; 19] = samples(include_bytes!("../../../../../../assets/ghoul/sound.pcm"));
+        // Compress only the lead-in. Leave the grip, scream and spacing of
+        // the four pressure waves at their recorded pitch and speed.
+        for (index, before, after) in [(7, 460, usize::from(GRASP_DELAY_MS)), (14, 600, 350)] {
+            let from = RATE * before / 1000;
+            let to = RATE * after / 1000;
+            let original = &clips[index];
+            let intro = (0..to).map(|i| {
+                let t = i as f32 * from as f32 / to as f32;
+                let k = t as usize;
+                original[k] + (original[k + 1] - original[k]) * t.fract()
+            });
+            clips[index] = intro.chain(original[from..].iter().copied()).collect();
+        }
+        clips
+    });
     Some((&bank[i], level))
 }
 
@@ -523,7 +539,7 @@ impl Mixer {
                     | Fx::DeathWail
                     | Fx::GraveSwarm
                     | Fx::FrostboneCall
-                    | Fx::FrostboneRecall
+                    | Fx::BlackGrasp
             )
         {
             // Fixed playback duration keeps the crossfade exact. Changes
@@ -546,6 +562,18 @@ impl Mixer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn black_grasp_warns_immediately_and_both_impacts_match_the_root() {
+        let Patch(_, layers) = patch(Fx::BlackGrasp);
+        assert_eq!(layers[0].3, 0);
+        assert_eq!(layers[1].3, GRASP_DELAY_MS);
+        let raw: [Clip; 19] = samples(include_bytes!("../../../../../../assets/ghoul/sound.pcm"));
+        let (grip, _) = ghoul_layer(Fx::BlackGrasp).unwrap();
+        let impact = RATE * usize::from(GRASP_DELAY_MS) / 1000;
+        // The unedited grip starts at 460 ms in the recorded take.
+        assert!(grip[impact..] == raw[7][RATE * 460 / 1000..]);
+    }
+
     #[test]
     fn fast_attacks_have_a_clear_lead_in_every_take() {
         use Fx::*;

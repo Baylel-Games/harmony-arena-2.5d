@@ -249,7 +249,7 @@ fn flurry_in_practice_ignores_swaps_and_does_not_buffer_a_late_dash() {
         ..Default::default()
     };
     step(&mut f, &mut scene, keys, 120);
-    assert_eq!(f.ward.recharge(5), (25., 25.));
+    assert_eq!(f.ward.recharge(5), (28., 28.));
     keys.secondary = false;
     keys.hero.choose = Hero::Bekonto as u8 + 1;
     keys.hero.dash = true;

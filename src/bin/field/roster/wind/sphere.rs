@@ -7,8 +7,9 @@ use susuki::scene::SLICE_THICK;
 mod tests;
 
 pub(in crate::roster) const INTERCEPT: f32 = 44.;
-const DURATION: u8 = 144; // 1.2s at 120 Hz
-const COOLDOWN: f32 = 5.;
+pub(in crate::roster) const DURATION: u8 = 144;
+pub(in crate::roster) const COOLDOWN: f32 = 5.;
+pub(in crate::roster) const RETURN_RATIO: f32 = 1.;
 const RETURN_SPEED: f32 = 610.;
 
 #[derive(Clone, Default)]
@@ -145,7 +146,7 @@ impl Sphere {
             source,
             from: at,
             target,
-            damage,
+            damage: damage * RETURN_RATIO,
             length: length.max(1.),
             travel: 0.,
         });
@@ -185,6 +186,9 @@ impl ReturnShot {
                 && foe.body(68.)[2] >= at[2] - 4.
                 && near_segment(xy(old), xy(at), foe.p) < 18.
             {
+                if a.deflections.intercept_sand(self.source, self.damage, xy(at)) {
+                    return false;
+                }
                 a.strike(self.source, self.damage, ROSE, Strike::touch(d));
                 a.foes[self.source].tag("RETURN", 0.54);
                 a.fx.flash(at, 18., PEARL);

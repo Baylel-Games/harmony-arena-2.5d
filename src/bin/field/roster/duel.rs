@@ -688,6 +688,7 @@ impl<const N: usize> Contest<N> {
             a.response.digest(&mut add);
             if a.hero == WindDancer {
                 add(a.tempest_brace as u32);
+                add(f.roster.wind.footwork.recharge as u32);
             }
             if a.hero == Colossus {
                 f.roster.ice.digest(a, &mut add);

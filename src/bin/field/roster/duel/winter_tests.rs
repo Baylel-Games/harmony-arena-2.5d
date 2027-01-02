@@ -139,7 +139,7 @@ fn frost_is_per_enemy_and_a_fully_broken_shield_can_still_shatter() {
 }
 
 #[test]
-fn guarding_a_punch_never_grants_frost_or_brings_back_a_spent_mark() {
+fn sandstorm_guard_allows_punches_frost_and_shatter() {
     let (mut d, mut b) = game([Colossus, Kumbaba], false, [[0., 0.], [56., 0.]]);
     let goal = d.players[1].position;
     play(&mut d, &mut b, 0, at(E, goal), 2);
@@ -155,12 +155,13 @@ fn guarding_a_punch_never_grants_frost_or_brings_back_a_spent_mark() {
         guard = guard.hold();
     }
     assert!(d.players[1].ward.guarding());
-    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
-    assert_eq!(d.players[0].roster.a.foes[0].frost, 0);
+    let after_punch = d.players[1].roster.a.hp;
+    assert!(after_punch < Kumbaba.hp());
+    assert_eq!(d.players[0].roster.a.foes[0].frost, 1);
     d.players[0].roster.a.foes[0].frost = 3;
     d.step(&mut b, art(), [at(E, goal), guard]);
-    assert_eq!(d.players[1].roster.a.hp, Kumbaba.hp());
-    assert_eq!(d.control(1).freeze, 0.);
+    assert_eq!(d.players[1].roster.a.hp, after_punch - 25.);
+    assert!((d.control(1).freeze - 0.75).abs() < 0.01);
     assert_eq!(d.players[0].roster.a.foes[0].frost, 0);
     assert_eq!(d.players[0].roster.a.shield, 0.);
 }

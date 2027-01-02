@@ -141,7 +141,7 @@ impl Crack {
             let launch = dir(offset(self.d, towards(contact, target), 0.31));
             a.strike(
                 i,
-                68. * force,
+                FAULT_DAMAGE * force,
                 ICE,
                 Strike::blow(launch, 3, 200. * force, LAUNCH_CM * force).from(contact),
             );

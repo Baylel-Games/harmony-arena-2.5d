@@ -78,11 +78,15 @@ Tarayıcıda **Twin Gates → Solo vs bots** yolunu izle, kahramanını seç ve 
 3. **WASD** ile koş, fareyle nişan al. Minyonlarının yanında ilerle. Bir koridorda yıktığın rakip kuleler o koridordaki sonraki dalgalarına sırayla bir kılıçlı, bir okçu ve bir mega minyon ekler. Üçüncü kule düşünce rakip core’a hasar verebilirsin. Üst ve alt girişlerdeki iki üs kulesine dikkat et. Core’u yok eden kazanır.
 4. Her dalgada bir minyonun taşıdığı yeşil küreyi alıp kendini ve yakınındaki takım arkadaşını iyileştir. Köprü başlarındaki dört **Bruiser** kampından ön safta savaşan muhafızlar kazanabilirsin. Dış kenarlardaki dört **Siege** kampı, kuleleri uzaktan vuran mancınıklar gönderir. Minyonlar ve kamp birlikleri her dakika temel can ve hasarlarının %3’ü kadar güçlenir.
 5. Canın azalınca dış veya iç kulenin arkasındaki dost çeşmeye yaklaş ve **G**’ye bas. 10 saniyede azami canının %40’ını geri alırsın. Daha hızlı iyileşmek için doğduğun alana dön.
-6. **U** ile taktik haritayı aç. Küçük ve büyük haritada yalnızca takımının gördüğü rakipler ve minyonlar görünür. Kuleleri ve sıradaki hedefi takip et. Maç sürerken tekrar U’ya basarak oyuna dön. **F9** seçim ekranına döndürür.
+6. Mini haritada ve taktik haritada **mavi çerçeve** senin takımını, **kırmızı çerçeve** rakipleri gösterir. Kendi portreni **altın işaretten** tanıyabilirsin. Rakip kahramanlar ve minyonlar takımının görüşünden çıktığında iki haritadan da kaybolur. **U** ile taktik haritayı açıp kuleleri ve sıradaki hedefi takip et. Maç sürerken tekrar **U**’ya basarak oyuna dön. **F9** seçim ekranına döndürür.
 
 Twin Gates’te yeniden doğma süresi **12 saniyeden** başlar. Düştüğün ana kadar maçta geçen her tam dakika bu süreye 1 saniye ekler. Beklerken de çatışırken de **F1–F6**, **7–9**, **N**, **B** veya **L** ile kahramanını değiştirebilirsin. Aynı tuşlar Arena’da da çalışır. Kalan can oranı, konum ve yeteneklerin bekleme süreleri korunur.
 
-**Esc** ile ses menüsünü aç. Ana ses, müzik ve efektleri ayrı ayrı ayarlayabilir, **Test SFX** ile seçili kahramanın Q sesini dinleyebilirsin. Maç sırasında aynı menüdeki portreler kahraman değiştirir. Menü bot maçını ve antrenmanı duraklatır. İnternet maçı devam eder.
+Bir yeteneğin simgesinin üzerine gelerek menzilini, bekleme süresini ve etkilerini görebilirsin. Twin Gates’te hasar ve kalkan değerleri seviyenle birlikte güncellenir.
+
+**Esc → Controls** sekmesinde **C, Q, E, R ve Shift** için [kullanım şeklini](docs/oynanis.md#yetenek-kontrolleri) seç. **Global** tüm kahramanları kapsar. Bir portre seçerek yalnızca o kahramanın tercihlerini değiştirebilirsin.
+
+**Esc → Audio** sekmesinde ana ses, müzik ve efektleri ayrı ayrı ayarlayabilir, **Test SFX** ile seçili kahramanın Q sesini dinleyebilirsin. Maç sırasında **Audio** sekmesindeki portreler kahraman değiştirir. Menü bot maçını ve antrenmanı duraklatır. İnternet maçı devam eder.
 
 **Arena** seçim ekranında **Y** ile bot rakibini değiştir ve kahraman kartına tıkla. **0** ile botsuz antrenmanı seçebilirsin. Antrenman sırasında **Y** mankenlerin karşı ateşini açar, **0** seçim ekranına döndürür. **F10** oyun içi tanıtımı açar. Antrenman, bot maçı ve tanıtım çevrimdışı çalışır.
 

@@ -2094,6 +2094,332 @@
           ]
         }
       ]
+    },
+    {
+      "id": "gh-legs-run",
+      "w": 104,
+      "h": 114,
+      "count": 21,
+      "indexed": true,
+      "paletteBank": 13,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.4,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-legs-run-0.png",
+            "sheets/gh-legs-run-1.png",
+            "sheets/gh-legs-run-2.png",
+            "sheets/gh-legs-run-3.png",
+            "sheets/gh-legs-run-4.png",
+            "sheets/gh-legs-run-5.png",
+            "sheets/gh-legs-run-6.png",
+            "sheets/gh-legs-run-7.png",
+            "sheets/gh-legs-run-8.png",
+            "sheets/gh-legs-run-9.png",
+            "sheets/gh-legs-run-10.png",
+            "sheets/gh-legs-run-11.png",
+            "sheets/gh-legs-run-12.png",
+            "sheets/gh-legs-run-13.png",
+            "sheets/gh-legs-run-14.png",
+            "sheets/gh-legs-run-15.png",
+            "sheets/gh-legs-run-16.png",
+            "sheets/gh-legs-run-17.png",
+            "sheets/gh-legs-run-18.png",
+            "sheets/gh-legs-run-19.png",
+            "sheets/gh-legs-run-20.png",
+            "sheets/gh-legs-run-21.png",
+            "sheets/gh-legs-run-22.png",
+            "sheets/gh-legs-run-23.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-legs-walk",
+      "w": 102,
+      "h": 86,
+      "count": 21,
+      "indexed": true,
+      "paletteBank": 13,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.5,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-legs-walk-0.png",
+            "sheets/gh-legs-walk-1.png",
+            "sheets/gh-legs-walk-2.png",
+            "sheets/gh-legs-walk-3.png",
+            "sheets/gh-legs-walk-4.png",
+            "sheets/gh-legs-walk-5.png",
+            "sheets/gh-legs-walk-6.png",
+            "sheets/gh-legs-walk-7.png",
+            "sheets/gh-legs-walk-8.png",
+            "sheets/gh-legs-walk-9.png",
+            "sheets/gh-legs-walk-10.png",
+            "sheets/gh-legs-walk-11.png",
+            "sheets/gh-legs-walk-12.png",
+            "sheets/gh-legs-walk-13.png",
+            "sheets/gh-legs-walk-14.png",
+            "sheets/gh-legs-walk-15.png",
+            "sheets/gh-legs-walk-16.png",
+            "sheets/gh-legs-walk-17.png",
+            "sheets/gh-legs-walk-18.png",
+            "sheets/gh-legs-walk-19.png",
+            "sheets/gh-legs-walk-20.png",
+            "sheets/gh-legs-walk-21.png",
+            "sheets/gh-legs-walk-22.png",
+            "sheets/gh-legs-walk-23.png",
+            "sheets/gh-legs-walk-24.png",
+            "sheets/gh-legs-walk-25.png",
+            "sheets/gh-legs-walk-26.png",
+            "sheets/gh-legs-walk-27.png",
+            "sheets/gh-legs-walk-28.png",
+            "sheets/gh-legs-walk-29.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-left-upper",
+      "w": 142,
+      "h": 192,
+      "count": 51,
+      "indexed": true,
+      "paletteBank": 13,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-left-upper-0.png",
+            "sheets/gh-left-upper-1.png",
+            "sheets/gh-left-upper-2.png",
+            "sheets/gh-left-upper-3.png",
+            "sheets/gh-left-upper-4.png",
+            "sheets/gh-left-upper-5.png",
+            "sheets/gh-left-upper-6.png",
+            "sheets/gh-left-upper-7.png",
+            "sheets/gh-left-upper-8.png",
+            "sheets/gh-left-upper-9.png",
+            "sheets/gh-left-upper-10.png",
+            "sheets/gh-left-upper-11.png",
+            "sheets/gh-left-upper-12.png",
+            "sheets/gh-left-upper-13.png",
+            "sheets/gh-left-upper-14.png",
+            "sheets/gh-left-upper-15.png",
+            "sheets/gh-left-upper-16.png",
+            "sheets/gh-left-upper-17.png",
+            "sheets/gh-left-upper-18.png",
+            "sheets/gh-left-upper-19.png",
+            "sheets/gh-left-upper-20.png",
+            "sheets/gh-left-upper-21.png",
+            "sheets/gh-left-upper-22.png",
+            "sheets/gh-left-upper-23.png",
+            "sheets/gh-left-upper-24.png",
+            "sheets/gh-left-upper-25.png",
+            "sheets/gh-left-upper-26.png",
+            "sheets/gh-left-upper-27.png",
+            "sheets/gh-left-upper-28.png",
+            "sheets/gh-left-upper-29.png",
+            "sheets/gh-left-upper-30.png",
+            "sheets/gh-left-upper-31.png",
+            "sheets/gh-left-upper-32.png",
+            "sheets/gh-left-upper-33.png",
+            "sheets/gh-left-upper-34.png",
+            "sheets/gh-left-upper-35.png"
+          ],
+          "parts": []
+        }
+      ]
+    },
+    {
+      "id": "gh-right-upper",
+      "w": 146,
+      "h": 188,
+      "count": 52,
+      "indexed": true,
+      "paletteBank": 13,
+      "view": 256,
+      "pos": [
+        128,
+        180
+      ],
+      "shadowSlice": 1,
+      "lightScale": 1,
+      "loop": 0.6,
+      "fps": 60,
+      "rate": 120,
+      "solid": 10,
+      "parts": [],
+      "paints": [
+        {
+          "emissive": [
+            [
+              57,
+              220,
+              255
+            ],
+            [
+              124,
+              238,
+              255
+            ],
+            [
+              157,
+              251,
+              255
+            ],
+            [
+              86,
+              231,
+              205
+            ]
+          ],
+          "blink": [],
+          "frames": [
+            "sheets/gh-right-upper-0.png",
+            "sheets/gh-right-upper-1.png",
+            "sheets/gh-right-upper-2.png",
+            "sheets/gh-right-upper-3.png",
+            "sheets/gh-right-upper-4.png",
+            "sheets/gh-right-upper-5.png",
+            "sheets/gh-right-upper-6.png",
+            "sheets/gh-right-upper-7.png",
+            "sheets/gh-right-upper-8.png",
+            "sheets/gh-right-upper-9.png",
+            "sheets/gh-right-upper-10.png",
+            "sheets/gh-right-upper-11.png",
+            "sheets/gh-right-upper-12.png",
+            "sheets/gh-right-upper-13.png",
+            "sheets/gh-right-upper-14.png",
+            "sheets/gh-right-upper-15.png",
+            "sheets/gh-right-upper-16.png",
+            "sheets/gh-right-upper-17.png",
+            "sheets/gh-right-upper-18.png",
+            "sheets/gh-right-upper-19.png",
+            "sheets/gh-right-upper-20.png",
+            "sheets/gh-right-upper-21.png",
+            "sheets/gh-right-upper-22.png",
+            "sheets/gh-right-upper-23.png",
+            "sheets/gh-right-upper-24.png",
+            "sheets/gh-right-upper-25.png",
+            "sheets/gh-right-upper-26.png",
+            "sheets/gh-right-upper-27.png",
+            "sheets/gh-right-upper-28.png",
+            "sheets/gh-right-upper-29.png",
+            "sheets/gh-right-upper-30.png",
+            "sheets/gh-right-upper-31.png",
+            "sheets/gh-right-upper-32.png",
+            "sheets/gh-right-upper-33.png",
+            "sheets/gh-right-upper-34.png",
+            "sheets/gh-right-upper-35.png"
+          ],
+          "parts": []
+        }
+      ]
     }
   ]
 }

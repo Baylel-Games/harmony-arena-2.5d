@@ -7,14 +7,14 @@ mod tests;
 
 const RELEASE: u8 = 18;
 const CAST: u8 = 48;
-const COOLDOWN: f32 = 8.;
-const REACH: f32 = tempo::court(3000.);
+pub(in crate::roster) const COOLDOWN: f32 = 8.;
+pub(in crate::roster) const REACH: f32 = tempo::court(3000.);
 const SPEED: f32 = tempo::court(4480.);
 const HALF_WIDTH: f32 = 96.;
 const DEPTH: f32 = 10.;
 const SEGMENTS: usize = 24;
 const TOP: f32 = 110.;
-const DAMAGE: f32 = 12.;
+pub(in crate::roster) const DAMAGE: f32 = 12.;
 // Both ends of the 264-unit jet are inset in the sprite. Its forward end
 // emerges inside the rolling head, 60 units behind the crest.
 const JET_INSET: f32 = 60.;

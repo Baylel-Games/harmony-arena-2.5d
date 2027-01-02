@@ -7,7 +7,7 @@ pub(crate) const SWARM: usize = 12;
 pub(crate) const POUNCE_RANGE: f32 = 360.;
 pub(crate) const LAND: f32 = 0.22;
 pub(crate) const SWARM_RANGE: f32 = 460.;
-pub(crate) const WAIL_RADIUS: f32 = 320.;
+pub(crate) const WAIL_RADIUS: f32 = 360.;
 pub(crate) const LENGTH: [f32; 13] = [
     0., 0.64, 0.64, 0.76, 0.60, 0.82, 2.2, 1.50, 0.78, 2.65, 0.38, 0.38, 0.52,
 ];
@@ -43,10 +43,10 @@ pub(crate) fn transition(phase: f32, level: usize, frames: usize) -> f32 {
     frame as f32 / (frames - 1) as f32
 }
 pub(crate) const GUARD_HP: f32 = 200.;
+pub(crate) const RAKE_DAMAGE: f32 = 17.;
 pub(crate) fn rake_damage(marked: bool) -> f32 {
-    const BASE: f32 = 17.;
     const HUNT_BONUS: f32 = 5.;
-    BASE + if marked { HUNT_BONUS } else { 0. }
+    RAKE_DAMAGE + if marked { HUNT_BONUS } else { 0. }
 }
 
 pub(crate) const RISE: f32 = 0.72;

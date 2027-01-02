@@ -47,12 +47,16 @@ use Action::*;
 const ACTIVE: [Action; 8] = [
     Guard, Whirl, Eruption, Mirage, Flurry, Rush, Cyclone, Blades,
 ];
-const CD: [f32; 8] = [14., 6., 8., 10., 25., 8., 4., 2.5];
+pub(super) const GUARD_DURATION: f32 = 3.;
+const CD: [f32; 8] = [14., 6., 8., 10., 28., 8., 4., 2.5];
+pub(super) const PARRY_DISTANCE: f32 = 80.;
+pub(super) const PARRY_RETURN: f32 = 0.65;
+pub(super) const SLASH_DAMAGE: [f32; 3] = [12., 12., 18.];
 // The same radius controls forward reach, lateral reach and the sand arc.
 // The target's own body and the forward step do not scale with the blade.
 const SLASH_SCALE: f32 = 1.5;
-const CLEAVE: f32 = 0.40;
-const SLASH_INTERVAL: f32 = 0.40;
+pub(super) const CLEAVE: f32 = 0.40;
+pub(super) const SLASH_INTERVAL: f32 = 0.40;
 const SWINGS: [&str; 3] = ["slash1", "slash2", "slash3"];
 const NAMES: [&str; 8] = [
     "SANDSTORM GUARD",
@@ -71,7 +75,7 @@ const FLURRY_CUT_DAMAGE: f32 = 10.35;
 // Only the windup runs faster. The dash, five cuts, camera and recovery
 // continue on the baked animation clock after its launch marker.
 const FLURRY_LAUNCH: f32 = 0.50;
-const FLURRY_WINDUP: f32 = 0.15;
+pub(super) const FLURRY_WINDUP: f32 = 0.15;
 const FLURRY_LEAVE: f32 = 1.79;
 const GHOST_LEAD: f32 = 0.07;
 
@@ -89,6 +93,12 @@ const CUTS: [(f32, f32, f32); 5] = [
     (-78., 0.08, -10.),
     (0., 0., 0.),
 ];
+fn flurry_damage(index: usize) -> f32 {
+    FLURRY_CUT_DAMAGE * if index == CUTS.len() - 1 { 2. } else { 1. }
+}
+pub(super) fn flurry_total() -> f32 {
+    (0..CUTS.len()).map(flurry_damage).sum()
+}
 fn slash_line(center: V, direction: V, i: usize) -> (V, V, f32) {
     let (yaw, aside, tilt) = CUTS[i];
     let d = dir(facing(direction) + yaw.to_radians());
@@ -99,7 +109,7 @@ fn slash_line(center: V, direction: V, i: usize) -> (V, V, f32) {
     )
 }
 const LEAP: f32 = 0.86;
-const MIRAGE_SECONDS: f32 = 2.4;
+pub(super) const MIRAGE_SECONDS: f32 = 2.4;
 const SHOT: f32 = 0.38333 / 1.35;
 // Pose clocks and distances use the original clip times. Only traversal
 // advances faster. Cooldowns, invulnerability and hit windows use real time.
@@ -107,29 +117,39 @@ const WHIRL_DURATION: f32 = 0.91 * 1.30;
 const WHIRL_START: f32 = 0.17 * WHIRL_DURATION;
 const WHIRL_END: f32 = 0.87 * WHIRL_DURATION;
 const WHIRL_SPEED: f32 = tempo::court(4020.);
-const WHIRL_RANGE: f32 = tempo::court(3250.);
+pub(super) const WHIRL_RANGE: f32 = tempo::court(3250.);
 // Widen the existing disk and its sand effects by 20% without extending travel.
 const WHIRL_RADIUS_SCALE: f32 = 1.183_216 * 1.20;
-const WHIRL_DAMAGE: f32 = 24.;
-const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
-const RUSH_RANGE: f32 = tempo::court(6000.);
+pub(super) const WHIRL_DAMAGE: f32 = 24.;
+pub(super) const WHIRL_RADIUS: f32 = tempo::court(204.) * WHIRL_RADIUS_SCALE;
+pub(super) const RUSH_RANGE: f32 = tempo::court(6000.);
 const MOMENTUM_RANGE: f32 = tempo::court(7000.);
+pub(super) const BLADE_COUNT: usize = 6;
+pub(super) const BLADE_DAMAGE: f32 = 6.;
+pub(super) const RUSH_TIME: f32 = 2.8;
+pub(super) const RUSH_DAMAGE: f32 = 10.;
+pub(super) const CYCLONE_DAMAGE: f32 = 16.;
+pub(super) const CYCLONE_RADIUS: f32 = tempo::court(340.);
+pub(super) const MIRAGE_DAMAGE: f32 = 20.;
+pub(super) const RIDGE_DAMAGE: f32 = 28.;
+pub(super) const RIDGE_RADIUS: f32 = tempo::court(103.) * RIDGE_RADIUS_SCALE;
+pub(super) const RIDGE_END_CM: f32 = 2342.;
 const RIDGE_SPIKE_SCALE: f32 = 1.30;
 const RIDGE_RADIUS_SCALE: f32 = RIDGE_SPIKE_SCALE * 1.25 * 1.20;
-const MIRAGE_SPEED: f32 = tempo::court(1820.);
+pub(super) const MIRAGE_SPEED: f32 = tempo::court(1820.);
 const MIRAGE_REACH: f32 = tempo::court(110.);
-const MIRAGE_LIFE: f32 = 2.2;
-const CYCLONE_DURATION: f32 = 0.66;
+pub(super) const MIRAGE_LIFE: f32 = 2.2;
+pub(super) const CYCLONE_DURATION: f32 = 0.66;
 // Boost both components of the second leap without changing the first
 // jump, the attack window, or the time at which air blades become usable.
 const CYCLONE_BOOST: f32 = 1.5;
-const BLADES_RANGE: f32 = tempo::court(2100.) * 3.;
+pub(super) const BLADES_RANGE: f32 = tempo::court(2100.) * 3.;
 const BLADE_SPEED: f32 = tempo::court(4200.) * 1.25;
 const BLADE_RADIUS_SCALE: f32 = 1.095_445_2; // sqrt(1.20) for 20% more impact area
 
 // SwordAscensionMotion::Travel integrates a decelerating ascent.
 // On a directional second jump the source vector is (up + input * .48).
-fn cyclone_travel(seconds: f32) -> f32 {
+pub(super) fn cyclone_travel(seconds: f32) -> f32 {
     let t = seconds.clamp(0., CYCLONE_DURATION);
     let horizontal = 0.48 / 1_f32.hypot(0.48);
     tempo::body((1820. - 640. * t / CYCLONE_DURATION) * t * horizontal) * CYCLONE_BOOST
@@ -442,7 +462,7 @@ impl Ward {
             _ => 0,
         }
     }
-    fn slash_radius(step: u8, charge: f32) -> f32 {
+    pub(super) fn slash_radius(step: u8, charge: f32) -> f32 {
         (75. + step as f32 * 4.) * SLASH_SCALE * (1. + 0.34 * charge)
     }
     // Holding attack during a swing requests the next cut. Plan using the
@@ -491,6 +511,17 @@ impl Ward {
     }
     pub(crate) fn rushing(&self) -> bool {
         self.act == Rush
+    }
+    // Snapshot the guard before the projectile simulators step, including
+    // the initial press, regardless of which player has the earlier seat.
+    pub(crate) fn guards_step(&self, held: bool) -> bool {
+        if self.guarding() {
+            return held && self.time + STEP + 0.00001 < GUARD_DURATION;
+        }
+        self.air <= 0.
+            && self.cooldown[0] <= STEP
+            && self.can_start_action()
+            && matches!(self.pending.clone().tick(), Some((Guard, _)))
     }
     pub(crate) fn guarding(&self) -> bool {
         self.act == Guard
@@ -551,15 +582,18 @@ impl Ward {
             _ => false,
         }
     }
+    fn can_start_action(&self) -> bool {
+        matches!(self.act, Free | Recover(_))
+            || (self.act == Whirl && self.time >= WHIRL_END)
+            || self.past_hit()
+    }
     fn control(&mut self, p: V, d: V, mv: V, combat: &Combat) {
         let jump = self.jump_buffer > 0.;
         self.jump_buffer = (self.jump_buffer - STEP).max(0.);
         let action = self.pending.tick();
         // On the last frames of Sandwhirl the forward drive has finished.
         // Let the next attack or dodge interrupt only that recovery.
-        let free = matches!(self.act, Free | Recover(_))
-            || (self.act == Whirl && self.time >= WHIRL_END)
-            || self.past_hit();
+        let free = self.can_start_action();
         if jump && (free || self.act == Rush) {
             self.jump_buffer = 0.;
             if self.air <= 0. {
@@ -703,7 +737,7 @@ impl Ward {
             self.slash_charge = Some(std::mem::take(&mut self.momentum));
         }
         self.struck |= hits;
-        let full = [12., 12., 18.][step as usize] * (1. + charge);
+        let full = SLASH_DAMAGE[step as usize] * (1. + charge);
         let strike = if step == 2 {
             Strike::blow(self.axis, 1, 100., 1120.)
         } else {
@@ -745,9 +779,9 @@ impl Ward {
             {
                 self.struck |= 1 << i;
                 let amount = match self.act {
-                    Rush => 10.,
+                    Rush => RUSH_DAMAGE,
                     Whirl => WHIRL_DAMAGE,
-                    Cyclone => 16.,
+                    Cyclone => CYCLONE_DAMAGE,
                     _ => unreachable!(),
                 };
                 let strike = match self.act {
@@ -898,7 +932,7 @@ impl Ward {
             self.scatter(&mut c.fire, *p, 22., 2, 30.);
         } else if t < FLURRY_LEAVE {
             *p = self.goal;
-            for j in 0..5 {
+            for j in 0..CUTS.len() {
                 let ghost = ghost_at(j);
                 if crossed(t, ghost) {
                     self.spawn(
@@ -934,7 +968,7 @@ impl Ward {
                             self.hit(
                                 c,
                                 i,
-                                FLURRY_CUT_DAMAGE * if j == 4 { 2. } else { 1. },
+                                flurry_damage(j),
                                 Strike::blow(d, 1, 0., if j == 4 { 1800. } else { 0. }),
                             );
                         }
@@ -1081,7 +1115,7 @@ impl Ward {
                 *yaw = facing(d);
                 travel(world, p, mv, 0.75 * STEP * Hero::Kumbaba.ground_speed(keys));
                 self.art.vortex(&mut c.fire, *p, t, 0.97, 13.);
-                if t >= 5. || (!keys.hero.guard_held && t > STEP) {
+                if t + 0.00001 >= GUARD_DURATION || (!keys.hero.guard_held && t > STEP) {
                     self.finish()
                 }
             }
@@ -1111,7 +1145,7 @@ impl Ward {
                     let r = if ground {
                         WHIRL_RADIUS
                     } else {
-                        tempo::court(340.)
+                        CYCLONE_RADIUS
                     };
                     self.area(c, world, *p, r - 14.);
                 }
@@ -1166,7 +1200,7 @@ impl Ward {
                     world,
                     p,
                     self.axis,
-                    dt.min(2.8 + dt - t).max(0.) * RUSH_RANGE / 2.8,
+                    dt.min(RUSH_TIME + dt - t).max(0.) * RUSH_RANGE / RUSH_TIME,
                 );
                 self.area(c, world, *p, 24.);
                 // Rush afterimages are public, so they must not trace a hidden body.
@@ -1176,7 +1210,7 @@ impl Ward {
                         self.spawn(Wake, *p, self.axis, 0.21)
                     }
                 }
-                if t >= 2.8 || !ok {
+                if t >= RUSH_TIME || !ok {
                     self.finish()
                 }
             }
@@ -1273,6 +1307,9 @@ impl Ward {
     }
     fn cooldown_index(slot: usize) -> usize {
         [7, 0, 1, 2, 3, 4, 5, 6][slot]
+    }
+    pub(super) fn cooldown_for(slot: usize) -> f32 {
+        CD[Self::cooldown_index(slot)]
     }
     pub(super) fn recharge(&self, slot: usize) -> (f32, f32) {
         let i = Self::cooldown_index(slot);

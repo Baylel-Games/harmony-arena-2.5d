@@ -87,6 +87,52 @@ fn evading_a_poison_arrow_prevents_delayed_damage() {
 }
 
 #[test]
+fn ultimate_cooldowns_start_on_cast_in_both_maps() {
+    for siege in [false, true] {
+        for (hero, seconds) in [
+            (Scorch, 35.), (Kumbaba, 28.), (StarBoy, 32.), (Saya, 35.),
+            (Bekonto, 40.), (Abaraku, 40.),
+        ] {
+            let (mut d, mut b) = game([hero, Elder], siege, [O, [110., 0.]]);
+            let target = d.players[1].position;
+            play(&mut d, &mut b, 0, at(R, target), 6);
+            let (left, total) = d.players[0].recharge(R);
+            assert_eq!(total, seconds, "{hero:?}, siege={siege}");
+            assert!((left - (seconds - 0.1)).abs() < 0.02, "{hero:?}, siege={siege}, left={left}");
+        }
+    }
+}
+
+#[test]
+fn sky_volley_only_lands_on_a_fresh_deliberate_press_after_ninety_frames() {
+    for siege in [false, true] {
+        let (mut d, mut b) = game([Bekonto, Scorch], siege, [O, [270., 0.]]);
+        let ultimate = at(R, d.players[1].position);
+        play(&mut d, &mut b, 0, ultimate, 89);
+        let mut early = d.clone();
+        play(&mut early, &mut b, 0, ultimate, 40);
+        assert!(early.players[0].roster.hunter.airborne_volley());
+        let mut spam = d.clone();
+        for _ in 0..8 {
+            play(&mut spam, &mut b, 0, ultimate, 10);
+            assert!(spam.players[0].roster.hunter.airborne_volley());
+        }
+        play(&mut spam, &mut b, 0, Command::default(), 12);
+        play(&mut spam, &mut b, 0, ultimate, 1);
+        assert!(!spam.players[0].roster.hunter.airborne_volley());
+        play(&mut d, &mut b, 0, Command::default(), 1);
+        assert!(d.players[0].roster.hunter.airborne_volley());
+        play(&mut d, &mut b, 0, ultimate, 1);
+        assert!(!d.players[0].roster.hunter.airborne_volley());
+        assert!(d.players[0].roster.height() > 0.);
+        play(&mut d, &mut b, 0, Command::default(), 59);
+        assert_eq!(d.players[0].roster.height(), 0.);
+        assert_eq!(d.players[0].roster.a.uses[R], 1);
+        assert!((d.players[0].recharge(R).0 - 37.5).abs() < 0.02);
+    }
+}
+
+#[test]
 fn ground_attacks_hit_a_standing_hero_but_clear_sky_volley_on_both_maps() {
     let mut failures = Vec::new();
     for siege in [false, true] {

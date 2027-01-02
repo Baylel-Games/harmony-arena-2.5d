@@ -6,6 +6,7 @@ use super::*;
 struct Fighter {
     hero: u8,
     bot: bool,
+    level: usize,
     kills: u32,
     deaths: u32,
 }
@@ -14,6 +15,8 @@ struct Fighter {
 struct Board {
     local: usize,
     siege: bool,
+    seconds: u32,
+    round: u16,
     teams: [(u32, u32); 2],
     players: Vec<Fighter>,
 }
@@ -23,10 +26,12 @@ impl Board {
         let d = if offline { &m.view } else { &m.confirmed };
         let teams = [d.team_kd(0), d.team_kd(1)];
         let siege = d.siege.is_some();
+        let seconds = d.siege.as_ref().map_or(0, |map| map.time / 60);
         let players = std::array::from_fn::<_, N, _>(|seat| {
             let (kills, deaths) = d.player_kd(seat);
             Fighter {
                 hero: d.players[seat].roster.hero() as u8,
+                level: d.siege.as_ref().map_or(0, |map| map.progress[seat].level()),
                 bot: if offline {
                     seat != m.local
                 } else {
@@ -38,6 +43,8 @@ impl Board {
         });
         if self.local == m.local
             && self.siege == siege
+            && self.seconds == seconds
+            && self.round == d.round
             && self.teams == teams
             && self.players == players
         {
@@ -46,6 +53,8 @@ impl Board {
         self.local = m.local;
         self.teams = teams;
         self.siege = siege;
+        self.seconds = seconds;
+        self.round = d.round;
         self.players.clear();
         self.players.extend(players);
         true
@@ -116,8 +125,231 @@ mod native {
     use super::super::super::interface::{label, BONE, COOL, CYAN, GOLDEN, INK, ROSE};
     use super::*;
 
-    fn button([_, h]: V) -> V {
-        [6., (h * 0.60).round()]
+    use crate::realm as r;
+
+    fn team_badge(ui: &mut Ui, x: f32, y: f32, rival: bool, color: susuki::ui::Colour) {
+        let mask: [&[u8; 15]; 14] = if rival {
+            [
+                b"x.............x",
+                b"xxx....x....xxx",
+                b"xxxxx.xxx.xxxxx",
+                b".xx.xxxxxxx.xx.",
+                b".xx..xxxxx..xx.",
+                b"..xxxx.x.xxxx..",
+                b"..x.x.xxx.x.x..",
+                b"..xx...x...xx..",
+                b"...xxx.x.xxx...",
+                b"....x.xxx.x....",
+                b".....xxxxx.....",
+                b".....x...x.....",
+                b"......xxx......",
+                b".......x.......",
+            ]
+        } else {
+            [
+                b".......x.......",
+                b"xx....xxx....xx",
+                b"xxxx...x...xxxx",
+                b".xxxx.xxx.xxxx.",
+                b"...xx.xxx.xx...",
+                b".xx.xxxxxxx.xx.",
+                b"..xxx.xxx.xxx..",
+                b"....x.xxx.x....",
+                b"...xx.xxx.xx...",
+                b"....x.xxx.x....",
+                b"......xxx......",
+                b".....xxxxx.....",
+                b".......x.......",
+                b".......x.......",
+            ]
+        };
+        for (dy, row) in mask.iter().enumerate() {
+            for (dx, pixel) in row.iter().enumerate() {
+                if *pixel == b'x' {
+                    ui.rect(x + dx as f32 - 7., y + dy as f32 - 7., 1., 1., color);
+                }
+            }
+        }
+    }
+
+    fn team_sheet(ui: &mut Ui, board: &Board, ids: &[usize]) {
+        let [w, h] = ui.size;
+        let x = (w / 2.).round();
+        let size = board.players.len() / 2;
+        let half = ((w - 70.) / 2.).floor().min(310.);
+        let width = half - 22.;
+        let row = 47_f32.min(((h - 148.) / size as f32).floor());
+        let height = 130. + row * size as f32;
+        let y = ((h - height) * 0.5).round();
+        let left = x - half;
+        ui.dim(0.65);
+        r::plate(ui, left - 3., y - 3., 2. * half + 6., height + 6., r::DARK);
+        r::plate(ui, left, y, 2. * half, height, r::PANEL);
+        r::frame(ui, left, y, 2. * half, height, r::SLATE);
+        ui.rect(left + 3., y, 2. * half - 6., 1., r::GOLD);
+        for sign in [-1., 1.] {
+            let at = x + sign * (half - 1.);
+            ui.rect(at, y + 3., 1., 18., r::GOLD);
+            ui.rect(at, y + height - 21., 1., 18., r::GOLD);
+            ui.rect(
+                x + sign * (half - 15.) - 11.,
+                y + height - 1.,
+                22.,
+                1.,
+                r::GOLD,
+            );
+        }
+        r::diamond(ui, x, y, 15., r::DARK);
+        r::diamond(ui, x, y, 13., r::GOLD);
+        r::diamond(ui, x, y, 12., r::PANEL);
+        super::super::super::interface::results::swords(ui, x, y);
+        let mode = if board.siege { "TWIN GATES" } else { "ARENA" };
+        let clock = if board.siege {
+            format!("{:02}:{:02}", board.seconds / 60, board.seconds % 60)
+        } else {
+            format!("ROUND {}", board.round)
+        };
+        r::body(
+            ui,
+            left + 23.,
+            y + 29.,
+            9.,
+            r::GOLD,
+            &format!("{size}V{size}"),
+            -1,
+        );
+        r::body(ui, x + half - 23., y + 29., 9., r::GOLD, &clock, 1);
+        r::title(ui, x, y + 29., 15., r::PAPER, mode, 0);
+        let off = r::measure(mode, 15., true) / 2. + 13.;
+        for sign in [-1., 1.] {
+            let at = x + sign * off;
+            r::gem(ui, at, y + 29., 3., r::GOLD);
+            ui.rect(
+                at.min(at + sign * 50.),
+                y + 29.,
+                50.,
+                1.,
+                [183, 133, 77, 160],
+            );
+        }
+        let top = y + 55.;
+        for side in 0..2 {
+            let team = side ^ (board.local & 1);
+            let accent = if side == 0 { r::SEA } else { r::CORAL };
+            let l = if side == 0 { left + 13. } else { x + 9. };
+            let (kills, deaths) = board.teams[team];
+            let cols = [l + width - 75., l + width - 26.];
+            r::fade(
+                ui,
+                l,
+                top,
+                width,
+                39.,
+                if side == 0 {
+                    [18, 60, 72, 255]
+                } else {
+                    [81, 37, 54, 255]
+                },
+                r::PANEL,
+            );
+            ui.rect(l, top, width, 1., accent);
+            team_badge(ui, l + 16., top + 20., side == 1, accent);
+            let title = if side == 0 { "YOUR TEAM" } else { "RIVALS" };
+            let fs = 10_f32.min(10. * (width - 138.) / r::measure(title, 10., true));
+            r::title(ui, l + 33., top + 20., fs, accent, title, -1);
+            for (col, value, stat) in [(cols[0], kills, "KILLS"), (cols[1], deaths, "DEATHS")] {
+                r::title(ui, col, top + 14., 11., accent, &value.to_string(), 0);
+                r::body(ui, col, top + 29., 7., r::BLUE, stat, 0);
+            }
+            for (j, (i, p)) in board
+                .players
+                .iter()
+                .enumerate()
+                .skip(team)
+                .step_by(2)
+                .enumerate()
+            {
+                let t = top + 39. + j as f32 * row;
+                let me = i == board.local;
+                let mid = t + row / 2.;
+                let fg = if me { r::GOLD } else { r::PAPER };
+                if me {
+                    r::fade(ui, l, t, width, row, [54, 40, 58, 255], [33, 29, 50, 255]);
+                    ui.rect(l, t, 2., row, r::GOLD);
+                } else {
+                    ui.rect(
+                        l,
+                        t,
+                        width,
+                        row,
+                        if j % 2 == 0 {
+                            [16, 21, 44, 255]
+                        } else {
+                            [12, 17, 38, 255]
+                        },
+                    );
+                }
+                let d = (row - 12.).min(33.);
+                r::portrait(ui, p.hero as usize, l + 10., mid - d / 2., d);
+                r::frame(
+                    ui,
+                    l + 9.,
+                    mid - d / 2. - 1.,
+                    d + 2.,
+                    d + 2.,
+                    if me { r::GOLD } else { r::SLATE },
+                );
+                let tag = if me {
+                    "YOU".to_string()
+                } else if p.bot {
+                    "BOT".into()
+                } else {
+                    format!("P{}", ids[i] + 1)
+                };
+                let name = HEROES[p.hero as usize].name();
+                let nx = l + d + 20.;
+                let fs = 9_f32.min(9. * (cols[0] - nx - 17.) / r::measure(name, 9., true));
+                r::title(ui, nx, mid - 6., fs, fg, name, -1);
+                r::body(
+                    ui,
+                    nx,
+                    mid + 8.,
+                    7.,
+                    if me { r::GOLD } else { r::GREY },
+                    &tag,
+                    -1,
+                );
+                if p.level > 0 {
+                    r::diamond(ui, nx + 27., mid + 8., 2., r::SLATE);
+                    r::body(
+                        ui,
+                        nx + 35.,
+                        mid + 8.,
+                        7.,
+                        r::BLUE,
+                        &format!("LV {}", p.level),
+                        -1,
+                    );
+                }
+                for (col, num) in cols.into_iter().zip([p.kills, p.deaths]) {
+                    r::body(ui, col, mid, 11., fg, &num.to_string(), 0);
+                }
+                ui.rect(l, t + row - 1., width, 1., [40, 51, 79, 255]);
+            }
+        }
+        ui.rect(x, top, 1., height - 92., [137, 98, 72, 148]);
+        r::gem(ui, x, y + height * 0.53, 4., r::GOLD);
+        r::key(ui, x - 54., y + height - 18., 26., "TAB", r::PAPER);
+        r::body(ui, x - 18., y + height - 18., 8., r::BLUE, "SCOREBOARD", -1);
+    }
+
+    fn button(size: V) -> [f32; 4] {
+        if r::wide(size) {
+            // The belt already paints the key and its caption on this layout.
+            [79., size[1] - 29., 70., 17.]
+        } else {
+            [6., (size[1] * 0.60).round(), 37., 17.]
+        }
     }
 
     impl Game {
@@ -130,11 +362,11 @@ mod native {
             if keys.hero.tab {
                 self.scores.pinned = false;
             }
-            let [x, y] = button(self.size);
+            let [x, y, w, h] = button(self.size);
             if keys
                 .hero
                 .click_at
-                .is_some_and(|[px, py]| (x..x + 37.).contains(&px) && (y..y + 17.).contains(&py))
+                .is_some_and(|[px, py]| (x..x + w).contains(&px) && (y..y + h).contains(&py))
             {
                 self.scores.pinned = !self.scores.pinned;
                 keys.hero.click_at = None;
@@ -149,10 +381,12 @@ mod native {
                 return;
             }
             let open = self.scores.held || self.scores.pinned;
-            let [x, y] = button(ui.size);
-            ui.rect(x, y, 37., 17., INK);
-            ui.frame(x, y, 37., 17., if open { CYAN } else { GOLDEN });
-            label(ui, x + 18., y + 5., 1., BONE, "TAB");
+            if !r::wide(ui.size) {
+                let [x, y, w, h] = button(ui.size);
+                ui.rect(x, y, w, h, INK);
+                ui.frame(x, y, w, h, if open { CYAN } else { GOLDEN });
+                label(ui, x + 18., y + 5., 1., BONE, "TAB");
+            }
             if !open {
                 return;
             }
@@ -160,6 +394,10 @@ mod native {
             self.update_scores(&mut board);
             let [w, h] = ui.size;
             let multi = !board.siege && board.players.len() > 2;
+            if !multi && w >= 530. && h >= 280. {
+                team_sheet(ui, &board, &self.camera.ids);
+                return;
+            }
             let bw = (w - 12.).min(344.);
             let row = ((h - 52.) / (board.players.len() + if multi { 0 } else { 2 }) as f32)
                 .floor()
@@ -267,6 +505,15 @@ mod tests {
         assert!(game.scores.pinned);
         game.score_input(&mut keys);
         assert!(!game.scores.pinned);
+        game.size = [800., 450.];
+        for at in [[93., 429.], [132., 429.]] {
+            click.primary = true;
+            click.hero.click_at = Some(at);
+            game.score_input(&mut click);
+            assert!(game.scores.pinned && !click.primary && click.hero.click_at.is_none());
+            game.score_input(&mut keys);
+            assert!(!game.scores.pinned);
+        }
         game.clear_battle(&mut scene);
         assert!(!game.has_scores() && !game.scores.held);
     }
@@ -292,6 +539,14 @@ mod tests {
         assert!(board.update(&m, false));
         assert_eq!(board.teams, [(1, 0), (0, 1)]);
         assert_eq!((board.players[2].kills, board.players[3].deaths), (1, 1));
+        assert!(!board.update(&m, false));
+        let map = m.confirmed.siege.as_mut().unwrap();
+        map.time = 60 * 282;
+        map.progress[2].xp = 1520;
+        assert!(board.update(&m, false));
+        assert_eq!(board.seconds, 282);
+        assert_eq!(board.players[2].level, 8);
+        m.confirmed.siege.as_mut().unwrap().time += 1;
         assert!(!board.update(&m, false));
         assert!(board.update(&m, true));
         assert!(board.players[0].bot && !board.players[2].bot);

@@ -7,7 +7,7 @@ use serde::Deserialize;
 #[path = "footwork.rs"]
 mod footwork;
 #[path = "skills.rs"]
-mod skills;
+pub(crate) mod skills;
 use skills::{Skills, Spell};
 use susuki::ui::{Ui, UiInput};
 
@@ -91,8 +91,20 @@ pub(super) enum Fireball {
     Giant,
 }
 
+pub(super) const COMBO_SPEED: f32 = 0.65;
+pub(super) const COMBO_SHOTS: usize = 3;
+pub(super) const VOLLEY_FLANKS: [f32; 2] = [-1., 1.];
+
 impl Fireball {
-    fn range(self) -> f32 {
+    pub(super) fn damage(self) -> f32 {
+        match self {
+            Self::Basic => 16.,
+            Self::Volley => 13.,
+            Self::Giant => 32.,
+        }
+    }
+
+    pub(super) fn range(self) -> f32 {
         match self {
             Self::Basic => tempo::RANGED_REACH,
             Self::Volley | Self::Giant => tempo::SKILL_REACH,
@@ -221,11 +233,13 @@ fn place(pos: V, yaw: f32, p: &[f32]) -> Point {
 }
 #[derive(Clone)]
 pub struct Combat {
-    tracks: Arc<[Track; 3]>,
-    clips: [usize; 3],
+    tracks: Arc<[Track; COMBO_SHOTS]>,
+    clips: [usize; COMBO_SHOTS],
     feet: footwork::Footwork,
     current: Option<Swing>,
     pub held: bool,
+    pub over_self: bool,
+    pub direct_self: bool,
     pub target: Option<usize>,
     pub aim: Option<V>,
     buffer: f32,
@@ -254,6 +268,8 @@ impl Combat {
             ],
             current: None,
             held: false,
+            over_self: false,
+            direct_self: false,
             target: None,
             aim: None,
             buffer: 0.,
@@ -338,12 +354,13 @@ impl Combat {
                         && in_reach(shot.origin, *q, shot.kind.range())
                 }) {
                     let d = [p[0] - prev[0], p[1] - prev[1]];
-                    let (damage, strike) = match shot.kind {
-                        Fireball::Giant => (32., Strike::blow(d, 3, 145., 2040.)),
+                    let damage = shot.kind.damage();
+                    let strike = match shot.kind {
+                        Fireball::Giant => Strike::blow(d, 3, 145., 2040.),
                         Fireball::Volley => {
-                            (13., Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot))
+                            Strike::blow(d, 1, 74., 1020.).once(Group::ChargedShot)
                         }
-                        Fireball::Basic => (16., Strike::blow(d, 1, 34., 0.)),
+                        Fireball::Basic => Strike::blow(d, 1, 34., 0.),
                     };
                     if self.fire.deflections.intercept(i, damage, [p[0], p[1]]) {
                         return false;
@@ -406,7 +423,7 @@ impl Combat {
         let previous = action.time;
         action.time += STEP;
         if action.power.is_none()
-            && hit < 2
+            && hit + 1 < COMBO_SHOTS
             && action.time >= track.release
             && previous <= track.window
             && (self.held || self.buffer > 0.)
@@ -433,7 +450,7 @@ impl Combat {
         let offset = if action.mobile {
             let from = *pos;
             *pos = world
-                .move_circle(from, movement.map(|x| x * STEP * 0.65), RADIUS, HEIGHT)
+                .move_circle(from, movement.map(|x| x * STEP * COMBO_SPEED), RADIUS, HEIGHT)
                 .pos;
             self.feet.step(from, *pos, *yaw);
             self.feet.offset(action, track.frame(action.time), *yaw)
@@ -516,7 +533,7 @@ impl Combat {
                 }
             }
             if kind == Fireball::Volley {
-                for lane in [-1., 1.] {
+                for lane in VOLLEY_FLANKS {
                     let k = shot.length * 0.222;
                     self.shots.push(Shot {
                         bend: [lane * k, 0.42 * k],
@@ -564,6 +581,8 @@ impl Combat {
     ) {
         let Some(p) = input.pointer else {
             self.held = false;
+            self.over_self = false;
+            self.direct_self = false;
             self.skills.ground = None;
             self.aim = None;
             self.target = None;
@@ -588,6 +607,19 @@ impl Combat {
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(i, _)| i);
         }
+        // Only Frostbone uses the extra margin. A direct click on an
+        // opponent beats the margin, and overlapping bodies use the nearer one.
+        let chest = over(pos);
+        let other = self.target
+            .and_then(|i| targets.get(i))
+            .and_then(|&at| pointer_hit(p, over(at), zoom, false));
+        self.direct_self = pointer_hit(p, chest, zoom, false)
+            .is_some_and(|(_, own)| other.is_none_or(|(_, score)| own <= score));
+        let scale = zoom.max(0.65);
+        self.over_self = self.direct_self
+            || (other.is_none()
+                && (p[0] - chest[0]).abs() < 40. * scale
+                && (p[1] - chest[1] - 4. * zoom).abs() < 52. * scale);
         self.held = input.held;
     }
 

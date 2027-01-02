@@ -16,6 +16,7 @@ mod ghoul_visuals;
 mod kumbaba;
 mod meadow;
 mod net;
+mod realm;
 mod roster;
 mod strike;
 use strike::{Contact, Group, Strike};
@@ -48,7 +49,7 @@ fn test_pack() -> &'static [u8] {
 }
 
 include!("../../field_dirs.rs");
-const HELP: &str = "0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Liora in Arena, Twin Gates and practice. H cycles heroes.
+const HELP: &str = "F9 returns to the main menu from practice or a match. Esc opens settings. 0 opens hero select in practice. Press 1-9, N, B or L on the selection screen. F1-F6 select Kumbaba, Scorch, Abar'aku, Colossus, Bekonto or Star Boy. 7 selects Elder, 8 selects Saya and 9 selects Varek. N selects Master Ghoul. B selects Silver Storm and L selects Liora in Arena, Twin Gates and practice. H cycles heroes.
 In Arena selection Y cycles bot opponents. --scene colossus-bot opens Colossus vs Saya. --scene saya-bot opens Saya vs Colossus. --scene saya-gates opens Twin Gates. --scene ghoul-bot and --scene ghoul-gates play Master Ghoul. --scene ghoul opens Master Ghoul practice. --scene liora opens Liora practice. --scene varek-bot opens Varek vs Colossus, --scene varek-gates plays Twin Gates. Before a bot match, Tab changes map and 0 opens practice. On Twin Gates, choose a card and 2V2 BOTS for three bots or 3V3 BOTS for five bots. Enter starts 1v1, Y changes the bot, Esc pauses, F9 leaves.
 Tab on the hero screen switches between Arena and Twin Gates. In Twin Gates click your hero, use Y to change the first opponent, then choose 1V1 BOT, 2V2 BOTS or 3V3 BOTS. Hold Tab for kills and deaths. U opens the tactical map in a match.
 The camera follows your hero by default. F toggles free camera. Pan at the edges or drag with the middle button in free mode or while dead.
@@ -56,31 +57,33 @@ F7 creates a lobby. Press F7 again to copy its code. F8 opens the code field. Ty
 F1-F6 and 7-9/N/L choose a hero. Guests ready up with Enter. The host can switch maps with Tab and start with Enter.
 Arena supports free-for-all with three or four players. Twin Gates supports 2v2 with four players and 3v3 with six. Click east players to team up. Both also support 1v1.
 The host can return the group to the lobby with F8 during a match.
-Esc opens audio settings, hero selection and exit. F1-F6 and 7-9/N/L also switch heroes during play. M toggles mute.
+Esc opens Audio, Controls, hero selection and exit. F1-F6 and 7-9/N/B/L also switch heroes during play. M toggles mute.
 F10 plays the trailer. Space skips it. --scene trailer records a 40 second sequence with --bench --video FILE --wav FILE.
 WASD runs. Ctrl walks. Aim with the mouse. LMB/J, RMB, C, Q, E, R, Shift and Space use the current hero's kit.
-Scorch (220 HP) fires 16-damage shots with LMB at 65% ground speed. Hits with RMB, C, Q, E and R burn targets for 3 damage every 0.45s for 3 ticks. Q drops four meteors for 11 damage each, starting 0.30s after release and spaced 0.25s apart.
-Varek (240 HP) uses LMB for three lashes (335.65 reach, 45% movement speed). The first two hit the first foe touched by any link for 14 and 16 damage. The third sweeps for 24.
-RMB starts Whipnado. Spin for 3s at full speed and take 25% less damage. Six hits deal 11 each within 240 units. Tap RMB again or dash to stop.
-C makes Varek invulnerable during the forward leap (396 reach, 75 units to either side, 6s cooldown). On hit he stuns for 0.8s, pushes the foe 50 units and flips back 160. He gains 45 shield if the stake takes HP from a hero or unit. Q casts Divine Judgment.
-E throws three Holy Water flasks from the ground or air. Aim the middle flask at the cursor up to 486.72 units away. Pools deal 45 damage over 3s and slow by 40%. Click LMB again when LMB SHATTER appears to send a flame wave for 36 damage instead.
-Shift dashes on the ground or in the air. Use movement keys or aim. Two charges refill one at a time every 4.5 seconds. Press Space to jump, then again to strike the ground below and vault straight up. Use any attack or skill in midair. Vault recharges for 4 seconds after landing. Normal jumps stay available.
-R rings Doom Bell in a 480-unit semicircle for 20 damage. Marks follow enemies until the second toll, then strike the ground for 55 damage after 0.35 seconds. Overlapping marks hit once.
-Bekonto uses 1/2/3 for venom, frost or blast. E places seven linked traps up to 277.875 units away, with 126.4 from the center to the outer plates. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
+Hover over a skill to see its current damage, range, cooldown and effects. Twin Gates cards include your level bonus.
+Esc > Controls sets Click, On Release or Quick Cast for C, Q, E, R and Shift. Set defaults under Global or select a hero.
+Scorch fires LMB shots while moving. RMB, C, Q, E and R burn targets. Q calls down a sequence of meteors.
+Varek's LMB lashes the first foe in reach, then sweeps the area at the end of the combo.
+RMB starts Whipnado. Spin at full speed with reduced incoming damage. Tap RMB again or dash to stop.
+C makes Varek invulnerable during the leap. On hit he stuns, pushes the foe and flips back. He gains a shield when the stake takes HP from a hero or unit. Q casts Divine Judgment.
+E throws Holy Water from the ground or air. Aim the middle flask at the cursor. Pools slow enemies and deal damage over time. Click LMB when LMB SHATTER appears to send a flame wave instead.
+Shift dashes on the ground or in the air with movement keys or aim. Charges refill in sequence. Jump again in the air to strike below and vault. Vault recharges after landing. Normal jumps stay available.
+R rings Doom Bell in a semicircle. Marks follow enemies until the second toll, then strike the ground. Overlapping marks hit once.
+Bekonto uses 1/2/3 for venom, frost or blast. E places linked traps. Colossus holds Space, releases, then clicks to dive. Star Boy uses Q then holds RMB to hover.
 Edge scroll or middle mouse drag to pan. F centers the hero. Zoom is fixed. Z/X rotate, V tilts.
 Y toggles incoming attacks. U toggles or repairs cover on the court. Backspace resets practice.
 Twin Gates: press G by a friendly fountain for 40% healing over 10 seconds. Personal cooldown: 90 seconds.
---scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB to chain four Kinetic Blasts at 90% movement speed. Each deals 13 damage, then 5.4 and 3.6 on ricochets.
-Tap RMB for Air Crescent. The backhand locks direction on press and deals 28 damage.
-Aim at a hero and press C to tether the nearest enemy hero or minion for 3s. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether deals 24 per enemy.
+--scene liora opens practice. --scene liora-bot and --scene liora-gates open bot matches. --scene siege-3v3-liora opens a team match. Hold LMB for four shots. The first ricochet hits lane units and neutral monsters harder.
+Hold RMB to increase Air Crescent damage and range. Release to lock direction and swing.
+Aim at a hero and press C to tether the nearest enemy hero or minion. Both drift together. A lone hero is tethered to a wind anchor. Bank LMB off it to hit twice. A snapped tether damages linked enemies.
 In practice both dummies can be targeted. With Y on, the second dummy tries to break away halfway through the link.
-Tap Q to surround yourself with a Wind Sphere that returns incoming shots for 1.2s. Y toggles firing dummies.
-Tap E to send a broad pink Air Wave toward the cursor. Its leading edge deals 12 damage and lifts enemies for 0.8 seconds.
-Press R for Breath of the Tempest. Steer the 3s torrent with the cursor and move at 40% speed. Space cancels into a hop.
-Tap Q during R up to 0.35s before a launch to resist it once. You still take damage.
+Tap Q to surround yourself with a Wind Sphere that returns incoming shots. Y toggles firing dummies.
+Tap E to send a broad pink Air Wave toward the cursor. Its leading edge damages and lifts enemies.
+Press R for Breath of the Tempest. Steer the torrent with the cursor and move at reduced speed. Space cancels into a hop.
+Tap Q during R just before a launch to resist it once. You still take damage.
 --scene wind-duel opens a practice duel with Star Boy. Move or cast to begin. Backspace restarts.
-Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor for half a second, then push nearby enemies outward on impact.
-Tap Space to hop and spin toward the cursor. Chain spins freely. Evade for 0.15 seconds at takeoff once every 6 seconds. Tailwind grants +30% movement speed for 1.5 seconds on landing, once every 6 seconds.
+Tap Shift for Grand Jeté. Evade while rising, aim the landing with the cursor, then push nearby enemies outward on impact.
+Tap Space to hop with WASD. When ready, spin toward the cursor, evade at takeoff and gain Tailwind speed on landing.
 Lighting, rain and mist change automatically during play.
 --scene meadow opens the forest. --scene wide opens the court at 1:1 and 22 degrees.
 --scene boran opens Silver Storm's practice court. Hold LMB for the three-hit combo, aim with the mouse and strafe with WASD.
@@ -92,7 +95,7 @@ RMB casts Thunderclap. G toggles moving targets. --bench --scene boran-clap show
 C casts Primal Leap at the cursor. K toggles the wide view. --bench --scene boran-leap shows takeoff and landing in both forms.
 Q casts War Cry. H tests the shield with a 20 damage hit. --bench --scene boran-cry shows zero, one and two nearby targets.
 R toggles Wrath of the Storm, Ctrl walks, Z/X rotate, V zooms. --bench --scene boran-combo shows both forms attacking.
-Y toggles practice targets. --bench --scene boran-blast shows the 35 damage, 360 radius awakening against two targets.
+Y toggles practice targets. --bench --scene boran-blast shows the awakening against two targets.
 --scene boran-storm starts transformed. --bench --scene boran-storm shows the full 20 second transformation sequence. --scene boran-forms shows both forms.
 --bench --scene boran-idle|boran-walk|boran-run isolates a gait. boran-compare shows Colossus, Silver Storm and Varek at the same scale.
 Click a skill icon on the roster to audition it. --bench --scene soundcheck --frames N --wav FILE records the skill sounds in roster order. Use a high frame limit to include every hero.
@@ -1003,11 +1006,9 @@ fn make(args: &Args, assets: &Assets) -> Result<Setup, String> {
 }
 
 fn main() {
-    susuki::ui::install_sheet(
-        roster::arena_heroes().len() as u32 * 144,
-        272,
-        include_bytes!(concat!(env!("OUT_DIR"), "/arena.rgba")),
-    );
+    let sheet = include_bytes!(concat!(env!("OUT_DIR"), "/arena.rgba"));
+    let width = roster::arena_heroes().len() as u32 * 144;
+    susuki::ui::install_sheet(width, sheet.len() as u32 / (width * 4), sheet);
     #[cfg(not(target_arch = "wasm32"))]
     {
         let launch = app::parse_with(DIRS, std::env::args().skip(1), HELP);

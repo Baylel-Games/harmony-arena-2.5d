@@ -26,11 +26,11 @@ impl Paths {
         })
     }
 
-    fn new() -> Self {
+    fn new(radius: f32) -> Self {
         let mut paths = Self {
             walls: islands()
                 .chain(groves())
-                .map(|(p, r)| (p, r + RADIUS - 0.25))
+                .map(|(p, r)| (p, r + radius - 0.25))
                 .collect(),
             nodes: Vec::new(),
             links: Vec::new(),
@@ -41,9 +41,9 @@ impl Paths {
             for j in 0..8 {
                 let p = offset(center, polar(j as f32 * TAU / 8.), r * 1.10 + 7.);
                 let [x, y] = sub(p, HOME).map(f32::abs);
-                if x < HALF[0] - RADIUS
-                    && y < HALF[1] - RADIUS
-                    && x + y < CORNER - 2. * RADIUS
+                if x < HALF[0] - radius
+                    && y < HALF[1] - radius
+                    && x + y < CORNER - 2. * radius
                     && paths.open(p, p)
                 {
                     paths.nodes.push(p);
@@ -104,7 +104,21 @@ impl Paths {
 
 pub(in crate::roster::duel::siege) fn waypoint(from: V, to: V) -> V {
     static PATHS: OnceLock<Paths> = OnceLock::new();
-    PATHS.get_or_init(Paths::new).next(from, to)
+    PATHS.get_or_init(|| Paths::new(RADIUS)).next(from, to)
+}
+
+impl Arena {
+    // Twin Gates has a second collision map for faults. Its shores and
+    // groves need wider clearance for Frostbone than for a walking hero.
+    pub(in crate::roster) fn frostbone_waypoint(&self, from: V, to: V) -> V {
+        if self.fault_walls.is_none() {
+            return to;
+        }
+        use crate::ghoul_kit::PET_RADIUS;
+        static PATHS: OnceLock<Paths> = OnceLock::new();
+        let goal = self.walls.push_out(to, PET_RADIUS, HEIGHT);
+        PATHS.get_or_init(|| Paths::new(PET_RADIUS)).next(from, goal)
+    }
 }
 
 #[test]

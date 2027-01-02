@@ -1,5 +1,6 @@
 use super::*;
 mod four;
+use crate::roster::hud::crown;
 mod lobby;
 use susuki::ui::{width, Colour};
 
@@ -64,6 +65,14 @@ pub(super) fn button(
         .pointer
         .is_some_and(|p| (p[0] - x).abs() < w * 0.5 && (y..y + h).contains(&p[1]));
     let l = (x - w * 0.5).round();
+    if crate::realm::wide(ui.size) && h>=18. {
+        use crate::realm as r;
+        r::plate(ui,l,y,w,h,if hover {c} else {r::PANEL});
+        r::frame(ui,l,y,w,h,if hover {r::PAPER} else {c});
+        let sz=((w-8.)/r::measure(name,10.,false)*10.).floor().min(9.);
+        r::body(ui,x,y+h*0.5,sz,if hover {r::INK} else {c},name,0);
+        return input.click && hover;
+    }
     ui.rect(l, y, w, h, if hover { c } else { INK });
     ui.frame(
         l,
@@ -337,6 +346,8 @@ impl Game {
                     .map(|_| 0);
             }
             self.aim.heading = me.combat.aim;
+            self.aim.ground = me.combat.skills.ground;
+            self.aim.over_self = me.combat.over_self;
             self.aim.point = me.combat.skills.ground;
             let free = free_storm_cursor(&me.roster);
             self.aim.lock = me.combat.target == Some(0) && !hidden && !free;
@@ -346,6 +357,7 @@ impl Game {
             if let Some(map) = &d.siege {
                 if !self.aim.lock && !free {
                     if let Some(p) = map.hover(ui, input.pointer, local) {
+                        self.aim.over_self = me.combat.direct_self;
                         self.aim.point = Some(p);
                         self.aim.heading = Some(towards(me.position, p));
                     }
@@ -354,11 +366,13 @@ impl Game {
         }
         let x = (w * 0.5).round();
         let y = (h * 0.5).round();
-        if self.hud && !(d.siege.is_some() && matches!(d.phase, Phase::Finish(..) | Phase::Won(_)))
+        if self.hud
+            && !(d.siege.is_some() && matches!(d.phase, Phase::Finish(..) | Phase::Won(_)))
+            && !(crown::wide(ui) && matches!(d.phase, Phase::Won(_)))
         {
             if !self.tactical {
-                me.grove_bars(ui, true);
-                them.grove_bars(ui, false);
+                me.summon_bars(ui, true);
+                them.summon_bars(ui, false);
             }
             if let Some(map) = &d.siege {
                 let link = if let Some(route) = self.room.as_ref().and_then(|r| r.route) {
@@ -391,43 +405,46 @@ impl Game {
                 let bh = if tight { 36. } else { 46. };
                 let bw = if w < 400. { 104. } else { 156. };
                 let left = w - l - bw;
-                let col = enemy.hero.color();
-                let c = [col[0], col[1], col[2], 255];
-                ui.rect(left, l, bw, bh, INK);
-                let portrait = if bw > 140. { bh } else { 0. };
-                if portrait > 0. {
-                    enemy
-                        .hero
-                        .portrait(ui, [w - l - bh + 2., l + 2., bh - 4., bh - 4.]);
-                }
-                let hp = format!("{} HP", enemy.hp.ceil() as u32);
-                let name = enemy.hero.name();
-                let size = ((bw - portrait - 16. - width(&hp, 1.)) / width(name, 1.)).min(1.);
-                ui.text(left + 6., l + 5., size, c, name);
-                ui.text(
-                    w - l - portrait - 6. - width(&hp, 1.),
-                    l + 5.,
-                    1.,
-                    BONE,
-                    &hp,
-                );
-                ui.bar(
-                    left + 5.,
-                    l + if tight { 14. } else { 17. },
-                    bw - portrait - 10.,
-                    if tight { 7. } else { 9. },
-                    enemy.hp / enemy.hero.hp(),
-                    if enemy.hurt > 0.05 { ROSE } else { c },
-                    [65, 79, 99, 245],
-                );
-                if enemy.total_shield() > 0. {
-                    ui.rect(
-                        left + 5.,
-                        l + 15.,
-                        (bw - portrait - 10.) * them.roster.shield_fraction(),
-                        2.,
-                        [232, 204, 255, 255],
+                let styled=crown::wide(ui);
+                if !styled {
+                    let col = enemy.hero.color();
+                    let c = [col[0], col[1], col[2], 255];
+                    ui.rect(left, l, bw, bh, INK);
+                    let portrait = if bw > 140. { bh } else { 0. };
+                    if portrait > 0. {
+                        enemy
+                            .hero
+                            .portrait(ui, [w - l - bh + 2., l + 2., bh - 4., bh - 4.]);
+                    }
+                    let hp = format!("{} HP", enemy.hp.ceil() as u32);
+                    let name = enemy.hero.name();
+                    let size = ((bw - portrait - 16. - width(&hp, 1.)) / width(name, 1.)).min(1.);
+                    ui.text(left + 6., l + 5., size, c, name);
+                    ui.text(
+                        w - l - portrait - 6. - width(&hp, 1.),
+                        l + 5.,
+                        1.,
+                        BONE,
+                        &hp,
                     );
+                    ui.bar(
+                        left + 5.,
+                        l + if tight { 14. } else { 17. },
+                        bw - portrait - 10.,
+                        if tight { 7. } else { 9. },
+                        enemy.hp / enemy.hero.hp(),
+                        if enemy.hurt > 0.05 { ROSE } else { c },
+                        [65, 79, 99, 245],
+                    );
+                    if enemy.total_shield() > 0. {
+                        ui.rect(
+                            left + 5.,
+                            l + 15.,
+                            (bw - portrait - 10.) * them.roster.shield_fraction(),
+                            2.,
+                            [232, 204, 255, 255],
+                        );
+                    }
                 }
                 let practice = self.room.as_ref().is_some_and(|r| r.wind_trial);
                 let (info, color) = if practice {
@@ -441,7 +458,11 @@ impl Game {
                 } else {
                     ("CONNECTING".into(), COOL)
                 };
-                ui.text(left + 6., l + bh - 13., 1., color, &info);
+                if styled {
+                    crown::rival(ui, &them.roster, &info, color);
+                } else {
+                    ui.text(left + 6., l + bh - 13., 1., color, &info);
+                }
                 // A relay can be used briefly while UDP paths are negotiated.
                 // Only warn during active play, after the opening countdown.
                 let high_ping = color == ROSE && matches!(d.phase, Phase::Live(_));
@@ -455,40 +476,50 @@ impl Game {
                     Phase::Ready(_) => 75,
                     _ => 0,
                 };
-                let score = if w < 464. {
-                    format!("{} {:02} {}", d.score[local], seconds, d.score[1 - local])
-                } else {
-                    format!(
-                        "{}  -  {:02}  -  {}",
-                        d.score[local],
-                        seconds,
-                        d.score[1 - local]
-                    )
-                };
-                let sw = width(&score, if w < 530. { 1. } else { 2. }) + 18.;
                 let sy = if w < 421. { l + bh + 3. } else { l };
-                let sx = if w < 421. { x } else { (l + 156. + left) / 2. };
-                ui.rect(sx - sw / 2., sy, sw, if w < 530. { 18. } else { 29. }, INK);
-                label(
-                    ui,
-                    sx,
-                    sy + if w < 530. { 5. } else { 7. },
-                    if w < 530. { 1. } else { 2. },
-                    BONE,
-                    &score,
-                );
-                if practice {
-                    let hint = if d.frame == 0 {
-                        "MOVE OR CAST TO START"
+                if styled {
+                    crown::timer(ui, d.round, seconds, [d.score[local], d.score[1-local]]);
+                    if practice {
+                        let hint = if d.frame==0 { "MOVE OR CAST TO START" } else { "BACKSPACE  RESET" };
+                        let span = crate::realm::measure(hint, 7., false) + 12.;
+                        crate::realm::plate(ui, x - span * 0.5, 45., span, 14., INK);
+                        crate::realm::body(ui, x, 52., 7., GOLDEN, hint, 0);
+                    }
+                } else {
+                    let score = if w < 464. {
+                        format!("{} {:02} {}", d.score[local], seconds, d.score[1 - local])
                     } else {
-                        "BACKSPACE  RESET"
+                        format!(
+                            "{}  -  {:02}  -  {}",
+                            d.score[local],
+                            seconds,
+                            d.score[1 - local]
+                        )
                     };
-                    let top = sy + if w < 530. { 19. } else { 30. };
-                    let span = width(hint, 1.) + 12.;
-                    ui.rect(sx - span * 0.5, top, span, 15., INK);
-                    label(ui, sx, top + 4., 1., GOLDEN, hint);
-                } else if w >= 530. {
-                    label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
+                    let sw = width(&score, if w < 530. { 1. } else { 2. }) + 18.;
+                    let sx = if w < 421. { x } else { (l + 156. + left) / 2. };
+                    ui.rect(sx - sw / 2., sy, sw, if w < 530. { 18. } else { 29. }, INK);
+                    label(
+                        ui,
+                        sx,
+                        sy + if w < 530. { 5. } else { 7. },
+                        if w < 530. { 1. } else { 2. },
+                        BONE,
+                        &score,
+                    );
+                    if practice {
+                        let hint = if d.frame == 0 {
+                            "MOVE OR CAST TO START"
+                        } else {
+                            "BACKSPACE  RESET"
+                        };
+                        let top = sy + if w < 530. { 19. } else { 30. };
+                        let span = width(hint, 1.) + 12.;
+                        ui.rect(sx - span * 0.5, top, span, 15., INK);
+                        label(ui, sx, top + 4., 1., GOLDEN, hint);
+                    } else if w >= 530. {
+                        label(ui, sx, sy + 34., 1., GOLDEN, &format!("ROUND  {}", d.round));
+                    }
                 }
                 if !hidden && me.combat.target == Some(0) {
                     me.combat.highlight(ui, marks);
@@ -522,6 +553,8 @@ impl Game {
                     );
                     let top = if high_ping && px > w - l - 100. {
                         l + bh + 17.
+                    } else if styled && (px < crown::edge(w) || px > w-crown::edge(w)) {
+                        69.
                     } else if px < l + 162. || px > left - 6. {
                         l + bh + 3.
                     } else if w < 421. {
@@ -547,11 +580,16 @@ impl Game {
                     } else {
                         top
                     };
-                    let py = py.max(top + if show_badge { 19. } else { 5. });
-                    for i in 0..4 {
-                        let n = i as f32;
-                        ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                    let py = py.max(top + if show_badge { 19. } else { 5. }) - if styled { 2. } else { 0. };
+                    if styled {
+                        crown::pointer(ui, px, py+4., index==local);
+                    } else {
+                        for i in 0..4 {
+                            let n = i as f32;
+                            ui.rect(px - 4. + n, py - 5. + n, 9. - n * 2., 1., color);
+                        }
                     }
+                    let py = py - if styled { 7. } else { 0. };
                     let badge_x = px.clamp(badge_half, (w - badge_half).max(badge_half));
                     if show_badge {
                         ui.rect(badge_x - badge_half, py - 19., badge_half * 2., 12., INK);
@@ -596,14 +634,21 @@ impl Game {
                         }
                         let x = (cx - len / 2.).clamp(3., (w - len - 3.).max(3.));
                         let y = y.max(top);
-                        ui.rect(
-                            x.round() - 3.,
-                            y.round() - 2.,
-                            len + 6.,
-                            7. * sz + 5.,
-                            [9, 15, 23, (tint[3] as f32 * 0.78) as u8],
-                        );
-                        ui.label(x.round(), y.round(), sz, tint, &msg);
+                        if styled {
+                            let cap = if msg.len() > 5 { 9. } else { 16. };
+                            let half = crate::realm::measure(&msg, cap, true) * 0.5 + 2.;
+                            let left = (cx-half).clamp(0., (w-2.*half).max(0.));
+                            crown::impact(ui, left+half, y+cap*0.5, cap, tint, &msg);
+                        } else {
+                            ui.rect(
+                                x.round() - 3.,
+                                y.round() - 2.,
+                                len + 6.,
+                                7. * sz + 5.,
+                                [9, 15, 23, (tint[3] as f32 * 0.78) as u8],
+                            );
+                            ui.label(x.round(), y.round(), sz, tint, &msg);
+                        }
                     }
                 }
                 let status = enemy.foes[0];
@@ -621,13 +666,14 @@ impl Game {
                     ui.rect(l, l + bh + 2., len, 13., INK);
                     label(ui, l + len * 0.5, l + bh + 5., 1., ROSE, cc);
                 }
-                if w > 665. {
+                if w > 665. && !crate::realm::wide(ui.size) {
                     ui.label(w - 82., h - 21., 1., COOL, "F9  LEAVE");
                 }
             }
         }
         if self.hud
             && !self.tactical
+            && !crate::realm::wide(ui.size)
             && w > 610.
             && matches!(d.phase, Phase::Ready(_) | Phase::Live(_))
         {
@@ -652,9 +698,21 @@ impl Game {
             let top = (h * 0.21)
                 .round()
                 .max(if quick && h < 240. { 27. } else { 46. });
-            ui.rect(x - bw * 0.5, top, bw, if quick { 102. } else { 76. }, INK);
-            ui.rect(x - bw * 0.5, top, bw, 2., GOLDEN);
-            label(ui, x, top + 9., size, BONE, &title);
+            let wide=crate::realm::wide(ui.size);
+            let bh=if quick {102.}else{76.};
+            if wide {
+                use crate::realm as r;
+                r::plate(ui,x-bw*0.5-2.,top-2.,bw+4.,bh+5.,r::DARK);
+                r::plate(ui,x-bw*0.5,top,bw,bh,r::INK);
+                r::frame(ui,x-bw*0.5,top,bw,bh,r::GOLD);
+                r::gem(ui,x,top,4.,r::GOLD);
+                let sz=((bw-16.)/r::measure(&title,10.,true)*10.).floor().min(12.);
+                r::title(ui,x,top+16.,sz,r::PAPER,&title,0);
+            } else {
+                ui.rect(x - bw * 0.5, top, bw, bh, INK);
+                ui.rect(x - bw * 0.5, top, bw, 2., GOLDEN);
+                label(ui, x, top + 9., size, BONE, &title);
+            }
             if button(
                 ui,
                 input,
@@ -700,14 +758,10 @@ impl Game {
                     room.start_choice = Some(session::StartChoice::Practice);
                 }
             }
-            label(
-                ui,
-                x,
-                top + if quick { 85. } else { 60. },
-                1.,
-                COOL,
-                "Y  CHANGE BOT   /   F9  HEROES",
-            );
+            let hint="Y  CHANGE BOT   /   F9  HEROES";
+            let by=top + if quick { 85. } else { 60. };
+            if wide {crate::realm::body(ui,x,by+3.,8.,crate::realm::BLUE,hint,0);}
+            else {label(ui,x,by,1.,COOL,hint);}
             return;
         }
         let (title, sub) = match d.phase {
@@ -768,6 +822,31 @@ impl Game {
                 } else {
                     "DEFEAT"
                 };
+                if w >= 500. && h >= 300. {
+                    let offline = self.room.as_ref().is_some_and(|r| r.offline);
+                    let selected = if ready { d.next_heroes[local] }
+                        else { self.rematch.unwrap_or(me.roster.hero()) };
+                    let hint = if ready { "WAITING FOR RIVAL" }
+                        else if !offline && d.votes[1 - local] { "RIVAL WANTS A REMATCH" }
+                        else { "CHOOSE YOUR FIGHTER" };
+                    let summary = d.siege.as_ref().map(|map| {
+                        let t = map.time.saturating_sub(FINISH as u32) / 60;
+                        let towers = map.posts.iter()
+                            .filter(|p| p.team != local && !p.core() && !p.alive()).count();
+                        format!("{:02}:{:02}   {}-{} KO   {} CS   {} TOWERS", t / 60, t % 60,
+                            map.team_kills(local), map.team_deaths(local), map.kills[local], towers)
+                    });
+                    let duel = summary.is_none().then_some([
+                        (me.roster.hero(), d.score[local], "YOU"),
+                        (enemy.hero, d.score[1 - local], if offline { "BOT" } else { "RIVAL" }),
+                    ]);
+                    let response = results::screen(ui, input, title, choices, selected, ready,
+                        false, hint, summary.as_deref().unwrap_or(""), duel, [false; HEROES.len()]);
+                    if let Some(hero) = response.pick { self.rematch = Some(hero); }
+                    if response.vote { self.vote_click = true; }
+                    if response.action != 0 { self.action = response.action; }
+                    return;
+                }
                 let tight = w < 440. || h < 266.;
                 let count = choices.len() as f32;
                 let preferred = if tight { 39. } else { 48. };
@@ -900,6 +979,10 @@ impl Game {
                 return;
             }
         };
+        if w >= 500. && h >= 300. {
+            results::banner(ui, &title, sub, matches!(d.phase, Phase::Ready(_)));
+            return;
+        }
         let size = if width(&title, 2.) > w - 40. { 1. } else { 2. };
         let bw = (width(&title, size).max(width(sub, 1.)) + 42.)
             .max(153.)
@@ -922,6 +1005,8 @@ impl Game {
         label(ui, x, yy + 7., 1., GOLDEN, sub);
     }
 }
+
+pub(super) mod results;
 
 #[cfg(test)]
 mod tests {

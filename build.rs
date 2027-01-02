@@ -67,6 +67,11 @@ fn arena_sheet() {
         sheet.extend_from_slice(extra);
         sheet.extend_from_slice(wind);
     }
+    // Keep portrait and ability indices stable. The menu font strikes, full
+    // fighter poses and combat artwork share the same texture on both clients.
+    let hud = read("assets/crest/realm.rgba");
+    assert_eq!(hud.len(), 12 * ROW * (64 + 144 + 16 * 24 + 2 * 36));
+    sheet.extend_from_slice(&hud);
     fs::write(
         PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("arena.rgba"),
         sheet,

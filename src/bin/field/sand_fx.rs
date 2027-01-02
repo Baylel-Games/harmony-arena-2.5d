@@ -170,12 +170,12 @@ impl Ward {
             .map(|q| sub(q, at))
             .unwrap_or_else(|| mul(axis, BLADES_RANGE));
         let center = along(at, unit(v), len(v).min(BLADES_RANGE));
-        for n in 0..6 {
+        for n in 0..BLADE_COUNT {
             let i = n as f32;
             let phi = facing(axis) + (137.5_f32.to_radians() * i);
             let from = along(at, dir(phi), 12.);
             let height = self.height + 38. + (n % 3) as f32 * 3.;
-            let goal = along(center, dir(phi + 0.7), tempo::court(170.) * (i / 5.).sqrt());
+            let goal = along(center, dir(phi + 0.7), tempo::court(170.) * (i / (BLADE_COUNT - 1).max(1) as f32).sqrt());
             let ray = sub(goal, from);
             let mut to = goal;
             for step in 1..=(len(ray) / 3.).ceil() as usize {
@@ -301,10 +301,10 @@ impl Ward {
                 e.hit |= 1 << i;
                 let (damage, strike) = match e.kind {
                     Ridge => (
-                        28.,
+                        RIDGE_DAMAGE,
                         Strike::blow(e.d, 2, 135., 1560.).sounding(crate::strike::HitSound::Sand),
                     ),
-                    BladeShot { .. } => (6., Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
+                    BladeShot { .. } => (BLADE_DAMAGE, Strike::blow(e.d, 1, 0., 0.).once(Group::AirSwords)),
                     _ => unreachable!(),
                 };
                 if matches!(e.kind, BladeShot { .. }) && c.fire.deflections.intercept(i, damage, p)
@@ -449,7 +449,7 @@ impl Ward {
                         if a < 0. {
                             break;
                         }
-                        let gap = tempo::court(2342. - 135.) / 15.;
+                        let gap = tempo::court(RIDGE_END_CM - 135.) / 15.;
                         let at = along(p, d, tempo::court(135.) + gap * n as f32);
                         if n >= e.count {
                             let prev = if n == 0 { p } else { along(at, d, -gap) };
@@ -486,7 +486,7 @@ impl Ward {
                             sat(1. - 3. * a),
                         );
                         if (0.054..0.23).contains(&a) {
-                            self.contacts(c, &mut e, at, tempo::court(103.) * RIDGE_RADIUS_SCALE);
+                            self.contacts(c, &mut e, at, RIDGE_RADIUS);
                         }
                     }
                 }
@@ -533,7 +533,7 @@ impl Ward {
                         true,
                     );
                     if let Some(i) = first {
-                        self.hit(c, i, 20., Strike::blow(d, 2, 85., 1140.));
+                        self.hit(c, i, MIRAGE_DAMAGE, Strike::blow(d, 2, 85., 1140.));
                         done = true;
                     }
                     if done {

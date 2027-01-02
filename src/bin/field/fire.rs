@@ -10,8 +10,9 @@ const RED: Tint = [210, 29, 11];
 const CAPACITY: usize = 512;
 // Three pulses over the existing 1.35 s flame effect at 120 Hz.
 const BURN_INTERVAL: u8 = 54;
-const BURN_STEPS: u8 = BURN_INTERVAL * 3;
-const BURN: f32 = BURN_STEPS as f32 * STEP;
+pub(super) const BURN_PULSES: u8 = 3;
+const BURN_STEPS: u8 = BURN_INTERVAL * BURN_PULSES;
+pub(super) const BURN: f32 = BURN_STEPS as f32 * STEP;
 pub(super) const BURN_DAMAGE: f32 = 3.;
 
 #[derive(Clone, Copy, Default)]

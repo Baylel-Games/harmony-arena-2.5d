@@ -26,7 +26,9 @@ impl Arena {
     // phase. Simulation, hit detection and direction changes stay immediate.
     pub(super) fn blend_stride(&mut self) {
         if self.hero == Ghoul {
-            self.run_weight = if self.z > 0. || self.knock.is_some() || self.pose.is_some() {
+            self.run_weight = if self.pose.is_some_and(|p| self.moving_rake(p)) {
+                1.
+            } else if self.z > 0. || self.knock.is_some() || self.pose.is_some() {
                 0.
             } else if self.mv == O {
                 (self.run_weight - STEP / 0.17).max(0.)
@@ -83,6 +85,9 @@ impl Arena {
     }
 
     pub(super) fn aimed_stride(&self, pose: Pose) -> Option<Stride> {
+        if self.hero == Ghoul {
+            return self.ghoul_stride(pose);
+        }
         if self.hero == Varek {
             return self.varek_stride(pose);
         }
@@ -154,6 +159,42 @@ impl Arena {
         })
     }
 
+    fn moving_rake(&self, pose: Pose) -> bool {
+        self.z <= 0. && self.knock.is_none() && self.vel != O
+            && matches!(pose.id, "gh-left" | "gh-right")
+    }
+
+    pub(super) fn ghoul_step_height(&self, pose: Pose) -> f32 {
+        if !self.moving_rake(pose) {
+            return self.z;
+        }
+        // The feet pass under the body twice per cycle. Keep claws and
+        // lighting on the same small rise as the chest between footfalls.
+        let lift = if self.speed < 100. { 0.8 } else { 2. };
+        self.z + lift * (0.5 - 0.5 * ((self.cycle - 0.15) * TAU * 2.).cos())
+    }
+
+    fn ghoul_stride(&self, pose: Pose) -> Option<Stride> {
+        if !self.moving_rake(pose) {
+            return None;
+        }
+        let upper = if pose.id == "gh-left" { "gh-left-upper" } else { "gh-right-upper" };
+        let gait = if self.speed < 100. { "gh-legs-walk" } else { "gh-legs-run" };
+        let backward = dot(dir(self.vel), polar(self.yaw)) < -0.5;
+        let turn = facing(if backward { mul(self.vel, -1.) } else { self.vel });
+        let phase = self.cycle;
+        let mut legs = self.fx.pose(gait, phase, self.feet(), turn, 1.);
+        legs.tint = self.tint;
+        legs.opacity = self.alpha;
+        legs.flash = self.hurt * 2.7;
+        Some(Stride {
+            legs,
+            pivot: pt(self.p, self.ghoul_step_height(pose)),
+            waist: 0,
+            split: Some(Split { upper, gait, phase }),
+        })
+    }
+
     fn lash_heading(&self) -> (i32, f32) {
         let quarter = PI * 0.25;
         let motion = facing(self.mv);
@@ -162,6 +203,11 @@ impl Arena {
     }
 
     pub(super) fn stride_advance(&self, distance: f32, ordinary: f32) -> f32 {
+        if self.hero == Ghoul && self.pose.is_some_and(|p| self.moving_rake(p))
+            && dot(dir(self.vel), polar(self.yaw)) < -0.5
+        {
+            return -distance / ordinary;
+        }
         if self.hero == Varek
             && self.mv != O
             && self.pose.is_some_and(|p| Self::whip_top(p.id).is_some())

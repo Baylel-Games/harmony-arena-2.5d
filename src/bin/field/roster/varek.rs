@@ -9,36 +9,59 @@ mod model;
 pub(super) use model::Chain;
 pub(super) mod show;
 mod vault;
-mod water;
+pub(super) mod water;
 mod whipnado;
 pub(super) use water::TOSS_REACH as WATER_REACH;
 use water::*;
 
-const DF: f32 = STEP * 60.;
+pub(super) const CLIP_HZ: f32 = 60.;
+const DF: f32 = STEP * CLIP_HZ;
 pub(super) const WHIP_REACH: f32 = 188. * 1.35 * 1.15 * 1.15;
+const LASH_FRAMES: [f32; 4] = [0., 32., 58., 126.];
+pub(super) const LASH_DAMAGE: [f32; 3] = [14., 16., 24.];
 pub(super) const BELL_REACH: f32 = 480.;
 pub(super) const BELL_RADIUS: f32 = 78.;
 pub(super) const BELL_CD: f32 = 35.;
+pub(super) const BELL_DAMAGE: f32 = 20.;
+pub(super) const BELL_SEAL_DAMAGE: f32 = 55.;
 pub(super) const BELL_HIT: f32 = 30.;
 pub(super) const BELL_RECOVER: f32 = 40.;
 pub(super) const BELL_LOCK: f32 = 66.;
 pub(super) const BELL_STRIKE: f32 = BELL_LOCK + 21.;
 pub(super) const WHIPNADO_RADIUS: f32 = 240.;
 pub(super) const WHIPNADO_PERIOD: f32 = 30.;
-const WHIPNADO_FRAMES: f32 = 180.;
-const WHIPNADO_DAMAGE: f32 = 11.;
+pub(super) const WHIPNADO_FRAMES: f32 = 180.;
+pub(super) const WHIPNADO_DAMAGE: f32 = 11.;
+pub(super) const WHIPNADO_CD: f32 = 8.;
+pub(super) const WHIPNADO_REDUCTION: f32 = 0.25;
 pub(super) const PURSUIT_REACH: f32 = 262.5;
 pub(super) const PURSUIT_REFILL: f32 = 4.5;
+pub(super) const PURSUIT_CHARGES: usize = 2;
 pub(super) const VAULT_RECOVER: f32 = 11.;
 pub(super) const VAULT_CD: f32 = 4.;
 pub(super) const STAKE_REACH: f32 = 396.;
+pub(super) const STAKE_CD: f32 = 6.;
+pub(super) const STAKE_DAMAGE: f32 = 34.;
 const STAKE_PUSH: f32 = 50.;
-const STAKE_STUN: f32 = 0.8;
+pub(super) const STAKE_STUN: f32 = 0.8;
 pub(super) const STAKE_SHIELD: f32 = 45.;
 const STAKE_GAP: f32 = 62.;
 const STAKE_WIDTH: f32 = 75.;
-const SEAL_RADIUS: f32 = 105.;
-const SEAL_CORE: f32 = 48.;
+pub(super) const SEAL_RADIUS: f32 = 105.;
+pub(super) const SEAL_CORE: f32 = 48.;
+pub(super) const JUDGMENT_REACH: f32 = 420.;
+pub(super) const JUDGMENT_CD: f32 = 6.5;
+pub(super) const JUDGMENT_DAMAGE: f32 = 26.;
+pub(super) const JUDGMENT_CENTER: f32 = 40.;
+
+pub(super) fn lash_cd(step: usize) -> f32 {
+    (LASH_FRAMES[step + 1] - LASH_FRAMES[step]) / CLIP_HZ
+}
+
+pub(super) fn whipnado_hits() -> usize {
+    // The first pass lands halfway through the first rotation.
+    (WHIPNADO_FRAMES / WHIPNADO_PERIOD + 0.5).floor() as usize
+}
 
 fn stake_phase(f: f32) -> f32 {
     smooth(sat((f - 10.) / 12.))
@@ -136,7 +159,7 @@ pub(super) struct Hunter {
     pub(super) bell: Option<Chime>,
     pub(super) impacts: Vec<(Move, Point)>,
     pub(super) mobility_blocked: bool,
-    pub(super) refills: [f32; 2],
+    pub(super) refills: [f32; PURSUIT_CHARGES],
     paused: Option<Cast>,
     next: u8,
     chain: f32,
@@ -349,7 +372,7 @@ impl Hunter {
                 // Holding L before or during the throw is never a recast.
                 self.cast.as_mut().unwrap().kind = Cut;
                 self.water.as_mut().unwrap().cut = true;
-                a.start(L, 0.38, "HOLY FLAME");
+                a.start(L, WAVE_CD, "HOLY FLAME");
                 return;
             }
             self.buffered = 0.185;
@@ -409,29 +432,29 @@ impl Hunter {
         if a.want(C) && !self.mobility_blocked {
             c.kind = Stake;
             c.goal = Self::stake_goal(a, c.axis);
-            a.start(C, 6., "SILVER STAKE");
+            a.start(C, STAKE_CD, "SILVER STAKE");
         } else if a.want(Q) {
             c.kind = Judgment;
-            c.goal = limited(a.p, a.goal, 420.);
+            c.goal = limited(a.p, a.goal, JUDGMENT_REACH);
             if !a.clear(a.p, c.goal) {
                 a.reject_cast("BLOCKED");
                 return;
             }
-            a.start(Q, 6.5, "DIVINE JUDGMENT");
+            a.start(Q, JUDGMENT_CD, "DIVINE JUDGMENT");
         } else if a.want(E) {
             c.kind = Toss;
             let water = Water::new(a);
             c.axis = water.axis;
             c.goal = water.centres[1];
             self.water = Some(water);
-            a.start(E, 8., "HOLY WATER");
+            a.start(E, TOSS_CD, "HOLY WATER");
         } else if a.want(R) {
             c.kind = Bell;
             c.goal = offset(c.start, c.axis, BELL_REACH);
             a.start(R, BELL_CD, "DOOM BELL");
         } else if a.want(B) {
             c.kind = Whipnado;
-            a.start(B, 8., "WHIPNADO");
+            a.start(B, WHIPNADO_CD, "WHIPNADO");
         } else if a.z <= 0. && a.buttons.tap[JUMP] && !self.mobility_blocked {
             self.cast = None;
             self.next = 0;
@@ -441,11 +464,12 @@ impl Hunter {
             a.say("JUMP");
             return;
         } else if (a.buttons.fire || self.buffered > 0.) && a.ready(L) {
-            let (kind, start, end, label) = match self.next {
-                1 => (Lash2, 32., 58., "REVERSE LASH"),
-                2 => (Lash3, 58., 126., "CLEAVE"),
-                _ => (Lash1, 0., 32., "LASH"),
+            let (kind, step, label) = match self.next {
+                1 => (Lash2, 1, "REVERSE LASH"),
+                2 => (Lash3, 2, "CLEAVE"),
+                _ => (Lash1, 0, "LASH"),
             };
+            let start = LASH_FRAMES[step];
             c.kind = kind;
             c.f = start;
             c.regrip = self.next != 0
@@ -453,7 +477,7 @@ impl Hunter {
                     .cast
                     .is_none_or(|old| old.kind == Pursuit || old.f > start + 8.);
             c.goal = offset(c.start, c.axis, WHIP_REACH);
-            a.start(L, (end - start) / 60., label);
+            a.start(L, lash_cd(step), label);
         } else {
             // A lash can move through its recovery, even when the attack
             // button is released between swings. Other casts may walk out.
@@ -507,11 +531,11 @@ impl Hunter {
         let end = match c.kind {
             Lash1 | Lash2 | Lash3 => {
                 let (end, power, next) = match c.kind {
-                    // The input gates are 32 and 58. These cancellable tails
+                    // These cancellable tails after each input gate
                     // let the chain fall back naturally if LMB was released.
-                    Lash1 => (32. + 22., 14., 1),
-                    Lash2 => (58. + 26., 16., 2),
-                    _ => (126., 24., 0),
+                    Lash1 => (LASH_FRAMES[1] + 22., LASH_DAMAGE[0], 1),
+                    Lash2 => (LASH_FRAMES[2] + 26., LASH_DAMAGE[1], 2),
+                    _ => (LASH_FRAMES[3], LASH_DAMAGE[2], 0),
                 };
                 let contact = Self::lash_contact(c.kind);
                 // The two single-target lashes have a short live stroke.
@@ -544,7 +568,7 @@ impl Hunter {
             }
             Toss | Cut => 120.,
             Whipnado => {
-                a.reduction *= 0.75;
+                a.reduction *= 1. - WHIPNADO_REDUCTION;
                 a.vel = mul(a.mv, a.speed);
                 a.move_by(mul(a.vel, STEP));
                 // One hit halfway through each revolution, including the first.
@@ -710,7 +734,7 @@ impl Hunter {
             let p = a.foes[i].p;
             let d = dist(p, c.goal);
             if d <= SEAL_RADIUS && a.clear(c.goal, p) {
-                let damage = if d <= SEAL_CORE { 40. } else { 26. };
+                let damage = if d <= SEAL_CORE { JUDGMENT_CENTER } else { JUDGMENT_DAMAGE };
                 self.hit(a, i, Judgment, c.goal, damage, HitSound::Heavy);
                 c.hit = true;
             }
@@ -733,7 +757,7 @@ impl Hunter {
     fn stake(&mut self, a: &mut Arena, c: &mut Cast) {
         if let Some(i) = Self::first(a, c.axis, STAKE_GAP.hypot(STAKE_WIDTH), STAKE_WIDTH) {
             if dist(c.start, a.foes[i].p) <= STAKE_REACH + 0.001 {
-                self.hit(a, i, Stake, a.p, 34., HitSound::Glass);
+                self.hit(a, i, Stake, a.p, STAKE_DAMAGE, HitSound::Glass);
                 if !a.dueling || !a.hero_target(i) {
                     Self::confirm_stake(a, i);
                 }

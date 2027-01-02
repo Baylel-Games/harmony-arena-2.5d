@@ -295,7 +295,7 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
         }
     }
     let f = &d.players[0];
-    assert_eq!(f.recharge(Q).1, 6.);
+    assert_eq!(f.recharge(Q).1, 8.);
     assert_eq!(f.combat.skills.casts[0], 1);
     assert_eq!(f.combat.skills.landed, 4);
     assert_eq!(
@@ -316,8 +316,9 @@ fn scorch_bombardment_hits_four_times_and_refreshes_one_continuous_burn() {
 }
 
 #[test]
-fn scorch_meteors_and_lava_wave_wait_six_and_eight_seconds_before_recasting() {
-    for (slot, seconds) in [(Q, 6), (E, 8)] {
+fn scorch_meteors_and_lava_wave_both_wait_eight_seconds_before_recasting() {
+    let seconds = 8;
+    for slot in [Q, E] {
         let (mut d, mut b) = fight([Scorch, Bekonto], 182.);
         let frames = seconds * 60;
         for frame in 0..frames {
@@ -690,6 +691,42 @@ fn the_whole_roster_including_mirror_matches_stays_inside_the_arena() {
     }
     assert_eq!(fights, (HEROES.len() * (HEROES.len() + 1) / 2) as u64);
 }
+#[test]
+fn sandstorm_guard_lasts_up_to_three_seconds_and_ends_on_release() {
+    for held_frames in [20, 210] {
+        let (mut d, mut b) = fight([Scorch, Kumbaba], 194.);
+        for frame in 0..=185 {
+            let guard = Command {
+                buttons: LOCK | if frame < held_frames { 1 << 9 } else { 0 }
+                    | if frame == 0 { 1 << B } else { 0 },
+                ..IDLE
+            };
+            d.step(&mut b, art(), [IDLE, guard]);
+            assert_eq!(d.players[1].ward.guarding(), frame < held_frames.min(179), "frame {frame}");
+            assert_eq!(d.players[1].recharge(B).1, 14.);
+        }
+    }
+}
+
+#[test]
+fn sandstorm_guard_only_stops_front_projectiles_and_never_ground_meteors() {
+    for (spell, facing, blocked) in [(L, true, true), (L, false, false), (Q, true, false)] {
+        let (mut d, mut boards) = fight([Scorch, Kumbaba], 194.);
+        let mut keys = Keys::default();
+        keys.skills[2] = true;
+        keys.hero.guard_held = true;
+        let direction = if facing { [-1., 0.] } else { [1., 0.] };
+        let guard = Command::from_keys(&keys, 0., Some(direction), None, false);
+        for n in 0..135 {
+            let shot = if n == 4 { attack(spell) } else { IDLE };
+            let block = if n == 0 { guard } else { guard.hold() };
+            d.step(&mut boards, art(), [shot, block]);
+        }
+        assert_eq!(d.players[1].roster.a.hp == Kumbaba.hp(), blocked);
+        assert_eq!(d.players[0].roster.a.hp < Scorch.hp(), blocked);
+    }
+}
+
 #[test]
 fn parry_and_invulnerability_protect_the_player_in_both_slots() {
     for host in 0..2 {
@@ -1406,7 +1443,7 @@ fn wind_tether_snaps_on_separation_in_a_three_hero_match() {
 }
 
 #[test]
-fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
+fn tempest_after_lift_keeps_an_idle_star_boy_tethered() {
     let (mut game, mut boards) = fight([WindDancer, StarBoy], 342.);
     let start = game.players[1].position;
     let mut lifted = false;
@@ -1416,6 +1453,10 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         k.hero.giant = tick == 0;
         k.skills[1] = tick == 4;
         k.secondary = tick == 8;
+        // Follow the push to keep Star Boy in range of the finishing burst.
+        if tick >= 8 {
+            k.mv = [1., 0.];
+        }
         let cmd = Command::from_keys(&k, 0., Some([1., 0.]), Some(start), true);
         game.step(&mut boards, art(), [cmd, IDLE]);
         lifted |= game.players[1].roster.a.z > 72.;
@@ -1426,12 +1467,7 @@ fn tempest_after_lift_breaks_the_solo_anchor_on_a_live_star_boy() {
         assert_eq!(game.players[0].action_counts()[i], 1);
     }
     assert!(lifted);
-    assert!(
-        snapped,
-        "movement {}, hp {}",
-        dist(start, target.position),
-        target.roster.a.hp
-    );
-    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 24. - 110.);
-    assert!(dist(start, target.position) > 500.);
+    assert!(!snapped);
+    assert_eq!(target.roster.a.hp, StarBoy.hp() - 12. - 80.);
+    assert!(dist(start, target.position) < 300.);
 }

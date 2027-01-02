@@ -569,6 +569,23 @@ fn globe_is_reserved_then_open_heals_over_time_and_only_shares_with_nearby_allie
 }
 
 #[test]
+fn liora_first_ricochet_hits_the_second_camp_guard_for_seven() {
+    let (mut d, mut boards) = match_with([WindDancer, Colossus]);
+    let camp = 3;
+    let start = add(camp_center(camp), [0., 170.]);
+    d.stage([start, base(1)]);
+    let first = 2 * camp;
+    let target = d.siege.as_ref().unwrap().wild[first].p;
+    d.step(&mut boards, art(), [attack(start, target, 0), Command::default()]);
+    for _ in 1..30 {
+        d.step(&mut boards, art(), [Command::default(); 2]);
+    }
+    let guards = &d.siege.as_ref().unwrap().wild[first..first + 2];
+    assert_eq!(guards[0].max() - guards[0].hp, 11.);
+    assert_eq!(guards[1].max() - guards[1].hp, 7.);
+}
+
+#[test]
 fn actual_primary_attacks_can_clear_a_whole_camp_with_every_kit() {
     for (camp, h) in [3, 7]
         .into_iter()
@@ -650,7 +667,8 @@ fn aura_applies_the_right_incoming_factor_to_hero_and_minion_damage() {
         false,
     );
     d.step(&mut b, art(), [r, Command::default()]);
-    for (tick, factor) in [(12, 0.5), (201, 0.5), (212, 0.7), (840, 0.7), (956, 1.)] {
+    // At 60 Hz Eclipse lands at tick 90 and expires at tick 630.
+    for (tick, factor) in [(12, 0.5), (87, 0.5), (98, 0.7), (620, 0.7), (640, 1.)] {
         while d.frame < tick {
             d.step(&mut b, art(), [Command::default(); 2]);
         }

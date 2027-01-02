@@ -51,7 +51,7 @@ export function buildSkills(figure, manifest){
     const t=i/24
     return sample(fist,i,smooth(t/.11)*smooth((fist.duration-t)/.18))
   })
-  make('inferno',fist.duration,poses,41/60,20)
+  make('inferno',fist.duration,poses,41/60,35)
   const d=data.rows.Dash
   for(const [name,side] of [['dash',''],['dash-l','_left'],['dash-r','_right']])
     motion(name,'Dash',d['montage'+side],d['start_time'+side],d.dash_duration)

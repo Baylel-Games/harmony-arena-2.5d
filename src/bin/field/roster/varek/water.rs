@@ -3,15 +3,28 @@
 use super::*;
 
 pub(in crate::roster) const TOSS_REACH: f32 = 405.6 * 1.20;
+pub(in crate::roster) const TOSS_CD: f32 = 8.;
 pub(super) const TOSS_SPACING: f32 = 130.;
 pub(super) const TOSS_STAGGER: f32 = 6.;
 pub(super) const LAND: f32 = 66.;
 pub(super) const GROUND_RADIUS: f32 = 83.;
 pub(super) const LIFE: f32 = 180.;
-pub(super) const WAVE_START: f32 = 130.;
-pub(super) const WAVE_END: f32 = 480.;
+const POOL_PERIOD: f32 = 20.;
+const POOL_FIRST: f32 = 9.;
+const POOL_TICK: f32 = 4.5;
+pub(in crate::roster) const POOL_SLOW: f32 = 0.4;
+pub(in crate::roster) const POOL_DURATION: f32 = LIFE / CLIP_HZ;
+pub(in crate::roster) const WAVE_START: f32 = 130.;
+pub(in crate::roster) const WAVE_END: f32 = 480.;
 pub(super) const WAVE_WIDTH: f32 = 170.;
-pub(super) const WAVE_RADIUS: f32 = 32.;
+pub(in crate::roster) const WAVE_RADIUS: f32 = 32.;
+pub(in crate::roster) const WAVE_CD: f32 = 0.38;
+pub(in crate::roster) const WAVE_DAMAGE: f32 = 36.;
+
+pub(in crate::roster) fn pool_damage() -> f32 {
+    // The first hit replaces the pulse at landing. The expiry frame is excluded.
+    POOL_FIRST + ((LIFE / POOL_PERIOD).ceil() - 1.) * POOL_TICK
+}
 
 fn phase(f: f32) -> f32 {
     sat((f - 44.) / 28.)
@@ -88,7 +101,7 @@ impl Hunter {
     }
 
     fn pool(&mut self, a: &mut Arena, w: &mut Water) {
-        let pulse = (w.f - LAND) % 20. == 0.;
+        let pulse = (w.f - LAND) % POOL_PERIOD == 0.;
         for i in 0..a.foes.len() {
             let t = a.foes[i];
             if t.p == duel::ABSENT || t.z > 14. {
@@ -103,16 +116,16 @@ impl Hunter {
                 continue;
             };
             if !t.structure {
-                a.foes[i].hinder(0.4, STEP);
+                a.foes[i].hinder(POOL_SLOW, STEP);
             }
             // First contact is immediate, including after the last pulse.
-            // The eight later pulses share one clock across all three pools.
+            // Later pulses share one clock across all three pools.
             let first = w.tagged & (1 << i) == 0;
             if first || pulse {
                 let (amount, sound) = if first {
-                    (9., HitSound::Glass)
+                    (POOL_FIRST, HitSound::Glass)
                 } else {
-                    (4.5, HitSound::PoisonTick)
+                    (POOL_TICK, HitSound::PoisonTick)
                 };
                 self.hit(a, i, Toss, from, amount, sound);
                 w.tagged |= 1 << i;
@@ -133,7 +146,7 @@ impl Hunter {
                 && (y - wave_depth(w.f, x)).abs() <= WAVE_RADIUS
                 && a.clear(w.start, t.p)
             {
-                self.hit(a, i, Cut, w.start, 36., HitSound::Lava);
+                self.hit(a, i, Cut, w.start, WAVE_DAMAGE, HitSound::Lava);
                 w.tagged |= 1 << i;
             }
         }

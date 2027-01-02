@@ -2,21 +2,31 @@
 //! point, never toward a client camera or the nearest hidden actor.
 use super::*;
 
-const RANGE: f32 = tempo::SKILL_REACH;
+pub(in crate::roster) const RANGE: f32 = tempo::SKILL_REACH;
+pub(in crate::roster) const VINE_CD: f32 = 6.;
+pub(in crate::roster) const POISON_INTERVAL: f32 = 0.5;
+pub(in crate::roster) const POISON_DAMAGE: f32 = 3.;
+pub(in crate::roster) const EMERGE_DAMAGE: f32 = 20.;
 const SPEED: f32 = 476.;
 // Parking the tip should still give the original time to catch a crossing.
 const GUIDE_TIME: f32 = 840. / SPEED;
 const TURN: f32 = 2.85;
 const BURROW: f32 = 1050.;
 const LINGER: f32 = 1.1;
-const RECAST: u16 = 180; // 1.5 s at 120 Hz, starting on contact.
+pub(in crate::roster) const RECAST: u16 = 180; // 1.5 s at 120 Hz, starting on contact.
 const SINK: f32 = 0.48;
 const RISE: f32 = 0.43;
 const LAUNCH_SPEED: f32 = 448.;
-const DIVE_RANGE: f32 = 390.;
+pub(in crate::roster) const THORNBOUND_CD: f32 = 10.;
+pub(in crate::roster) const DIVE_RANGE: f32 = 390.;
+pub(in crate::roster) const DIVE_DAMAGE: f32 = 25.;
+pub(in crate::roster) const DIVE_SLOW: f32 = 0.30;
+pub(in crate::roster) const DIVE_SLOW_TIME: f32 = 1.5;
 const DIVE_RADIUS: f32 = tempo::area(456.);
 const RUSH_SPEED: f32 = tempo::air(1800.) / 0.62;
-const RUSH_DURATION: f32 = tempo::air(1800.) * 1.15 / RUSH_SPEED;
+pub(in crate::roster) const RUSH_CD: f32 = 5.5;
+pub(in crate::roster) const RUSH_RANGE: f32 = tempo::air(1800.) * 1.15;
+pub(in crate::roster) const RUSH_DURATION: f32 = RUSH_RANGE / RUSH_SPEED;
 
 #[cfg(test)]
 mod rush_tests;
@@ -280,9 +290,9 @@ impl Vine {
         if let Some(i) = self.held() {
             self.hold_left -= 1;
             self.poison += STEP;
-            if self.poison >= 0.50 {
-                self.poison -= 0.5;
-                a.hit(i, 3., LEAF);
+            if self.poison >= POISON_INTERVAL {
+                self.poison -= POISON_INTERVAL;
+                a.hit(i, POISON_DAMAGE, LEAF);
             }
             if !a.dueling {
                 a.foes[i].stun = STEP;
@@ -377,7 +387,7 @@ impl Vine {
                     for i in 0..a.foes.len() {
                         let t = a.foes[i];
                         if !t.hidden && t.z < 83. && dist(a.p, t.p) <= radius && a.clear(a.p, t.p) {
-                            a.hit(i, 20., SAP);
+                            a.hit(i, EMERGE_DAMAGE, SAP);
                             if Some(i) == caught {
                                 a.foes[i].stun = a.foes[i].stun.max(1.);
                                 a.foes[i].tag("STUN", 1.);
@@ -445,10 +455,10 @@ impl Travel {
     }
     pub(super) fn root(&mut self, a: &mut Arena) {
         self.vine = Some(Vine::new(a));
-        a.start(E, 6., "BURROWING VINE");
+        a.start(E, VINE_CD, "BURROWING VINE");
     }
     pub(super) fn thornbound(&mut self, a: &mut Arena) {
-        a.start(SHIFT, 10., "THORNBOUND");
+        a.start(SHIFT, THORNBOUND_CD, "THORNBOUND");
         a.jump(LAUNCH_SPEED);
         self.lifted = true;
         if a.mv != O {
@@ -478,7 +488,7 @@ impl Travel {
             );
             a.fx.fade(branch, 0.08, [0., 0., 12.], 330., 0.2, 0.38);
         } else if a.ready(JUMP) {
-            a.start(JUMP, 5.5, "ROOT RUSH");
+            a.start(JUMP, RUSH_CD, "ROOT RUSH");
             a.jump_used = true;
             self.rush = Some((a.mv, a.z, 0.));
         }
@@ -548,9 +558,9 @@ impl Travel {
                 for i in 0..a.foes.len() {
                     let t = a.foes[i];
                     if !t.hidden && t.z < 64. && dist(a.p, t.p) <= radius && a.clear(a.p, t.p) {
-                        a.hit(i, 25., THORN);
+                        a.hit(i, DIVE_DAMAGE, THORN);
                         if !t.structure {
-                            a.foes[i].hinder(0.30, 1.5);
+                            a.foes[i].hinder(DIVE_SLOW, DIVE_SLOW_TIME);
                         }
                     }
                 }
