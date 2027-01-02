@@ -1491,7 +1491,11 @@ fn every_skill_has_a_hover_hint_in_the_picker_and_field() {
             assert_eq!(f.roster.cursor, hero);
             assert!(!ui.quads.is_empty());
             ui.clear([800., 450.]);
-            f.roster.hover = Some([400. + 49. * column, 411.]);
+            // Probe each actual slot of the 324 px belt. The picker above
+            // uses a different pitch and must retain its own hit targets.
+            let point = [(400. + (324. / n) * column).round(), 417.];
+            assert_eq!(hud::BarLayout::new(hero, ui.size).slot(point), Some(slot));
+            f.roster.hover = Some(point);
             f.roster_ui(&mut ui);
             let detail = ui.quads.len();
             ui.clear([800., 450.]);

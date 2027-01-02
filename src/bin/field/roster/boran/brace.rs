@@ -7,7 +7,7 @@ const LAND: f32 = 46.;
 const FINISH: f32 = 60.;
 const PLANT: f32 = 30.;
 const RELEASE: f32 = 44.;
-const COOLDOWN: f32 = 6.;
+pub(in crate::roster) const COOLDOWN: f32 = 6.;
 
 pub(super) struct Clips {
     spring: CastClips,

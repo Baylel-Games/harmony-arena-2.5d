@@ -1,12 +1,21 @@
 //! Original portraits and input glyphs share the same atlas and GPU draw as text.
 use super::*;
 use susuki::ui::{width, Colour};
+mod belt;
+pub(in crate::roster) mod crown;
+mod skill_card;
 mod storm_marks;
+pub(super) use skill_card::target_prompt;
+use skill_card::Card;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 pub(super) fn storm_timer_sample(roster: &Roster) -> [f32; 3] {
     let display = storm_marks::Timers::read(roster);
-    [display.storm, display.seconds(C, 4.), display.seconds(E, 4.)]
+    [
+        display.storm,
+        display.seconds(C, 4.),
+        display.seconds(E, 4.),
+    ]
 }
 const INK: Colour = [9, 14, 25, 244];
 const MILK: Colour = [251, 240, 217, 255];
@@ -15,8 +24,7 @@ const PALE: Colour = [165, 179, 198, 255];
 const EDGE: Colour = [65, 79, 99, 245];
 const THROW: Colour = [255, 91, 75, 255];
 const CRESCENT_HINT: &str = "RMB   AIR CRESCENT";
-const KEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
-const ICON: [usize; 8] = [0, 1, 2, 4, 5, 6, 7, 3];
+pub(super) const KEYS: [&str; 8] = ["LMB", "RMB", "C", "Q", "E", "R", "SHIFT", "SPACE"];
 
 impl Roster {
     pub(super) fn shield_fraction(&self) -> f32 {
@@ -33,6 +41,7 @@ impl Roster {
 #[derive(Clone, Copy)]
 pub(super) struct BarLayout {
     slots: &'static [usize],
+    styled: bool,
     span: f32,
     x0: f32,
     h0: f32,
@@ -43,6 +52,16 @@ impl BarLayout {
         let tight = h < 295. || w < 490.;
         let slots = hero.slots();
         let n = slots.len();
+        if crate::realm::wide([w, h]) {
+            return Self {
+                slots,
+                styled: true,
+                span: belt::PITCH,
+                x0: (w * 0.5).round() - n as f32 * belt::PITCH * 0.5,
+                h0: belt::HEIGHT,
+                row: (h - belt::HEIGHT - 9.).round(),
+            };
+        }
         let span = ((w - 16.) / n as f32)
             .min(if tight { 40. } else { 49. })
             .floor()
@@ -52,18 +71,55 @@ impl BarLayout {
         let row = (h - h0 - if tight { 6. } else { 12. }).floor();
         Self {
             slots,
+            styled: false,
             span,
             x0,
             h0,
             row,
         }
     }
+    // Alternate integer centers for the half-pixel pitch. The key, art,
+    // tooltip anchor, and the two click targets share the snapped center.
+    fn center(self, column: usize) -> f32 {
+        let x = self.x0 + (column as f32 + 0.5) * self.span;
+        if self.styled {
+            x.round()
+        } else {
+            x
+        }
+    }
+
     pub fn slot(self, p: V) -> Option<usize> {
         if p[0] < self.x0 || !(self.row..self.row + self.h0).contains(&p[1]) {
             return None;
         }
-        let slot = ((p[0] - self.x0) / self.span) as usize;
-        self.slots.get(slot).copied()
+        let column = ((p[0] - self.x0) / self.span) as usize;
+        let slot = *self.slots.get(column)?;
+        if self.styled {
+            let left = self.center(column) - (belt::WIDTH * 0.5).floor();
+            if !(left..left + belt::WIDTH).contains(&p[0]) {
+                return None;
+            }
+        }
+        Some(slot)
+    }
+
+    // The diamond above an unlearned skill is a second purchase target.
+    // Only spendable points may consume a click outside the regular bar.
+    pub fn upgrade(self, p: V, progress: Progress) -> Option<usize> {
+        if !self.styled {
+            return None;
+        }
+        // Match realm::diamond's pixel rows, including the dark outer edge.
+        let dy = (p[1].floor() - (self.row - belt::PLUS_OFFSET)).abs();
+        let half = belt::PLUS_RADIUS - dy;
+        if half <= 0. {
+            return None;
+        }
+        self.slots.iter().enumerate().find_map(|(i, &slot)| {
+            let cx = self.center(i);
+            ((cx - half..cx + half).contains(&p[0]) && progress.available(slot)).then_some(slot)
+        })
     }
 }
 
@@ -135,7 +191,7 @@ impl Hero {
         serde_json::json!({
             "name": if self == Ghoul { "MASTER GHOUL" } else { self.name() },
             "type": self.speciality(), "hp": self.hp() as u16,
-            "moves": moves, "help": help,
+            "moves": moves, "help": help, "stats": self.skill_info(),
         })
     }
 
@@ -175,7 +231,7 @@ impl Hero {
             WindDancer => "Hold LMB for four casts. Bank shots off walls or a C anchor.",
         }
     }
-    fn moves(self) -> [&'static str; 8] {
+    pub(super) fn moves(self) -> [&'static str; 8] {
         match self {
             WindDancer => [
                 "Kinetic Blast",
@@ -268,12 +324,24 @@ impl Hero {
                 "Spread Wings",
             ],
             Boran => [
-                "Primal Fists", "Thunderclap", "Primal Leap", "War Cry",
-                "Primal Grab", "Wrath of the Storm", "Rampage", "Storm Vault",
+                "Primal Fists",
+                "Thunderclap",
+                "Primal Leap",
+                "War Cry",
+                "Primal Grab",
+                "Wrath of the Storm",
+                "Rampage",
+                "Storm Vault",
             ],
             Ghoul => [
-                "Rake", "Frostbone", "Black Grasp", "Pounce",
-                "Grave Swarm", "Death Wail", "Shadow", "Double Jump",
+                "Rake",
+                "Frostbone",
+                "Black Grasp",
+                "Pounce",
+                "Grave Swarm",
+                "Death Wail",
+                "Shadow",
+                "Double Jump",
             ],
             Varek => [
                 "Chain Lash",
@@ -290,274 +358,14 @@ impl Hero {
     // Tooltips use the same eight positions as the input map. Prefer
     // actionable follow-ups to descriptions that repeat the skill name.
     fn advice(self, slot: usize) -> &'static str {
-        (match self {
-            Boran => [
-                "Punch, backhand, slam. Each hit makes foes flinch.",
-                "Shock a cone for 20. Slow by 40% for 2s.",
-                "Jump up to 702. Deal 22 and launch for 0.55s. Use E to catch them midair. 5.5s cooldown.",
-                "Instant 7s shield. 30 +15 per enemy hero in Thunderclap range.",
-                "Carry for 1s. Aim and press LMB or E to throw. Hit a foe to hurt both. 10s cooldown.",
-                "35 burst in War Cry range. Chain 6 and recharge C/E twice as fast for 12s. 30s cooldown after Storm.",
-                "Charge 600 toward the cursor, 708 in Storm. Knock each foe aside for 18. 8s cooldown.",
-                "Jump, aim and press again to vault to the cursor. Same range as Thunderclap. 6s cooldown.",
-            ],
-            Ghoul => [
-                "Alternate 17 damage claws while moving at 75% speed.",
-                "RMB self to assist, ground to guard, foe to focus. Hunt +15% for 5s, 8s CD.",
-                "After 0.35s, deal 15 in the circle and root for 1s. 8s cooldown.",
-                "Leap for 17 and slow 70% for 2s. Frostbone joins on marked foes.",
-                "Wave deals 20 + 6 over 1.35s. Heal Frostbone 15 per hero hit.",
-                "0.35s windup. 35 damage, 1.75s stun. Pet attacks 40% faster for 4s.",
-                "1.75s immune, +40% speed. 6s cooldown starts after rising.",
-                "Press Space again in the air for a second jump.",
-            ],
-            WindDancer => [
-                self.tip(),
-                "Tap for a wide backhand wave. Deals 28 damage.",
-                "Link foes or anchor one for 3s. Snap deals 24.",
-                "Reflect for 1.2s. During R, resist one launch for 0.35s.",
-                "Fire a wide gust. Lift enemies in its path for 0.8s.",
-                "Steer for 3s at 40% speed. Q braces. Space cancels and hops.",
-                "Evade on ascent. Aim for 0.5s. Land and push foes away.",
-                "Hop freely. Every 6s dodge for 0.15s and gain +30% speed.",
-            ],
-            Kumbaba => [
-                "Full Momentum doubles one slash. Cleave 40%. Air throws six blades.",
-                "Hold up to 3s to parry projectiles from the front.",
-                "Invulnerable. Deal 24 across the whirl. Stop at the first hero.",
-                "Sand pillars deal 28 once per target. 8s cooldown.",
-                "Vanish. Your double ignores troops and hits the first hero for 20.",
-                "Lock onto the nearest hero. Five cuts deal 62.1 damage to heroes only.",
-                "Keeps Mirage stealth. Steer with WASD. Attack or jump to exit.",
-                "Jump again to rise. Hold a direction to surge.",
-            ],
-            Scorch => [
-                "Hold for 3 shots. 16 each at 65% ground speed.",
-                "Aim at a target to bend both outer shots inward.",
-                "Launch a heavy fireball that bursts on contact.",
-                "Four meteors deal 11 each and refresh burn.",
-                "Send a wave forward. Rock spikes erupt on impact.",
-                "Turn during the windup. The fist pierces targets.",
-                "Dash in the direction of movement or aim.",
-                "Jump, then hold Space again to burn fuel and fly.",
-            ],
-            Abaraku => [
-                "Voids share 4 levels. Seven direct beam hits stun.",
-                "Aim at a void to detonate it. Three charges.",
-                "Draw nearby enemies into the voids you placed.",
-                "Gain a 30-point shield for up to four seconds.",
-                "Leave one shade that echoes your beam. Recast to replace it.",
-                "Rise for 1.5s with 50% armor. Then 9s at 30%. Hold LMB to fire.",
-                "Aim at one of your voids and teleport to it.",
-                "Hold to phase in air. 5s after landing. Voids boost jumps.",
-            ],
-            Colossus => [
-                "Hold for a combo. Punch an ice block to launch it.",
-                "Charge through enemies and break through masonry.",
-                "Mark the ground. An ice fist pulls enemies toward you.",
-                "Raise 3 ice blocks. Aim and punch to launch one.",
-                "Shield and slow. Stuns and nets still land. Punch for Frost. E to shatter.",
-                "Send a line of ice. Only hard control stops the wind-up.",
-                "WASD steers. Hits cannot stop the roll. Stuns or Shift can.",
-                "Hold to charge through hits. LMB in the air for Skyfall.",
-            ],
-            Bekonto => [
-                "Hold for 11 bolts. 1 Venom (refreshes 3s), 2 Frost, 3 Blast.",
-                "Hold to draw. Fire into a wall for extra impact damage.",
-                "3 hounds, 7s. Bite for 9 every 1s. Lock heroes within 300. Retarget on death.",
-                "Trap the first enemy hero. The net ignores other units.",
-                "Place 7 traps up to 278 away. Plates and wires stun for 0.91s. 12s cooldown.",
-                "Click for up to 5 volleys. After 1.5s, press R again to land.",
-                "Roll 273 units in 0.62s. 3 charges, 6.5s each. +30% speed for 1s.",
-                "Press Space again in the air for a second jump.",
-            ],
-            Elder => [
-                "Third hit plants a parasite. A dash triggers a root.",
-                "Tap to grow a wall. Hold RMB to throw its branches.",
-                "Plant two biting blooms. Both recharge together.",
-                "Two Treants, 65 base HP each. Follow your aim within 550 or push.",
-                "Catch a hero. Press E again within 1.5s to burrow.",
-                "Treant and 5 blooms. Root for 1.33s. 35s CD after the forest ends.",
-                "Steer with WASD. Click to dive for 25 and slow 30% for 1.5s.",
-                "Jump again to spring up. Add WASD to rush forward.",
-            ],
-            StarBoy => [
-                "Hold to fire alternating pulses from both hands.",
-                "Push for 25/35. Charge 1.2s to launch for 47/53/60. Splash hits nearby foes. 5s CD.",
-                "The beam holds the target until your kick lands.",
-                "Aim at the ground to rebound, then hold RMB to hover.",
-                "Send ten photons. Flicker preserves the remaining shots.",
-                "Land the beam to hold your target through four hits.",
-                "Blink with WASD. 2 charges, 4.5s each. Keeps your cannon charge.",
-                "Jump again to blink upward using a Flicker charge.",
-            ],
-            Saya => [
-                "Hold for 14 / 18 kicks at 128 / 138 range. Click in air to dive.",
-                "Three feathers travel 660. Hit for 14, then 5 each. Recoil in air.",
-                "Hit grounded enemies within 165 for 18. Slow 30% for 1s.",
-                "Rise 130-240 toward your aim. Knee hits for 19. Click to dive.",
-                "Parry a hero strike in 0.35s to leap at them. Miss and stall.",
-                "Grab a hero within 160. Aim for 0.35s. Kick into a wall or rival.",
-                "Dash 170 with WASD or aim. Two charges, even in air.",
-                "Press again in air. Hover for 0.4s, then glide or click to dive.",
-            ],
-            Varek => [
-                "Reach 335.65. Hit the first foe for 14 then 16. Sweep for 24.",
-                "Spin 3s at full speed. Six hits of 11 within 240. Take 25% less damage.",
-                "Invulnerable leap. Hit for 34, stun for 0.8s and gain 45 shield.",
-                "Call down a holy cross. Hits enemies within 105 of your aim.",
-                "Range 486.72. 45 damage and 40% slow over 3s or click midair for 36.",
-                "Mark foes up to 480 ahead for 20. Seals lock and hit for 55 after 0.35s.",
-                "Dash 262.5 with WASD or aim, even in air. Two charges, 4.5s each.",
-                "Press Space again to rise. Vault resets 4s after landing. Normal jumps stay available.",
-            ],
-        })[slot]
+        self.skill_help(slot, false)
     }
     fn advice_for_width(self, slot: usize, w: f32) -> &'static str {
         let full = self.advice(slot);
         if width(full, 1.) + 22. < w {
-            return full;
-        }
-        // Both the picker and the match HUD can fit 49 characters at 320px.
-        match (self, slot) {
-            (Ghoul, B) => "RMB self to assist. Hunt +15% for 5s. 8s CD.",
-            (Ghoul, C) => "After 0.35s hit for 15 and root 1s. 8s CD.",
-            (Ghoul, R) => "0.35s windup. 35 damage and 1.75s stun.",
-            (StarBoy, B) => "Splash damage. Charge 1.2s to launch. 5s CD.",
-            (StarBoy, SHIFT) => "Blink. 2 charges, 4.5s each. Keep cannon charge.",
-            (Bekonto, SHIFT) => "Roll. 3 charges, 6.5s each. +30% speed for 1s.",
-            (Boran, C) => "Leap 702. Launch 0.55s. E to catch. 5.5s CD.",
-            (Boran, R) => "35 burst. 12s of chain hits and 2x C/E recharge.",
-            (Boran, JUMP) => "Jump again toward cursor. Thunderclap range.",
-            (Boran, Q) => "7s shield now. 30 +15/enemy hero in RMB range.",
-            (Boran, E) => "Carry for 1s. Aim and press LMB or E to throw.",
-            (Boran, SHIFT) => "Charge 600/708 toward cursor. Hit for 18.",
-            (Varek, _) => [
-                "Hit one foe for 14 then 16. Sweep for 24.",
-                "Spin 3s for 6 x 11. Take 25% less damage.",
-                "Invulnerable leap. Stun 0.8s, gain 45 shield.",
-                "Strike within 105 of your aim.",
-                "45 over 3s, 40% slow or shatter for 36.",
-                "Mark foes within 480 for 20. Seals hit for 55.",
-                "Dash 262.5 with WASD or aim. Two charges.",
-                "Jump again in air. Vault ready 4s after landing.",
-            ][slot],
-            _ => full,
-        }
-    }
-    fn mark(self, ui: &mut Ui, i: usize, x: f32, y: f32, d: f32, c: Colour) {
-        if self == Boran {
-            storm_marks::skill(ui, i, x, y, d, c);
-            return;
-        }
-        if self == Varek && i == B {
-            pixel_mark(ui, x, y, d, c, &WHIPNADO_MARK);
-            return;
-        }
-        if self == Elder && i == Q {
-            pixel_mark(ui, x, y, d, c, &TREANT_MARK);
-            return;
-        }
-        if self == Colossus && i == C {
-            pixel_mark(ui, x, y, d, c, &FIST_MARK);
-            return;
-        }
-        // Reuse the grasping claw for Black Grasp and the target for Pounce.
-        let n = match (self, i) {
-            (Ghoul, C) => ICON[Q],
-            (Ghoul, Q) => ICON[C],
-            _ => ICON[i],
-        };
-        ui.image(
-            [x, y, d, d],
-            [
-                self as u8 as f32 * 144. + (n % 4) as f32 * 32.,
-                168. + (n / 4) as f32 * 32.,
-                32.,
-                32.,
-            ],
-            c,
-        )
-    }
-}
-// Replace old atlas cells for abilities with new silhouettes.
-// Apply the same learned and cooldown tints as the other skill icons.
-type SkillMark = [&'static [u8; 18]; 18];
-const WHIPNADO_MARK: SkillMark = [
-    b"..................",
-    b".....########.....",
-    b"...############...",
-    b"..###........###..",
-    b".##....####....##.",
-    b".##..########..##.",
-    b"..###........###..",
-    b"....##########....",
-    b"......######..###.",
-    b"...##........###..",
-    b"....##########....",
-    b"......######......",
-    b"............##....",
-    b"......#######.....",
-    b"........###.......",
-    b"......##..........",
-    b".....##...........",
-    b"..................",
-];
-const FIST_MARK: SkillMark = [
-    b"..................",
-    b"........##........",
-    b".....##.##.##.....",
-    b"..##.##.##.##.....",
-    b"..##.##.##.##.##..",
-    b"..##.##.##.##.##..",
-    b"..##.##.##.##.##..",
-    b"..##.......#.###..",
-    b"..########..####..",
-    b"..#######..#####..",
-    b"...####..######...",
-    b"#...##########...#",
-    b".##..########..##.",
-    b".....########.....",
-    b"###..#.####.#..###",
-    b"..##...####...##..",
-    b".################.",
-    b"..................",
-];
-const TREANT_MARK: SkillMark = [
-    b"..................",
-    b"..........###.....",
-    b"....###..####.....",
-    b"....####.###......",
-    b"..#..###.#...#..#.",
-    b"..##....##...#.##.",
-    b"..###.######.###..",
-    b"...############...",
-    b"....##########....",
-    b"....#...##...#....",
-    b"....##..##..##....",
-    b"....##########....",
-    b"...###.####.###...",
-    b"...##..####..##...",
-    b"..##..##..##..##..",
-    b".....###..###.....",
-    b"....##......##....",
-    b"..................",
-];
-fn pixel_mark(ui: &mut Ui, x: f32, y: f32, d: f32, c: Colour, mask: &SkillMark) {
-    let pixel = |origin: f32, n: usize| (origin + d * n as f32 / mask.len() as f32).round();
-    for (row, line) in mask.iter().enumerate() {
-        let top = pixel(y, row);
-        let mut i = 0;
-        while i < line.len() {
-            let start = i;
-            while i < line.len() && line[i] == b'#' {
-                i += 1;
-            }
-            if i > start {
-                let left = pixel(x, start);
-                ui.rect(left, top, pixel(x, i) - left, pixel(y, row + 1) - top, c);
-            }
-            i += 1;
+            full
+        } else {
+            self.skill_help(slot, true)
         }
     }
 }
@@ -725,7 +533,10 @@ impl Field {
             ]
         };
         let r = &mut self.roster;
-        let i = heroes.iter().position(|&hero| hero == r.cursor).unwrap_or(0);
+        let i = heroes
+            .iter()
+            .position(|&hero| hero == r.cursor)
+            .unwrap_or(0);
         let next = if input.right {
             (i + 1) % heroes.len()
         } else if input.left {
@@ -744,8 +555,7 @@ impl Field {
         let hovered = input.pointer.and_then(|[px, py]| {
             heroes.iter().enumerate().find_map(|(i, &hero)| {
                 let [x, y] = rect(i);
-                ((x..x + ww).contains(&px) && (y - 5.0..y + hh).contains(&py))
-                    .then_some(hero)
+                ((x..x + ww).contains(&px) && (y - 5.0..y + hh).contains(&py)).then_some(hero)
             })
         });
         if let Some(picker) = mode.as_mut().filter(|m| *m.twin) {
@@ -772,7 +582,13 @@ impl Field {
         let mut opponent = None;
         let mut audition = None;
         let checking = self.scripted && self.demo == "soundcheck";
-        if let Some(MapPicker { twin, rival, audio, focus }) = mode {
+        if let Some(MapPicker {
+            twin,
+            rival,
+            audio,
+            focus,
+        }) = mode
+        {
             if !*twin {
                 *focus = TwinPick::Fresh;
             }
@@ -988,12 +804,17 @@ impl Field {
             // Leave room for all cards even in a 320px-wide window.
             let name = if ww < width(hero.name(), 1.) + 4. {
                 [
-                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL", "STORM", "LIOR",
+                    "KUMB", "SCOR", "ABAR", "COLO", "BEKO", "STAR", "ELDR", "SAYA", "VARK", "GHOL",
+                    "STORM", "LIOR",
                 ][i]
             } else {
                 hero.name()
             };
-            let name_size = if ww >= 110. && width(name, 2.) + 4. <= ww && !short { 2. } else { 1. };
+            let name_size = if ww >= 110. && width(name, 2.) + 4. <= ww && !short {
+                2.
+            } else {
+                1.
+            };
             mid(
                 ui,
                 x + ww * 0.5,
@@ -1031,6 +852,7 @@ impl Field {
         let icon = if w > 700. && !short { 22_f32 } else { 16. };
         let d = icon.min(button_top - y - 18.).floor();
         let mut detail = None;
+        let mut inspected = None;
         if d >= 8. && w >= 300. {
             let space = (w / 10.).min(60.).floor();
             let count = selected.slots().len();
@@ -1064,6 +886,7 @@ impl Field {
                     }
                 }
                 if hot {
+                    inspected = Some((i, x));
                     ui.frame(
                         x - space * 0.4,
                         y - 4.,
@@ -1073,18 +896,7 @@ impl Field {
                     );
                     detail = Some(i);
                 }
-                selected.mark(
-                    ui,
-                    i,
-                    x - d * 0.5,
-                    y,
-                    d,
-                    if hot || (selected == Boran && i == E) {
-                        MILK
-                    } else {
-                        rgba(selected.color(), 255)
-                    },
-                );
+                crate::realm::ability(ui, selected as usize, i, x - d * 0.5, y, d);
                 mid(ui, x, y + d + 4., 1., if hot { SAND } else { PALE }, key);
             }
         }
@@ -1116,6 +928,15 @@ impl Field {
                 };
                 mid(ui, cx, line, 1., PALE, hint);
             }
+        }
+        if let Some((i, x)) = inspected {
+            let hint = if audition.is_some() && !checking {
+                "CLICK TO LISTEN"
+            } else {
+                selected.name()
+            };
+            Card::new(selected, i).draw(ui, [x, y - 10.], hint);
+            return;
         }
         let tip = match detail {
             Some(i) => selected.advice_for_width(i, w),
@@ -1294,7 +1115,7 @@ impl Field {
                 r.master.info(a)
             }
             Boran if a.shield > 0. => format!("SHIELD    {:.1}S", r.boran.cry.remaining()),
-            Boran if boran.storm > 0. => "C/E  2X RECHARGE".into(),
+            Boran if boran.storm > 0. => format!("C/E  {}X RECHARGE", boran_kit::STORM_RECHARGE),
             Boran => "Q   WAR CRY".into(),
             Abaraku => r.voids.info(),
             Colossus if r.ice.winter_live() && !r.ice.can_skyfall(a) => {
@@ -1323,93 +1144,100 @@ impl Field {
         };
         let y = if tight { 6. } else { 12. };
         let height = if tight { 36. } else { 46. };
-        // Reserve the longest hint throughout a parry so the health bar
-        // stays still and the HP number clears the name.
-        let line = if hero == WindDancer {
-            CRESCENT_HINT
+        let w0 = if crown::wide(ui) {
+            crown::player(ui, r, &subline, level)
         } else {
-            &subline
-        };
-        let w0 = (width(line, 1.).max(width(hero.name(), 1.) + 54.) + height + 14.).max(156.);
-        ui.rect(y, y, w0, height, INK);
-        hero.portrait(ui, [y + 2., y + 2., height - 4., height - 4.]);
-        ui.rect(y, y + height - 1., w0, 1., ink);
-        let left = y + height + 5.;
-        ui.text(left, y + 5., 1., ink, hero.name());
-        let shield = a.total_shield();
-        let hp = if shield > 0. {
-            format!("{}+{}", a.hp.ceil() as u32, shield.ceil() as u32)
-        } else {
-            format!("{} HP", a.hp.ceil() as u32)
-        };
-        ui.text(y + w0 - width(&hp, 1.) - 6., y + 5., 1., MILK, &hp);
-        ui.bar(
-            left - 1.,
-            y + if tight { 14. } else { 17. },
-            w0 - height - 10.,
-            if tight { 7. } else { 9. },
-            a.hp / a.max_hp(),
-            if a.hurt > 0.05 {
-                [254, 92, 76, 255]
+            // Reserve the longest hint throughout a parry so the health bar
+            // stays still and the HP number clears the name.
+            let line = if hero == WindDancer {
+                CRESCENT_HINT
             } else {
-                ink
-            },
-            EDGE,
-        );
-        if shield > 0. {
-            ui.rect(
-                left,
-                y + 15.,
-                (w0 - height - 12.) * r.shield_fraction(),
-                2.,
-                [232, 204, 255, 255],
-            );
-        }
-        ui.text(left, y + height - 13., 1., PALE, &subline);
-        if let Some((p, now)) = level {
-            let lvl = p.level();
-            let (earned, cost) = p.xp_bar();
-            let fill = earned as f32 / cost as f32;
-            let line = y + height;
-            let bonus = p.bonus().percent();
-            let badge = if bonus > 0. {
-                format!("LV {lvl} +{bonus}%")
-            } else {
-                format!("LV {lvl}")
+                &subline
             };
-            let badge_width = (width(&badge, 1.) + 8.).max(39.);
-            let info = format!("{earned}/{cost} XP");
-            let fresh = p.leveled.is_some_and(|t| now.saturating_sub(t) < 96);
-            ui.rect(y, line, w0, 21., INK);
-            ui.rect(
-                y + 1.,
-                line + 2.,
-                badge_width,
-                12.,
-                if fresh { SAND } else { [58, 50, 45, 245] },
-            );
-            mid(
-                ui,
-                y + 1. + badge_width * 0.5,
-                line + 4.,
-                1.,
-                if fresh { INK } else { SAND },
-                &badge,
-            );
-            ui.text(y + w0 - 6. - width(&info, 1.), line + 4., 1., MILK, &info);
-            ui.rect(y + 3., line + 16., w0 - 6., 3., EDGE);
-            ui.rect(y + 3., line + 16., ((w0 - 6.) * fill).round(), 3., SAND);
-            if let Some((_, amount)) = p.recent.filter(|(t, _)| now.saturating_sub(*t) < 76) {
-                let note = if fresh {
-                    format!("+{amount} XP   LEVEL UP")
+            let w0 = (width(line, 1.).max(width(hero.name(), 1.) + 54.) + height + 14.).max(156.);
+            ui.rect(y, y, w0, height, INK);
+            hero.portrait(ui, [y + 2., y + 2., height - 4., height - 4.]);
+            ui.rect(y, y + height - 1., w0, 1., ink);
+            let left = y + height + 5.;
+            ui.text(left, y + 5., 1., ink, hero.name());
+            let shield = a.total_shield();
+            let hp = if shield > 0. {
+                format!("{}+{}", a.hp.ceil() as u32, shield.ceil() as u32)
+            } else {
+                format!("{} HP", a.hp.ceil() as u32)
+            };
+            ui.text(y + w0 - width(&hp, 1.) - 6., y + 5., 1., MILK, &hp);
+            ui.bar(
+                left - 1.,
+                y + if tight { 14. } else { 17. },
+                w0 - height - 10.,
+                if tight { 7. } else { 9. },
+                a.hp / a.max_hp(),
+                if a.hurt > 0.05 {
+                    [254, 92, 76, 255]
                 } else {
-                    format!("+{amount} XP")
-                };
-                ui.rect(y, line + 22., width(&note, 1.) + 12., 14., INK);
-                ui.text(y + 6., line + 25., 1., SAND, &note);
+                    ink
+                },
+                EDGE,
+            );
+            if shield > 0. {
+                ui.rect(
+                    left,
+                    y + 15.,
+                    (w0 - height - 12.) * r.shield_fraction(),
+                    2.,
+                    [232, 204, 255, 255],
+                );
             }
-        }
-        if !a.dueling && w > w0 + 164. {
+            ui.text(left, y + height - 13., 1., PALE, &subline);
+            if let Some((p, now)) = level {
+                let lvl = p.level();
+                let (earned, cost) = p.xp_bar();
+                let fill = earned as f32 / cost as f32;
+                let line = y + height;
+                let bonus = p.bonus().percent();
+                let badge = if bonus > 0. {
+                    format!("LV {lvl} +{bonus}%")
+                } else {
+                    format!("LV {lvl}")
+                };
+                let badge_width = (width(&badge, 1.) + 8.).max(39.);
+                let info = format!("{earned}/{cost} XP");
+                let fresh = p.leveled.is_some_and(|t| now.saturating_sub(t) < 96);
+                ui.rect(y, line, w0, 21., INK);
+                ui.rect(
+                    y + 1.,
+                    line + 2.,
+                    badge_width,
+                    12.,
+                    if fresh { SAND } else { [58, 50, 45, 245] },
+                );
+                mid(
+                    ui,
+                    y + 1. + badge_width * 0.5,
+                    line + 4.,
+                    1.,
+                    if fresh { INK } else { SAND },
+                    &badge,
+                );
+                ui.text(y + w0 - 6. - width(&info, 1.), line + 4., 1., MILK, &info);
+                ui.rect(y + 3., line + 16., w0 - 6., 3., EDGE);
+                ui.rect(y + 3., line + 16., ((w0 - 6.) * fill).round(), 3., SAND);
+                if let Some((_, amount)) = p.recent.filter(|(t, _)| now.saturating_sub(*t) < 76) {
+                    let note = if fresh {
+                        format!("+{amount} XP   LEVEL UP")
+                    } else {
+                        format!("+{amount} XP")
+                    };
+                    ui.rect(y, line + 22., width(&note, 1.) + 12., 14., INK);
+                    ui.text(y + 6., line + 25., 1., SAND, &note);
+                }
+            }
+            w0
+        };
+        if !a.dueling && crate::realm::wide(ui.size) {
+            belt::practice(ui, self.hero == 0, a.spar, a.masonry as usize);
+        } else if !a.dueling && w > w0 + 164. {
             let rx = w - y - 127.;
             ui.rect(
                 rx,
@@ -1424,7 +1252,11 @@ impl Field {
                 },
                 INK,
             );
-            let shortcuts = if self.hero == 0 { "F9 MENU   0 HEROES" } else { "0  HEROES    H  NEXT" };
+            let shortcuts = if self.hero == 0 {
+                "F9 MENU   0 HEROES"
+            } else {
+                "0  HEROES    H  NEXT"
+            };
             ui.text(rx + 6., y + 5., 1., MILK, shortcuts);
             ui.text(
                 rx + 6.,
@@ -1455,13 +1287,15 @@ impl Field {
                 }
             }
         }
+        let bar = BarLayout::new(hero, ui.size);
         let BarLayout {
             slots,
+            styled,
             span,
             x0,
             h0,
             row,
-        } = BarLayout::new(hero, ui.size);
+        } = bar;
         // Compact labels clear the projected head and shoulders even when
         // melee, free camera rotation or a giant Eclipse stack hides a target.
         let thick = susuki::scene::SLICE_THICK;
@@ -1470,7 +1304,12 @@ impl Field {
             (a.z + a.scale * if hero == Colossus { 110. } else { 99. }) / thick,
         );
         let bottom = ui.over(a.p, a.z / thick)[1];
-        let extent = (if matches!(hero, Colossus | Boran) { 42. } else { 32. }) * a.scale * ui.zoom;
+        let extent = (if matches!(hero, Colossus | Boran) {
+            42.
+        } else {
+            32.
+        }) * a.scale
+            * ui.zoom;
         let mut previous: Option<V> = None;
         for f in &a.foes {
             if a.dueling || f.combo <= 0. && f.tag_left <= 0. {
@@ -1548,12 +1387,16 @@ impl Field {
         } else {
             None
         };
+        let plus = level.and_then(|(p, _)| r.hover.and_then(|mouse| bar.upgrade(mouse, p)));
+        let hovered_slot = r.hover.and_then(|mouse| bar.slot(mouse));
+        if styled {
+            belt::base(ui, level.is_some(), a.dueling, bar);
+        }
         let mut hovered = None;
-        let mut advice = None;
         for (column, &i) in slots.iter().enumerate() {
             let key = KEYS[i];
             let xx = x0 + column as f32 * span;
-            let cx = xx + span * 0.5;
+            let cx = bar.center(column);
             let shatter = hero == Colossus && i == E && r.ice.winter_live();
             let throwing = matches!(i, L | E) && grab_left.is_some();
             let vine = hero == Elder && i == E && r.grove.recast(E);
@@ -1564,31 +1407,51 @@ impl Field {
             } else {
                 self.recharge(i)
             };
-            let hot = self.roster.hover.is_some_and(|p| {
-                (xx..xx + span).contains(&p[0]) && (row..row + h0).contains(&p[1])
-            });
+            let hot = hovered_slot == Some(i);
             if hot {
-                hovered = Some(if vine {
-                    advice = Some("Press E again to travel along the vine.");
-                    "Burrow"
-                } else if shatter {
-                    advice = Some("Burst for 10-25 damage. Freeze at three Frost stacks.");
-                    "Winter Shatter"
-                } else if wave {
-                    advice = Some("Click now for a flame wave that deals 36 damage.");
-                    "Holy Wave"
-                } else if pop && hero == Saya {
-                    advice = Some(
-                        "Dive 360. Gold bounces, teal lands. Same hero takes 16, 16, then 11.",
+                let mut card = Card::new(hero, i);
+                card.progress = level.map(|(progress, _)| progress);
+                card.left = boran.seconds(i, remaining);
+                if vine {
+                    card.followup(
+                        "Burrow",
+                        "Press E again to travel along the vine and strike on emergence.",
                     );
-                    "Talon Dive"
-                } else {
-                    advice = Some(hero.advice_for_width(i, w));
-                    hero.moves()[i]
-                })
+                } else if shatter {
+                    card.followup(
+                        "Winter Shatter",
+                        "Burst the shield. Freeze foes at full Frost stacks.",
+                    );
+                } else if wave {
+                    card.followup(
+                        "Holy Wave",
+                        "Click now to burst the flask into a flame wave.",
+                    );
+                } else if pop && hero == Saya {
+                    card.followup("Talon Dive", "Gold bounces, teal lands. Repeated hits on the same hero deal less damage.");
+                }
+                hovered = Some((card, cx));
             }
             if let Some((progress, _)) = level.filter(|(progress, _)| !progress.has(i)) {
                 let can = progress.available_for(hero, i);
+                if styled {
+                    belt::Tile {
+                        slot: i,
+                        active: hot || plus == Some(i),
+                        locked: true,
+                        can_learn: can,
+                        rank_locked: i == R && progress.level() < progression::ULT_LEVEL,
+                        cold: false,
+                        timer: None,
+                        badge: None,
+                        fill: 0.,
+                        refills: None,
+                        warning: false,
+                        tint: MILK,
+                    }
+                    .draw(ui, hero, cx, row, plus == Some(i));
+                    continue;
+                }
                 let tint = if can { SAND } else { PALE };
                 let edge = if can && hot {
                     MILK
@@ -1596,13 +1459,6 @@ impl Field {
                     SAND
                 } else {
                     EDGE
-                };
-                let icon_tint = if can && hot {
-                    MILK
-                } else if can {
-                    [200, 173, 124, 255]
-                } else {
-                    [91, 109, 129, 244]
                 };
                 ui.rect(xx + 1., row, span - 2., h0, INK);
                 if can {
@@ -1619,7 +1475,10 @@ impl Field {
                     );
                 }
                 let d = (h0 - 18.).min(span - 5.);
-                hero.mark(ui, i, cx - d * 0.5, row + 2., d, icon_tint);
+                let left = cx - d * 0.5;
+                crate::realm::ability(ui, hero as usize, i, left, row + 2., d);
+                let shade = if !can { 174 } else if hot { 48 } else { 102 };
+                ui.rect(left, row + 2., d, d, [5, 9, 27, shade]);
                 ui.frame(xx + 1., row, span - 2., h0, edge);
                 let badge = if i == R && progress.level() < progression::ULT_LEVEL {
                     "L4"
@@ -1643,6 +1502,7 @@ impl Field {
                 } else {
                     // Padlock on the special cast. The base jump remains usable.
                     let l = xx + span - 12.;
+                    ui.rect(l, row + 2., 9., 11., INK);
                     ui.frame(l + 2., row + 3., 5., 6., PALE);
                     ui.rect(l + 1., row + 6., 7., 6., PALE);
                 }
@@ -1687,8 +1547,67 @@ impl Field {
                 || i == B && hero != WindDancer && self.input.hero.guard_held
                 || i == JUMP
                     && (self.input.hero.space_held
-                        || hero == WindDancer
-                            && r.wind.footwork.turning());
+                        || hero == WindDancer && r.wind.footwork.turning());
+            if styled {
+                let timer = if transformed {
+                    Some(format!("{:.1}S", (boran.storm * 10.).ceil() / 10.))
+                } else if cold {
+                    let t = boran.seconds(i, remaining);
+                    Some(if t >= 3. {
+                        format!("{:.0}", t.ceil())
+                    } else {
+                        format!("{:.1}", (t * 10.).ceil() / 10.)
+                    })
+                } else {
+                    None
+                };
+                let pursuit = hero == Varek && i == SHIFT;
+                let badge = if pursuit {
+                    Some(
+                        a.charges[SHIFT]
+                            .unwrap_or_else(|| r.varek.refills.iter().filter(|&&t| t <= 0.).count())
+                            .to_string(),
+                    )
+                } else if hero == WindDancer && i == JUMP && !a.basic_jump_only {
+                    let wait = r.wind.footwork.dodge_in();
+                    Some(if wait > 0. {
+                        format!("{:.0}", wait.ceil())
+                    } else {
+                        "EVADE".to_owned()
+                    })
+                } else {
+                    a.charges.get(i).copied().flatten().map(|q| q.to_string())
+                };
+                let fill = if transformed {
+                    boran.storm_fill
+                } else if active > 0. {
+                    active
+                } else if cold {
+                    sat(1. - remaining / duration)
+                } else {
+                    1.
+                };
+                belt::Tile {
+                    slot: i,
+                    active: on,
+                    locked: false,
+                    can_learn: false,
+                    rank_locked: false,
+                    cold: cold || transformed,
+                    timer,
+                    badge,
+                    fill,
+                    refills: pursuit.then(|| pursuit_bars(r.varek.refills)),
+                    warning: throwing,
+                    tint: if accelerated {
+                        ink
+                    } else {
+                        crate::realm::PAPER
+                    },
+                }
+                .draw(ui, hero, cx, row, false);
+                continue;
+            }
             let edge = if throwing {
                 THROW
             } else if transformed || accelerated {
@@ -1713,19 +1632,10 @@ impl Field {
                     rgba(color, if on { 91 } else { 32 })
                 },
             );
-            hero.mark(
-                ui,
-                i,
-                cx - d * 0.5,
-                row + 2.,
-                d,
-                if cold || transformed {
-                    [88, 91, 105, 182]
-                } else {
-                    MILK
-                },
-            );
+            let left = cx - d * 0.5;
+            crate::realm::ability(ui, hero as usize, i, left, row + 2., d);
             if cold || transformed {
+                ui.rect(left, row + 2., d, d, [5, 9, 27, 191]);
                 let remaining = boran.seconds(i, remaining);
                 let text = if transformed {
                     format!("{:.1}S", (boran.storm * 10.).ceil() / 10.)
@@ -1807,7 +1717,9 @@ impl Field {
             );
         }
         let mut row = row;
-        if let Some((progress, _)) = level {
+        if let Some((p, now)) = level.filter(|_| styled) {
+            row = belt::level(ui, p, now, bar, hovered_slot);
+        } else if let Some((progress, _)) = level {
             let points = if hero
                 .slots()
                 .iter()
@@ -1817,11 +1729,7 @@ impl Field {
             } else {
                 0
             };
-            let here = self
-                .roster
-                .hover
-                .and_then(|p| BarLayout::new(hero, ui.size).slot(p));
-            let note = match here {
+            let note = match hovered_slot {
                 Some(R) if progress.level() < progression::ULT_LEVEL => {
                     "R REQUIRES LEVEL 4".to_owned()
                 }
@@ -1885,19 +1793,50 @@ impl Field {
         if a.notice > 0. && a.last == HERO_TAKEN {
             status = HERO_TAKEN;
             meter = Meter::default();
-        } else if let Some(name) = hovered {
-            status = name;
-            meter = Meter::default();
         }
-        if let Some(text) = advice.filter(|s| width(s, 1.) + 22. < w && h > 210.) {
-            let space = (width(text, 1.).max(width(status, 1.)) + 22.).ceil();
-            let start = (x - space * 0.5).floor();
-            ui.rect(start, row - 37., space, 33., INK);
-            ui.frame(start, row - 37., space, 33., EDGE);
-            ui.rect(start, row - 37., 2., 33., ink);
-            mid(ui, x, row - 31., 1., ink, status);
-            mid(ui, x, row - 18., 1., MILK, text);
+        if let Some((card, cx)) = hovered {
+            if styled {
+                card.combat(
+                    ui,
+                    [cx, if level.is_some() { row - 4. } else { row - 10. }],
+                    hero.name(),
+                );
+            } else {
+                card.draw(ui, [cx, row - 6.], hero.name());
+            }
         } else if !status.is_empty() {
+            if styled {
+                use crate::realm as r;
+                let ww = (r::measure(status, 8., false) + 30.).max(106.);
+                r::plate(ui, x - ww * 0.5, row - 25., ww, 19., [7, 9, 25, 229]);
+                r::body(ui, x, row - 16., 8., r::PAPER, status, 0);
+                if !meter.title.is_empty() {
+                    ui.rect(
+                        x - ww * 0.5 + 3.,
+                        row - 8.,
+                        (ww - 6.) * sat(meter.value),
+                        2.,
+                        ink,
+                    );
+                    if meter.title == "STAR CANNON" {
+                        for i in 1..=4 {
+                            let at = x - ww * 0.5 + (ww - 6.) * i as f32 * 0.25;
+                            r::diamond(
+                                ui,
+                                at,
+                                row - 7.,
+                                2.,
+                                if meter.value >= i as f32 * 0.25 - 0.00001 {
+                                    MILK
+                                } else {
+                                    EDGE
+                                },
+                            );
+                        }
+                    }
+                }
+                return;
+            }
             let ww = (width(status, 1.) + 20.).max(114.);
             ui.rect(x - ww * 0.5, row - 21., ww, 17., INK);
             mid(ui, x, row - 17., 1., MILK, status);
@@ -1949,19 +1888,31 @@ fn varek_bell_hud_tracks_marks_and_ground_judgment() {
 
 #[test]
 fn compact_ability_tips_keep_cast_and_recharge_details() {
+    use skill_info::number;
+    let seconds = |value| format!("{}s", number(value));
+    let air = impact::LaunchArc::new(boran_kit::LEAP_KNOCKBACK_CM).time();
     for (hero, slot, details) in [
-        (Ghoul, B, ["Hunt", "5s", "8s"]),
-        (Ghoul, C, ["0.35s", "15", "1s"]),
-        (Ghoul, R, ["0.35s", "35", "1.75s"]),
-        (StarBoy, B, ["Splash", "1.2s", "5s CD"]),
-        (StarBoy, SHIFT, ["2 charges", "4.5s", "cannon charge"]),
-        (Bekonto, SHIFT, ["3 charges", "6.5s", "+30% speed for 1s"]),
-        (Boran, C, ["702", "0.55s", "E to catch"]),
+        (Ghoul, B, ["Hunt".into(), seconds(master::HUNT_TIME), seconds(master::HUNT_CD)]),
+        (Ghoul, C, [seconds(master::GRASP_DELAY), "root".into(), seconds(master::GRASP_HOLD)]),
+        (Ghoul, R, [seconds(master::WAIL_START), "Frostbone".into(), seconds(master::WAIL_STUN)]),
+        (StarBoy, B, [
+            "Splash".into(), seconds(star_boy::LAUNCH_CHARGE),
+            format!("{} CD", seconds(star_boy::CANNON_CD)),
+        ]),
+        (StarBoy, SHIFT, [
+            format!("{} charges", star_boy::FLICKER_CHARGES),
+            seconds(star_boy::FLICKER_REFILL), "cannon charge".into(),
+        ]),
+        (Bekonto, SHIFT, [
+            format!("{} charges", bekonto::ROLL_CHARGES), seconds(bekonto::ROLL_REFILL),
+            format!("+{}% speed for {}", number((bekonto::ROLL_HASTE - 1.) * 100.), seconds(bekonto::ROLL_HASTE_TIME)),
+        ]),
+        (Boran, C, [number(crate::boran::primal::RANGE), seconds(air), "E to catch".into()]),
     ] {
         for w in [320., 384., 480., 800.] {
             let hint = hero.advice_for_width(slot, w);
             assert!(width(hint, 1.) + 22. < w, "{w}px: {hint}");
-            assert!(details.iter().all(|&part| hint.contains(part)), "{hint}");
+            assert!(details.iter().all(|part| hint.contains(part)), "{hint}");
         }
         assert_eq!(hero.advice_for_width(slot, 800.), hero.advice(slot));
     }
@@ -1993,6 +1944,58 @@ fn varek_hud_has_eight_inputs_and_shows_sequential_pursuit_refills() {
 }
 
 #[test]
+fn picker_compact_bar_and_cards_share_the_same_full_colour_skills() {
+    let (mut scene, mut field) = crate::tests::start();
+    let mut ui = Ui::default();
+    for hero in HEROES {
+        field.select(&mut scene, crate::tests::art(), hero, true);
+        field.roster.cursor = hero;
+        let expected: Vec<_> = hero
+            .slots()
+            .iter()
+            .map(|&slot| {
+                ui.clear([320., 180.]);
+                crate::realm::ability(&mut ui, hero as usize, slot, 0., 0., 18.);
+                ui.quads[0].uv
+            })
+            .collect();
+        let icons = |ui: &Ui| {
+            ui.quads
+                .iter()
+                .filter(|q| expected.contains(&q.uv))
+                .map(|q| {
+                    assert_eq!(q.colour, [255; 4]);
+                    q.uv
+                })
+                .collect::<Vec<_>>()
+        };
+        ui.clear([800., 450.]);
+        field.picker(&mut ui, &UiInput::default());
+        assert_eq!(icons(&ui), expected, "{hero:?} picker");
+        for level in [None, Some((Progress::default(), 0))] {
+            ui.clear([320., 180.]);
+            field.kit_ui(&mut ui, level);
+            assert_eq!(icons(&ui), expected, "{hero:?} compact bar {level:?}");
+        }
+        for (&slot, &uv) in hero.slots().iter().zip(&expected) {
+            ui.clear([320., 180.]);
+            Card::new(hero, slot).draw(&mut ui, [160., 130.], KEYS[slot]);
+            assert_eq!(icons(&ui), [uv], "{hero:?} card {slot}");
+        }
+    }
+}
+
+#[cfg(test)]
+fn assert_boran_icon(ui: &mut Ui, slot: usize, x: f32, row: f32) {
+    crate::realm::ability(ui, Boran as usize, slot, x - 9., row + 2., 18.);
+    assert_eq!(ui.quads.len(), 1);
+    let q = &ui.quads[0];
+    assert_eq!(q.rect, [(x - 9.).round(), (row + 2.).round(), 18., 18.]);
+    assert_eq!(q.colour, [255; 4]);
+    assert!(q.uv[2] > 0. && q.uv[2] == q.uv[3]);
+}
+
+#[test]
 fn primal_grab_has_a_selectable_icon_and_a_separate_throw_countdown() {
     let mut ui = Ui::default();
     assert_eq!(Boran.moves()[E], "Primal Grab");
@@ -2003,9 +2006,7 @@ fn primal_grab_has_a_selectable_icon_and_a_separate_throw_countdown() {
         let hint = Boran.advice_for_width(E, size[0]);
         assert!(hint.contains("LMB or E") && width(hint, 1.) + 22. < size[0]);
         ui.clear(size);
-        Boran.mark(&mut ui, E, x - 9., bar.row + 2., 18., MILK);
-        assert!(!ui.quads.is_empty());
-        assert!(ui.quads.iter().all(|q| q.colour == MILK));
+        assert_boran_icon(&mut ui, E, x, bar.row);
         for (left, fill) in [(1., 144.), (0.5, 72.), (STEP, 2.)] {
             ui.clear(size);
             throw_prompt(&mut ui, size[0] * 0.5, bar.row, left);
@@ -2027,14 +2028,17 @@ fn boran_rampage_has_a_selectable_mark_and_compact_help() {
         let x = bar.x0 + bar.span * 6.5;
         assert_eq!(bar.slot([x, bar.row + 4.]), Some(SHIFT));
         ui.clear(size);
-        Boran.mark(&mut ui, SHIFT, x - 9., bar.row + 2., 18., MILK);
-        assert!(!ui.quads.is_empty());
-        assert!(ui.quads.iter().all(|q| q.colour == MILK));
+        assert_boran_icon(&mut ui, SHIFT, x, bar.row);
         let hint = Boran.advice_for_width(SHIFT, size[0]);
-        assert!(hint.contains("cursor") && hint.contains("18"));
+        assert!(hint.contains("cursor") && hint.contains("Knock"));
+        assert_eq!(Boran.skill_info()[SHIFT].damage.at(Default::default()), skill_info::number(BoranKit::RAMPAGE_DAMAGE));
         assert!(width(hint, 1.) + 22. < size[0]);
         let shield = Boran.advice_for_width(Q, size[0]);
-        assert!(shield.contains("30 +15") && width(shield, 1.) + 22. < size[0]);
+        use crate::boran::cry;
+        assert!(shield.contains(&format!("{}s shield", skill_info::number(cry::DURATION))));
+        assert!(width(shield, 1.) + 22. < size[0]);
+        assert_eq!(Boran.skill_info()[Q].value.at(Default::default()),
+            format!("{} + {}/foe", skill_info::number(cry::BASE), skill_info::number(cry::PER_HERO)));
     }
 }
 
@@ -2049,11 +2053,10 @@ fn boran_vault_and_timed_storm_fit_the_compact_kit() {
             assert_eq!(bar.slot([x, bar.row + 4.]), Some(i));
             let hint = Boran.advice_for_width(i, size[0]);
             assert!(width(hint, 1.) + 22. < size[0], "{hint}");
-            assert!(hint.contains(if i == R { "12s" } else { "Thunderclap" }));
+            let duration = format!("{}s", skill_info::number(boran_kit::STORM_DURATION));
+            assert!(hint.contains(if i == R { duration.as_str() } else { "Thunderclap" }));
             ui.clear(size);
-            Boran.mark(&mut ui, i, x - 9., bar.row + 2., 18., MILK);
-            assert!(!ui.quads.is_empty());
-            assert!(ui.quads.iter().all(|q| q.colour == MILK));
+            assert_boran_icon(&mut ui, i, x, bar.row);
         }
     }
 }

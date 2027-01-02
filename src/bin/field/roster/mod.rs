@@ -17,6 +17,7 @@ mod cover;
 mod demo;
 pub(super) use demo::{FLOW_HEROES, FLOW_TAKE};
 mod hud;
+mod skill_info;
 mod impact;
 mod progression;
 mod saya;
@@ -38,6 +39,24 @@ fn play_zoom(size: V) -> f32 {
 }
 #[cfg(test)]
 mod tests;
+
+/// Local input preferences. Only the resulting button press enters the simulation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum CastMode {
+    #[default]
+    Quick,
+    Click,
+    Release,
+}
+impl CastMode {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Quick => "Quick Cast",
+            Self::Click => "Click",
+            Self::Release => "On Release",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(super) enum Hero {

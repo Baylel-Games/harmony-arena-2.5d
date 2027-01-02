@@ -432,8 +432,8 @@ impl<const N: usize> Contest<N> {
         self.labels[victim].block(self.frame, "PARRY");
         b.lens.hurt(true);
         b.fx.burst(b.chest(), 8, SUN, 100.);
-        if dist(from, b.p) > 80. && !b.branch_cover(b.p, from) {
-            damage * 0.65
+        if dist(from, b.p) > kumbaba::PARRY_DISTANCE && !b.branch_cover(b.p, from) {
+            damage * kumbaba::PARRY_RETURN
         } else {
             0.
         }
@@ -530,12 +530,12 @@ impl<const N: usize> Contest<N> {
             }
             victim.fx.flash(victim.chest(), 28., SUN);
             out[i][j].add(
-                24.,
+                saya::KICK_COLLISION,
                 Strike::touch(d).from(old[j].p).sounding(HitSound::Heavy),
             );
             if let Some(other) = other {
                 out[i][other].add(
-                    40.,
+                    saya::KICK_SPLASH,
                     Strike::blow(d, 1, 145., 0.)
                         .from(old[j].p)
                         .sounding(HitSound::Heavy),

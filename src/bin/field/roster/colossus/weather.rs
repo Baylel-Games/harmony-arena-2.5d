@@ -1,7 +1,6 @@
 //! Heart of Winter runs on the fixed clock, including during leap and roll.
 use super::*;
 
-const DURATION: f32 = 4.;
 const BURST_SLOW: f32 = 1.;
 
 #[derive(Clone, Default)]
@@ -31,7 +30,7 @@ impl Heart {
 
 impl Ice {
     pub(in crate::roster) fn winter_remaining(&self) -> f32 {
-        self.winter.as_ref().map_or(0., |w| DURATION - w.age())
+        self.winter.as_ref().map_or(0., |w| WINTER_DURATION - w.age())
     }
     // A three-beat finisher can mark each target once, even if it is only
     // caught by the final beat. Contact rollback also rolls the mark back.
@@ -41,7 +40,7 @@ impl Ice {
         // can't put a completed swing's "already hit" flag back in place.
         if self.winter_live() && !t.structure && t.frost_swing != a.uses[L] {
             t.frost_swing = a.uses[L];
-            t.frost = (t.frost + 1).min(3);
+            t.frost = (t.frost + 1).min(MAX_FROST);
         }
     }
 
@@ -70,7 +69,7 @@ impl Ice {
                 }
                 _ => {}
             }
-            a.strike(i, 10. + 5. * f32::from(stacks), SNOW, hit);
+            a.strike(i, shatter_damage(stacks), SNOW, hit);
         }
         winter_fx::shatter(a);
     }
@@ -78,12 +77,12 @@ impl Ice {
     pub(super) fn winter_step(&mut self, a: &mut Arena) {
         let Some(w) = &mut self.winter else { return };
         w.ticks += 1;
-        if w.age() >= DURATION {
+        if w.age() >= WINTER_DURATION {
             self.shatter(a);
             return;
         }
         if a.meter.title.is_empty() {
-            a.meter("E  SHATTER", 1. - w.age() / DURATION);
+            a.meter("E  SHATTER", 1. - w.age() / WINTER_DURATION);
         }
         winter_fx::aura(a, w.age(), a.shield);
         for i in 0..a.foes.len() {

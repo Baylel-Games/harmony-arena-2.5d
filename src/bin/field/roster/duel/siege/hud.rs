@@ -1,7 +1,10 @@
 use super::*;
 use susuki::ui::{width, Colour};
 mod fountains;
+mod markers;
 mod vision;
+use crate::realm as r;
+use crate::roster::hud::crown;
 use vision::Vision;
 const TEAL: Colour = [95, 241, 216, 255];
 const RED: Colour = [255, 126, 100, 255];
@@ -45,10 +48,28 @@ fn visible(ui: &Ui, p: V) -> bool {
 
 /// Keep player labels apart when heroes meet on the same lane.
 fn bar_position(size: V, p: V, small: bool, occupied: &[Option<V>]) -> V {
-    let span = if small { 56. } else { 78. };
+    let styled = r::wide(size);
+    let span = if styled {
+        86.
+    } else if small {
+        56.
+    } else {
+        78.
+    };
     let edge = span * 0.5;
     let x = p[0].clamp(edge, (size[0] - edge).max(edge));
-    let min_y = if small { 16. } else { 73. };
+    let min_y = if styled {
+        // The mini-map can have an inspected target directly below it.
+        if x + edge > size[0] - 140. {
+            109.
+        } else {
+            90.
+        }
+    } else if small {
+        16.
+    } else {
+        73.
+    };
     let max_y = (size[1] - 14.).max(min_y);
     let y = p[1].clamp(min_y, max_y);
     for shift in [
@@ -143,8 +164,7 @@ fn portrait_pos(
 
 impl<const N: usize> Battlefield<N> {
     pub(in crate::roster::duel) fn team_kills(&self, team: usize) -> u32 {
-        self.lane_takedowns[team & 1]
-            + self.takedowns.iter().skip(team & 1).step_by(2).sum::<u32>()
+        self.lane_takedowns[team & 1] + self.takedowns.iter().skip(team & 1).step_by(2).sum::<u32>()
     }
     pub(in crate::roster::duel) fn team_deaths(&self, team: usize) -> u32 {
         self.deaths
@@ -258,7 +278,11 @@ impl<const N: usize> Battlefield<N> {
         small: bool,
         sight: &Vision<N>,
     ) {
-        let size = if small {
+        let styled = crown::wide(ui);
+        let size = if styled {
+            // The two-pixel rim brings the outer size to 128 by 59.
+            [124., 55.]
+        } else if small {
             [95., 43.]
         } else if ui.size[0] < 720. {
             [126., 57.]
@@ -269,6 +293,10 @@ impl<const N: usize> Battlefield<N> {
         let gap = if small { 6. } else { 12. };
         let x = ui.size[0] - gap - w;
         let y = gap;
+        if styled {
+            r::plate(ui, x - 3., y - 3., w + 6., h + 8., r::DARK);
+            r::frame(ui, x - 2., y - 2., w + 4., h + 4., [182, 146, 98, 255]);
+        }
         self.map_frame(ui, players, local, [x, y, w, h], false, sight);
         if !small {
             if let Some((name, hp, total)) = self.inspection(players, local, sight) {
@@ -276,15 +304,22 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(x - 1., at - 1., w + 2., 21., DARK);
                 ui.rect(x, at, w, 19., INK);
                 ui.frame(x, at, w, 19., LINE);
-                diamond(ui, [x + 7., at + 7.], 3, YELLOW);
-                diamond(ui, [x + 7., at + 7.], 1, DARK);
-                ui.label(x + 14., at + 4., 1., PAPER, name);
                 let read = if w > 140. {
                     format!("{} / {} HP", hp.ceil() as u32, total.ceil() as u32)
                 } else {
                     format!("{}/{}", hp.ceil() as u32, total.ceil() as u32)
                 };
-                ui.label(x + w - width(&read, 1.) - 5., at + 4., 1., RED, &read);
+                // Long names (SILVER STORM) get the space of the decoration.
+                let room = w - width(&read, 1.) - width(name, 1.);
+                let inset = if room >= 22. {
+                    diamond(ui, [x + 7., at + 7.], 3, YELLOW);
+                    diamond(ui, [x + 7., at + 7.], 1, DARK);
+                    14.
+                } else {
+                    4.
+                };
+                ui.label(x + inset, at + 4., 1., PAPER, name);
+                ui.label(x + w - width(&read, 1.) - 4., at + 4., 1., RED, &read);
                 pip(ui, [x + w * 0.5, at + 14.], w - 10., 2., hp / total, RED);
             }
         }
@@ -509,7 +544,18 @@ impl<const N: usize> Battlefield<N> {
             ]
         };
         ui.rect(x - 1., y - 1., w + 2., h + 2., DARK);
-        ui.rect(x, y, w, h, [15, 35, 42, 241]);
+        let styled = !large && crown::wide(ui);
+        ui.rect(
+            x,
+            y,
+            w,
+            h,
+            if styled {
+                [9, 15, 35, 250]
+            } else {
+                [15, 35, 42, 241]
+            },
+        );
         if large {
             // Light survey grid and shielded home pads, behind the lane art.
             let step = HALF[0] / 9.;
@@ -832,17 +878,19 @@ impl<const N: usize> Battlefield<N> {
                 ui.rect(x - 1., y, 2., 2., colour(u.team, local));
             }
         }
+        if !large {
+            markers::draw(ui, [x, y, w, h], players, local, &sight.heroes, loc);
+            ui.frame(x, y, w, h, LINE);
+            return;
+        }
         let shown = |i: usize| sight.heroes[i];
-        let posts = if large {
-            self.posts
-                .iter()
-                .filter(|o| o.alive())
-                .map(|o| (loc(o.p), o.core()))
-                .chain(well_markers.into_iter().flatten())
-                .collect::<Vec<_>>()
-        } else {
-            Vec::new()
-        };
+        let posts = self
+            .posts
+            .iter()
+            .filter(|o| o.alive())
+            .map(|o| (loc(o.p), o.core()))
+            .chain(well_markers.into_iter().flatten())
+            .collect::<Vec<_>>();
         let mut occupied = [O; N];
         let mut count = 0;
         for (i, f) in players.iter().enumerate() {
@@ -850,45 +898,120 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let p = loc(f.position);
-            if large {
-                let c = colour(i, local);
-                let r = (w / 61.).round().clamp(6., 12.);
-                // Small stems keep the actual world footprints visible.
-                // Separate both heads while brawling, but never leak a
-                // hidden enemy's presence through the local offset.
-                let crowded = (0..N)
-                    .any(|j| j != i && shown(j) && dist(p, loc(players[j].position)) < r * 3.4);
-                let side = if crowded {
-                    sign(i & 1)
-                } else if p[1] < y + h / 2. {
-                    1.
-                } else {
-                    -1.
-                };
-                let q = portrait_pos([x, y, w, h], r, p, side, &occupied[..count], &posts);
-                occupied[count] = q;
-                count += 1;
-                ui.line(p, q, 2., DARK);
-                ui.line(p, q, 1., c);
-                diamond(ui, p, 3, DARK);
-                diamond(ui, p, 2, c);
-                let x = q[0] - r;
-                let y = q[1] - r;
-                ui.rect(x - 2., y - 2., 2. * r + 4., 2. * r + 4., DARK);
-                f.roster.hero().portrait(ui, [x, y, r * 2., r * 2.]);
-                ui.frame(x - 1., y - 1., 2. * r + 2., 2. * r + 2., c);
-                if i == local {
-                    diamond(ui, [q[0], y - 5.], 2, PAPER);
-                }
-                continue;
+            let c = markers::outline(i, local);
+            let r = (w / 61.).round().clamp(6., 12.);
+            // Small stems keep the actual world footprints visible.
+            // Separate both heads while brawling, but never leak a
+            // hidden enemy's presence through the local offset.
+            let crowded =
+                (0..N).any(|j| j != i && shown(j) && dist(p, loc(players[j].position)) < r * 3.4);
+            let side = if crowded {
+                sign(i & 1)
+            } else if p[1] < y + h / 2. {
+                1.
+            } else {
+                -1.
+            };
+            let q = portrait_pos([x, y, w, h], r, p, side, &occupied[..count], &posts);
+            occupied[count] = q;
+            count += 1;
+            ui.line(p, q, 2., DARK);
+            ui.line(p, q, 1., c);
+            diamond(ui, p, 3, DARK);
+            diamond(ui, p, 2, c);
+            let x = q[0] - r;
+            let y = q[1] - r;
+            ui.rect(x - 2., y - 2., 2. * r + 4., 2. * r + 4., DARK);
+            f.roster.hero().portrait(ui, [x, y, r * 2., r * 2.]);
+            ui.frame(x - 1., y - 1., 2. * r + 2., 2. * r + 2., c);
+            if i == local {
+                diamond(ui, [q[0], y - 5.], 2, r::GOLD);
             }
-            diamond(ui, p, 4, DARK);
-            diamond(ui, p, 3, if i == local { PAPER } else { colour(i, local) });
-            diamond(ui, p, 1, if i == local { TEAL } else { DARK });
         }
         ui.frame(x, y, w, h, LINE);
     }
+    fn match_clock(&self, ui: &mut Ui, local: usize, net: &str) {
+        let x = (ui.size[0] * 0.5).round();
+        // Keep the score, wave and structures within one strip.
+        r::plate(ui, x - 111., -3., 223., 44., r::DARK);
+        r::plate(ui, x - 110., -4., 221., 44., [8, 12, 32, 245]);
+        let line = [202, 150, 90, 255];
+        let clear = [202, 150, 90, 0];
+        r::fade(ui, x - 106., 39., 106., 1., clear, line);
+        r::fade(ui, x, 39., 107., 1., line, clear);
+        r::gem(ui, x, 40., 3., r::GOLD);
+
+        let s = self.time / 60;
+        let next = self.next_wave().div_ceil(60);
+        let stamp = format!("{:02}:{:02}", s / 60, s % 60);
+        let size = (53. / (stamp.len() as f32 * 0.854)).floor().min(11.);
+        r::title(ui, x, 12., size, r::PAPER, &stamp, 0);
+        r::body(ui, x, 29., 7., r::GOLD, &format!("WAVE {next}s"), 0);
+        for col in 0..2 {
+            let team = (local & 1) ^ col;
+            let side = sign(col);
+            let px = x + side * 77.;
+            let c = if col == 0 { r::SEA } else { r::CORAL };
+            let score = self.team_kills(team).to_string();
+            let cap = match score.len() {
+                1 => 11.,
+                2 => 9.,
+                _ => 7.,
+            };
+            let sx = x + side * 38.;
+            ui.rect(x + side * 28., 6., 1., 13., [57, 57, 81, 255]);
+            r::title(ui, sx, 12., cap, c, &score, 0);
+            r::diamond(ui, sx, 29., 3., c);
+            r::diamond(ui, sx, 29., 2., r::INK);
+
+            let core = self.posts[core_id(team)];
+            r::body(ui, px, 10., 7., c, &format!("CORE {}%", core.percent()), 0);
+            crown::bar(
+                ui,
+                [px - 27., 19., 55., 4.],
+                core.hp / core.max,
+                col == 1,
+                col == 1,
+                false,
+            );
+            // Two groups of four, with the bastion at the end of each lane.
+            for idx in 0..8 {
+                let left = px - 25. + idx as f32 * 6. + if idx >= 4 { 3. } else { 0. };
+                let tower = self.posts[if idx % 4 == 3 {
+                    bastion_id(team, idx / 4)
+                } else {
+                    post_id(team, idx / 4, idx % 4)
+                }];
+                ui.rect(left, 31., 5., 2., [61, 58, 81, 255]);
+                if tower.alive() {
+                    let flash = tower.under_attack(self.time) && self.time % 42 < 17;
+                    let fill = (5. * tower.hp / tower.max).ceil().clamp(1., 5.);
+                    ui.rect(left, 31., fill, 2., if flash { r::GOLD } else { c });
+                }
+            }
+        }
+        // Keep the connection readout available online without adding a score row.
+        if !matches!(net, "" | "PREVIEW" | "VS BOT") {
+            let left = x + 117.;
+            let available = ui.size[0] - 144. - left;
+            let shown = if r::measure(net, 7., false) + 10. > available {
+                // Keep the latency when the relay region would run into the map.
+                let path = net.strip_suffix(" MS").unwrap_or(net);
+                &net[path.rfind(' ').map_or(0, |i| i + 1)..]
+            } else {
+                net
+            };
+            let width = r::measure(shown, 7., false) + 10.;
+            r::plate(ui, left, 10., width, 15., r::INK);
+            r::body(ui, left + 5., 17., 7., r::BLUE, shown, -1);
+        }
+    }
+
     fn scoreboard(&self, ui: &mut Ui, local: usize, small: bool, net: &str) {
+        if crown::wide(ui) {
+            self.match_clock(ui, local, net);
+            return;
+        }
         let [w, _] = ui.size;
         let elbow = if small {
             [168., 107.]
@@ -1016,7 +1139,17 @@ impl<const N: usize> Battlefield<N> {
             if !visible(ui, at) {
                 continue;
             }
-            let w = if p.core() { 76. } else { 51. };
+            let w = if crown::wide(ui) {
+                if p.core() {
+                    65.
+                } else {
+                    47.
+                }
+            } else if p.core() {
+                76.
+            } else {
+                51.
+            };
             pip(ui, at, w, 4., p.hp / p.max, c);
             for j in 1..4 {
                 ui.rect(
@@ -1038,7 +1171,25 @@ impl<const N: usize> Battlefield<N> {
             } else {
                 ""
             };
-            if !word.is_empty() && (!small || p.core() || word == "DANGER") {
+            if crown::wide(ui) && !word.is_empty() {
+                let ww = r::measure(word, 7., false) + 11.;
+                if at[0] >= ww * 0.5
+                    && at[0] + ww * 0.5 < ui.size[0]
+                    && at[1] >= 15.
+                    && !(at[1] < 105. && at[0] + ww * 0.5 > ui.size[0] - 140.)
+                {
+                    r::plate(ui, at[0] - ww * 0.5, at[1] - 14., ww, 13., [6, 9, 25, 230]);
+                    r::body(
+                        ui,
+                        at[0],
+                        at[1] - 8.,
+                        7.,
+                        if word == "DANGER" { r::CORAL } else { r::PAPER },
+                        word,
+                        0,
+                    );
+                }
+            } else if !word.is_empty() && (!small || p.core() || word == "DANGER") {
                 let ww = width(word, 1.) + 8.;
                 ui.rect(at[0] - ww * 0.5, at[1] - 13., ww, 12., INK);
                 align(
@@ -1145,6 +1296,7 @@ impl<const N: usize> Battlefield<N> {
                 );
             }
         }
+        let styled = crown::wide(ui);
         let mut occupied = [None; N];
         for offset in 0..N {
             // Reserve the local bar first so a crowded lane cannot move
@@ -1160,34 +1312,70 @@ impl<const N: usize> Battlefield<N> {
                 continue;
             }
             let cc = contacts::control(&players, i, true);
-            if N > 2 || cc.stun > 0. {
+            if styled {
+                p[1] -= 10.;
+            }
+            if styled || N > 2 || cc.stun > 0. {
                 p = bar_position(ui.size, p, small, &occupied);
             }
             occupied[i] = Some(p);
             let tone = colour(i, local);
-            let w = if small { 38. } else { 58. };
-            pip(ui, p, w, 4., a.hp / a.max_hp(), tone);
+            let w = if styled {
+                54.
+            } else if small {
+                38.
+            } else {
+                58.
+            };
             let level = self.progress[i].level().to_string();
-            let badge_width = (width(&level, 1.) + 5.).max(12.);
-            let lx = p[0] - w * 0.5 - 2. - badge_width;
-            ui.rect(lx, p[1] - 4., badge_width, 12., INK);
-            ui.frame(lx, p[1] - 4., badge_width, 12., tone);
-            align(ui, lx + badge_width * 0.5, p[1] - 2., PAPER, &level);
+            let bar_left = if styled {
+                let badge_width = (r::measure(&level, 7., false) + 5.).max(13.);
+                // Centre the badge and bar together over their fighter.
+                let left = (p[0] + (badge_width - w) * 0.5).round();
+                let top = p[1].round();
+                let foe = i & 1 != local & 1;
+                crown::bar(
+                    ui,
+                    [left, top, w, 5.],
+                    a.hp / a.max_hp(),
+                    foe,
+                    false,
+                    a.hurt > 0.05,
+                );
+                let lx = left - badge_width - 1.;
+                let c = if i == local { r::GOLD } else { tone };
+                r::plate(ui, lx - 1., top - 5., badge_width + 2., 15., r::DARK);
+                r::plate(ui, lx, top - 4., badge_width, 13., r::INK);
+                r::frame(ui, lx, top - 4., badge_width, 13., c);
+                r::body(ui, lx + badge_width * 0.5, top + 2., 7., c, &level, 0);
+                left
+            } else {
+                pip(ui, p, w, 4., a.hp / a.max_hp(), tone);
+                let badge_width = (width(&level, 1.) + 5.).max(12.);
+                let lx = p[0] - w * 0.5 - 2. - badge_width;
+                ui.rect(lx, p[1] - 4., badge_width, 12., INK);
+                ui.frame(lx, p[1] - 4., badge_width, 12., tone);
+                align(ui, lx + badge_width * 0.5, p[1] - 2., PAPER, &level);
+                p[0] - w * 0.5
+            };
             let at_base = a.hp < a.max_hp() && dist(f.position, base(i & 1)) <= HEAL_ZONE;
             if self.regen[i] > 0 || self.fountain_hot[i] > 0 || at_base {
-                let x = p[0] + w * 0.5 + 7.;
+                let x = bar_left + w + 7.;
                 fountains::cross(ui, [x, p[1] + 2.], 3., [109, 250, 156, 255]);
             }
             if a.total_shield() > 0. {
                 ui.rect(
-                    p[0] - w / 2.,
+                    bar_left,
                     p[1] - 2.,
                     w * f.roster.shield_fraction(),
                     2.,
                     [197, 162, 251, 255],
                 );
             }
-            if i == local {
+            if styled && i == local {
+                r::diamond(ui, p[0], p[1] + 8., 3., r::DARK);
+                r::diamond(ui, p[0], p[1] + 8., 2., r::GOLD);
+            } else if i == local {
                 for j in 0..4 {
                     let j = j as f32;
                     ui.rect(p[0] - 4. + j, p[1] + 7. + j, 9. - 2. * j, 1., tone);
@@ -1221,6 +1409,20 @@ impl<const N: usize> Battlefield<N> {
                 } else {
                     name
                 };
+                if styled {
+                    let span = r::measure(name, 7., false) + 7.;
+                    r::plate(ui, p[0] - span * 0.5, p[1] - 16., span, 11., INK);
+                    r::body(
+                        ui,
+                        p[0],
+                        p[1] - 10.,
+                        7.,
+                        if cc.held() { r::GOLD } else { tone },
+                        name,
+                        0,
+                    );
+                    continue;
+                }
                 let span = width(name, 1.) + 7.;
                 ui.rect(p[0] - span / 2., p[1] - 14., span, 12., INK);
                 align(
@@ -1280,8 +1482,19 @@ impl<const N: usize> Battlefield<N> {
             } else {
                 PAPER
             };
-            align(ui, p[0] + 12., p[1] + 1., DARK, &msg);
-            align(ui, p[0] + 12., p[1], color, &msg);
+            if crown::wide(ui) {
+                crown::impact(
+                    ui,
+                    p[0] + 12.,
+                    p[1],
+                    if e.amount > 32. { 10. } else { 8. },
+                    color,
+                    &msg,
+                );
+            } else {
+                align(ui, p[0] + 12., p[1] + 1., DARK, &msg);
+                align(ui, p[0] + 12., p[1], color, &msg);
+            }
         }
         for (i, f) in players.iter().enumerate() {
             let hit = labels[i];
@@ -1306,8 +1519,19 @@ impl<const N: usize> Battlefield<N> {
                 "BLOCK".to_string()
             };
             let c = if i == local { RED } else { PAPER };
-            align(ui, p[0], p[1] + 1., DARK, &value);
-            align(ui, p[0], p[1], c, &value);
+            if crown::wide(ui) {
+                crown::impact(
+                    ui,
+                    p[0],
+                    p[1] - 13.,
+                    if value.len() > 5 { 9. } else { 13. },
+                    c,
+                    &value,
+                );
+            } else {
+                align(ui, p[0], p[1] + 1., DARK, &value);
+                align(ui, p[0], p[1], c, &value);
+            }
         }
         let danger = self
             .posts
@@ -1388,7 +1612,11 @@ impl<const N: usize> Battlefield<N> {
         } else {
             None
         };
-        if let Some((message, c)) = msg {
+        if let Some((message, c)) = msg.as_ref().filter(|_| crown::wide(ui)) {
+            let bw = r::measure(message, 7., false) + 14.;
+            r::plate(ui, x - bw / 2., 46., bw, 14., r::INK);
+            r::body(ui, x, 53., 7., *c, message, 0);
+        } else if let Some((message, c)) = msg {
             let bw = width(&message, 1.) + 18.;
             let y = if w < 429. {
                 h - 92.
@@ -1400,7 +1628,7 @@ impl<const N: usize> Battlefield<N> {
             ui.rect(x - bw / 2., y, bw, 15., INK);
             align(ui, x, y + 4., c, &message);
         }
-        if w > 610. {
+        if !crown::wide(ui) && w > 610. {
             if w > 705. {
                 ui.label(w - 132., h - 20., 1., PAPER, "U  MAP");
             }

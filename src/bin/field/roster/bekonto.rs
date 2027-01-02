@@ -2,35 +2,56 @@
 use super::*;
 mod web;
 use web::Net;
-const INTERVAL: f32 = 0.31 / 0.70;
-const SKY_CANCEL_AFTER: f32 = 1.5;
+pub(super) const INTERVAL: f32 = 0.31 / 0.70;
+pub(super) const RELOAD: f32 = 1.15;
+pub(super) const IMPALER_CD: f32 = 5.;
+pub(super) const IMPALER_WALL: f32 = 9.36;
+const MIN_DRAW_TIME: f32 = 0.12;
+const FULL_DRAW_TIME: f32 = 0.8;
+pub(super) const SKY_CD: f32 = 40.;
+pub(super) const SKY_COUNT: usize = SHOTS.len();
+pub(super) const JUMP_SPEED: f32 = 289.;
+pub(super) const SKY_CANCEL_AFTER: f32 = 1.5;
 const SKY_REPRESS_GAP: f32 = 0.35;
 pub(super) const QUIVER_CAPACITY: usize = 11;
-const VENOM_DURATION: f32 = 3.;
+pub(super) const VENOM_DURATION: f32 = 3.;
 const VENOM_INTERVAL: f32 = 0.5;
-const HOUND_LIFETIME: f32 = 7.;
-const HOUND_DAMAGE: f32 = 9.;
-const HOUND_INTERVAL: f32 = 1.;
+pub(super) const HOUND_CD: f32 = 16.;
+pub(super) const HOUND_RANGE: f32 = tempo::court(4000.);
+pub(super) const HOUND_LIFETIME: f32 = 7.;
+pub(super) const HOUND_DAMAGE: f32 = 9.;
+pub(super) const HOUND_COUNT: usize = 3;
+pub(super) const HOUND_INTERVAL: f32 = 1.;
 const HOUND_WINDUP: f32 = 0.20;
 const HOUND_BITE: f32 = HOUND_WINDUP * 2.;
-const HOUND_ALERT_RANGE: f32 = 300.;
+pub(super) const HOUND_ALERT_RANGE: f32 = 300.;
 const HOUND_POUNCE_RANGE: f32 = 78.;
 const HOUND_BITE_RANGE: f32 = 40.;
 const HOUND_MAX_LEAD: f32 = 40.;
 const HOUND_CRUISE: f32 = tempo::RUN * 1.25;
 const HOUND_APPROACH_SCALE: f32 = 1.15;
-const ROLL_RANGE: f32 = tempo::court(850.) * 1.30 * 1.10;
-const ROLL_DURATION: f32 = 0.62;
+pub(super) const ROLL_GAP: f32 = 0.75;
+pub(super) const ROLL_RANGE: f32 = tempo::court(850.) * 1.30 * 1.10;
+pub(super) const ROLL_CHARGES: usize = 3;
+pub(super) const ROLL_HASTE: f32 = 1.3;
+pub(super) const ROLL_HASTE_TIME: f32 = 1.;
+pub(super) const ROLL_DURATION: f32 = 0.62;
 pub(super) const ROLL_REFILL: f32 = 6.5;
-const NET_RANGE: f32 = tempo::SKILL_REACH;
+pub(super) const NET_CD: f32 = 9.;
+pub(super) const NET_HOLD: f32 = 1.8;
+pub(super) const NET_DAMAGE: f32 = 9.;
+pub(super) const NET_RANGE: f32 = tempo::SKILL_REACH;
 const NET_RADIUS: f32 = tempo::court(380.);
-const TRAP_RANGE: f32 = tempo::court(950.) * 1.30;
+pub(super) const TRAP_COUNT: usize = 7;
+pub(super) const TRAP_CD: f32 = 12.;
+pub(super) const TRAP_DAMAGE: f32 = 29.;
+pub(super) const TRAP_RANGE: f32 = tempo::court(950.) * 1.30;
 // Scale the hexagon, jaws and tripwires together to preserve the gaps.
 const TRAP_SCALE: f32 = 1.25;
 const TRAP_SPREAD: f32 = tempo::area(632.) * TRAP_SCALE;
 const PLATE_RADIUS: f32 = tempo::area(154.) * TRAP_SCALE;
 const WIRE: f32 = tempo::area(69.) * TRAP_SCALE;
-const TRAP_STUN: f32 = 0.91;
+pub(super) const TRAP_STUN: f32 = 0.91;
 // Integrate the four keys of USwordHunterRollProfile. Sampling the
 // difference of this integral scales travel speed with range at fixed duration.
 fn roll_distance(time: f32) -> f32 {
@@ -71,6 +92,52 @@ impl Tip {
         }
     }
 }
+#[derive(Copy, Clone)]
+pub(super) enum Shot {
+    Repeater,
+    Impaler(f32),
+    Sky,
+}
+
+impl Shot {
+    fn from_draw(draw: f32, sky: bool) -> Self {
+        if sky {
+            Self::Sky
+        } else if draw >= 0. {
+            Self::Impaler(draw)
+        } else {
+            Self::Repeater
+        }
+    }
+
+    pub(super) fn range(self) -> f32 {
+        match self {
+            Self::Repeater => tempo::RANGED_REACH,
+            Self::Impaler(_) | Self::Sky => tempo::SKILL_REACH,
+        }
+    }
+
+    // Apply the adjustment after tip rounding, including delayed venom.
+    pub(super) fn impact(self, tip: Tip) -> (f32, f32) {
+        let (base, multiplier) = match self {
+            Self::Sky => (38., 0.65 * 0.70 * 0.90),
+            Self::Impaler(draw) => (42. + 38. * draw, 0.52),
+            Self::Repeater => (32., 0.52 * 0.85),
+        };
+        let scaled = match tip {
+            Tip::Poison => (base * 0.8).round(),
+            Tip::Frost => (base * 0.85).round(),
+            Tip::Blast => base,
+        };
+        (scaled * multiplier, 3. * multiplier)
+    }
+
+    // Release on the first simulation tick after the minimum draw time.
+    pub(super) fn minimum_draw() -> f32 {
+        sat((MIN_DRAW_TIME / STEP).ceil() * STEP / FULL_DRAW_TIME)
+    }
+}
+
 #[derive(Clone)]
 struct Arrow {
     origin: V,
@@ -401,7 +468,7 @@ impl Default for Hunter {
             tip: Tip::Blast,
             swap: 0.,
             ammo: QUIVER_CAPACITY,
-            rolls: 3,
+            rolls: ROLL_CHARGES,
             refill: 0.,
             haste: 0.,
             roll: None,
@@ -470,11 +537,7 @@ impl Hunter {
         })
     }
     fn shoot(&mut self, a: &mut Arena, draw: f32, sky: Option<usize>, sign: f32) {
-        let range = if sky.is_some() || draw >= 0. {
-            tempo::SKILL_REACH
-        } else {
-            tempo::RANGED_REACH
-        };
+        let range = Shot::from_draw(draw, sky.is_some()).range();
         // Free shots pass through the aimed point. Do not correct a near
         // miss to the centre of a moving hero. Sky Volley keeps its marks.
         let aim = if a.unassisted && sky.is_none() {
@@ -626,22 +689,7 @@ impl Hunter {
             }
             if let Some(i) = hit {
                 let st = &mut self.status[i];
-                let sky = b.sky.is_some();
-                // Apply the Repeater adjustment after tip rounding, including
-                // delayed venom. Sky Volley also uses a negative draw value.
-                let (base, multiplier) = if sky {
-                    (38., 0.65 * 0.70 * 0.90)
-                } else if b.draw >= 0. {
-                    (42. + 38. * b.draw, 0.52)
-                } else {
-                    (32., 0.52 * 0.85)
-                };
-                let scaled = match b.tip {
-                    Tip::Poison => (base * 0.8).round(),
-                    Tip::Frost => (base * 0.85).round(),
-                    Tip::Blast => base,
-                };
-                let amount = scaled * multiplier;
+                let (amount, venom) = Shot::from_draw(b.draw, b.sky.is_some()).impact(b.tip);
                 if a.deflections.intercept(i, amount, xy(p)) {
                     return false;
                 }
@@ -698,7 +746,7 @@ impl Hunter {
                         }
                     }
                     Tip::Poison if !a.foes[i].structure => {
-                        st.venom.apply(3. * multiplier);
+                        st.venom.apply(venom);
                         a.foes[i].tag("POISON", VENOM_DURATION);
                     }
                     Tip::Blast => {
@@ -737,7 +785,7 @@ impl Hunter {
             }
             let f = a.foes[i];
             if s.wall > 0. && len(f.vel) > 4. && !a.free(f.p, 16.) {
-                a.hit(i, 9.36, AMBER);
+                a.hit(i, IMPALER_WALL, AMBER);
                 s.wall = 0.
             }
         }
@@ -745,8 +793,8 @@ impl Hunter {
     fn hunt(&mut self, a: &mut Arena) {
         let target = a
             .target
-            .filter(|&i| dist(a.p, a.foes[i].p) <= tempo::court(4000.))
-            .or_else(|| a.first(a.p, a.aim, tempo::court(4000.), 62.));
+            .filter(|&i| dist(a.p, a.foes[i].p) <= HOUND_RANGE)
+            .or_else(|| a.first(a.p, a.aim, HOUND_RANGE, 62.));
         let Some(i) = target else {
             a.reject_cast("MARK A TARGET");
             return;
@@ -756,9 +804,9 @@ impl Hunter {
             return;
         }
         let d = towards(a.p, a.foes[i].p);
-        a.start(C, 16., "SUN HOUNDS");
+        a.start(C, HOUND_CD, "SUN HOUNDS");
         self.hound_target = Some(i);
-        for j in 0..3 {
+        for j in 0..HOUND_COUNT {
             let p = offset(
                 offset(a.p, d, if j == 1 { 32. } else { 7. }),
                 side(d),
@@ -980,7 +1028,7 @@ impl Hunter {
                 // a running hero travels farther than the jaws during CLOSE.
                 a.strike(
                     i,
-                    29.,
+                    TRAP_DAMAGE,
                     AMBER,
                     Strike::touch(sub(strike, a.p))
                         .from(plate.at)
@@ -1080,7 +1128,7 @@ impl Hunter {
                 // only receives its own arrow if the player points at it.
                 if !a.foes[i].hidden
                     && (!a.foes[i].structure || a.target == Some(i))
-                    && dist(a.p, p) <= tempo::SKILL_REACH + 0.001
+                    && dist(a.p, p) <= Shot::Sky.range() + 0.001
                     && a.clear(a.p, p)
                 {
                     selected.push(i);
@@ -1088,7 +1136,7 @@ impl Hunter {
                     a.fx.rim(pt(p, 47.), 24., a.time, 1., SUN, 0.77);
                 }
             }
-            if sky.spent < 5 && sky.delay <= 0. && a.buttons.tap[L] && !selected.is_empty() {
+            if sky.spent < SKY_COUNT && sky.delay <= 0. && a.buttons.tap[L] && !selected.is_empty() {
                 a.set(SHOTS[sky.spent], 0.22);
                 for i in selected {
                     self.shoot(
@@ -1134,7 +1182,7 @@ impl Hunter {
             }
             let hint = if sky.can_cancel() { "R TO LAND" } else { "SKY VOLLEY" };
             a.meter(hint, (6.6 - sky.age) / 6.);
-            if sky.age >= 6.6 || (sky.spent == 5 && sky.delay < 0.067) {
+            if sky.age >= 6.6 || (sky.spent == SKY_COUNT && sky.delay < 0.067) {
                 sky.descend(a);
             }
         }
@@ -1154,7 +1202,7 @@ impl Hunter {
         }
         if r.age >= ROLL_DURATION {
             self.roll = None;
-            self.haste = 1.
+            self.haste = ROLL_HASTE_TIME;
         }
     }
     pub(super) fn interrupt(&mut self) {
@@ -1180,7 +1228,7 @@ impl Hunter {
         for t in [&mut self.swap, &mut self.haste, &mut self.kick] {
             dec(t)
         }
-        if self.rolls < 3 {
+        if self.rolls < ROLL_CHARGES {
             dec(&mut self.refill);
             if self.refill <= 0. {
                 self.rolls += 1;
@@ -1216,7 +1264,7 @@ impl Hunter {
                 } else {
                     "hunt-left"
                 };
-                if self.rolls == 3 {
+                if self.rolls == ROLL_CHARGES {
                     self.refill = ROLL_REFILL;
                 }
                 self.rolls -= 1;
@@ -1224,10 +1272,10 @@ impl Hunter {
                 a.vel = O;
                 a.aimed();
                 self.roll = Some(Roll { clip, d, age: 0. });
-                a.start(SHIFT, 0.75, "DODGE ROLL");
+                a.start(SHIFT, ROLL_GAP, "DODGE ROLL");
                 a.charges[SHIFT] = Some(self.rolls);
             } else if a.want(R) {
-                a.start(R, 40., "SKY VOLLEY");
+                a.start(R, SKY_CD, "SKY VOLLEY");
                 self.sky = Some(Sky::default());
                 self.draw = None;
                 a.vz = 0.;
@@ -1254,7 +1302,7 @@ impl Hunter {
         }
         if a.buttons.tap[JUMP] && (a.z <= 0. || !a.jump_used) {
             a.jump_used = a.z > 0.;
-            a.jump(289.);
+            a.jump(JUMP_SPEED);
             a.uses[JUMP] += 1;
         }
         if self.draw.is_none() && a.want(B) {
@@ -1279,7 +1327,7 @@ impl Hunter {
         }
         let aiming =
             self.draw.is_some() || self.kick > 0. || trigger || a.want(C) || a.want(Q) || a.want(E);
-        a.walk(if self.haste > 0. { 1.3 } else { 1. }, !aiming);
+        a.walk(if self.haste > 0. { ROLL_HASTE } else { 1. }, !aiming);
         a.fall(G);
         if aiming {
             a.aimed()
@@ -1288,7 +1336,7 @@ impl Hunter {
             let t = self.draw.unwrap() + STEP;
             self.draw = Some(t);
             self.release |= !a.buttons.guard;
-            let u = sat(t / 0.8);
+            let u = sat(t / FULL_DRAW_TIME);
             if t < 0.11 {
                 a.set("hunt-raise", t / 0.11)
             } else {
@@ -1299,10 +1347,10 @@ impl Hunter {
             a.meter("IMPALER", u);
             a.fx.star(p, 8. + 13. * u, c, 0.99);
             a.fx.rim(p, 21. - 11. * u, a.yaw, PI * 0.5, c, 0.95);
-            if self.release && t >= 0.12 {
+            if self.release && t >= MIN_DRAW_TIME {
                 self.draw = None;
                 self.kick = 0.26;
-                a.start(B, 5., "IMPALER");
+                a.start(B, IMPALER_CD, "IMPALER");
                 self.shoot(a, u, None, 0.)
             }
             return;
@@ -1332,13 +1380,13 @@ impl Hunter {
             };
             self.nets.push(Net::new(a.p, start, at, a.aim));
             self.kick = 0.23;
-            a.start(Q, 9., "HUNTER NET")
+            a.start(Q, NET_CD, "HUNTER NET")
         } else if a.want(E) {
             let center = limited(a.p, a.goal, TRAP_RANGE);
             if a.free(center, 5.) && a.clear(a.p, center) {
                 self.traps.clear();
                 self.sprung_traps = 0;
-                for i in 0..7 {
+                for i in 0..TRAP_COUNT {
                     let at = if i == 0 {
                         center
                     } else {
@@ -1358,16 +1406,16 @@ impl Hunter {
                     }
                 }
                 self.kick = 0.24;
-                a.start(E, 12., "STEEL TRAPS")
+                a.start(E, TRAP_CD, "STEEL TRAPS")
             }
         }
         if self.kick > 0. {
             a.set("hunt-fire", sat(1. - self.kick / 0.29));
         } else if self.ammo == 0 {
             self.reload += STEP;
-            a.set("hunt-reload", self.reload / 1.15);
-            a.meter("RELOAD", self.reload / 1.15);
-            if self.reload >= 1.15 {
+            a.set("hunt-reload", self.reload / RELOAD);
+            a.meter("RELOAD", self.reload / RELOAD);
+            if self.reload >= RELOAD {
                 self.ammo = QUIVER_CAPACITY;
                 self.reload = 0.
             }
@@ -1391,7 +1439,7 @@ impl Hunter {
     }
     pub(super) fn info(&self) -> String {
         if let Some(s) = &self.sky {
-            return format!("VOLLEY  {} / 5", 5 - s.spent);
+            return format!("VOLLEY  {} / {SKY_COUNT}", SKY_COUNT - s.spent);
         }
         let cooldown = if self.swap > 0. {
             format!("  {:0.1}", self.swap)

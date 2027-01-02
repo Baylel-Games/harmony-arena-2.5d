@@ -17,7 +17,7 @@ enum IceAction {
     Hurl(usize),
     Shoulder,
     Fist,
-    Wall([V; 3]),
+    Wall([V; WALL_PIECES.len()]),
     Fault,
     Rolling,
 }
@@ -104,12 +104,48 @@ pub(super) struct Ice {
 const PUNCH: [&str; 3] = ["ice-jab", "ice-hook", "ice-finish"];
 // Section links occur before recovery. Durations and strike windows are
 // source ticks at 60 Hz, after the kit and segment rates cancel each other.
-const LINK: [f32; 3] = [27. / 60., 33. / 60., 76. / 60.];
+pub(super) const LINK: [f32; 3] = [27. / 60., 33. / 60., 76. / 60.];
 const LENGTH: [f32; 3] = [45. / 60., 51. / 60., 76. / 60.];
 const SLAM_FRAMES: [f32; 3] = [19., 32., 49.];
-const SHOULDER: f32 = tempo::court(3150.);
+pub(super) const PUNCH_DAMAGE: [f32; 2] = [13., 16.];
+pub(super) const SLAM_DAMAGE: [f32; SLAM_FRAMES.len()] = [6., 6., 11.];
+pub(super) const SHOULDER: f32 = tempo::court(3150.);
+pub(super) const SHOULDER_CD: f32 = 6.;
+pub(super) const SHOULDER_DAMAGE: f32 = 38.;
+pub(super) const SHOULDER_WINDUP: f32 = 0.25;
+pub(super) const FIST_CD: f32 = 8.;
+pub(super) const FIST_RANGE: f32 = 420.;
+pub(super) const FIST_RADIUS: f32 = 85.;
+pub(super) const FIST_DAMAGE: f32 = 26.;
+pub(super) const WALL_PIECES: [f32; 3] = [-1., 0., 1.];
+pub(super) const WALL_CD: f32 = 8.25;
+pub(super) const WALL_RANGE: f32 = 54.;
+pub(super) const BLOCK_DAMAGE: f32 = 36.;
+pub(super) const BLOCK_TRAVEL: f32 = tempo::court(3900.);
+pub(super) const WINTER_CD: f32 = 16.;
+pub(super) const WINTER_DURATION: f32 = 4.;
+pub(super) const STORM_RADIUS: f32 = 210.;
+pub(super) const MAX_FROST: u8 = 3;
+pub(super) const FAULT_CD: f32 = 36.;
+pub(super) const FAULT_DAMAGE: f32 = 68.;
+pub(super) const FAULT_WINDUP: f32 = 0.9;
+
+pub(super) const ROLL_CD: f32 = 9.;
+pub(super) const ROLL_DAMAGE: f32 = 34.;
+pub(super) const ROLL_DURATION: f32 = 3.2;
 const ROLL_SPEED: f32 = tempo::court(2240.) * 1.15;
-const STORM_RADIUS: f32 = 210.;
+const ROLL_START: f32 = 0.045;
+const ROLL_STOP: f32 = 3.11;
+const ROLL_ACCEL: f32 = 0.18;
+const ROLL_BRAKE: f32 = 0.2;
+// Each smoothstep ramp has mean speed ROLL_SPEED / 2.
+pub(super) const ROLL_RANGE: f32 =
+    ROLL_SPEED * (ROLL_STOP - ROLL_START - (ROLL_ACCEL + ROLL_BRAKE) * 0.5);
+
+pub(super) const LEAP_CD: f32 = 7.;
+pub(super) const LEAP_DELAY: f32 = 0.09;
+pub(super) const LEAP_CHARGE: f32 = 0.81;
+pub(super) const SKYFALL_RANGE: f32 = tempo::court(3600.);
 
 const DIRECT_DAMAGE: f32 = 0.95;
 const WAVE_DAMAGE: f32 = 0.85;
@@ -120,6 +156,14 @@ const WAVE_HEIGHT: f32 = 26.;
 const EVADE_TRAVEL: f32 = 80.;
 const BODY_MARGIN: f32 = 15.;
 const IMPACT_TINT: Tint = [255, 139, 76];
+
+pub(super) fn shatter_damage(stacks: u8) -> f32 {
+    10. + 5. * f32::from(stacks)
+}
+
+pub(super) fn skyfall_damage(power: f32, direct: bool) -> f32 {
+    (27. + 19. * power) * if direct { DIRECT_DAMAGE } else { WAVE_DAMAGE }
+}
 
 fn skyfall_radius(power: f32) -> f32 {
     tempo::area(1100. + 900. * power)
@@ -136,7 +180,7 @@ fn steer_air(velocity: V, mv: V) -> V {
 // The shoulder still determines close-range stopping distance and collision.
 // Extend the attack from the feet without enlarging either fighter's body.
 pub(super) const ARM_OFFSET: f32 = 22.;
-fn punch_reach(i: usize) -> f32 {
+pub(super) fn punch_reach(i: usize) -> f32 {
     if i == 2 {
         brawler::OFFSET + brawler::RADIUS
     } else {
@@ -228,7 +272,7 @@ impl Ice {
                 } else {
                     Strike::touch(self.axis)
                 };
-                a.strike(j, if last { 11. } else { 6. }, SNOW, knock.from(center));
+                a.strike(j, SLAM_DAMAGE[beat], SNOW, knock.from(center));
                 self.add_frost(a, j);
                 if last {
                     a.push(j, self.axis, 95.);
@@ -293,7 +337,7 @@ impl Ice {
                         self.mask |= 1 << j;
                         a.strike(
                             j,
-                            [13., 16.][i],
+                            PUNCH_DAMAGE[i],
                             SNOW,
                             Strike::blow(self.axis, 1, [14., 21.][i], 0.).from(a.p),
                         );
@@ -393,7 +437,7 @@ impl Ice {
         let held = self.load.unwrap() + if a.buttons.space { STEP } else { 0. };
         self.load = Some(held);
         a.vel = O;
-        let u = sat((held - 0.09) / 0.81);
+        let u = sat((held - LEAP_DELAY) / LEAP_CHARGE);
         let d = a.steer();
         a.face(d);
         a.set("ice-load", 0.22 + 0.78 * u);
@@ -426,7 +470,7 @@ impl Ice {
             self.launch_view = self.landing_preview.take().map(|end| (end, 0.));
             self.charged_leap = power > 0.;
             if self.charged_leap {
-                a.start(JUMP, 7., "CHARGED LEAP")
+                a.start(JUMP, LEAP_CD, "CHARGED LEAP")
             } else {
                 a.uses[JUMP] += 1
             }
@@ -449,7 +493,7 @@ impl Ice {
         }
         if self.can_skyfall(a) {
             let delta = sub(a.goal, a.p);
-            let range = (a.z * 3.6).min(tempo::court(3600.));
+            let range = (a.z * 3.6).min(SKYFALL_RANGE);
             let d = dir(delta);
             let goal = a.reach(a.p, d, range.min(len(delta)), 11.);
             let preview = a.fx.still.len();
@@ -530,16 +574,11 @@ impl Ice {
                             }
                             continue;
                         }
-                        let multiplier = if distance <= core {
-                            DIRECT_DAMAGE
-                        } else {
-                            WAVE_DAMAGE
-                        };
                         let dist = (distance - BODY_MARGIN).max(0.);
                         let force = 1. - 0.32 * smooth((dist / r - 0.48) / 0.52);
                         a.strike(
                             i,
-                            (27. + 19. * power) * multiplier * force,
+                            skyfall_damage(power, distance <= core) * force,
                             ICE,
                             Strike::blow(
                                 sub(q, a.p),
@@ -615,14 +654,14 @@ impl Ice {
             o.tilt_at = 30.;
             a.fx.still.push(o);
             a.alpha = 0.;
-            a.meter("BOULDER ROLL", 1. - t / 3.2);
+            a.meter("BOULDER ROLL", 1. - t / ROLL_DURATION);
         } else {
             a.set("ice-charge", t * 0.5);
-            if t < 0.25 {
+            if t < SHOULDER_WINDUP {
                 a.fx.sight(offset(a.p, self.axis, 51.), 19., SNOW, t);
                 return;
             }
-            a.meter("SHOULDER CHARGE", 1. - (t - 0.25) / 1.04);
+            a.meter("SHOULDER CHARGE", 1. - (t - SHOULDER_WINDUP) / 1.04);
             for s in [-1., 1.] {
                 let p = pt(offset(a.p, side(self.axis), 22. * s), 51.);
                 a.fx.streak(p, pt(offset(xy(p), self.axis, -56.), 37.), 2.6, SNOW, 0.88);
@@ -633,11 +672,11 @@ impl Ice {
         }
         a.crossing = true;
         let v = if rolling {
-            ROLL_SPEED * smooth((t - 0.045) / 0.18) * smooth((3.11 - t) / 0.2)
+            ROLL_SPEED * smooth((t - ROLL_START) / ROLL_ACCEL) * smooth((ROLL_STOP - t) / ROLL_BRAKE)
         } else {
             // Integral of the shoulder's authored 1.3 to 0.7 drive.
             let curve = |time: f32| {
-                let u = sat((time - 0.25) / 1.04);
+                let u = sat((time - SHOULDER_WINDUP) / 1.04);
                 SHOULDER * u * (1.3 - 0.3 * u)
             };
             (curve(t) - curve(t - STEP)) / STEP
@@ -674,7 +713,7 @@ impl Ice {
                 self.mask |= 1 << i;
                 a.strike(
                     i,
-                    if rolling { 34. } else { 38. },
+                    if rolling { ROLL_DAMAGE } else { SHOULDER_DAMAGE },
                     SNOW,
                     Strike::blow(self.axis, 3, 180., 1550.).from(a.p),
                 );
@@ -682,7 +721,7 @@ impl Ice {
                 a.fx.flash(pt(a.foes[i].p, 41.), 43., SNOW);
             }
         }
-        if t >= if rolling { 3.2 } else { 1.29 } {
+        if t >= if rolling { ROLL_DURATION } else { 1.29 } {
             self.action = Free
         }
     }
@@ -729,26 +768,26 @@ impl Ice {
                 a.uses[JUMP] += 1
             }
         } else if a.want(C) && a.z <= 0. {
-            self.begin(a, Fist, C, 8., "PERMAFROST FIST");
+            self.begin(a, Fist, C, FIST_CD, "PERMAFROST FIST");
             self.fist = Some(Permafrost::new(a));
         } else if a.z <= 0. {
             if a.want(B) {
-                self.begin(a, Shoulder, B, 6., "SHOULDER CHARGE")
+                self.begin(a, Shoulder, B, SHOULDER_CD, "SHOULDER CHARGE")
             } else if a.want(SHIFT) {
                 let d = a.steer();
-                self.begin(a, Rolling, SHIFT, 9., "BOULDER ROLL");
+                self.begin(a, Rolling, SHIFT, ROLL_CD, "BOULDER ROLL");
                 self.axis = d
             } else if a.want(Q) {
                 if let Some(row) = Self::wall_plan(a) {
-                    self.begin(a, Wall(row), Q, 8.25, "ICE BLOCK")
+                    self.begin(a, Wall(row), Q, WALL_CD, "ICE BLOCK")
                 } else {
                     a.reject_cast("NEED CLEAR GROUND")
                 }
             } else if a.want(E) {
-                a.start(E, 16., "HEART OF WINTER");
+                a.start(E, WINTER_CD, "HEART OF WINTER");
                 self.winter = Some(Heart::start(a));
             } else if a.want(R) {
-                self.begin(a, Fault, R, 36., "FAULT LINE")
+                self.begin(a, Fault, R, FAULT_CD, "FAULT LINE")
             } else if (self.queued || self.buffer > 0. || a.buttons.fire) && a.ready(L) {
                 self.buffer = 0.;
                 if let Some(slot) = a.ice_wall.target(a.p, a.aim) {
@@ -772,13 +811,13 @@ impl Ice {
     }
     /// During the telegraph, the CPU keeps the initial bearing of the crack.
     pub(super) fn fault_windup(&self) -> Option<V> {
-        (self.action == Fault && self.time + 0.00001 < 0.9).then_some(self.axis)
+        (self.action == Fault && self.time + 0.00001 < FAULT_WINDUP).then_some(self.axis)
     }
     pub(super) fn rolling(&self) -> bool {
         self.action == Rolling
     }
     pub(super) fn shoulder_charging(&self) -> bool {
-        self.action == Shoulder && (0.25..1.29).contains(&self.time)
+        self.action == Shoulder && (SHOULDER_WINDUP..1.29).contains(&self.time)
     }
     // Only the two wind-ups. Takeoff and the released wave are normal play.
     pub(super) fn channeling(&self) -> bool {
@@ -887,7 +926,7 @@ impl Ice {
                     }
                     Crack::telegraph(a, self.axis, t);
                 }
-                if cross_at(t, 0.9) {
+                if cross_at(t, FAULT_WINDUP) {
                     self.fault = Some(Crack::survey(a, self.axis));
                     a.fx.flash(a.feet(), 71., SNOW);
                 }

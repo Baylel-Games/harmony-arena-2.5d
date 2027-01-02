@@ -7,27 +7,45 @@ use crate::ghoul_visuals::{fx, Burst, Imp, Kind, State, Visuals};
 use kit::{GUARD_HP, POUNCE, SWARM};
 
 const RAKE_INTERVAL: f32 = 0.58;
-const RAKE_HIT: f32 = 0.20;
+pub(super) const RAKE_HIT: f32 = 0.20;
+pub(super) const RAKE_SPEED: f32 = 0.75;
 const SHADOW_START: f32 = 0.12;
-const SHADOW_END: f32 = SHADOW_START + 1.75;
-const BOLT_RANGE: f32 = tempo::RANGED_REACH;
+pub(super) const SHADOW_DURATION: f32 = 1.75;
+pub(super) const SHADOW_SPEED: f32 = 1.40;
+const SHADOW_END: f32 = SHADOW_START + SHADOW_DURATION;
+pub(super) const BOLT_RANGE: f32 = tempo::RANGED_REACH;
+pub(super) const BOLT_DAMAGE: f32 = 12.;
+pub(super) const BOLT_INTERVAL: f32 = 1.2;
+pub(super) const RESUMMON_CD: f32 = 10.;
 const RETURN_DISTANCE: f32 = 500.;
 const REJOIN_DISTANCE: f32 = 150.;
 const SELF_ORDER_RADIUS: f32 = 64.;
 const WINDUP: f32 = 0.25;
-const HUNT_TIME: f32 = 5.;
-const HUNT_CD: f32 = 8.;
+pub(super) const HUNT_TIME: f32 = 5.;
+pub(super) const HUNT_CD: f32 = 8.;
+pub(super) const HUNT_MULTIPLIER: f32 = 1.15;
 pub(super) const GRASP_RANGE: f32 = 450.;
-const GRASP_RADIUS: f32 = 110.;
+pub(super) const GRASP_RADIUS: f32 = 110.;
 pub(super) const GRASP_DELAY_MS: u16 = 350;
-const GRASP_DELAY: f32 = GRASP_DELAY_MS as f32 / 1000.;
-const GRASP_HOLD: f32 = 1.;
-const GRASP_DAMAGE: f32 = 15.;
+pub(super) const GRASP_DELAY: f32 = GRASP_DELAY_MS as f32 / 1000.;
+pub(super) const GRASP_HOLD: f32 = 1.;
+pub(super) const GRASP_DAMAGE: f32 = 15.;
 const GRASP_CD: f32 = 8.;
-const WAIL_START: f32 = 0.35;
+pub(super) const POUNCE_DAMAGE: f32 = 17.;
+pub(super) const POUNCE_SLOW: f32 = 0.70;
+pub(super) const POUNCE_SLOW_TIME: f32 = 2.;
+pub(super) const SWARM_DAMAGE: f32 = 20.;
+pub(super) const SWARM_DECAY: f32 = 2.;
+pub(super) const SWARM_HEAL: f32 = 15.;
+pub(super) const WAIL_START: f32 = 0.35;
+pub(super) const FRENZY_TIME: f32 = 4.;
+pub(super) const FRENZY_RATE: f32 = 1.4;
 const WAIL_LOCK: f32 = 0.70;
-const WAIL_STUN: f32 = 1.75;
-const WAIL_PULSES: usize = 4;
+pub(super) const WAIL_STUN: f32 = 1.75;
+pub(super) const WAIL_PULSES: usize = 4;
+pub(super) const WAIL_DAMAGE: f32 = 35. / WAIL_PULSES as f32;
+pub(super) const AIR_JUMP_DELAY: f32 = 0.1;
+pub(super) const COOLDOWN: [f32; 8] = [RAKE_INTERVAL, 0., GRASP_CD, 7., 9., 36., 6., 0.];
 
 // Keep the authored claws, trails and sinking poses in sync with the new contacts.
 impl Cast {
@@ -60,7 +78,7 @@ impl Cast {
 
 fn damage(mark: Option<usize>, slot: usize, base: f32) -> f32 {
     if mark == Some(slot) {
-        base * 1.15
+        base * HUNT_MULTIPLIER
     } else {
         base
     }
@@ -142,7 +160,7 @@ impl Bolt {
         a.fx.star(p, 13., SOUL, 0.8);
         a.fx.glow(p, SOUL, 0.6);
         if let Some(i) = hit {
-            let power = damage(mark, i, 12.);
+            let power = damage(mark, i, BOLT_DAMAGE);
             let strike = Strike::touch(self.axis)
                 .from(self.origin)
                 .sounding(HitSound::Hound);
@@ -350,8 +368,8 @@ impl Roster {
                 self.master.bursts.push(Burst::new(g.p, 22., Kind::Blast));
                 self.master.pet = None;
                 self.master.bolt = None;
-                self.a.cd[B] = 10.;
-                self.a.total[B] = 10.;
+                self.a.cd[B] = RESUMMON_CD;
+                self.a.total[B] = RESUMMON_CD;
             }
         }
     }
@@ -598,10 +616,11 @@ impl Master {
     }
 
     fn decide(&mut self, a: &mut Arena) {
-        if a.want(JUMP) && (a.z <= 0. || (!a.jump_used && !a.basic_jump_only && a.air_time >= 0.1))
+        if a.want(JUMP)
+            && (a.z <= 0. || (!a.jump_used && !a.basic_jump_only && a.air_time >= AIR_JUMP_DELAY))
         {
             a.jump_used = a.z > 0.;
-            a.start(JUMP, 0., if a.jump_used { "DOUBLE JUMP" } else { "JUMP" });
+            a.start(JUMP, COOLDOWN[JUMP], if a.jump_used { "DOUBLE JUMP" } else { "JUMP" });
             self.bursts.push(Burst::new(a.p, a.z + 2., Kind::Dust));
             a.jump(274.);
             return;
@@ -680,11 +699,7 @@ impl Master {
             "DEATH WAIL",
             "SHADOW",
         ][slot];
-        a.start(
-            slot,
-            [RAKE_INTERVAL, 0., GRASP_CD, 7., 9., 36., 6.][slot],
-            label,
-        );
+        a.start(slot, COOLDOWN[slot], label);
         self.cast = Some(Cast {
             clip,
             age: 0.,
@@ -726,7 +741,7 @@ impl Master {
             if a.foes[i].p != duel::ABSENT && a.foes[i].burn.pulsed() {
                 a.strike(
                     i,
-                    damage(self.mark, i, 2.),
+                    damage(self.mark, i, SWARM_DECAY),
                     SOUL,
                     Strike::touch(O).sounding(HitSound::BurnTick),
                 );
@@ -817,7 +832,7 @@ impl Master {
             .mark
             .is_some_and(|i| dot(a.mv, towards(a.p, a.foes[i].p)) > 0.)
         {
-            1.15
+            HUNT_MULTIPLIER
         } else {
             1.
         }
@@ -832,7 +847,7 @@ impl Master {
         }
         match c.clip {
             1 | 2 => {
-                a.walk(0.75 * self.pursuit(a), false);
+                a.walk(RAKE_SPEED * self.pursuit(a), false);
                 if cross_at(t, RAKE_HIT) {
                     for i in 0..a.foes.len() {
                         let f = a.foes[i];
@@ -843,7 +858,7 @@ impl Master {
                         {
                             self.assist_hits |= 1 << i;
                             self.assist_aim = c.goal;
-                            a.hit(i, damage(self.mark, i, 17.), SOUL);
+                            a.hit(i, damage(self.mark, i, kit::RAKE_DAMAGE), SOUL);
                             self.bursts.push(Burst::new(f.p, 44., Kind::Hit));
                         }
                     }
@@ -881,7 +896,7 @@ impl Master {
                 a.alpha = 1. - sink;
                 a.immune = (SHADOW_START..SHADOW_END).contains(&t);
                 a.crossing = a.immune;
-                a.walk(if a.immune { 1.40 } else { 0. }, true);
+                a.walk(if a.immune { SHADOW_SPEED } else { 0. }, true);
                 if t >= SHADOW_END {
                     a.set("gh-rise", sat((t - SHADOW_END) / 0.26));
                 } else {
@@ -893,7 +908,7 @@ impl Master {
             }
             9 if cross_at(t, WAIL_START) => {
                 self.wail = Some((a.p, t - STEP));
-                self.frenzy = 4.;
+                self.frenzy = FRENZY_TIME;
             }
             _ => {}
         }
@@ -981,7 +996,7 @@ impl Master {
                 a.foes[i].stun = f.stun.max(end - t);
                 a.strike(
                     i,
-                    damage(self.mark, i, 35. / WAIL_PULSES as f32),
+                    damage(self.mark, i, WAIL_DAMAGE),
                     SOUL,
                     Strike::touch(sub(f.p, origin)).from(origin),
                 );
@@ -1029,8 +1044,8 @@ impl Master {
             {
                 self.assist_hits |= 1 << i;
                 self.assist_aim = goal;
-                a.foes[i].hinder(0.70, 2.);
-                a.hit(i, damage(self.mark, i, 17.), SOUL);
+                a.foes[i].hinder(POUNCE_SLOW, POUNCE_SLOW_TIME);
+                a.hit(i, damage(self.mark, i, POUNCE_DAMAGE), SOUL);
                 self.bursts.push(Burst::new(goal, 35., Kind::Hit));
             }
         }
@@ -1070,7 +1085,7 @@ impl Master {
         if self.swarm_contacts & (1 << slot) != 0 {
             self.swarm_contacts &= !(1 << slot);
             if let Some(g) = &mut self.pet {
-                g.hp = (g.hp + 15.).min(GUARD_HP);
+                g.hp = (g.hp + SWARM_HEAL).min(GUARD_HP);
             }
         }
     }
@@ -1112,7 +1127,7 @@ impl Master {
                 a.foes[i].burn.refresh();
                 a.strike(
                     i,
-                    damage(self.mark, i, 20.),
+                    damage(self.mark, i, SWARM_DAMAGE),
                     SOUL,
                     Strike::touch(forward).from(p).sounding(HitSound::Meteor),
                 );
@@ -1197,7 +1212,7 @@ impl Guardian {
                 self.swing = None;
             }
         }
-        self.cooldown = (self.cooldown - STEP * if frenzy { 1.4 } else { 1. }).max(0.);
+        self.cooldown = (self.cooldown - STEP * if frenzy { FRENZY_RATE } else { 1. }).max(0.);
         dec(&mut self.flash);
         dec(&mut self.rise);
         let mut pose = ("be-idle", (a.time / 2.4).fract());
@@ -1265,7 +1280,7 @@ impl Guardian {
                 }
                 if d <= BOLT_RANGE && a.clear(self.p, p) {
                     if self.cooldown <= 0.00005 {
-                        self.cooldown = 1.2;
+                        self.cooldown = BOLT_INTERVAL;
                         self.swing = Some((i, 0.));
                     }
                     // Stay with a moving owner between shots, even when

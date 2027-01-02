@@ -9,6 +9,7 @@ const END: f32 = 61.;
 // Three bounds plus the braking hands. Keep the 61-frame clip and
 // the contact timestamps in sync with art/boran/rampage.mjs.
 const STRIDE: f32 = 192.;
+const DRIVE_PER_FRAME: f32 = STRIDE / 13.;
 const SKID: f32 = 24.;
 const LAUNCH_CM: f32 = 640.;
 const PURPLE: Tint = [134, 73, 255];
@@ -16,11 +17,13 @@ const PURPLE: Tint = [134, 73, 255];
 impl Kit {
     // Both the swept volume and the edges of the electrical wake use this.
     pub(crate) const RAMPAGE_HALF_WIDTH: f32 = 46. * 1.75;
-    pub(crate) const RAMPAGE_DISTANCE: f32 = 3. * STRIDE + SKID;
+    pub(crate) const RAMPAGE_DISTANCE: f32 = (BRAKE - DRIVE) * DRIVE_PER_FRAME + SKID;
+    pub(in crate::roster) const RAMPAGE_COOLDOWN: f32 = 8.;
+    pub(in crate::roster) const RAMPAGE_DAMAGE: f32 = 18.;
 }
 
 fn travel(f: f32) -> f32 {
-    let stride = (f - DRIVE).clamp(0., BRAKE - DRIVE) * (STRIDE / 13.);
+    let stride = (f - DRIVE).clamp(0., BRAKE - DRIVE) * DRIVE_PER_FRAME;
     let coast = sat((STOP - f) / (STOP - BRAKE));
     stride + SKID * (1. - coast * coast)
 }
@@ -90,7 +93,7 @@ impl Rampage {
                 hit: 0,
                 blocked: false,
             });
-            a.start(SHIFT, 8., "RAMPAGE");
+            a.start(SHIFT, Kit::RAMPAGE_COOLDOWN, "RAMPAGE");
             self.audio.start();
         }
         let Some(c) = &mut self.cast else { return };
@@ -150,7 +153,7 @@ impl Charge {
             } else {
                 Strike::blow(out, 3, 0., LAUNCH_CM)
             };
-            a.strike(i, 18., LILAC, hit.from(old));
+            a.strike(i, Kit::RAMPAGE_DAMAGE, LILAC, hit.from(old));
             if !a.dueling {
                 a.push(i, out, crate::tempo::court(LAUNCH_CM));
             }

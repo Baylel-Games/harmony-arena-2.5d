@@ -5,13 +5,13 @@ use susuki::scene::SLICE_THICK;
 #[cfg(test)]
 mod tests;
 
-const REACH: f32 = tempo::court(900.);
+pub(in crate::roster) const REACH: f32 = tempo::court(900.);
 const TURN: u8 = 42; // 0.35 s, 14 pose intervals
 const HOP: f32 = 62.;
-const TAILWIND: u8 = 180;
-const SPEED: f32 = 1.30;
-const DODGE_TICKS: u8 = 18; // 150 ms
-const RECHARGE: u16 = 720; // 6 seconds at 120 Hz
+pub(in crate::roster) const TAILWIND: u8 = 180;
+pub(in crate::roster) const SPEED: f32 = 1.30;
+pub(in crate::roster) const DODGE_TICKS: u8 = 18;
+pub(in crate::roster) const RECHARGE: u16 = 720;
 
 #[derive(Clone, Default)]
 pub(in crate::roster) struct Footwork {

@@ -1,7 +1,7 @@
 // Susuki advances the game, opens its own audio device and owns gameplay input.
 // Keep page-local navigation out of the combat and network state.
 import { matchmaking } from "./queue.js?v=lobby2-p48";
-import { scoreboard } from "./scores.js?v=score44";
+import { scoreboard } from "./scores.js?v=dengeli1";
 const root = document.querySelector("#menu");
 const canvas = document.querySelector("#game");
 const find = (selector) => root.querySelector(selector);
@@ -29,7 +29,6 @@ const atlases = [
   ["liora", "#ff93a5"],
 ].map(([name, color]) => ({ url: new URL("./" + name + ".png", import.meta.url), color }));
 const letterKeys = ["N", "B", "L"];
-const glyphs = [0, 1, 2, 4, 5, 6, 7, 3];
 const atlas = (i) => atlases[i - statues.length];
 const portraitURL = i => atlas(i)?.url;
 const scores = scoreboard(canvas, portraitURL);
@@ -96,29 +95,37 @@ function awaken() {
 // it is opened. Move names, bindings and advice follow the game's HUD order.
 function renderGuide() {
   const fighter = heroes[hero];
-  const art = atlas(hero);
-  if (art) guide.style.setProperty("--skills", 'url("' + art.url + '")');
+  // abilities.png uses the same hero IDs and eight slots as the combat belt.
+  // CSS background percentages position the last cell at 100%.
+  guide.style.setProperty("--tile-y", hero / 11 * 100 + "%");
   find(".guide-hero").textContent = fighter.name;
   const template = find("#ability").content;
   guide.replaceChildren(
     ...fighter.moves.map((name, i) => {
       const entry = template.cloneNode(true);
+      entry.querySelector(".glyph").style.setProperty("--tile-x", i / 7 * 100 + "%");
       const image = entry.querySelector("img");
-      if (art) {
-        const tile = glyphs[i];
-        const icon = document.createElement("div");
-        icon.className = "glyph";
-        icon.setAttribute("aria-hidden", "true");
-        icon.style.setProperty("--tile-x", (tile % 4) * 32 / 112 * 100 + "%");
-        icon.style.setProperty("--tile-y", (168 + Math.floor(tile / 4) * 32) / 240 * 100 + "%");
-        image.replaceWith(icon);
-      } else {
+      if (hero < statues.length) {
         image.src = new URL(`./attacks/${hero}-${i}.webp`, import.meta.url);
         image.alt = `${fighter.name} — ${name}`;
+      } else {
+        image.remove();
       }
       entry.querySelector(".binding").textContent = keys[i];
       entry.querySelector(".name").textContent = name;
       entry.querySelector(".desc").textContent = fighter.help[i];
+      const stats = fighter.stats?.[i];
+      if (stats) {
+        entry.querySelector(".cooldown").hidden = false;
+        entry.querySelector(".cooldown span").textContent = stats.cooldown;
+        entry.querySelector(".skill-stats").hidden = false;
+        entry.querySelector(".skill-range dd").textContent = stats.range;
+        entry.querySelector(".skill-damage").hidden = !stats.damage;
+        entry.querySelector(".skill-damage dd").textContent = stats.damage;
+        entry.querySelector(".skill-effect").hidden = !stats.value;
+        entry.querySelector(".skill-effect dt").textContent = stats.effect;
+        entry.querySelector(".skill-effect dd").textContent = stats.value;
+      }
       return entry;
     }),
   );

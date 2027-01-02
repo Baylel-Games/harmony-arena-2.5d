@@ -4,11 +4,12 @@ use super::*;
 #[cfg(test)]
 mod tests;
 
-const DAMAGE: f32 = 28.;
+pub(in crate::roster) const DAMAGE: f32 = 28.;
 const DRAW: u8 = 9;
 const RELEASE: u8 = 15;
 const SWING: u8 = 54;
-const COOLDOWN: f32 = 3.;
+pub(in crate::roster) const COOLDOWN: f32 = 3.;
+pub(in crate::roster) const WINDUP: f32 = (DRAW + RELEASE) as f32 * STEP;
 const SPEED: f32 = 1060.;
 const ENTRIES: [[&str; 2]; 4] = [
     ["wind-draw", "wind-draw-upper"],

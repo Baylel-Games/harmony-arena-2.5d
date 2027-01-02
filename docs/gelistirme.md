@@ -47,6 +47,14 @@ Proje dizininde Python 3 ve Rust ile aşağıdaki komutu çalıştır. Betik pay
 python art/windows/package.py
 ~~~
 
+### Yetenek kartları ve kontroller
+
+Denge değişikliğini yeteneğin kullandığı sabitte, hesaplama fonksiyonunda veya animasyon verisinde yap. Örneğin Varek’in C hasarını [varek.rs](../src/bin/field/roster/varek.rs) içindeki `STAKE_DAMAGE` belirler. Yeniden derlediğinde kahraman seçimi, maç ekranı ve web rehberi güncel değeri gösterir.
+
+[Kart kodu](../src/bin/field/roster/skill_info.rs) oyun verilerine etiket, birim ve açıklama ekler. Yeni bir değer gösterirken doğrudan oynanış kodundaki sabiti veya fonksiyonu kullan. Hasar ve kalkan için temel miktarı, çoklu vuruşlar için `scaled!`, sabit menzil ve süre için `fixed` ve `secs` kullan. [Maç kartı](../src/bin/field/roster/hud/skill_card.rs) Twin Gates’te oyuncunun güncel `Progress::bonus()` değerini uygular. Seçim ekranı ve web rehberi temel değerleri gösterir.
+
+[Kontrol tercihleri](../src/bin/field/roster/duel/settings.rs) Windows’ta `audio.json` ile aynı dizindeki `controls.json` dosyasına, tarayıcıda `afor-controls` anahtarına kaydedilir. Kahraman için özel seçim yapılmayan tuşlar her zaman güncel genel ayarı izler. [Nişan ve onay](../src/bin/field/roster/duel/session/casting.rs) istemcide işlenir. Simülasyona yalnızca onaylanmış yetenek komutu gider.
+
 ### Ses paneli ve müzik
 
 [Ses ayarları](../src/bin/field/roster/duel/settings.rs) çevrim içi simülasyonun dışında çalışır. Kayıt yolu Windows’ta `%LOCALAPPDATA%\Baylel Games\Harmony Arena 2.5D\audio.json`. Her satır 0–100 aralığında bir düzeydir. Fareyle ayar yaparken düğmeyi bırakınca dosya yenilenir. **M** geçici sessize alır. Kayıt klasörü yazılamıyorsa oturumdaki ayar uygulanır ve panel uyarı gösterir.

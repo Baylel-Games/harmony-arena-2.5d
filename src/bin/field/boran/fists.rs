@@ -12,7 +12,7 @@ use crate::{Contact, Strike};
 
 const LENGTH: [f32; 3] = [23., 24., 31.];
 const START: [f32; 3] = [9., 9., 15.];
-const DAMAGE: [f32; 3] = [11., 12., 17.];
+pub(crate) const DAMAGE: [f32; 3] = [11., 12., 17.];
 const SPLASH: [f32; 3] = [0.50, 0.50, 0.70];
 const RESET: f32 = 0.36;
 const RECOVER: f32 = 10.;

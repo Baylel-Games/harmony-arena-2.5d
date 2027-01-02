@@ -2,6 +2,7 @@ use super::*;
 use super::{camera::View, sync::Match};
 use crate::net::{Link, Notice, Route};
 use std::sync::mpsc::TryRecvError;
+mod casting;
 mod party;
 #[cfg(target_arch = "wasm32")]
 mod web_menu;
@@ -178,6 +179,7 @@ pub(crate) struct Game {
     audition: hud::Audition,
     twin_pick: hud::TwinPick,
     pub(super) settings: settings::Settings,
+    casting: casting::Casting,
     weather: weather::Cycle,
     music: bool,
 }
@@ -322,6 +324,7 @@ impl Game {
             audition: hud::Audition::default(),
             twin_pick: Default::default(),
             settings: settings::Settings::new(args),
+            casting: Default::default(),
             weather: weather::Cycle::new(args),
             // Existing benchmark scenes are used for isolated FX captures.
             music: !args.bench
@@ -597,6 +600,7 @@ impl Game {
             web_menu::quick("left", "");
         }
         self.settings.close();
+        self.casting = Default::default();
         self.settings.pending_hero = None;
         self.action = 0;
         // Keep the latest choice when reselecting a bot after a hero swap.
@@ -835,7 +839,10 @@ impl Game {
                 .hero
                 .click_at
                 .filter(|_| self.hud && !self.tactical)
-                .and_then(|p| hud::BarLayout::new(me.roster.hero(), self.size).slot(p));
+                .and_then(|p| {
+                    let bar = hud::BarLayout::new(me.roster.hero(), self.size);
+                    bar.slot(p).or_else(|| bar.upgrade(p, progress))
+                });
             let shortcut = if k.sprint {
                 [
                     false,
@@ -854,6 +861,7 @@ impl Game {
                 None
             };
             if let Some(slot) = click.or(shortcut) {
+                self.casting.cancel();
                 // A HUD click, including a disabled icon, consumes the mouse
                 // press until release and must never leak an auto attack.
                 self.settings.block_mouse |= k.hero.attack_held || k.hero.guard_held;
@@ -867,6 +875,20 @@ impl Game {
                 return;
             }
         }
+        let me = &m.view.players[m.local];
+        let map = m.view.siege.as_ref();
+        if matches!(m.view.phase, Phase::Ready(_) | Phase::Live(_))
+            && !map.is_some_and(|s| s.down(m.local)) && !self.settings.open
+        {
+            if let Some(p) = self.casting.route(
+                &mut keys, &me.roster, &self.settings, map.map(|s| s.progress[m.local]),
+            ) {
+                self.aim_cast(m, p);
+            }
+        } else {
+            self.casting.cancel();
+        }
+        let k = &keys;
         // The large map is a local overlay. No camera, command or game
         // clock depends on it. Tapping an ability returns to combat.
         if self.twin && self.hud && matches!(m.view.phase, Phase::Live(_)) {
@@ -1015,7 +1037,11 @@ impl Game {
             let keep_rampage = roster.hero() == Boran && !recast
                 && self.input.buttons & (VOTE | 1 << SHIFT) == 1 << SHIFT
                 && next.buttons & (VOTE | 1 << SHIFT) == 0;
-            if keep_primary || keep_toss || keep_bell || keep_spring || keep_ghoul || keep_rampage {
+            let keep_confirmed = next.buttons & (VOTE | TAP_MASK) == 0
+                && self.input.buttons & VOTE == 0
+                && (C..=SHIFT).any(|i| self.input.buttons & (1 << i) != 0
+                    && self.settings.cast_mode(roster.hero(), i) != CastMode::Quick);
+            if keep_confirmed || keep_primary || keep_toss || keep_bell || keep_spring || keep_ghoul || keep_rampage {
                 next.point = self.input.point;
                 next.heading = self.input.heading;
                 next.buttons = (next.buttons & !(AIM | LOCK)) | (self.input.buttons & (AIM | LOCK));
@@ -1149,7 +1175,7 @@ impl Play for Game {
         Some((include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/art/web/menu/realm-pointer.png")), [2, 2]))
     }
     fn text_input(&mut self, key: app::TextKey<'_>) -> bool {
-        self.edit_code(key)
+        (matches!(key, app::TextKey::Cancel) && self.casting.cancel()) || self.edit_code(key)
     }
     fn has_menu(&self) -> bool {
         self.solo.hero == 0
@@ -1238,9 +1264,11 @@ impl Play for Game {
         // Freeze local play in the menu. A network client must continue
         // sending neutral ticks and reconciling its peer at the normal rate.
         let mut keys = *k;
+        self.casting.suppress_held(&mut keys);
         #[cfg(not(target_arch = "wasm32"))]
         self.score_input(&mut keys);
         if self.settings.open {
+            self.casting.cancel();
             let ctx = self.options();
             keys = Keys::default();
             if (1..=self.available_heroes().len() as u8).contains(&k.hero.choose)
@@ -1394,6 +1422,8 @@ impl Play for Game {
                 }
             }
             if self.solo.hero == 0 && !self.solo.scripted {
+                self.practice_cast(&mut keys);
+                let k = &keys;
                 if self.solo.roster.hero() == Boran && k.hero.dash {
                     if let Some(p) = k.hero.dash_at {
                         let mut ui = self.press_view();
@@ -1419,7 +1449,7 @@ impl Play for Game {
                 self.solo.picture_width = self.size[0];
                 self.solo.picture_height = self.size[1];
             }
-            self.solo.update(scene, assets, k, angle, dt);
+            self.solo.update(scene, assets, &keys, angle, dt);
             if !self.solo.roster.picking {
                 self.weather.apply(scene, scene.time);
             }
@@ -1873,7 +1903,11 @@ impl Play for Game {
             r.graphics(ui);
             return app::Ask::Nothing;
         }
-        let raw = input;
+        let mut filtered = self.casting.ui_input(*input);
+        if filtered.back && self.casting.cancel() {
+            filtered.back = false;
+        }
+        let raw = &filtered;
         let was_open = self.settings.open;
         let passive = UiInput {
             dt: raw.dt,
@@ -1938,11 +1972,15 @@ impl Play for Game {
                 self.entry_ui(ui, input);
             }
         }
+        if !was_open && !raw.back && !self.tactical {
+            self.casting.draw(ui, input.pointer);
+        }
         self.score_ui(ui, was_open || raw.back);
         if self.has_menu() {
             let ctx = self.options();
             let clicked = ctx.picker && !was_open && self.settings.launcher(ui, input);
             if self.settings.update(raw, clicked) {
+                self.casting.cancel();
                 self.input = Command::default();
                 self.action = 0;
                 self.solo.roster.queued = None;
@@ -3210,8 +3248,10 @@ mod menu_tests {
                 2 => assert!(g.options().online && !g.in_match()),
                 _ => assert!(g.battle.is_some()),
             }
-            let y = if g.options().hero.is_some() { 365. } else { 318. };
-            open_pause_and_click_menu(&mut g, [800., 450.], [261., y]);
+            // Click the left footer button in the expanded audio menu. The
+            // hero switcher adds 96 pixels to the centered panel's height.
+            let y = if g.options().hero.is_some() { 390. } else { 342. };
+            open_pause_and_click_menu(&mut g, [800., 450.], [207., y]);
             g.update(&mut scene, art(), &Keys::default(), 0., STEP);
             assert!(g.options().picker && !g.in_match() && g.saved.is_none());
         }
@@ -3611,24 +3651,36 @@ mod menu_tests {
         g.enter(&mut scene, art(), Colossus).unwrap();
         g.battle.as_mut().unwrap().view.phase = Phase::Won(0);
         let mut ui = Ui::default();
-        let mut digit = Ui::default();
-        digit.text(0., 0., 1., [255; 4], "9");
-        for size in [[320., 180.], [440., 270.], [800., 450.]] {
+        for size in [[320., 180.], [440., 270.], [500., 300.], [800., 450.]] {
+            let full = size[0] >= 500. && size[1] >= 300.;
+            let mut digit = Ui::default();
+            if full {
+                crate::realm::body(&mut digit, 0., 0., 7., crate::realm::GREY, "9", 0);
+            } else {
+                digit.text(0., 0., 1., [255; 4], "9");
+            }
             g.rematch = None;
             ui.clear(size);
             g.ui(&mut ui, &UiInput::default());
+            // The full-size results screen centers its portraits on the entire
+            // lower backdrop. Compact layouts still use the inset dialog.
+            let background = if full { [6, 7, 24, 255] } else { interface::INK };
             let [panel, _, width, _] = ui
                 .quads
                 .iter()
                 .rev()
-                .find(|q| q.colour == interface::INK && q.rect[3] > 120.)
+                .find(|q| q.colour == background && q.rect[3] > 120.)
                 .unwrap()
                 .rect;
+            if full {
+                assert_eq!([panel, width], [0., size[0]]);
+            }
+            let (stride, tile) = if full { (64., 64.) } else { (144., 40.) };
             let cards = HEROES.map(|hero| {
                 ui.quads
                     .iter()
                     .rev()
-                    .find(|q| q.uv[0] == hero as usize as f32 * 144. && q.uv[2..] == [40., 40.])
+                    .find(|q| q.uv[0] == hero as usize as f32 * stride && q.uv[2..] == [tile, tile])
                     .unwrap()
                     .rect
             });
@@ -3643,10 +3695,18 @@ mod menu_tests {
             let labels: Vec<_> = ui
                 .quads
                 .iter()
-                .filter(|q| (x..x + w).contains(&q.rect[0]) && q.rect[1] == y + h + 4.)
+                .filter(|q| {
+                    if !(x..x + w).contains(&q.rect[0]) { return false; }
+                    if full {
+                        // Only the foreground glyph, not its offset shadow.
+                        q.colour == crate::realm::GREY && (y + h + 5. ..= y + h + 8.).contains(&q.rect[1])
+                    } else {
+                        q.rect[1] == y + h + 4.
+                    }
+                })
                 .map(|q| q.uv)
                 .collect();
-            assert_eq!(labels, [digit.quads[0].uv]);
+            assert_eq!(labels, [digit.quads.last().unwrap().uv]);
             ui.clear(size);
             g.ui(
                 &mut ui,

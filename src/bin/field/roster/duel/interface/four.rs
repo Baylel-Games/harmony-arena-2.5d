@@ -334,11 +334,11 @@ impl Game {
             } else {
                 players[local].roster_ui(ui);
                 arena_hud(ui, d, local, ids, &net);
-                if w > 610. {
+                if w > 610. && !crate::realm::wide(ui.size) {
                     ui.label(w - 78., h - 20., 1., COOL, "F9  LEAVE");
                 }
             }
-            if !self.tactical && w > 610. {
+            if !self.tactical && w > 610. && !crate::realm::wide(ui.size) {
                 ui.label(17., h - 20., 1., COOL, "ESC  MENU");
                 if host && w > 730. {
                     ui.label(88., h - 20., 1., BONE, "F8 LOBBY");
@@ -406,6 +406,30 @@ impl Game {
                 } else {
                     ROSE
                 };
+                if w >= 500. && h >= 300. {
+                    let ready = d.votes[local];
+                    let selected = if ready { d.next_heroes[local] } else {
+                        self.rematch.filter(|&hero| !d.teammate_has(local, hero))
+                            .unwrap_or(d.players[local].roster.hero())
+                    };
+                    let votes = d.votes.iter().filter(|&&vote| vote).count();
+                    let hint = if ready { format!("REMATCH CONFIRMED    {votes}/{N}") }
+                        else { format!("CHOOSE YOUR FIGHTER    {votes}/{N}") };
+                    let summary = if let Some(map) = &d.siege {
+                        let side = local & 1;
+                        format!("{}V{}    {} K   {} D   /   {} CS", N / 2, N / 2,
+                            map.team_kills(side), map.team_deaths(side), map.kills[local])
+                    } else {
+                        ids.iter().zip(d.score).map(|(id, score)| format!("P{} {score}", id + 1))
+                            .collect::<Vec<_>>().join("    ")
+                    };
+                    let response = results::screen(ui, input, title, &HEROES, selected, ready,
+                        host, &hint, &summary, None, HEROES.map(|hero| d.teammate_has(local, hero)));
+                    if let Some(hero) = response.pick { self.rematch = Some(hero); }
+                    if response.vote { self.vote_click = true; }
+                    if response.action != 0 { self.action = response.action; }
+                    return;
+                }
                 let tight = h < 265. || w < 420.;
                 let ww = (w - 10.).min(401.);
                 let hh = if tight { 159. } else { 205. };
@@ -488,6 +512,10 @@ impl Game {
                 return;
             }
         };
+        if w >= 500. && h >= 300. {
+            results::banner(ui, &title, hint, matches!(d.phase, Phase::Ready(_)));
+            return;
+        }
         let size = if width(&title, 2.) < w - 24. { 2. } else { 1. };
         let bw = width(&title, size).max(width(hint, 1.)) + 32.;
         ui.rect(x - bw * 0.5, y - 22., bw, 45., INK);

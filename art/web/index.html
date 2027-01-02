@@ -8,9 +8,9 @@
 <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <link rel="preload" href="./menu/castles.webp" as="image">
 <link rel="preload" href="./menu/ui.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./menu/menu.css?v=lobby1">
+<link rel="stylesheet" href="./menu/menu.css?v=abilities2">
 <link rel="stylesheet" href="./menu/queue.css?v=lobby2">
-<link rel="stylesheet" href="./menu/scores.css?v=score44">
+<link rel="stylesheet" href="./menu/scores.css?v=dengeli1">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
@@ -19,6 +19,7 @@
   <symbol id="i-user" viewBox="0 0 16 16"><path d="M6 1h4v1h1v5h-1v1H6V7H5V2h1zM4 10h8v1h2v4H2v-4h2z"/></symbol>
   <symbol id="i-edit" viewBox="0 0 16 16"><path d="M11 1h2v1h1v1h1v2h-2v1h-1V5h-1V4h-1V3H9V2h2zM8 4h1v1h1v1h1v1h1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H2v-4h1V9h1V8h1V7h1V6h1V5h1z"/></symbol>
   <symbol id="i-heart" viewBox="0 0 16 16"><path d="M2 2h4v1h1v1h2V3h1V2h4v1h1v1h1v5h-2v2h-2v2h-2v2H6v-2H4v-2H2V9H0V4h1V3h1z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2zM5 3v1H4v1H3v6h1v1h1v1h6v-1h1v-1h1V5h-1V4h-1V3zM7 4h2v4h3v2H7z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M5 1h10v11h-3v3H1V4h4zM3 6v7h7V6zm4-3v1h5v6h1V3z"/></symbol>
   <symbol id="i-crown" viewBox="0 0 16 16"><path d="M7 1h2v2h1v2h1v1h1V5h1V4h2v7H1V4h2v1h1v1h1V5h1V3h1zM1 12h14v2H1z"/></symbol>
   <symbol id="i-swords" viewBox="0 0 16 16"><path id="i-blade" d="M0 0h3v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1V8h2v2h-1v1h-1v1h2v1h1v1h1v2h-2v-1h-1v-1h-1v-2h-1v1h-1v1H8v-2h1v-1H8v-1H7V9H6V8H5V7H4V6H3V5H2V4H1V3H0z"/><use href="#i-blade" transform="translate(16 0) scale(-1 1)"/></symbol>
@@ -33,7 +34,7 @@
   <div class="art"></div>
   <button class="launch return" data-go="start"><i class="arr"></i>Title</button>
   <h1 class="between">Choose mode</h1>
-  <button class="launch audio" data-action="audio">Audio<i class="arr"></i></button>
+  <button class="launch audio" data-action="audio">Settings<i class="arr"></i></button>
   <div class="maps">
     <div class="map arena" role="group" aria-label="Arena">
       <button data-path="online">
@@ -110,11 +111,26 @@
 </section>
 <template id="ability">
   <article class="skill">
-    <img alt="" width="480" height="270">
-    <div>
-      <h3><kbd class="binding"></kbd><span class="name"></span></h3>
-      <p class="desc"></p>
+    <div class="skill-art">
+      <div class="skill-slot">
+        <span class="glyph" aria-hidden="true"></span>
+        <kbd class="binding"></kbd>
+      </div>
+      <img alt="" width="480" height="270">
     </div>
+    <div class="skill-head">
+      <h3 class="name"></h3>
+      <span class="cooldown" title="Cooldown" hidden>
+        <svg class="pixel" role="img" aria-label="Cooldown"><use href="#i-clock"></use></svg>
+        <span></span>
+      </span>
+    </div>
+    <dl class="skill-stats" hidden>
+      <div class="skill-range"><dt>Range</dt><dd></dd></div>
+      <div class="skill-damage"><dt>Base DMG</dt><dd></dd></div>
+      <div class="skill-effect"><dt></dt><dd></dd></div>
+    </dl>
+    <p class="desc"></p>
   </article>
 </template>
   <dialog id="options" aria-label="Game menu">
@@ -123,7 +139,7 @@
     <button id="switch"><span>Modes</span><span id="map"></span></button>
     <button id="party-options">Party &amp; profile</button>
     <button data-action="trailer">Trailer <kbd>F10</kbd></button>
-    <button data-action="audio">Audio settings <i class="arr"></i></button>
+    <button data-action="audio">Settings <i class="arr"></i></button>
   </dialog>
 </main>
 <dialog id="quick" aria-labelledby="queue-title">
@@ -224,7 +240,7 @@
 </section>
 <div id="status" role="status"></div>
 <script type="module">
-  import { menu } from "./menu/menu.js?v=lobby2-p48";
+  import { menu } from "./menu/menu.js?v=abilities2";
   window.aforMenu = {
     ...menu,
     present(...args) {

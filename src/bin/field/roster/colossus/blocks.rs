@@ -34,19 +34,19 @@ impl Block {
         self.travel += SPEED * STEP;
         // A body above the ice must not consume the block before a ground target.
         if let Some(i) = a.contact(last, self.at, 34., |foe| !foe.above(FLYING_TOP)) {
-            if a.deflections.intercept(i, 36., self.at) {
+            if a.deflections.intercept(i, BLOCK_DAMAGE, self.at) {
                 return false;
             }
             a.strike(
                 i,
-                36.,
+                BLOCK_DAMAGE,
                 SNOW,
                 Strike::blow(self.d, 3, 260., 1700.).from(last),
             );
             a.push(i, self.d, 135.);
             return false;
         }
-        if self.travel > tempo::court(3900.) || !a.free(self.at, 21.) {
+        if self.travel > BLOCK_TRAVEL || !a.free(self.at, 21.) {
             return false;
         }
         if pulse(self.age, 0.033) {
@@ -98,7 +98,7 @@ impl Block {
 }
 
 #[derive(Clone, Default)]
-pub(in crate::roster) struct IceWall([Option<Block>; 3]);
+pub(in crate::roster) struct IceWall([Option<Block>; WALL_PIECES.len()]);
 
 impl IceWall {
     pub(in crate::roster) fn standing(&self) -> impl Iterator<Item = (usize, V, f32)> + '_ {
@@ -171,8 +171,8 @@ impl IceWall {
 }
 
 impl Ice {
-    pub(super) fn wall_plan(a: &Arena) -> Option<[V; 3]> {
-        let at = a.reach(a.p, a.aim, 54., 22.);
+    pub(super) fn wall_plan(a: &Arena) -> Option<[V; WALL_PIECES.len()]> {
+        let at = a.reach(a.p, a.aim, WALL_RANGE, 22.);
         if dist(at, a.p) < 32. {
             return None;
         }
@@ -180,7 +180,7 @@ impl Ice {
         // Keep the original piece in front of the caster. Near an edge,
         // try moving the row by one piece instead of clipping the wall.
         [0., 1., -1.].into_iter().find_map(|shift| {
-            let row = [-1., 0., 1.].map(|i| offset(at, across, (shift + i) * HALF_WIDTH * 2.));
+            let row = WALL_PIECES.map(|i| offset(at, across, (shift + i) * HALF_WIDTH * 2.));
             row.iter()
                 .all(|&p| {
                     dist(a.reach(at, towards(at, p), dist(at, p), 22.), p) < 0.01
@@ -190,7 +190,7 @@ impl Ice {
         })
     }
 
-    pub(super) fn raise_wall(&self, a: &mut Arena, row: [V; 3]) {
+    pub(super) fn raise_wall(&self, a: &mut Arena, row: [V; WALL_PIECES.len()]) {
         a.ice_wall.0 = row.map(|at| {
             a.fx.shock(at, 66., SNOW, 0.27);
             a.fx.debris("shard", pt(at, 3.), 19, ICE, 121.);

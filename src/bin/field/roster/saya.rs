@@ -6,26 +6,51 @@ const RED: Tint = [255, 75, 58];
 const SILK: Tint = [255, 227, 155];
 const AIR: f32 = 0.85;
 const LIFT: f32 = G * AIR * 0.5;
+pub(super) const JAB_REACH: f32 = 128.;
+pub(super) const CROSS_REACH: f32 = 138.;
+pub(super) const JAB_DAMAGE: f32 = 14.;
+pub(super) const CROSS_DAMAGE: f32 = 18.;
+pub(super) const JAB_CD: f32 = 0.42;
+pub(super) const CROSS_CD: f32 = 0.54;
+pub(super) const FAN_REACH: f32 = 660.;
+pub(super) const FAN_CD: f32 = 5.;
+pub(super) const FAN_SPREAD: [f32; 3] = [-0.127, 0., 0.127];
+pub(super) const FAN_FIRST: f32 = 14.;
+pub(super) const FAN_EXTRA: f32 = 5.;
+const FEATHER_RADIUS: f32 = 9.;
+pub(super) const SWEEP_REACH: f32 = 165.;
+pub(super) const SWEEP_DAMAGE: f32 = 18.;
+pub(super) const SWEEP_CD: f32 = 8.;
+pub(super) const SWEEP_SLOW: f32 = 0.30;
+pub(super) const SLOW_TIME: f32 = 1.;
+pub(super) const FLIP_MIN: f32 = 130.;
 pub(super) const FLIP_REACH: f32 = 240.;
+pub(super) const FLIP_CD: f32 = 6.;
+pub(super) const KNEE_RADIUS: f32 = 42.;
+pub(super) const KNEE_DAMAGE: f32 = 19.;
+pub(super) const GUARD_CD: f32 = 11.;
+pub(super) const COUNTER_REACH: f32 = 150.;
+pub(super) const AIM_TIME: f32 = 0.35;
+pub(super) const GRAB_REACH: f32 = 160.;
+pub(super) const KICK_CD: f32 = 35.;
+pub(super) const KICK_DAMAGE: f32 = 50.;
+pub(super) const KICK_COLLISION: f32 = 24.;
+pub(super) const KICK_SPLASH: f32 = 40.;
+const KICK: f32 = 320.;
+pub(super) const DASH_REACH: f32 = 170.;
+pub(super) const DASH_CHARGES: usize = 2;
+pub(super) const REFILL: f32 = 5.;
+pub(super) const WINGS_CD: f32 = 6.;
+pub(super) const HOVER_TIME: f32 = 0.40;
+pub(super) const GLIDE_REACH: f32 = 135.;
 pub(super) const DIVE: f32 = 360.;
 const SHORT_DIVE: f32 = 220.;
-const JAB_REACH: f32 = 128.;
-const CROSS_REACH: f32 = 138.;
-const JAB_DAMAGE: f32 = 14.;
-const CROSS_DAMAGE: f32 = 18.;
-const SWEEP_REACH: f32 = 165.;
-const SWEEP_DAMAGE: f32 = 18.;
-const KNEE_RADIUS: f32 = 42.;
-const GRAB_REACH: f32 = 160.;
-const FAN_REACH: f32 = 660.;
-const FEATHER_RADIUS: f32 = 9.;
 const FOOT: f32 = 42.;
-const NORMAL_DIVE: f32 = 16.;
-const REPEAT_DIVE: f32 = 11.;
-const AIM_TIME: f32 = 0.35;
-const KICK: f32 = 320.;
-const REFILL: f32 = 5.;
-const DIVE_WINDOW: u8 = 144; // 1.2 s, measured in 120 Hz physics steps.
+pub(super) const DIVE_CD: f32 = 0.;
+pub(super) const NORMAL_DIVE: f32 = 16.;
+pub(super) const REPEAT_DIVE: f32 = 11.;
+pub(super) const FULL_DIVES: u8 = 2;
+pub(super) const DIVE_WINDOW: u8 = 144; // 120 Hz physics steps.
 
 /// One attacker's recent contacts on one hero. Grounding and the separate
 /// rebound mask do not reset this window. Parry/evade roll the target back.
@@ -49,7 +74,7 @@ impl DiveChain {
     }
 
     fn reduced(self) -> bool {
-        self.hits >= 2
+        self.hits >= FULL_DIVES
     }
 
     fn on_landing(self, travel: f32) -> f32 {
@@ -68,7 +93,7 @@ impl DiveChain {
         } else {
             NORMAL_DIVE
         };
-        self.hits = (self.hits + 1).min(2);
+        self.hits = (self.hits + 1).min(FULL_DIVES);
         self.left = DIVE_WINDOW;
         power
     }
@@ -142,7 +167,7 @@ struct Feather {
 #[derive(Clone, Default)]
 pub(super) struct Swallow {
     cast: Option<Cast>,
-    shots: [Option<Feather>; 3],
+    shots: [Option<Feather>; FAN_SPREAD.len()],
     tagged: crate::HitMask,
     steps: crate::HitMask,
     chain: f32,
@@ -150,7 +175,7 @@ pub(super) struct Swallow {
     // Preserve the pressed world point while an airborne cast delays LMB.
     // The optional target is a visible hero, never an identity on the wire.
     air_press: Option<(V, Option<usize>)>,
-    pub(super) refills: [f32; 2],
+    pub(super) refills: [f32; DASH_CHARGES],
     pub(super) rebounds: u32,
     pub(super) parries: u32,
     pub(super) releases: u32,
@@ -346,14 +371,14 @@ impl Swallow {
             }
         }
         if a.want(E) {
-            self.begin(a, Guard, E, 11., "LAST SECOND");
+            self.begin(a, Guard, E, GUARD_CD, "LAST SECOND");
             a.vel = O;
         } else if a.want(R) {
             let Some(i) = Self::target(a, GRAB_REACH, true) else {
                 a.reject_cast("NEED A HERO   160");
                 return;
             };
-            self.begin(a, Grab, R, 35., "AIM KICK");
+            self.begin(a, Grab, R, KICK_CD, "AIM KICK");
             let c = self.cast.as_mut().unwrap();
             c.target = Some(i);
             c.axis = towards(a.p, a.foes[i].p);
@@ -370,19 +395,19 @@ impl Swallow {
             a.total[SHIFT] = REFILL;
             a.vel = O;
         } else if a.want(C) {
-            self.begin(a, Sweep, C, 8., "LOW SWEEP");
+            self.begin(a, Sweep, C, SWEEP_CD, "LOW SWEEP");
             a.vel = O;
         } else if a.want(Q) && !air {
-            self.begin(a, Rise, Q, 6., "BACKFLIP");
+            self.begin(a, Rise, Q, FLIP_CD, "BACKFLIP");
             // Commit the flip at takeoff. Subsequent aim is for the dive.
-            let distance = dist(a.p, a.goal).clamp(130., FLIP_REACH);
+            let distance = dist(a.p, a.goal).clamp(FLIP_MIN, FLIP_REACH);
             self.cast.as_mut().unwrap().end = offset(a.p, a.aim, distance);
             a.jump(LIFT);
             a.vel = O;
             self.steps = 0;
             self.chain = 0.;
         } else if a.want(B) {
-            self.begin(a, Fan, B, 5., "FEATHER FAN");
+            self.begin(a, Fan, B, FAN_CD, "FEATHER FAN");
         } else if a.buttons.tap[JUMP] && !air {
             self.cast = None;
             self.steps = 0;
@@ -391,7 +416,7 @@ impl Swallow {
             a.jump(LIFT);
             a.say("JUMP");
         } else if air && a.want(JUMP) && !a.jump_used && !a.basic_jump_only {
-            self.begin(a, Hold, JUMP, 6., "SPREAD WINGS");
+            self.begin(a, Hold, JUMP, WINGS_CD, "SPREAD WINGS");
             a.jump_used = true;
             a.vel = O;
             a.vz = 0.;
@@ -400,17 +425,17 @@ impl Swallow {
             if self.air_press.is_some() && dist(a.p, end) > 0.1 {
                 a.aim = towards(a.p, end);
             }
-            self.begin(a, Dive, L, 0., "TALON DIVE");
+            self.begin(a, Dive, L, DIVE_CD, "TALON DIVE");
             self.cast.as_mut().unwrap().end = end;
             a.vel = O;
             a.vz = 0.;
             self.chain = 0.;
         } else if !air && (a.buttons.fire || lmb) && a.ready(L) {
             if self.chain > 0. {
-                self.begin(a, Cross, L, 0.54, "HEEL KICK");
+                self.begin(a, Cross, L, CROSS_CD, "HEEL KICK");
                 self.chain = 0.;
             } else {
-                self.begin(a, Jab, L, 0.42, "TALON");
+                self.begin(a, Jab, L, JAB_CD, "TALON");
                 self.chain = 1.32;
             }
         } else if a.want(Q) && air {
@@ -479,7 +504,7 @@ impl Swallow {
             Dash => 0.18,
             Guard | Grab => AIM_TIME,
             Counter => 0.32,
-            Hold => 0.40,
+            Hold => HOVER_TIME,
             Glide => 0.4,
             Release => 0.22,
             Miss => 0.25,
@@ -563,7 +588,7 @@ impl Swallow {
                             && a.clear(a.p, f.p)
                         {
                             a.hit(i, SWEEP_DAMAGE, RED);
-                            a.foes[i].hinder(0.30, 1.);
+                            a.foes[i].hinder(SWEEP_SLOW, SLOW_TIME);
                             a.foes[i].tag("SWEEP", 0.55);
                         }
                     }
@@ -591,7 +616,7 @@ impl Swallow {
                         .min_by(|&i, &j| dist(old, a.foes[i].p).total_cmp(&dist(old, a.foes[j].p)));
                     if let Some(i) = pick {
                         c.target = Some(i);
-                        a.strike(i, 19., SILK, Strike::blow(c.axis, 1, 0., 0.));
+                        a.strike(i, KNEE_DAMAGE, SILK, Strike::blow(c.axis, 1, 0., 0.));
                         a.fx.flash(a.foes[i].body(34.), 18., SILK);
                     }
                 }
@@ -612,7 +637,7 @@ impl Swallow {
             }
             Dash | Counter => {
                 let counter = c.kind == Counter;
-                let distance = if counter { 150. } else { 170. };
+                let distance = if counter { COUNTER_REACH } else { DASH_REACH };
                 let advance = |x: f32| 1. - (1. - sat(x / duration)).powi(2);
                 a.move_by(mul(c.axis, distance * (advance(t) - advance(t - STEP))));
                 a.crossing = true;
@@ -646,7 +671,7 @@ impl Swallow {
             }
             Glide => {
                 a.set("saya-drift", u);
-                a.move_by(mul(c.axis, 135. * (u - sat((t - STEP) / duration))));
+                a.move_by(mul(c.axis, GLIDE_REACH * (u - sat((t - STEP) / duration))));
                 a.z = c.height * (1. - u * u);
                 wings::wake(a, old, t);
                 if last {
@@ -762,7 +787,7 @@ impl Swallow {
         a.fx.shock(start, 52., RED, 0.24);
         a.strike(
             i,
-            50.,
+            KICK_DAMAGE,
             RED,
             Strike::blow(d, 3, 0., KICK / tempo::court(1.)).once(crate::strike::Group::Bicycle),
         );
@@ -786,9 +811,9 @@ impl Swallow {
             a.foes[i].vel = O;
         }
         if other.is_some() || dist(start, stop) < KICK - 1. {
-            a.hit(i, 24., SILK);
+            a.hit(i, KICK_COLLISION, SILK);
             if let Some(j) = other {
-                a.hit(j, 40., RED);
+                a.hit(j, KICK_SPLASH, RED);
             }
         }
     }
@@ -797,7 +822,7 @@ impl Swallow {
         let height = a.target.map_or(34., |i| a.foes[i].body(35.)[2]);
         let slope = (height - start[2]) / dist(a.p, a.goal).clamp(38., FAN_REACH);
         self.tagged = 0;
-        self.shots = [-0.127, 0., 0.127].map(|s| {
+        self.shots = FAN_SPREAD.map(|s| {
             Some(Feather {
                 at: start,
                 axis: dir(offset(axis, side(axis), s)),
@@ -817,7 +842,7 @@ impl Swallow {
             let (at, hit, wall) = a.trace_shot(f.at, p, FEATHER_RADIUS);
             if let Some(i) = hit {
                 let bit = 1 << i;
-                let damage = if self.tagged & bit == 0 { 14. } else { 5. };
+                let damage = if self.tagged & bit == 0 { FAN_FIRST } else { FAN_EXTRA };
                 self.tagged |= bit;
                 if a.deflections.intercept_sand(i, damage, xy(at)) {
                     continue;

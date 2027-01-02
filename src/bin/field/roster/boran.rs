@@ -6,7 +6,7 @@ use rig::{blast, clap, cry, fists, primal, Body, CastClips, Clip, Form, Storm};
 #[path = "boran/audition.rs"]
 pub(crate) mod audition;
 #[path = "boran/brace.rs"]
-mod brace;
+pub(super) mod brace;
 #[path = "boran/brace_sound.rs"]
 mod brace_sound;
 #[path = "boran/grab.rs"]
@@ -16,16 +16,18 @@ pub(super) mod grab_fx;
 #[path = "boran/grab_sound.rs"]
 mod grab_sound;
 #[path = "boran/lightning.rs"]
-mod lightning;
+pub(super) mod lightning;
 #[path = "boran/rampage.rs"]
 mod rampage;
 #[path = "boran/rampage_sound.rs"]
 mod rampage_sound;
 
 pub(super) const STORM_DURATION: f32 = 12.;
-const LEAP_KNOCKBACK_CM: f32 = 200.;
+pub(super) const STORM_RECHARGE: u8 = 2;
+pub(super) const FIST_COOLDOWN: f32 = 0.;
+pub(super) const LEAP_KNOCKBACK_CM: f32 = 200.;
 const STORM_TICKS: u16 = (STORM_DURATION * 120.) as u16;
-const STORM_COOLDOWN: f32 = 30.;
+pub(super) const STORM_COOLDOWN: f32 = 30.;
 
 struct Clips {
     locomotion: [[usize; 8]; 2],
@@ -343,9 +345,11 @@ impl Kit {
         if self.storm.form == Form::Charged {
             let left = self.storm_ticks.get_or_insert(STORM_TICKS);
             if *left > 0 {
-                dec(&mut self.leap.cooldown);
-                dec(&mut a.cd[C]);
-                dec(&mut a.cd[E]);
+                for _ in 1..STORM_RECHARGE {
+                    dec(&mut self.leap.cooldown);
+                    dec(&mut a.cd[C]);
+                    dec(&mut a.cd[E]);
+                }
                 *left -= 1;
             }
             if *left == 0 && !self.storm.busy() {
@@ -401,7 +405,7 @@ impl Kit {
             );
         if let Some((step, _)) = self.combo.attack() {
             if before != Some(step) {
-                a.start(L, 0., "PRIMAL FISTS");
+                a.start(L, FIST_COOLDOWN, "PRIMAL FISTS");
             }
         }
         let available = !down && !punching;

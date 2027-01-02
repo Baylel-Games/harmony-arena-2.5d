@@ -7,14 +7,16 @@ use crate::strike::Group;
 const CONTACT: f32 = 14.;
 const LIFT: f32 = 28.;
 const WINDUP: f32 = 14.;
+const FPS: f32 = 60.;
 const WINDOW: f32 = 60.;
+pub(in crate::roster) const HOLD_TIME: f32 = WINDOW / FPS;
 const REACH: f32 = 128.;
 const STEP_IN: f32 = 34.;
 pub(in crate::roster) const MAX_REACH: f32 = REACH + STEP_IN;
 const LEAP_REACH: f32 = primal::RADIUS + crate::tempo::court(LEAP_KNOCKBACK_CM);
-const COOLDOWN: f32 = 10.;
+pub(in crate::roster) const COOLDOWN: f32 = 10.;
 const THROW_CM: f32 = 1800.;
-const DAMAGE: f32 = 22.;
+pub(in crate::roster) const DAMAGE: f32 = 22.;
 pub(in crate::roster) const COLLISION: f32 = 16.;
 // Cover the full arc even for a short opponent lifted in storm form.
 pub(in crate::roster) const HIT_HEIGHT: f32 = 140.;
@@ -217,7 +219,7 @@ impl Grab {
         (c.slot.is_some()
             && c.queued.is_none()
             && matches!(c.take, Take::Snatch | Take::Hold | Take::LetGo))
-        .then_some((WINDOW - c.held).max(0.) / 60.)
+        .then_some((WINDOW - c.held).max(0.) / FPS)
     }
 
     pub(super) fn carried(&self) -> Option<(usize, Carried)> {
@@ -315,7 +317,7 @@ impl Grab {
             self.audio.start();
         }
         let Some(c) = &mut self.cast else { return };
-        let dt = STEP * 60.;
+        let dt = STEP * FPS;
         let before = c.frame;
         if let Some(i) = c
             .follow
@@ -425,7 +427,7 @@ impl Grab {
                 i,
                 Carried {
                     hand,
-                    age: c.held / 60.,
+                    age: c.held / FPS,
                     yaw: c.yaw,
                     windup,
                 },

@@ -46,7 +46,7 @@ impl Wall {
             return 0.;
         }
         let since = self.age - (i as f32 - 4.).abs() * 0.06;
-        smooth(since / 0.25) * smooth((8.5 - self.age) / 0.24)
+        smooth(since / 0.25) * smooth((BRANCH_LIFETIME - self.age) / 0.24)
     }
 }
 #[derive(Clone)]
@@ -110,7 +110,7 @@ impl Parasite {
             a.fx.ring(at, radius * (1. - time / 0.35), SAP, 0.9);
             if time <= 0. {
                 if !t.hidden && dist(t.p, at) <= radius && t.z < 60. && a.clear(at, t.p) {
-                    a.strike(i, 15., THORN, Strike::touch(sub(t.p, a.p)).from(at));
+                    a.strike(i, PARASITE_DAMAGE, THORN, Strike::touch(sub(t.p, a.p)).from(at));
                     let t = &mut a.foes[i];
                     t.net = t.net.max(0.75);
                     t.tag("ROOTED", 0.75);
@@ -227,7 +227,7 @@ impl Grove {
             }
             a.fx.piece("grove-branch", pt(p, 0.), growth, yaw, WHITE, 1.);
         }
-        if w.age >= 8.5 || w.mask == 0 {
+        if w.age >= BRANCH_LIFETIME || w.mask == 0 {
             self.wall = None;
         }
     }
@@ -272,11 +272,7 @@ impl Grove {
         } else {
             tempo::court(3442.5)
         };
-        let range = if spear {
-            tempo::SKILL_REACH
-        } else {
-            tempo::RANGED_REACH
-        };
+        let range = shot_range(spear);
         let radius = if spear { 9. } else { 11.25 };
         let aim = a.first(a.p, a.aim, range, radius);
         let mut from = if a.clear(a.p, xy(hand)) && a.free(xy(hand), radius) {
@@ -323,7 +319,7 @@ impl Grove {
             let angle = facing(sub(xy(s.to), xy(s.from)));
             if let Some(i) = hit {
                 let strike = Strike::touch(sub(xy(p), xy(prev))).from(xy(prev));
-                let damage = [10., 10., 16., 12.][k];
+                let damage = SHOT_DAMAGE[k];
                 if a.deflections.intercept_sand(i, damage, xy(p)) {
                     return false;
                 }

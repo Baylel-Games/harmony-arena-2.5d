@@ -3,13 +3,13 @@
 use super::*;
 use crate::strike::Surface;
 
-mod air_wave;
-mod crescent;
-mod jete;
-mod pirouette;
-mod sphere;
-mod storm;
-mod tether;
+pub(super) mod air_wave;
+pub(super) mod crescent;
+pub(super) mod jete;
+pub(super) mod pirouette;
+pub(super) mod sphere;
+pub(super) mod storm;
+pub(super) mod tether;
 pub(super) use sphere::{Sphere, INTERCEPT};
 #[cfg(test)]
 mod tests;
@@ -21,7 +21,8 @@ const BLOOM: Tint = [255, 79, 149];
 const RADIUS: f32 = 22.;
 pub(super) const BLAST_SPEED: f32 = 1980.;
 const CHAIN_RANGE: f32 = 450.;
-const DAMAGE: [f32; 3] = [13., 5.4, 3.6];
+pub(super) const DAMAGE: [f32; 3] = [13., 5.4, 3.6];
+pub(super) const BOUNCES: usize = DAMAGE.len() - 1;
 const HEIGHT: f32 = 42.;
 const FOLLOW_UP: u8 = 66;
 const RETURN: u8 = 24;
@@ -82,6 +83,12 @@ const BEATS: [Beat; 4] = [
         release: 36,
     },
 ];
+
+pub(super) const COMBO_LEN: usize = BEATS.len();
+
+pub(super) fn combo_cooldown(beat: usize) -> f32 {
+    BEATS[beat].duration as f32 * STEP
+}
 
 #[derive(Clone, Default)]
 pub(super) struct Dancer {
@@ -160,7 +167,7 @@ impl Dancer {
             self.buffer = 0;
             self.returning = 0;
             self.tip = None;
-            a.start(L, b.duration as f32 * STEP, b.name);
+            a.start(L, combo_cooldown(self.beat), b.name);
         }
         self.buffer = self.buffer.saturating_sub(1);
         // Firing commits her feet a little, but never slows a defensive hop.
@@ -402,7 +409,7 @@ impl Blast {
                     if let Some((id, knot)) = tether.knot() {
                         let foe = &a.foes[id];
                         if self.banked.is_none()
-                            && self.bounces < 2
+                            && self.bounces < BOUNCES
                             && dist(next, knot) <= 18. + RADIUS
                             && !foe.hidden
                             && self.in_plane(foe)
@@ -440,7 +447,7 @@ impl Blast {
                     .unwrap_or_else(|| reflect(self.d, towards(a.foes[i].p, self.p)))
             };
             self.wake(a, from);
-            if self.bounces == 2 {
+            if self.bounces == BOUNCES {
                 return false;
             }
             self.bounces += 1;

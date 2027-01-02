@@ -16,7 +16,11 @@ pub enum Spell {
 use tempo::{inferno, lava, METEOR_RADIUS};
 use Spell::*;
 const GRAVITY: f32 = 750.;
-const FUEL: f32 = 3.;
+pub(crate) const FUEL: f32 = 3.;
+pub(crate) const METEOR_COUNT: usize = 4;
+pub(crate) const METEOR_DAMAGE: f32 = 11.;
+pub(crate) const LAVA_DAMAGE: f32 = 25.;
+pub(crate) const INFERNO_DAMAGE: f32 = 80.;
 const NAMES: [&str; 11] = [
     "shower",
     "lava",
@@ -31,7 +35,7 @@ const NAMES: [&str; 11] = [
     "jet-right",
 ];
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct MotionTrack {
     duration: f32,
     release: f32,
@@ -123,18 +127,22 @@ fn distance(a: V, b: V) -> f32 {
     let [x, y] = delta(a, b);
     x.hypot(y)
 }
-impl Skills {
-    pub fn new(assets: &Assets) -> Result<Self, String> {
+// The web guide can request a spell before the first playable Field exists.
+// Load the embedded tracks once, including any balance overrides, for both.
+struct SpellData {
+    clips: Vec<MotionTrack>,
+    total: [f32; 7],
+}
+
+fn spell_data() -> Result<&'static SpellData, String> {
+    static DATA: std::sync::OnceLock<Result<SpellData, String>> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
         let mut data: HashMap<String, MotionTrack> =
             serde_json::from_str(include_str!("../../../assets/skills/tracks.json"))
                 .map_err(|e| e.to_string())?;
         let mut clips = Vec::new();
         for n in NAMES {
-            let mut t = data.remove(n).ok_or_else(|| format!("Missing {n} track"))?;
-            t.def = assets
-                .def(&format!("scorch-{n}"))
-                .ok_or_else(|| format!("Missing {n} poses"))?;
-            clips.push(t);
+            clips.push(data.remove(n).ok_or_else(|| format!("Missing {n} track"))?);
         }
         let total = [
             6., // Bombardment
@@ -145,6 +153,25 @@ impl Skills {
             clips[3].cooldown,
             0.,
         ];
+        Ok(SpellData { clips, total })
+    }).as_ref().map_err(Clone::clone)
+}
+
+impl Spell {
+    pub(crate) fn cooldown(self) -> f32 {
+        spell_data().expect("embedded Scorch tracks").total[self as usize]
+    }
+}
+
+impl Skills {
+    pub fn new(assets: &Assets) -> Result<Self, String> {
+        let data = spell_data()?;
+        let mut clips = data.clips.clone();
+        for (t, n) in clips.iter_mut().zip(NAMES) {
+            t.def = assets
+                .def(&format!("scorch-{n}"))
+                .ok_or_else(|| format!("Missing {n} poses"))?;
+        }
         Ok(Self {
             clips: Arc::new(clips),
             cast: None,
@@ -156,7 +183,7 @@ impl Skills {
             space: false,
             ground: None,
             cooldown: [0.; 7],
-            total,
+            total: data.total,
             casts: [0; 7],
             fist: None,
             fists: 0,
@@ -504,7 +531,7 @@ impl Combat {
                     if old < release && c.time >= release {
                         fire.launch(points[0]);
                         if c.spell == Shower {
-                            for n in 0..4 {
+                            for n in 0..METEOR_COUNT {
                                 s.drops.push(Meteor {
                                     origin: [
                                         c.goal[0] - 87. + n as f32 * 39.,
@@ -618,7 +645,7 @@ impl Skills {
                             hit(
                                 i,
                                 fire,
-                                80.,
+                                INFERNO_DAMAGE,
                                 Strike::blow(f.dir, 3, 165., 1840.).from(f.origin),
                             );
                             fire.impact([target[0], target[1], 37.]);
@@ -649,7 +676,7 @@ impl Skills {
                         hit(
                             i,
                             fire,
-                            11.,
+                            METEOR_DAMAGE,
                             Strike::blow(delta(*p, m.goal), 2, 95., 1380.)
                                 .from(m.goal)
                                 .once(Group::Firestorm)
@@ -746,7 +773,7 @@ impl Skills {
                             let strike = Strike::blow(lava.dir, 2, 115., 1540.)
                                 .from(lava.start)
                                 .sounding(HitSound::Lava);
-                            hit(i, fire, 25., strike);
+                            hit(i, fire, LAVA_DAMAGE, strike);
                         }
                     }
                     if !landed {

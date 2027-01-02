@@ -2,19 +2,38 @@
 //! create one. Pull fields persist independently of the caster's next action.
 use super::*;
 
-const BEAM_RANGE: f32 = tempo::RANGED_REACH;
-const LASER_RANGE: f32 = tempo::SKILL_REACH;
+pub(super) const BEAM_RANGE: f32 = tempo::RANGED_REACH;
+pub(super) const LASER_RANGE: f32 = tempo::SKILL_REACH;
 const LASER_WIDTH: f32 = 34.;
 const LASER_BLAST: f32 = 84.;
 const PHASE_SPEED: f32 = tempo::court(2400.);
-const PHASE_DURATION: f32 = 0.85;
-const PHASE_COOLDOWN: f32 = 5.;
-const PULL_TIME: f32 = 2.;
+pub(super) const PHASE_DURATION: f32 = 0.85;
+pub(super) const PHASE_COOLDOWN: f32 = 5.;
+pub(super) const PULL_TIME: f32 = 2.;
 const PULL_WARNING: f32 = 0.30;
-const VOID_SHIELD_HP: f32 = 30.;
-const VOID_LEVEL_BUDGET: u8 = 4;
-const ECLIPSE_RISE: f32 = 1.5;
-const ECLIPSE_ACTIVE: f32 = 9.;
+pub(super) const VOID_SHIELD_HP: f32 = 30.;
+pub(super) const VOID_LEVEL_BUDGET: u8 = 4;
+pub(super) const ECLIPSE_RISE: f32 = 1.5;
+pub(super) const ECLIPSE_ACTIVE: f32 = 9.;
+pub(super) const STUN_HITS: u8 = 7;
+pub(super) const DETONATE_CHARGES: usize = 3;
+pub(super) const RISE_INCOMING: f32 = 0.50;
+pub(super) const LASER_INCOMING: f32 = 0.70;
+pub(super) const BEAM_DAMAGE: f32 = 6.5;
+pub(super) const BEAM_CD: f32 = 0.45;
+pub(super) const BEAM_STUN: f32 = 1.8;
+pub(super) const DETONATE_RECHARGE: f32 = 7.;
+pub(super) const DETONATE_GAP: f32 = 0.4;
+pub(super) const PULL_CD: f32 = 8.;
+pub(super) const SHIELD_CD: f32 = 12.;
+pub(super) const SHIELD_DURATION: f32 = 4.;
+pub(super) const SHADE_CD: f32 = 6.;
+pub(super) const SHADE_DURATION: f32 = 10.;
+pub(super) const ECHO_DAMAGE: f32 = 3.25;
+pub(super) const ECLIPSE_CD: f32 = 40.;
+pub(super) const LASER_DAMAGE: f32 = 3.;
+pub(super) const LASER_INTERVAL: f32 = 0.1;
+pub(super) const STEP_CD: f32 = 6.;
 const ECLIPSE_DURATION: f32 = ECLIPSE_RISE + ECLIPSE_ACTIVE;
 
 impl Arena {
@@ -36,12 +55,24 @@ struct Portal {
     pull: f32,
     spin: f32,
 }
+pub(super) fn pull_radius(level: u8) -> f32 {
+    tempo::area(1100. + 100. * (level - 1) as f32)
+}
+
+pub(super) fn blast_radius(level: u8) -> f32 {
+    tempo::court(402.5) * (1. + 0.25 * (level - 1) as f32)
+}
+
+pub(super) fn blast_damage(level: u8) -> f32 {
+    18. * (1. + (level - 1) as f32 * 0.6)
+}
+
 impl Portal {
     fn radius(&self) -> f32 {
-        tempo::area(1100. + 100. * (self.level - 1) as f32)
+        pull_radius(self.level)
     }
     fn blast(&self) -> f32 {
-        tempo::court(402.5) * (1. + 0.25 * (self.level - 1) as f32)
+        blast_radius(self.level)
     }
     fn merge_radius(&self) -> f32 {
         tempo::court(50.) * (1. + 0.50 * (self.level - 1) as f32)
@@ -168,12 +199,12 @@ impl Shadow {
         if !echo {
             marks.count += 1;
             marks.left = 4.;
-            if marks.count >= 7 {
+            if marks.count >= STUN_HITS {
                 marks.count = 0;
                 marks.left = 0.;
                 marks.immune = 4.;
-                f.stun = 1.8;
-                f.tag("STUN", 1.8);
+                f.stun = BEAM_STUN;
+                f.tag("STUN", BEAM_STUN);
                 f.chill = 0.;
                 f.slow = 0.;
                 a.fx.shock(f.p, 42., LILAC, 0.31);
@@ -181,7 +212,7 @@ impl Shadow {
             }
         }
         if marks.count > 0 {
-            f.slow = 0.55 * marks.count as f32 / 6.;
+            f.slow = 0.55 * marks.count as f32 / (STUN_HITS - 1) as f32;
             f.chill = 1.5;
             f.tag("VOID MARK", 1.5);
         }
@@ -191,13 +222,13 @@ impl Shadow {
             a.aim = towards(a.p, a.goal)
         }
         a.aimed();
-        a.start(L, 0.45, "VOID BEAM");
+        a.start(L, BEAM_CD, "VOID BEAM");
         self.pose("shadow-beam", 0.6 / 1.3);
         a.set("shadow-beam", 0.17);
         let limit = dist(a.p, a.goal).clamp(12., BEAM_RANGE);
         let first = a.first(a.p, a.aim, (limit + 2.).min(BEAM_RANGE), 3.);
         let end = if let Some(i) = first {
-            a.hit(i, 6.5, LILAC);
+            a.hit(i, BEAM_DAMAGE, LILAC);
             self.mark(a, i, false);
             a.foes[i].body(41.)
         } else {
@@ -223,7 +254,7 @@ impl Shadow {
             let stop = a.reach(at, d, max, 2.);
             let hit = a.first(at, d, max, 3.);
             let point = if let Some(i) = hit {
-                a.strike(i, 3.25, VOID, Strike::touch(d).from(at));
+                a.strike(i, ECHO_DAMAGE, VOID, Strike::touch(d).from(at));
                 self.mark(a, i, true);
                 a.foes[i].body(36.)
             } else {
@@ -250,7 +281,7 @@ impl Shadow {
                 .any(|other| other.level > v.level && dist(v.p, other.p) < other.radius());
             self.voids[i].pull = if skip { 0. } else { PULL_WARNING + PULL_TIME };
         }
-        a.start(C, 8., "GRAVITY PULL");
+        a.start(C, PULL_CD, "GRAVITY PULL");
         self.pose("shadow-pull", 0.58)
     }
     /// Live pull fields only. An overlapping weaker portal, an expired
@@ -265,14 +296,14 @@ impl Shadow {
         let v = self.voids.remove(id);
         let over = (v.level - 1) as f32;
         let r = v.blast();
-        a.start(B, 0.4, "VOID DETONATION");
+        a.start(B, DETONATE_GAP, "VOID DETONATION");
         self.pose("shadow-blast", 0.45);
-        self.renew.push(7.);
+        self.renew.push(DETONATE_RECHARGE);
         self.pops += 1;
         a.splash(
             v.p,
             r,
-            18. * (1. + over * 0.6),
+            blast_damage(v.level),
             700. * (2. + 0.35 * over),
             LILAC,
             true,
@@ -435,10 +466,10 @@ impl Shadow {
             let mut ghost =
                 a.fx.pose(id, t, pt(s.p, 6. + 2. * (s.age * 3.).sin()), s.aim, 1.);
             ghost.tint = LILAC;
-            ghost.opacity = 0.65 * sat((10. - s.age) * 3.);
+            ghost.opacity = 0.65 * sat((SHADE_DURATION - s.age) * 3.);
             a.fx.still.push(ghost);
             a.fx.piece("seal", pt(s.p, 1.), 0.44, -s.age, LILAC, 0.72);
-            if s.age >= 10. {
+            if s.age >= SHADE_DURATION {
                 self.shade = None;
             }
         }
@@ -515,10 +546,10 @@ impl Shadow {
         a.scale = 1. + 2. * t;
         let rising = elapsed < ECLIPSE_RISE;
         if rising {
-            a.reduction = 0.50;
+            a.reduction = RISE_INCOMING;
             a.meter("ARMOR 50%", rise);
         } else {
-            a.reduction = 0.70;
+            a.reduction = LASER_INCOMING;
             a.meter("ARMOR 30%", self.eclipse / ECLIPSE_ACTIVE);
         }
         self.eclipse = (ECLIPSE_DURATION - (elapsed + STEP)).max(0.);
@@ -596,11 +627,11 @@ impl Shadow {
                             && dist(center, p) <= LASER_BLAST + 15.
                             && a.clear(center, p);
                         if (beam || splash) && a.clear(a.p, p) {
-                            a.strike(i, 3., LILAC, Strike::touch(a.aim));
+                            a.strike(i, LASER_DAMAGE, LILAC, Strike::touch(a.aim));
                             a.fx.flash(a.foes[i].body(47.), 27., VOID)
                         }
                     }
-                    self.laser = 0.1;
+                    self.laser = LASER_INTERVAL;
                 }
             }
             if len(a.vel) > 61. && pulse(a.time, 0.07) {
@@ -634,9 +665,9 @@ impl Shadow {
             dec(t);
             *t > 0.
         });
-        if self.renew.len() >= 3 && a.cd[B] <= self.renew[0] {
+        if self.renew.len() >= DETONATE_CHARGES && a.cd[B] <= self.renew[0] {
             a.cd[B] = self.renew[0];
-            a.total[B] = 7.
+            a.total[B] = DETONATE_RECHARGE
         }
         self.move_and_cast(a);
         // Settle on the landing tick, even during Phase or Eclipse. The next
@@ -647,7 +678,7 @@ impl Shadow {
         self.portals(a);
         self.effects(a);
         if !a.tumbling() {
-            a.charges[B] = Some(3 - self.renew.len());
+            a.charges[B] = Some(DETONATE_CHARGES - self.renew.len());
         }
     }
     fn move_and_cast(&mut self, a: &mut Arena) {
@@ -659,7 +690,7 @@ impl Shadow {
         }
         self.selected = self.pick(a);
         if a.want(R) && self.eclipse <= 0. {
-            a.start(R, 40., "ECLIPSE");
+            a.start(R, ECLIPSE_CD, "ECLIPSE");
             self.eclipse = ECLIPSE_DURATION;
             self.phase = 0.;
             a.vz = 0.;
@@ -702,7 +733,7 @@ impl Shadow {
                     self.teleports += 1;
                     a.fx.flash(from, 45., VOID);
                     a.fx.flash(a.chest(), 57., LILAC);
-                    a.start(SHIFT, 6., "VOID STEP")
+                    a.start(SHIFT, STEP_CD, "VOID STEP")
                 } else {
                     a.reject_cast("AIM AT A VOID")
                 }
@@ -740,9 +771,9 @@ impl Shadow {
                 a.walk(1., true);
                 a.fall(if a.vz < 0. { G * 0.46 } else { G });
                 if a.want(Q) {
-                    self.shield = 4.;
+                    self.shield = SHIELD_DURATION;
                     a.shield = a.level_bonus.apply(VOID_SHIELD_HP);
-                    a.start(Q, 12., "VOID SHIELD");
+                    a.start(Q, SHIELD_CD, "VOID SHIELD");
                     self.pose("shadow-ward", 0.68)
                 } else if a.want(E) {
                     self.shade = Some(Shade {
@@ -751,7 +782,7 @@ impl Shadow {
                         aim: facing(a.aim),
                         cast: 0.,
                     });
-                    a.start(E, 6., "MIRROR SHADE");
+                    a.start(E, SHADE_CD, "MIRROR SHADE");
                     self.pose("shadow-echo", 0.46);
                     a.fx.burst(a.chest(), 21, VOID, 111.);
                 } else if a.want(B) {

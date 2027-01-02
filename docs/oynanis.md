@@ -24,11 +24,27 @@ Sağ üstteki bildirimler kimin kimi öldürdüğünü ve hangi yapıyı kimin y
 
 Twin Gates’te öldüğünde yetenek çubuğunun üstünde yeniden doğmana kaç saniye kaldığını görürsün. **Esc** ile bu sırada kahraman değiştirebilirsin. Yerinde durursan ilerleyen minyonlar seni itebilir. Yürürken iki takımın da minyonlarını kenara itersin.
 
+## Yetenek kontrolleri
+
+**Esc → Controls** sekmesinde **C, Q, E, R ve Shift** tuşlarını ayrı ayrı ayarlayabilirsin. **Set All Keys** satırı beş tuşu birlikte değiştirir.
+
+| Seçenek | Kullanım |
+|---|---|
+| **Quick Cast** | Tuşa bastığın anda kullan. Başlangıç ayarı budur. |
+| **On Release** | Tuşu basılı tutarak nişan al, bıraktığında kullan. |
+| **Click** | Tuşa bas, nişan al ve sol tıkla onayla. |
+
+Nişan alırken **sağ tık** veya **Esc** ile iptal edebilirsin. Sol ve sağ fare düğmeleri, Space ve süreli ikinci kullanımlar mevcut işlevlerini korur. Twin Gates’te **Ctrl + tuş** hâlâ yetenek öğrenir.
+
+**Global** herkes için varsayılanı belirler. Bu sekmedeki bir portreye tıkladığında o kahramanın ayarlarını düzenlersin. Örneğin tüm kahramanlarda Q için **Quick Cast**, yalnızca Scorch’un Q’su için **On Release** seçebilirsin. **Custom** işaretli satırın son düğmesi tek tuşu, **Use Global** o kahramanın tüm tuşlarını genel ayara bağlar. Tercihler bu cihazda otomatik kaydedilir.
+
+Yetenek simgesinin üzerine gel. Sağ üst köşe tam bekleme süresini gösterir. Kahraman seçiminde ve tarayıcıdaki **Abilities** rehberinde temel değerleri görürsün. Twin Gates’te kart, seviyeni ve bonusunu gösterir. Hasar, kalkan ve çağrılan birimlerin canı bu bonusa göre hesaplanır. Örneğin Varek’in C kartında seviye atladıkça hem hasar hem de kalkan artar. Hasar rakibin savunması uygulanmadan önceki değerdir.
+
 ## Ses ayarları
 
 **F9** ile antrenmandan veya bot maçından ana menüye dön. Aynı işlem için **Esc** tuşuna basıp **F9 MAIN MENU** düğmesine tıklayabilirsin. Antrenman sona erer ve son kahramanın seçili kalır. Tanıtım videosunu **Space** ile geçebilirsin.
 
-**Esc** veya seçim ekranının sağ üstündeki **Audio** düğmesi menüyü açar. **Master** tüm sesleri, **Music** arka plandaki *Crossing* parçasını, **Effects** oynanış efektlerini ayarlar. Fareyle sürükle veya yukarı ve aşağı oklarla satırı seçip sol ve sağ oklarla değiştir. **Test SFX** ya da Enter, seçili kahramanın Q sesini çalar. **Defaults** seviyeleri sırasıyla %100, %36 ve %100’e döndürür.
+**Esc** veya seçim ekranının sağ üstündeki **Settings** düğmesi menüyü açar. **Audio** sekmesinde **Master** tüm sesleri, **Music** arka plandaki *Crossing* parçasını, **Effects** oynanış efektlerini ayarlar. Fareyle sürükle veya yukarı ve aşağı oklarla satırı seçip sol ve sağ oklarla değiştir. **Test SFX** ya da Enter, seçili kahramanın Q sesini çalar. **Defaults** seviyeleri sırasıyla %100, %36 ve %100’e döndürür.
 
 Seviyeler otomatik kaydedilir. **M** seviyeleri değiştirmeden sesi geçici olarak kapatır veya açar. Menüdeyken bot maçı ve antrenman duraklar. **Çevrim içi maç devam eder.** Esc ile geri dön. F10 tanıtımının müzik ve efektleri tek kayıttadır. Onun sesini Master ile ayarlayabilirsin.
 
